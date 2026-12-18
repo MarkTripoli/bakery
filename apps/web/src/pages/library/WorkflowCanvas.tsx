@@ -98,6 +98,9 @@ const isContainer = (block: CanvasBlock) =>
 
 const LAYOUT_PATIENCE_MS = 6000;
 
+const TOOL_ROOM = 56;
+const EDITOR_MIN_FIT = 0.5;
+
 let engine: InstanceType<typeof ELK> | undefined;
 function elk(): InstanceType<typeof ELK> {
   engine ??= new ELK({
@@ -116,9 +119,19 @@ function CanvasNode({ data }: NodeProps<Node<BlockData>>) {
   const { block } = data;
   return (
     <>
-      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <Handle
+        className="invisible"
+        isConnectable={false}
+        position={Position.Top}
+        type="target"
+      />
       {renderBlock(block)}
-      <Handle type="source" position={Position.Bottom} isConnectable={false} />
+      <Handle
+        className="invisible"
+        isConnectable={false}
+        position={Position.Bottom}
+        type="source"
+      />
       {renderAdd(block)}
     </>
   );
@@ -307,7 +320,16 @@ function Surface(props: WorkflowCanvasProps) {
 
   const pageFit = bounds.w === 0 ? 1 : width / (bounds.w + 2 * PAD);
   const pans = mode === "page" && width > 0 && pageFit < FIT_FLOOR;
-  const zoom = mode !== "page" || width === 0 || pageFit >= 1
+  const editorFit = width === 0 || height === 0 || bounds.w === 0
+    ? 1
+    : Math.min(
+      1,
+      (width - 2 * PAD) / bounds.w,
+      (height - 2 * PAD - TOOL_ROOM) / bounds.h,
+    );
+  const zoom = mode !== "page"
+    ? Math.max(EDITOR_MIN_FIT, editorFit)
+    : width === 0 || pageFit >= 1
     ? 1
     : pans
     ? PAN_ZOOM
@@ -334,7 +356,7 @@ function Surface(props: WorkflowCanvasProps) {
           zoom,
         },
     );
-  }, [laid, width, bounds.w, zoom, mode, view, settled]);
+  }, [laid, width, bounds.w, bounds.h, zoom, mode, view, settled]);
 
   const panelOpen = selectedId !== null;
   const panelWasOpen = useRef(panelOpen);
@@ -411,7 +433,7 @@ function Surface(props: WorkflowCanvasProps) {
         width,
         height,
         side: PANEL_CLEARANCE,
-        end: PAD,
+        end: PAD + TOOL_ROOM,
         floor: PAGE_MIN_ZOOM,
       },
       rest.current,
@@ -431,7 +453,7 @@ function Surface(props: WorkflowCanvasProps) {
     : Math.min(
       1,
       (width - 2 * PAD) / bounds.w,
-      (height - 2 * PAD) / bounds.h,
+      (height - 2 * PAD - TOOL_ROOM) / bounds.h,
     );
   const frameHeight = laid === null
     ? estimatedHeight(graph)

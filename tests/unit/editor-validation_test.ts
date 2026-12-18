@@ -158,6 +158,12 @@ test("the header claims no clean draft before the checker has answered for it", 
   assertEquals(problemChipOf(2, true, "answered"), "problems");
 });
 
+test("an empty workflow asks for a step instead of claiming it is ready", () => {
+  assertEquals(problemChipOf(0, false, "answered", true), "empty");
+  assertEquals(problemChipOf(3, false, "failed", true), "empty");
+  assertEquals(problemChipOf(0, false, "answered", false), "clean");
+});
+
 test("a failed check reads as not checked in the header", () => {
   assertEquals(problemChipOf(0, false, "failed"), "unchecked");
   assertEquals(problemChipOf(1, false, "failed"), "problems");

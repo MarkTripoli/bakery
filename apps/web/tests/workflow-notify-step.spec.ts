@@ -26,7 +26,7 @@ test.describe("workflow editor: Notify", () => {
     await page.getByRole("button", { name: /Add a step after/ }).last().click();
     const picker = page.getByTestId("step-picker");
     await expect(picker.locator("[data-pick-step='people.tag']"))
-      .toContainText("Tell someone, or ask them, and carry on.");
+      .toContainText("Send a message and carry on.");
     await picker.locator("[data-pick-step='people.tag']").click();
     await openStepSheet(page);
     await expect(field(page, "Who is asked")).toHaveValue("run:starter");

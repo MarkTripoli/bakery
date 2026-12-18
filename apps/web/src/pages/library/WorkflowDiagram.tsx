@@ -256,6 +256,7 @@ export function WorkflowDiagram(
         move: translate("library.editor.picker.keysMove" as never),
         add: translate("library.editor.picker.keysAdd" as never),
         chips: translate("library.editor.picker.chips" as never),
+        list: translate("library.editor.picker.list" as never),
       }}
       {...(offer === undefined
         ? {}

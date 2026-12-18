@@ -6,6 +6,7 @@ import {
   defaultVersion,
   exportFileName,
   newestFirst,
+  readoutCounts,
   stepsOf,
   versionState,
 } from "../../apps/web/src/pages/library/workflow-state.ts";
@@ -129,4 +130,25 @@ test("an exported file is named for the workflow's slug and the version, safely"
   assertEquals(exportFileName("", 2), "workflow-v2.yaml");
   // A path never escapes: separators become dashes.
   assertEquals(exportFileName("../x", 2), "..-x-v2.yaml");
+});
+
+test("the readouts count every drawn step and only the cards flagged for setup", () => {
+  const drawn = [
+    { id: "research", uses: "rpi.research" },
+    { id: "ask", uses: "human.approval" },
+    { id: "tell", uses: "people.tag" },
+    { id: "onboard", uses: "agent.freeform" },
+    { id: "nurture", uses: "agent.freeform" },
+    { id: "stop", uses: "workflow.stop", end: true as const },
+  ];
+  assertEquals(
+    readoutCounts(drawn, new Set(["research", "nurture", "start", "gone"])),
+    { steps: 5, agents: 3, approvals: 1, toFix: 2 },
+  );
+  assertEquals(readoutCounts([], new Set(["start"])), {
+    steps: 0,
+    agents: 0,
+    approvals: 0,
+    toFix: 0,
+  });
 });

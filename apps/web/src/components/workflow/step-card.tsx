@@ -25,10 +25,8 @@ export type StepCardProps =
 const smallLine = "text-sm text-muted-foreground wrap-anywhere";
 
 const TONE_CARD: Readonly<Record<StepCardTone, string>> = {
-  needs:
-    "border-orange-500/70 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-orange-500)_12%,transparent)] hover:border-orange-500",
-  problem:
-    "border-destructive/70 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-destructive)_10%,transparent)] hover:border-destructive",
+  needs: "border-orange-500/70 hover:border-orange-500",
+  problem: "border-destructive/70 hover:border-destructive",
 };
 
 const TONE_LINE: Readonly<Record<StepCardTone, string>> = {
