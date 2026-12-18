@@ -1,51 +1,38 @@
-/* Geist, the web's typeface: the same files the web uses, copied in at build time. */
-@font-face {
-  font-family: Geist;
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./fonts/geist-400.ttf") format("truetype");
-}
-
-@font-face {
-  font-family: Geist;
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./fonts/geist-500.ttf") format("truetype");
-}
-
-@font-face {
-  font-family: Geist;
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./fonts/geist-600.ttf") format("truetype");
-}
-
-/* One panel with different words (design-ux, #77 slice 3). Every value is a web token. */
 html,
 body {
   block-size: 100%;
 }
 
+:root {
+  --panel-inline-size: 400px;
+  --focus-ring: 0 0 0 3px color-mix(
+    in oklab,
+    var(--shadcn-ring) 50%,
+    transparent
+  );
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  -webkit-font-smoothing: antialiased;
+}
+
 body {
   margin: 0;
   display: grid;
-  /* One full-width column, so a panel narrower than the window centres in the window. */
   grid-template-columns: minmax(0, 1fr);
-  /* The panel centres when it fits; taller than the window it starts at the top and the page scrolls. */
   place-items: start center;
   overflow-y: auto;
-  background-color: var(--color-canvas);
-  background-image: var(--ambient);
-  color: var(--color-fg);
-  font: var(--type-auth-body);
+  background-color: var(--shadcn-background);
+  color: var(--shadcn-foreground);
 }
 
-/* The wrapper takes no part in layout: the panel, or the dialog's scrim, is the grid item. */
 #root {
   display: contents;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .visually-hidden {
@@ -57,34 +44,33 @@ body {
   white-space: nowrap;
 }
 
-:root {
-  --panel-inline-size: 400px;
-}
-
 .column {
   box-sizing: border-box;
   margin-block: auto;
   inline-size: var(--panel-inline-size);
-  padding-block: var(--space-6);
+  padding-block: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-6);
+  gap: 1.5rem;
 }
 
 .brand {
   align-self: center;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--color-fg);
-  font: var(--type-heading-subsection);
+  gap: 0.5rem;
+  color: var(--shadcn-foreground);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .brand__mark {
   flex: none;
-  inline-size: var(--space-6);
-  block-size: var(--space-6);
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
   background: url("./brand/mark-light.svg") center / contain no-repeat;
 }
 
@@ -96,13 +82,16 @@ body {
   box-sizing: border-box;
   margin-block: auto;
   inline-size: var(--panel-inline-size);
-  padding: var(--space-8);
+  padding: 1.5rem;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--corner-xl);
+  gap: 1rem;
+  color: var(--shadcn-card-foreground);
+  background-color: var(--shadcn-card);
+  background-image: var(--shadcn-card-sheen);
+  border: 1px solid var(--shadcn-border);
+  border-radius: var(--shadcn-radius-lg);
+  box-shadow: var(--shadcn-panel-shadow);
 }
 
 .column > .panel {
@@ -111,95 +100,110 @@ body {
 }
 
 .panel__notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  column-gap: 0.625rem;
   margin: 0;
-  padding-block: var(--space-2-5);
-  padding-inline: var(--space-3);
-  background: var(--muted);
-  border-radius: var(--radius-md);
-  font: var(--type-body);
-  color: var(--ink-secondary);
+  padding: 0.75rem 1rem;
+  color: var(--shadcn-card-foreground);
+  background: var(--shadcn-card);
+  border: 1px solid var(--shadcn-border);
+  border-radius: var(--shadcn-radius-lg);
 }
 
 .panel__notice-icon {
   flex: none;
-  inline-size: var(--space-5);
-  block-size: var(--space-5);
+  inline-size: 1rem;
+  block-size: 1rem;
+  translate: 0 0.125rem;
   fill: none;
-  stroke: var(--accent-fill);
+  stroke: var(--shadcn-primary);
   stroke-width: 2;
   stroke-linecap: round;
 }
 
 .panel__notice-text {
-  flex: 1;
   min-inline-size: 0;
+  color: var(--shadcn-muted-foreground);
   overflow-wrap: anywhere;
 }
 
 .panel__heading {
   margin: 0;
-  font: var(--type-heading-page);
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
-/* The heading takes focus so a screen reader reads it, but it is not a control: no ring is drawn. */
 .panel__heading:focus,
 .panel__heading:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .panel__text {
   margin: 0;
-  color: var(--color-fg-muted);
-  /* The web's body size, 14 on 20. */
-  font: var(--type-body);
+  color: var(--shadcn-muted-foreground);
   overflow-wrap: anywhere;
 }
 
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  background: var(--color-surface-subtle);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-control);
-  font: var(--type-body);
+  gap: 0.25rem;
+  padding: 0.75rem;
+  background: var(--shadcn-muted);
+  border: 1px solid var(--shadcn-border);
+  border-radius: var(--shadcn-radius-md);
   overflow-wrap: anywhere;
 }
 
 .detail__label {
-  color: var(--color-fg-muted);
-  font: var(--type-label);
+  color: var(--shadcn-muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
 }
 
 .detail__value {
   user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.detail__value--address {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.8125rem;
 }
 
 .detail--waiting {
   flex-direction: row;
   align-items: center;
-  gap: var(--space-3);
+  gap: 0.75rem;
 }
 
 .detail--warning {
-  background: var(--color-status-warning-surface);
-  color: var(--color-status-warning);
+  color: var(--shadcn-warning);
+  background: var(--shadcn-warning-soft);
   border-color: transparent;
+}
+
+.detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
 .spinner {
   flex: none;
   box-sizing: border-box;
-  inline-size: var(--space-5);
-  block-size: var(--space-5);
-  border: 2px solid var(--color-border-strong);
-  border-block-start-color: var(--color-fg);
-  border-radius: var(--radius-circle);
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid var(--shadcn-track);
+  border-block-start-color: var(--shadcn-primary);
+  border-radius: 50%;
   animation: spin 900ms linear infinite;
 }
 
@@ -213,152 +217,152 @@ body {
   .spinner {
     animation-duration: 0s;
   }
+
+  .btn {
+    transition: none;
+  }
 }
 
 .buttons {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0.5rem;
 }
 
 .btn {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--size-row);
-  padding: 0 var(--space-4);
-  font: var(--type-auth-button);
-  color: var(--ink-strong);
-  background: var(--muted);
-  border: none;
-  border-radius: var(--radius-control);
+  min-block-size: var(--shadcn-control-h);
+  padding: 0 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--shadcn-foreground);
+  background: var(--shadcn-background);
+  border: 1px solid var(--shadcn-border);
+  border-radius: var(--shadcn-radius-md);
+  box-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
   cursor: pointer;
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
+}
+
+[data-theme="dark"] .btn {
+  background: color-mix(in oklab, var(--shadcn-input) 30%, transparent);
+  border-color: var(--shadcn-input);
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--accent-wash);
+  background: var(--shadcn-muted);
 }
 
-.btn--primary {
-  color: var(--accent-ink);
-  background: var(--accent-fill);
+[data-theme="dark"] .btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--shadcn-input) 50%, transparent);
 }
 
-.btn--primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+.btn--primary,
+[data-theme="dark"] .btn--primary {
+  color: var(--shadcn-primary-foreground);
+  background: var(--shadcn-primary);
+  border-color: transparent;
+}
+
+.btn--primary:hover:not(:disabled),
+[data-theme="dark"] .btn--primary:hover:not(:disabled) {
+  background: var(--shadcn-primary-hover);
+}
+
+.btn:focus-visible {
+  border-color: var(--shadcn-ring);
+  box-shadow: var(--focus-ring);
+}
+
+.btn:active:not(:disabled) {
+  translate: 0 1px;
 }
 
 .btn:disabled {
-  color: var(--color-fg-disabled);
+  opacity: 0.5;
   cursor: default;
 }
 
-@media (max-width: 479px) {
-  .column {
-    inline-size: calc(100% - var(--space-8));
-  }
-
-  .panel {
-    inline-size: calc(100% - var(--space-8));
-    padding: var(--space-6);
-  }
-
-  .column > .panel {
-    inline-size: 100%;
-  }
-}
-
-/* "Sign in again" is a dialog over the kept page, which stays visible but dimmed. */
 .scrim {
   position: fixed;
   inset: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  background: color-mix(in srgb, var(--color-canvas) 70%, transparent);
+  background: color-mix(in oklab, var(--shadcn-background) 70%, transparent);
 }
 
-/* Two boxes one under the other: who is signed in, then the server. */
-.detail-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* Addresses read in the web's data face, as the design's server box shows them. */
-.detail__value {
-  overflow-wrap: anywhere;
-}
-
-/* An address on its own line reads in the data face; names and sentences stay in the body font. */
-.detail__value--address {
-  font: var(--type-data);
-}
-
-/* The server chooser (design-ux, #77 slice 4): two options in one bordered group. */
 .chooser {
   display: flex;
   flex-direction: column;
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
+  border: 1px solid var(--shadcn-border);
+  border-radius: var(--shadcn-radius-md);
+  background: var(--shadcn-muted);
 }
 
 .chooser__option {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: 0.5rem;
+  padding: 0.75rem;
 }
 
 .chooser__option + .chooser__option {
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: 1px solid var(--shadcn-border);
 }
 
 .chooser__head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.5rem;
 }
 
 .chooser__head input[type="radio"] {
   flex: none;
   margin: 0;
-  inline-size: var(--size-checkbox);
-  block-size: var(--size-checkbox);
-  accent-color: var(--accent-fill);
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--shadcn-primary);
+  border-radius: 50%;
 }
 
 .chooser__label {
-  font: var(--type-body);
+  font-weight: 500;
   cursor: pointer;
 }
 
-/* Under the first option: its address and whether anything answers there now. */
 .chooser__line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding-inline-start: var(--space-6);
+  gap: 0.75rem;
+  padding-inline-start: 1.5rem;
 }
 
 .chooser__address {
-  font: var(--type-data);
-  color: var(--color-fg-muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--shadcn-muted-foreground);
   overflow-wrap: anywhere;
 }
 
 .chooser__status {
   flex: none;
-  font: var(--type-hint);
-  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--shadcn-muted-foreground);
 }
 
 .chooser__boxrow {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-inline-start: var(--space-6);
+  gap: 0.375rem;
+  padding-inline-start: 1.5rem;
 }
 
 .chooser__boxrow[hidden] {
@@ -368,52 +372,57 @@ body {
 .chooser__box {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--size-row);
-  padding: 0 var(--space-3);
-  font: var(--type-body);
-  color: var(--color-fg);
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
-  border-radius: var(--radius-control);
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.625rem;
+  font: inherit;
+  color: var(--shadcn-foreground);
+  background: transparent;
+  border: 1px solid var(--shadcn-input);
+  border-radius: var(--shadcn-radius-md);
+  box-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
+  transition: color 150ms, box-shadow 150ms;
+}
+
+[data-theme="dark"] .chooser__box {
+  background: color-mix(in oklab, var(--shadcn-input) 30%, transparent);
+}
+
+.chooser__box::placeholder {
+  color: var(--shadcn-muted-foreground);
+}
+
+.chooser__box:focus-visible {
+  border-color: var(--shadcn-ring);
+  box-shadow: var(--focus-ring);
 }
 
 .chooser__box[aria-invalid="true"] {
-  border-color: var(--color-destructive);
+  border-color: var(--shadcn-destructive);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklab, var(--shadcn-destructive) 20%, transparent);
 }
 
 .chooser__help,
 .chooser__problem {
-  font: var(--type-hint);
-  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--shadcn-muted-foreground);
   overflow-wrap: anywhere;
 }
 
 .chooser__problem {
-  color: var(--color-destructive);
+  color: var(--shadcn-destructive);
 }
 
-/* Under 480 wide the address and its status stack on two lines. */
-@media (max-width: 479px) {
-  .chooser__line {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
-  }
-}
-
-/* A link's dialog (design-ux, #77 slice 5): 460 wide over the dimmed window; narrower windows fill
-   the width less 16 each side, as the panel does, and the buttons stack. */
 .panel--dialog {
-  inline-size: min(460px, calc(100% - var(--space-8)));
+  inline-size: min(460px, calc(100% - 2rem));
 }
 
-/* A link's dialog buttons: side by side at the end of the line on a wide window, the secondary first and
-   the primary last; stacked on a narrow one, the primary on top (design-ux, #77 slice 5, section 3). */
 .buttons--dialog {
   flex-direction: row;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: 0.75rem;
 }
 
 .buttons--dialog .btn {
@@ -422,6 +431,25 @@ body {
 }
 
 @media (max-width: 479px) {
+  .column {
+    inline-size: calc(100% - 2rem);
+  }
+
+  .panel {
+    inline-size: calc(100% - 2rem);
+    padding: 1.25rem;
+  }
+
+  .column > .panel {
+    inline-size: 100%;
+  }
+
+  .chooser__line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
   .buttons--dialog {
     flex-direction: column-reverse;
     justify-content: flex-start;
@@ -429,6 +457,5 @@ body {
 
   .buttons--dialog .btn {
     inline-size: 100%;
-    min-block-size: var(--size-row);
   }
 }
