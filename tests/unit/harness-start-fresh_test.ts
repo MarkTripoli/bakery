@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { startFreshFromPinnedBase } from "../../apps/worker/src/harness-common.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 
@@ -105,5 +107,129 @@ test("a run that pins no commit is refused and nothing changes", async () => {
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), earlier);
   } finally {
     await rm(repo.dir, { recursive: true });
+  }
+});
+
+const RUN = "6f1c2f1e-5b7a-4d47-9b8e-2a0c3d4e5f60";
+const OTHER_RUN = "0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d";
+
+const runInput = (baseSha: string, runId: string) => ({
+  bakeryRunId: runId,
+  repositoryProfile: { baseSha },
+});
+
+test("a run's first build starts from its pinned commit even when the copy holds another run's work", async () => {
+  const repo = await prepareScratchRepository("start-fresh-first-build-");
+  try {
+    const earlier = await commitEarlierChange(repo.dir, repo.notesPath);
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/replaced/${ATTEMPT}`]),
+      earlier,
+    );
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/owner/${RUN}`]),
+      repo.baseSha,
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("later steps of the same run keep building on that run's own work", async () => {
+  const repo = await prepareScratchRepository("start-fresh-same-run-");
+  try {
+    await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    const own = await commitEarlierChange(repo.dir, repo.notesPath);
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      { ...runInput(repo.baseSha, RUN), startFresh: true },
+      "attempt-later-phase",
+      PREFIX,
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), own);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("another run takes the copy back to its own pinned commit and the first run loses ownership", async () => {
+  const repo = await prepareScratchRepository("start-fresh-other-run-");
+  try {
+    await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    const firstRunWork = await commitEarlierChange(repo.dir, repo.notesPath);
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, OTHER_RUN),
+      "attempt-other-run",
+      PREFIX,
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+    assertEquals(
+      await gitText(repo.dir, [
+        "rev-parse",
+        "refs/bakery/replaced/attempt-other-run",
+      ]),
+      firstRunWork,
+    );
+    assertEquals(
+      await gitText(repo.dir, [
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/bakery/owner/",
+      ]),
+      `refs/bakery/owner/${OTHER_RUN}`,
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a pinned commit the copy lacks is fetched from the copy's origin remote", async () => {
+  const repo = await prepareScratchRepository("start-fresh-fetch-");
+  const upstream = await mkdtemp(join(tmpdir(), "start-fresh-upstream-"));
+  try {
+    await gitText(upstream, ["clone", "--quiet", repo.dir, "."]);
+    await gitText(upstream, [
+      "config",
+      "user.email",
+      "bakery-test@bakery.local",
+    ]);
+    await gitText(upstream, ["config", "user.name", "Bakery Test"]);
+    await writeFile(join(upstream, "later.txt"), "merged upstream later\n");
+    await gitText(upstream, ["add", "later.txt"]);
+    await gitText(upstream, ["commit", "--quiet", "-m", "later upstream"]);
+    const later = await gitText(upstream, ["rev-parse", "HEAD"]);
+    await gitText(repo.dir, ["remote", "add", "origin", upstream]);
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), later);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
   }
 });

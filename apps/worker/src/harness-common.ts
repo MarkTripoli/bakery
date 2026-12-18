@@ -775,13 +775,89 @@ function recordValue(value: unknown, key: string): unknown {
     : undefined;
 }
 
+const RUN_OWNER_REFS = "refs/bakery/owner/";
+const RUN_ID_PATTERN = /^[0-9A-Za-z][0-9A-Za-z_-]{0,127}$/;
+
+async function copyHasCommit(cwd: string, sha: string): Promise<boolean> {
+  return (await runHarnessGit(cwd, ["cat-file", "-e", `${sha}^{commit}`]))
+    .code === 0;
+}
+
+async function fetchPinnedBase(cwd: string, sha: string): Promise<boolean> {
+  const remote = await runHarnessGit(cwd, ["remote", "get-url", "origin"]);
+  if (remote.code !== 0) return false;
+  await runHarnessGit(cwd, [
+    "-c",
+    "credential.interactive=never",
+    "fetch",
+    "--no-tags",
+    "--quiet",
+    "origin",
+    sha,
+  ]);
+  return await copyHasCommit(cwd, sha);
+}
+
+async function copyBelongsToRun(
+  cwd: string,
+  runId: string,
+  pinned: string,
+): Promise<boolean> {
+  const owner = await runHarnessGit(cwd, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${RUN_OWNER_REFS}${runId}`,
+  ]);
+  if (
+    owner.code !== 0 ||
+    new TextDecoder().decode(owner.stdout).trim() !== pinned
+  ) return false;
+  return (await runHarnessGit(cwd, [
+    "merge-base",
+    "--is-ancestor",
+    pinned,
+    "HEAD",
+  ])).code === 0;
+}
+
+async function claimCopyForRun(
+  cwd: string,
+  runId: string,
+  pinned: string,
+): Promise<boolean> {
+  const listed = await runHarnessGit(cwd, [
+    "for-each-ref",
+    "--format=%(refname)",
+    RUN_OWNER_REFS,
+  ]);
+  if (listed.code !== 0) return false;
+  const earlier = new TextDecoder().decode(listed.stdout).split("\n")
+    .filter((ref) => ref.length > 0);
+  for (const ref of earlier) {
+    if ((await runHarnessGit(cwd, ["update-ref", "-d", ref])).code !== 0) {
+      return false;
+    }
+  }
+  return (await runHarnessGit(cwd, [
+    "update-ref",
+    `${RUN_OWNER_REFS}${runId}`,
+    pinned,
+  ])).code === 0;
+}
+
 export async function startFreshFromPinnedBase(
   cwd: string,
   input: unknown,
   attemptId: string,
   failurePrefix: string,
 ): Promise<ExecutionOutcome | null> {
-  if (recordValue(input, "startFresh") !== true) return null;
+  const runId = recordValue(input, "bakeryRunId");
+  const ownedRun = typeof runId === "string" && RUN_ID_PATTERN.test(runId)
+    ? runId
+    : null;
+  const askedFresh = recordValue(input, "startFresh") === true;
+  if (ownedRun === null && !askedFresh) return null;
   const pinned = recordValue(
     recordValue(input, "repositoryProfile"),
     "baseSha",
@@ -793,18 +869,18 @@ export async function startFreshFromPinnedBase(
       "The run pins no commit to start from, so the machine's copy was left as it is.",
     );
   }
-  const known = await runHarnessGit(cwd, [
-    "cat-file",
-    "-e",
-    `${pinned}^{commit}`,
-  ]);
-  if (known.code !== 0) {
+  if (ownedRun !== null && await copyBelongsToRun(cwd, ownedRun, pinned)) {
+    return null;
+  }
+  if (
+    !await copyHasCommit(cwd, pinned) && !await fetchPinnedBase(cwd, pinned)
+  ) {
     return startFreshFault(
       failurePrefix,
       "BASE_MISSING",
-      `The machine's copy does not have commit ${
+      `The machine's copy at ${cwd} does not have commit ${
         pinned.slice(0, 12)
-      }. Fetch it there, then start fresh again.`,
+      }, and fetching it from the copy's origin remote did not work. On that machine run "git -C ${cwd} fetch origin ${pinned}", or add the git host to BAKERY_WORKER_EGRESS_ALLOW so the worker can fetch it, then retry the run.`,
     );
   }
   const head = await runHarnessGit(cwd, ["rev-parse", "--verify", "HEAD"]);
@@ -831,6 +907,13 @@ export async function startFreshFromPinnedBase(
         `git ${args[0]} failed: ${boundedNativeDiagnostic(step.stderr)}`,
       );
     }
+  }
+  if (ownedRun !== null && !await claimCopyForRun(cwd, ownedRun, pinned)) {
+    return startFreshFault(
+      failurePrefix,
+      "FAILED",
+      "The copy was reset to the pinned commit, but Bakery could not record which run owns it.",
+    );
   }
   return null;
 }

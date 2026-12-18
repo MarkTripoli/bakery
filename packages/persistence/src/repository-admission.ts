@@ -92,7 +92,15 @@ const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "repositoryProfile",
   "stepNotes",
   "startFresh",
+  "bakeryRunId",
 ];
+
+function runIdMatchesRun(
+  input: Record<string, unknown>,
+  runId: string,
+): boolean {
+  return !Object.hasOwn(input, "bakeryRunId") || input.bakeryRunId === runId;
+}
 
 function startFreshMatchesRun(
   input: Record<string, unknown>,
@@ -1990,7 +1998,8 @@ export async function admitRepositoryExecutionJob(
         input as Record<string, unknown>,
         row.snapshot,
         row.action,
-      )
+      ) ||
+      !runIdMatchesRun(input as Record<string, unknown>, row.run_id)
     ) unavailable();
     frozenAgent = authorized.agent;
     requiredCapabilities = authorized.requiredCapabilities;

@@ -3195,10 +3195,13 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const notedInput = stepNotes.length === 0
           ? input
           : { ...input, stepNotes: stepNotes.map((note) => note.body) };
-        const jobInput = action === "harness.implement" &&
+        const freshInput = action === "harness.implement" &&
             jsonRecord(row.runSnapshot)?.startFresh === true
           ? { ...notedInput, startFresh: true }
           : notedInput;
+        const jobInput = action.startsWith("harness.") && profileContext.success
+          ? { ...freshInput, bakeryRunId: row.runId }
+          : freshInput;
         if (!executionJobInputFitsTransport(jobInput)) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
