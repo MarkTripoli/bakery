@@ -11,7 +11,13 @@ import {
 test("saved widths restore from storage and fall back on bad data", () => {
   assertEquals(
     parseSidebars('{"menu":300,"menuCollapsed":true,"tools":600}'),
-    { menu: 300, menuCollapsed: true, tools: 600 },
+    { menu: 300, menuCollapsed: true, tools: 600, toolsMinimized: false },
+  );
+  assertEquals(
+    parseSidebars(
+      '{"menu":300,"menuCollapsed":false,"tools":600,"toolsMinimized":true}',
+    ),
+    { menu: 300, menuCollapsed: false, tools: 600, toolsMinimized: true },
   );
   assertEquals(parseSidebars("not json"), DEFAULT_SIDEBARS);
   assertEquals(parseSidebars(null).tools, TOOLS_DEFAULT);

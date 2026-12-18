@@ -394,10 +394,9 @@ export async function sweepReachability(page: Page): Promise<Violation[]> {
       : -1;
     const horizontal = here.direction === "left" || here.direction === "right";
     const viewport = page.viewportSize();
-    const span = Math.min(
-      (horizontal ? viewport?.width : viewport?.height) ?? 720,
-      horizontal ? here.clipWidth : here.clipHeight,
-    );
+    const pageSpan = (horizontal ? viewport?.width : viewport?.height) ?? 720;
+    const clipSpan = horizontal ? here.clipWidth : here.clipHeight;
+    const span = clipSpan > 0 ? Math.min(pageSpan, clipSpan) : pageSpan;
     const previous = lastSign.get(index);
     if (previous !== undefined && previous !== sign) {
       scale.set(index, (scale.get(index) ?? 1) / 2);

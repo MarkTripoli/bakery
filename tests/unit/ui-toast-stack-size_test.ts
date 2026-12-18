@@ -4,7 +4,7 @@ import {
   TOAST_STACK_SIZE,
   type ToastObservers,
   watchToastStack,
-} from "../../apps/web/src/shell/app-shell/use-toast-stack-size.ts";
+} from "../../apps/web/src/components/shell/use-toast-stack-size.ts";
 
 type Toast = { top: number; bottom: number };
 

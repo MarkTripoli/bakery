@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -6,6 +6,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useToastStackSize } from "./use-toast-stack-size.ts";
 
 export const APP_SHELL_MAIN_ID = "bakery-main";
 
@@ -95,6 +96,8 @@ export function AppShell(
   const rail = variant === "rail";
   const sized = inspectorWidth !== undefined && !inspectorMinimized;
   const root = useRef<HTMLDivElement>(null);
+  const [toastRegion, setToastRegion] = useState<HTMLElement | null>(null);
+  useToastStackSize(toastRegion);
   const menuWidth = sidebarWidth === undefined ? null : `${sidebarWidth}px`;
   const toolsWidth = sized ? `${inspectorWidth}px` : null;
   useLayoutEffect(() => {
@@ -185,6 +188,11 @@ export function AppShell(
             </div>
           )
           : null}
+        <div
+          className="ui-toast-region"
+          data-slot="toast-region"
+          ref={setToastRegion}
+        />
       </div>
       {inspector
         ? (
