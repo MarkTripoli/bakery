@@ -9,6 +9,7 @@ import {
   createBakeryWorkflowRecovery,
 } from "../workflow-adapter/bakery-postgres-store.ts";
 import { readPlanHost } from "../delivery/plan-host.ts";
+import { readVerificationBrief } from "../delivery/verification-evidence.ts";
 import { createBakeryBudgetRecovery } from "../work/budget-recovery.ts";
 import { createMergeQueueWorkflow } from "../delivery/merge-queue.ts";
 import { createDependencyReleaseWorkflow } from "../work/dependency-release-workflow.ts";
@@ -205,6 +206,7 @@ export function createDefaultInngestFunctions(options: {
       engineRetries: options.config.engineRetries,
       budgetPolicy: options.budget,
       planHost: readPlanHost,
+      verificationEvidence: readVerificationBrief,
       engineSteps: options.engineSteps,
     }),
     createBakeryWorkflowRecovery({
@@ -212,6 +214,7 @@ export function createDefaultInngestFunctions(options: {
       database: options.database,
       budgetPolicy: options.budget,
       planHost: readPlanHost,
+      verificationEvidence: readVerificationBrief,
       engineSteps: options.engineSteps,
     }),
     createBakeryBudgetRecovery({

@@ -30,11 +30,6 @@ import {
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
-import {
-  readVerificationEvidence,
-  verificationEvidenceGaps,
-  verificationEvidencePrompt,
-} from "../delivery/verification-evidence.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import {
@@ -243,6 +238,16 @@ function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
       ) === DELIVER_OUTPUT_KINDS.verification;
 }
 
+export type VerificationEvidenceReader = (
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    runId: string;
+    revision: string;
+    tools: readonly string[];
+  }>,
+) => Promise<Readonly<{ prompt: string; gaps: readonly string[] }>>;
+
 async function withVerificationEvidence(
   transaction: PgTransactionClient,
   options: {
@@ -252,17 +257,25 @@ async function withVerificationEvidence(
     runStepId: string;
     verification: boolean;
     value: JsonRecord;
+    readEvidence: VerificationEvidenceReader | undefined;
   },
 ): Promise<JsonRecord> {
-  const { value } = options;
+  const { value, readEvidence } = options;
   if (
-    !options.verification || options.action !== "agent.freeform" ||
+    readEvidence === undefined || !options.verification ||
+    options.action !== "agent.freeform" ||
     typeof value.prompt !== "string" || typeof value.revision !== "string"
   ) return value;
-  const evidence = await readVerificationEvidence(transaction, {
+  const tools = Array.isArray(value.allowedTools)
+    ? value.allowedTools.filter((tool): tool is string =>
+      typeof tool === "string"
+    )
+    : [];
+  const evidence = await readEvidence(transaction, {
     organizationId: options.organizationId,
     runId: options.runId,
     revision: value.revision,
+    tools,
   });
   await transaction.query(
     `update bakery.run_steps
@@ -272,18 +285,10 @@ async function withVerificationEvidence(
       options.organizationId,
       options.runId,
       options.runStepId,
-      JSON.stringify(verificationEvidenceGaps(evidence)),
+      JSON.stringify(evidence.gaps),
     ],
   );
-  const tools = Array.isArray(value.allowedTools)
-    ? value.allowedTools.filter((tool): tool is string =>
-      typeof tool === "string"
-    )
-    : [];
-  return {
-    ...value,
-    prompt: `${value.prompt}\n\n${verificationEvidencePrompt(evidence, tools)}`,
-  };
+  return { ...value, prompt: `${value.prompt}\n\n${evidence.prompt}` };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -2596,6 +2601,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
   engineSteps?: EngineStepRunner;
   /** The host's view of a plan run (`$delivery`, a halt); none leaves both unresolved. */
   planHost?: PlanHostReader;
+  verificationEvidence?: VerificationEvidenceReader;
 }): BakeryPostgresWorkflowRepository {
   if (
     !Number.isSafeInteger(options.maxAttempts) || options.maxAttempts < 1 ||
@@ -3290,6 +3296,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           verification: planDispatch !== null &&
             verificationDispatch(row.runSnapshot, row.stepKey),
           value: declaredValue,
+          readEvidence: options.verificationEvidence,
         });
         assertActionInput(action, value);
         const input = profileContext.success
@@ -3758,6 +3765,7 @@ export function createBakeryFixedWorkflow(options: {
   engineRetries: number;
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
+  verificationEvidence?: VerificationEvidenceReader;
   /** Settles the steps a pack owns; none fails them with a stable code. */
   engineSteps?: EngineStepRunner;
   /** Durable operations one function run may use; a test sets it small. */
@@ -3770,6 +3778,7 @@ export function createBakeryFixedWorkflow(options: {
     maxAttempts: options.maxAttempts,
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
+    verificationEvidence: options.verificationEvidence,
     engineSteps: options.engineSteps,
   });
   const engineRetries = options.engineRetries as
@@ -4363,6 +4372,7 @@ export function createBakeryWorkflowRecovery(options: {
   limit?: number;
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
+  verificationEvidence?: VerificationEvidenceReader;
   engineSteps?: EngineStepRunner;
 }) {
   const repository = createBakeryPostgresWorkflowRepository({
@@ -4370,6 +4380,7 @@ export function createBakeryWorkflowRecovery(options: {
     maxAttempts: 1,
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
+    verificationEvidence: options.verificationEvidence,
     engineSteps: options.engineSteps,
   });
   const limit = options.limit ?? 50;

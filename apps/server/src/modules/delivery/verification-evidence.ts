@@ -168,3 +168,19 @@ export async function readVerificationEvidence(
     review: reviewOf(evaluation.review),
   };
 }
+
+export async function readVerificationBrief(
+  transaction: PgTransactionClient,
+  input: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly revision: string;
+    readonly tools: readonly string[];
+  },
+): Promise<{ prompt: string; gaps: readonly string[] }> {
+  const evidence = await readVerificationEvidence(transaction, input);
+  return {
+    prompt: verificationEvidencePrompt(evidence, input.tools),
+    gaps: verificationEvidenceGaps(evidence),
+  };
+}
