@@ -40,6 +40,7 @@ import {
 import { managesAttempts } from "./auth-attempts.ts";
 import { GitHubReadFailure } from "./github-transport.ts";
 import { createGitHubBranchLister } from "./providers/github/branch-list.ts";
+import { createGitHubMergeBaseReader } from "./providers/github/merge-base.ts";
 import type { InstallationTokenBroker, TokenTarget } from "./token-broker.ts";
 import type {
   ConnectedRepositoryDependencies,
@@ -1514,6 +1515,7 @@ export function githubConnectedRepositories(
       mintReadToken(transaction, broker, row, signal),
     gitOrigin: "https://github.com",
     listBranches: createGitHubBranchLister(),
+    readMergeBase: createGitHubMergeBaseReader(),
   };
 }
 

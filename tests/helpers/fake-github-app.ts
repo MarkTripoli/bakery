@@ -467,7 +467,24 @@ export function createFakeGitHubApp(
     body: string;
     draft: boolean;
   }[] = [];
+  const updatedPullRequests: {
+    repositoryId: number;
+    number: number;
+    title: string | undefined;
+    body: string;
+  }[] = [];
   let openedBodyTransform: ((body: string) => string) | null = null;
+  let pullRequestUpdateRefusal: 403 | 422 | null = null;
+  let readsAfterUpdate: ((
+    pull: FakePullRequest,
+    beforeUpdate: FakePullRequest,
+  ) => FakePullRequest)[] = [];
+  let lastUpdate:
+    | { number: number; before: FakePullRequest; reads: number }
+    | null = null;
+  let staleBodyReadsAfterUpdate = 0;
+  let staleBody: { number: number; body: string; remaining: number } | null =
+    null;
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -1668,7 +1685,9 @@ export function createFakeGitHubApp(
       state: issue.state,
       state_reason: issue.stateReason,
       title: detail?.title ?? `Issue ${issue.number}`,
-      body: detail === undefined
+      body: staleBody?.number === issue.number && staleBody.remaining-- > 0
+        ? staleBody.body
+        : detail === undefined
         ? `Body of issue ${issue.number}. Private repository text.`
         : detail.body,
       user: { login: "octocat", id: 1, type: "User" },
@@ -2105,9 +2124,51 @@ export function createFakeGitHubApp(
         const pull = number === null
           ? undefined
           : reads.pullRequests.get(number);
-        return pull === undefined
-          ? notFound()
-          : Response.json(pullRequestWire(installation, repository, pull));
+        if (request.method === "PATCH") {
+          if (pullRequestUpdateRefusal !== null) {
+            return Response.json({ message: "Validation Failed" }, {
+              status: pullRequestUpdateRefusal,
+            });
+          }
+          if (grant.permissions["pull_requests"] !== "write") {
+            return Response.json({
+              message: "Resource not accessible by integration",
+            }, { status: 403 });
+          }
+          if (pull === undefined || number === null) return notFound();
+          const wanted = await request.json() as {
+            title?: string;
+            body: string;
+          };
+          updatedPullRequests.push({
+            repositoryId: repository.id,
+            number,
+            title: wanted.title,
+            body: wanted.body,
+          });
+          staleBody = {
+            number,
+            body: reads.details.get(number)?.body ??
+              `Body of issue ${number}. Private repository text.`,
+            remaining: staleBodyReadsAfterUpdate,
+          };
+          seedIssueDetail(repository.id, number, {
+            ...(wanted.title === undefined ? {} : { title: wanted.title }),
+            body: wanted.body,
+          });
+          lastUpdate = { number, before: { ...pull }, reads: 0 };
+          pull.updatedAt = fakeTimestamp(
+            Math.max(Date.now(), Date.parse(pull.updatedAt) + 1_000),
+          );
+          return Response.json(pullRequestWire(installation, repository, pull));
+        }
+        if (pull === undefined) return notFound();
+        const served = lastUpdate?.number === number
+          ? readsAfterUpdate[lastUpdate.reads++]?.(pull, lastUpdate.before)
+          : undefined;
+        return Response.json(
+          pullRequestWire(installation, repository, served ?? pull),
+        );
       }
       case "pull-files": {
         if (number === null || !reads.pullRequests.has(number)) {
@@ -2266,7 +2327,8 @@ export function createFakeGitHubApp(
     }
     if (
       (request.method === "GET" ||
-        (request.method === "POST" && /\/pulls$/.test(request.url))) &&
+        (request.method === "POST" && /\/pulls$/.test(request.url)) ||
+        (request.method === "PATCH" && /\/pulls\/\d+$/.test(request.url))) &&
       request.url.startsWith("https://api.github.com/repos/")
     ) {
       return await repositoryRead(request);
@@ -2376,6 +2438,22 @@ export function createFakeGitHubApp(
     transferIssue,
     seedPullRequest,
     openedPullRequests: () => [...openedPullRequests],
+    updatedPullRequests: () => [...updatedPullRequests],
+    serveReadsAfterPullRequestUpdate: (
+      transforms: ((
+        pull: FakePullRequest,
+        beforeUpdate: FakePullRequest,
+      ) => FakePullRequest)[],
+    ) => {
+      readsAfterUpdate = transforms;
+    },
+    pullReadsAfterPullRequestUpdate: () => lastUpdate?.reads ?? 0,
+    serveStaleBodyReadsAfterPullRequestUpdate: (count: number) => {
+      staleBodyReadsAfterUpdate = count;
+    },
+    refusePullRequestUpdates: (status: 403 | 422 | null) => {
+      pullRequestUpdateRefusal = status;
+    },
     rewriteOpenedBodies: (transform: ((body: string) => string) | null) => {
       openedBodyTransform = transform;
     },

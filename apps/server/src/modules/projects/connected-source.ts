@@ -46,11 +46,18 @@ export type ConnectedBranchLister = (
   signal: AbortSignal,
 ) => Promise<ConnectedBranch[]>;
 
+export type ConnectedMergeBaseReader = (
+  repository: { token: string; owner: string; name: string },
+  commits: { base: string; head: string },
+  signal: AbortSignal,
+) => Promise<string | null>;
+
 export type ConnectedRepositoryDependencies = {
   readToken: ConnectedRepositoryTokenSource | null;
   gitOrigin: string;
   makeCheckDirectory?: () => Promise<string>;
   listBranches?: ConnectedBranchLister;
+  readMergeBase?: ConnectedMergeBaseReader;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {

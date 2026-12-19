@@ -16,6 +16,7 @@ import {
   seedViewer,
 } from "../helpers/workflow-step-run-seed.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
+import { openPullRequestForRun } from "../../apps/server/src/modules/delivery/pull-request-registration.ts";
 
 test("a delivery.open_pull_request step opens the pull request as the run's principal, once", async () => {
   const fixture = await openGitHubAppFixture();
@@ -593,6 +594,162 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
       fixture.github.openedPullRequests()[mismatched + 1]!.draft,
       false,
     );
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
+test("a continued run rewrites the open pull request's description for its new head and keeps only ticks for that head", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const runner = createOpenPullRequestStepRunner({
+      database: fixture.runtimePgDatabase!,
+      registration: {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+    });
+    const branch = "bakery/continued-branch";
+    const step = (runId: string, stepKey: string, body: string) =>
+      runner.run({
+        organizationId: seed!.organizationId,
+        runId,
+        taskId: seed!.taskId,
+        repositoryId: seed!.repositoryId,
+        requestedBy: fixture.adminId,
+        traceId: crypto.randomUUID().replaceAll("-", ""),
+        stepKey,
+        iteration: 1,
+        action: "delivery.open_pull_request",
+        input: { headBranch: branch, title: stepKey, body },
+      });
+    const first = await step(
+      runId,
+      "first-round",
+      "## Evidence @ 18a0643a29\n\n## Verification\n\n- [ ] Backend verified (reviewer): x.\n- [ ] Tests cover (qa): y.",
+    );
+    assertEquals(first.kind, "completed", JSON.stringify(first));
+    const opened = (first as {
+      output: { providerNumber: number; headSha: string };
+    }).output;
+    const head = opened.headSha;
+    fixture.github.seedIssueDetail(
+      Number(connection.selected[0]!.external_id),
+      opened.providerNumber,
+      {
+        body: [
+          "## Evidence @ 18a0643a29",
+          "",
+          "## Verification",
+          "",
+          `- [x] Backend verified (orch-pm) @ ${head.slice(0, 7)}: passes.`,
+          "- [x] Tests cover (orch-pm) @ 18a0643: old head.",
+        ].join("\n"),
+      },
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set snapshot = snapshot || jsonb_build_object('continuesPullRequest',
+            jsonb_build_object('number', $3::int, 'repositoryId', $4::text,
+              'branch', $5::text, 'headSha', $6::text))
+        where organization_id = $1 and id = $2`,
+      [
+        seed.organizationId,
+        runId,
+        opened.providerNumber,
+        seed.repositoryId,
+        branch,
+        head,
+      ],
+    );
+    const fresh = [
+      `## Evidence @ ${head.slice(0, 10)}`,
+      "",
+      "## Verification",
+      "",
+      "- [ ] Backend verified (reviewer): x.",
+      "- [ ] Tests cover (qa): y.",
+    ].join("\n");
+    const second = await step(runId, "second-round", fresh);
+    assertEquals(second.kind, "completed", JSON.stringify(second));
+    assertEquals(fixture.github.openedPullRequests().length, 1);
+    assertEquals(fixture.github.updatedPullRequests(), [{
+      repositoryId: Number(connection.selected[0]!.external_id),
+      number: opened.providerNumber,
+      title: "second-round",
+      body: [
+        `## Evidence @ ${head.slice(0, 10)}`,
+        "",
+        "## Verification",
+        "",
+        `- [x] Backend verified (orch-pm) @ ${head.slice(0, 7)}: passes.`,
+        "- [ ] Tests cover (qa): y.",
+      ].join("\n"),
+    }]);
+    fixture.github.refusePullRequestUpdates(422);
+    const refused = await step(runId, "third-round", fresh);
+    fixture.github.refusePullRequestUpdates(null);
+    assertEquals(refused.kind, "failed", JSON.stringify(refused));
+    assertEquals(
+      JSON.stringify(refused).includes("pull_request_update_refused"),
+      true,
+      JSON.stringify(refused),
+    );
+    assertEquals(fixture.github.updatedPullRequests().length, 1);
+    fixture.github.serveReadsAfterPullRequestUpdate([
+      (pull, beforeUpdate) => ({ ...pull, updatedAt: beforeUpdate.updatedAt }),
+    ]);
+    const lagged = await step(runId, "lagged-read-round", fresh);
+    assertEquals(lagged.kind, "completed", JSON.stringify(lagged));
+    fixture.github.serveReadsAfterPullRequestUpdate([
+      (pull) => pull,
+      (pull) => ({ ...pull, headSha: "f".repeat(40) }),
+    ]);
+    const moved = await step(runId, "moved-head-round", fresh);
+    assertEquals(fixture.github.pullReadsAfterPullRequestUpdate(), 2);
+    fixture.github.serveReadsAfterPullRequestUpdate([]);
+    assertEquals(moved.kind, "failed", JSON.stringify(moved));
+    assertEquals(
+      JSON.stringify(moved).includes(
+        "provider_pull_request_changed_during_registration",
+      ),
+      true,
+      JSON.stringify(moved),
+    );
+    fixture.github.serveStaleBodyReadsAfterPullRequestUpdate(1);
+    const staleBodyRead = await openPullRequestForRun(
+      fixture.runtimePgDatabase!,
+      {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+      {
+        organizationId: seed.organizationId,
+        taskId: seed.taskId,
+        runId,
+        principalId: fixture.adminId,
+        repositoryId: seed.repositoryId,
+        headBranch: branch,
+        title: "stale-body-round",
+        body: `${fresh}\n- [ ] Docs match (qa): z.`,
+        readBack: true,
+      },
+      AbortSignal.timeout(30_000),
+    );
+    fixture.github.serveStaleBodyReadsAfterPullRequestUpdate(0);
+    assertEquals(staleBodyRead.providerNumber, opened.providerNumber);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);
