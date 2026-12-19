@@ -1240,7 +1240,19 @@ export async function startFreshFromPinnedBase(
     ]);
   }
   if (parked === null && continued !== null) {
-    await bringContinuedBranchUpToDate(cwd, pinned, continued);
+    const kept = await bringContinuedBranchUpToDate(cwd, pinned, continued);
+    if (!kept) {
+      if (ownedRun !== null && claim !== null) {
+        await releaseRunClaim(cwd, ownedRun, claim);
+      }
+      return startFreshFault(
+        failurePrefix,
+        "MERGE_NOT_UNDONE",
+        `Bakery could not merge the base branch into the pull request and could not put the machine's copy back on the pull request's head ${
+          continued.slice(0, 12)
+        }, so the run did not start.`,
+      );
+    }
   }
   return null;
 }
@@ -1249,13 +1261,17 @@ async function bringContinuedBranchUpToDate(
   cwd: string,
   pinned: string,
   continued: string,
-): Promise<void> {
-  if (await isAncestor(cwd, pinned, continued)) return;
+): Promise<boolean> {
+  if (await isAncestor(cwd, pinned, continued)) return true;
   const merged = await runHarnessGit(cwd, [
     "-c",
     "user.name=Bakery",
     "-c",
     "user.email=bakery@localhost",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
+    "commit.gpgsign=false",
     "merge",
     "--no-ff",
     "--no-edit",
@@ -1263,9 +1279,35 @@ async function bringContinuedBranchUpToDate(
     "Merge the base branch into the pull request",
     pinned,
   ]);
-  if (merged.code === 0) return;
-  await runHarnessGit(cwd, ["merge", "--abort"]);
-  await runHarnessGit(cwd, ["reset", "--hard", continued]);
+  if (merged.code === 0) return true;
+  const conflicted = await runHarnessGit(cwd, ["ls-files", "--unmerged"]);
+  const reason = conflicted.code === 0 && conflicted.stdout.length > 0
+    ? "conflict"
+    : "error";
+  console.warn(JSON.stringify({
+    event: "harness.continued_merge_skipped",
+    reason,
+    exitCode: merged.code,
+    detail: boundedNativeDiagnostic(merged.stderr),
+  }));
+  const aborted = await runHarnessGit(cwd, ["merge", "--abort"]);
+  if (aborted.code !== 0) {
+    console.warn(JSON.stringify({
+      event: "harness.continued_merge_abort_failed",
+      exitCode: aborted.code,
+      detail: boundedNativeDiagnostic(aborted.stderr),
+    }));
+  }
+  const reset = await runHarnessGit(cwd, ["reset", "--hard", continued]);
+  if (reset.code !== 0) {
+    console.error(JSON.stringify({
+      event: "harness.continued_merge_reset_failed",
+      exitCode: reset.code,
+      detail: boundedNativeDiagnostic(reset.stderr),
+    }));
+    return false;
+  }
+  return true;
 }
 
 /** Repository and base revision a started harness run must be restored to. */
