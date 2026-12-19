@@ -38,7 +38,6 @@ import {
 export type DecisionCheckFact = {
   readonly checkRunId: string;
   readonly checkId: string;
-  /** True when the pinned profile's command for this check is a dependency install. */
   readonly installsDependencies?: boolean;
   readonly result: CheckResult;
   readonly reason: CheckReason;

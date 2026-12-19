@@ -800,6 +800,15 @@ test("an ended run says why, else what to do first, before its Start a new run b
   );
 });
 
+function hasCodeAndDetail(
+  value: unknown,
+): value is { code: string; detail: string } {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.code === "string" &&
+    typeof candidate.detail === "string";
+}
+
 test("a no-change fix round shows the agent's message and the failing lines on the run page (#2049)", () => {
   const outcome = harnessFault(
     "CLAUDE_HARNESS_NO_CHANGES",
@@ -822,11 +831,12 @@ test("a no-change fix round shows the agent's message and the failing lines on t
     422,
     false,
   );
-  if (outcome.status !== "failed") throw new Error("expected a fault");
+  const fault: unknown = outcome.status === "failed" ? outcome.fault : null;
+  if (!hasCodeAndDetail(fault)) throw new Error("expected a fault");
   const failed = step("f", {
     stepKey: "fix",
     status: "failed",
-    error: { code: outcome.fault.code, detail: outcome.fault.detail },
+    error: { code: fault.code, detail: fault.detail },
   });
   const line = endedRunLine(
     t,

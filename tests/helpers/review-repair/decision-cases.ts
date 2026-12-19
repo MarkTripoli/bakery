@@ -116,7 +116,6 @@ type CheckSpec = {
   reason?: CheckReason;
   /** Number of the captured output's digest; null when none was captured. */
   output?: number | null;
-  /** The profile's argv for this check; an install command marks the check. */
   argv?: string[];
 };
 
