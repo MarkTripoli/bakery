@@ -3859,6 +3859,63 @@ test("a Deliver run that ended before its pull request says it stopped early", a
   await still(page, "delivery-deliver-stopped-before-pull-request");
 });
 
+async function offerDeliverAndFixedPresets(page: Page) {
+  const ready = {
+    revision: 1,
+    digest: "a".repeat(64),
+    steps: [{ id: "implement", uses: "harness.implement" }],
+    acceptsTarget: false,
+    defaultBudgetLimitUsd: "5.00",
+    availability: {
+      minimumBudgetLimitUsd: null,
+      status: "ready",
+      reasons: [],
+    },
+  };
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([
+        presetRead({
+          ...ready,
+          id: "fixed-coding",
+          nameKey: "workflowPresets.fixedCoding.name",
+        }),
+        presetRead({
+          ...ready,
+          id: "deliver-lean",
+          nameKey: "workflowPresets.deliverLean.name",
+        }),
+      ]),
+    }));
+}
+
+test("Start a run preselects the workflow the last run used", async ({ page }) => {
+  await mockRun(page, { status: "completed", presetId: "deliver-lean" });
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverAndFixedPresets(page);
+  await page.goto(`/tasks/${id}`);
+  await page.getByTestId("delivery-now").getByRole("button", {
+    name: "Start a new run",
+  }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "deliver-lean",
+  );
+});
+
+test("Start a run keeps the default workflow when the task has no run", async ({ page }) => {
+  await mockRun(page);
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
+  );
+  await offerDeliverAndFixedPresets(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "fixed-coding",
+  );
+});
+
 test("a fixed run whose step shares a Deliver step name still finished without a pull request", async ({ page }) => {
   await mockRun(page, { status: "completed", presetId: "fixed-coding" });
   await page.route(

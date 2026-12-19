@@ -900,7 +900,8 @@ export function TaskRunSection(
         {opened === "new"
           ? startRun(
             () => closeForm("new"),
-            endedWithoutPullRequest ? finishedPreselect : undefined,
+            (endedWithoutPullRequest ? finishedPreselect : undefined) ??
+              run.data?.presetId,
           )
           : null}
         {opened === "restart" && run.data !== undefined
