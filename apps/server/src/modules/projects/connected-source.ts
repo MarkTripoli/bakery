@@ -17,6 +17,7 @@ import { nodeResolver } from "../../platform/telemetry-destinations/address-poli
 
 export const CONNECTED_MAPPING_PREFIX = "connection:";
 const FETCH_DEADLINE_MS = 60_000;
+export const BASE_FETCH_DEADLINE_MS = 140_000;
 const FETCH_CONFIG = [
   "-c",
   "credential.helper=",
@@ -58,6 +59,7 @@ export type ConnectedRepositoryDependencies = {
   makeCheckDirectory?: () => Promise<string>;
   listBranches?: ConnectedBranchLister;
   readMergeBase?: ConnectedMergeBaseReader;
+  baseFetchDeadlineMs?: number;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
@@ -199,6 +201,7 @@ async function runLauncher(
   args: string[],
   signal: AbortSignal,
   readToken?: string,
+  deadlineMs = FETCH_DEADLINE_MS,
 ): Promise<string> {
   signal.throwIfAborted();
   const child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
@@ -220,11 +223,24 @@ async function runLauncher(
     stopped = true;
     child.kill("SIGTERM");
   };
-  const timer = setTimeout(kill, FETCH_DEADLINE_MS);
+  const timer = setTimeout(kill, deadlineMs);
   signal.addEventListener("abort", kill, { once: true });
   try {
     const output = await child.output();
-    if (stopped) dependencyUnavailable();
+    if (stopped) {
+      reportStageFailure(
+        connectedSourceFailureRecord(
+          stage,
+          output.code,
+          new TextEncoder().encode(
+            signal.aborted
+              ? "stopped: the request deadline passed"
+              : `stopped: git ran past its ${deadlineMs} ms deadline`,
+          ),
+        ),
+      );
+      dependencyUnavailable();
+    }
     if (!output.success) {
       reportStageFailure(
         connectedSourceFailureRecord(
@@ -356,6 +372,7 @@ export async function fetchConnectedBaseBundle(
       ],
       signal,
       token,
+      dependencies.baseFetchDeadlineMs ?? BASE_FETCH_DEADLINE_MS,
     ).catch(async (error) => {
       if (await packReachedSizeCap(directory)) sourceTooLarge();
       throw error;

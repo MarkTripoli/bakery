@@ -19,6 +19,7 @@ import type { PgTransactionClient } from "../../packages/persistence/src/postgre
 import { mkdir, rm, open, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { createServer, type Socket } from "node:net";
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -197,4 +198,49 @@ test("a base bundle whose fetch fails logs the fetch stage with git's stderr and
   assertEquals(warning?.exitCode, 128);
   assertEquals(String(warning?.stderrTail).includes("127.0.0.1"), true);
   assertEquals(JSON.stringify(warning).includes(token), false);
+});
+
+test("a base bundle fetch that runs past its deadline logs the fetch stage and answers dependency unavailable", async () => {
+  const sockets: Socket[] = [];
+  const silent = createServer((socket) => {
+    sockets.push(socket);
+  });
+  await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+  const address = silent.address();
+  const port = typeof address === "object" && address !== null
+    ? address.port
+    : 0;
+  const warnings: Record<string, unknown>[] = [];
+  const original = console.warn;
+  console.warn = (line: unknown) => {
+    warnings.push(JSON.parse(String(line)));
+  };
+  try {
+    const error = await assertRejects(
+      () =>
+        fetchConnectedBaseBundle(
+          { row, token: "ghs_slowfetch" },
+          {
+            readToken: null,
+            gitOrigin: `http://127.0.0.1:${port}`,
+            baseFetchDeadlineMs: 500,
+          },
+          "c".repeat(40),
+          new AbortController().signal,
+        ),
+      StandardError,
+    );
+    assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  } finally {
+    console.warn = original;
+    for (const socket of sockets) socket.destroy();
+    await new Promise((resolve) => silent.close(resolve));
+  }
+  assertEquals(warnings.length, 1);
+  assertEquals(warnings[0]?.event, "connected_source_stage_failed");
+  assertEquals(warnings[0]?.stage, "fetch");
+  assertEquals(
+    warnings[0]?.stderrTail,
+    "stopped: git ran past its 500 ms deadline",
+  );
 });
