@@ -786,6 +786,9 @@ const GitHubPullRequestSchema = z.object({
   }).describe("Head branch of the pull request; other fields are dropped."),
   base: z.object({
     sha: GitHubCommitShaSchema.describe("Commit at the base of the branch."),
+    ref: z.string().min(1).max(255).describe(
+      "Name of the branch the pull request merges into.",
+    ),
   }).describe("Base branch of the pull request; other fields are dropped."),
 }).describe(
   "Selected fields of GET /repos/{owner}/{repo}/pulls/{number}; unknown fields, the body and the title are dropped.",
@@ -795,6 +798,7 @@ const GitHubPullRequestSchema = z.object({
   merged: wire.merged,
   headSha: wire.head.sha,
   baseSha: wire.base.sha,
+  baseRef: wire.base.ref,
   // Only a merged pull request has a merge commit worth recording.
   mergedSha: wire.merged ? wire.merge_commit_sha ?? null : null,
   updatedAt: wire.updated_at,
@@ -806,7 +810,7 @@ const GitHubPullRequestSchema = z.object({
   deletions: wire.deletions ?? null,
   changedFiles: wire.changed_files ?? null,
 })).describe(
-  "Pull request number, state, head, base and merge commit SHAs, lifecycle times, diff totals, update time and web URL.",
+  "Pull request number, state, head, base and merge commit SHAs, base branch, lifecycle times, diff totals, update time and web URL.",
 );
 export type GitHubPullRequest = z.output<typeof GitHubPullRequestSchema>;
 

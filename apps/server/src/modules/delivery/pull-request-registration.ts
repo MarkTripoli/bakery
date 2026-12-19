@@ -580,7 +580,7 @@ async function rewriteContinuedDescription(
 
 const OWN_EDIT_SETTLE_ATTEMPTS = 3;
 const SETTLE_ATTEMPTS = 5;
-const OWN_EDIT_SETTLE_DELAY_MS = 1_000;
+const SETTLE_READ_DELAY_MS = 1_000;
 
 type OwnWrites = Readonly<{ pushedHead: string | null }>;
 
@@ -607,7 +607,7 @@ function settleDelay(signal: AbortSignal): Promise<void> {
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", abort);
       resolve();
-    }, OWN_EDIT_SETTLE_DELAY_MS);
+    }, SETTLE_READ_DELAY_MS);
     const abort = () => {
       clearTimeout(timer);
       reject(signal.reason);
@@ -820,11 +820,11 @@ async function readPullRequestOnce(
     throw providerFailure(error);
   }
   if ("kind" in confirmed) {
-    throw changedDuringRegistration([{
-      field: "number",
-      before: number,
-      after: confirmed.kind,
-    }]);
+    throw stateConflict(
+      confirmed.kind === "moved"
+        ? "provider_repository_moved"
+        : "provider_pull_request_gone_during_registration",
+    );
   }
   const reread = classifyReread(initial, confirmed, own.pushedHead);
   if (reread.kind !== "same") {

@@ -30,6 +30,7 @@ const FIELDS: readonly PullRequestField[] = [
   "merged",
   "headSha",
   "baseSha",
+  "baseRef",
   "mergedSha",
   "updatedAt",
   "url",

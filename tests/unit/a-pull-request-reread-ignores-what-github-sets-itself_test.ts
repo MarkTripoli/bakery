@@ -17,6 +17,7 @@ const beforePush: GitHubPullRequest = {
   merged: false,
   headSha: pushedHead,
   baseSha: oldBase,
+  baseRef: "main",
   mergedSha: null,
   updatedAt: "2026-12-19T19:18:17Z",
   url: "https://github.com/MarkTripoli/bakery/pull/2061",
@@ -102,5 +103,20 @@ test("a pull request closed or merged by someone else fails at once", () => {
     "state",
     "merged",
     "mergedSha",
+  ]);
+});
+
+test("a pull request retargeted to another base branch at the same head fails at once", () => {
+  const retargeted = {
+    ...synced,
+    baseRef: "release",
+    updatedAt: "2026-12-19T19:18:30Z",
+  };
+  const reread = classifyReread(synced, retargeted, pushedHead);
+  assertEquals(reread.kind, "changed");
+  if (reread.kind !== "changed") return;
+  assertEquals(reread.changes.map((change) => change.field), [
+    "baseRef",
+    "updatedAt",
   ]);
 });
