@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readRunEndReason } from "../../apps/server/src/modules/workflow-adapter/limit-stop.ts";
 import {
   assert,
   assertEquals,
@@ -394,10 +395,10 @@ test("coordination cancel falls back to the durable cancel only without live wor
         [lane.attemptId],
       );
       await cancelPlan(fixture.pgDatabase, fixture, lane.planId);
-      const state = (await fixture.pgDatabase.query<
-        { task: string; run: string }
+      const ended = (await fixture.pgDatabase.query<
+        { task: string; run: string; runId: string }
       >(
-        `select task.status as task, run.status as run
+        `select task.status as task, run.status as run, run.id as "runId"
            from bakery.tasks task
            join bakery.workflow_runs run
              on run.organization_id = task.organization_id
@@ -405,7 +406,21 @@ test("coordination cancel falls back to the durable cancel only without live wor
           where task.id = $1`,
         [lane.taskId],
       )).rows[0];
-      assertEquals(state, { task: "canceled", run: "canceled" });
+      assertEquals(
+        { task: ended.task, run: ended.run },
+        { task: "canceled", run: "canceled" },
+      );
+      assertEquals(
+        await withPgTransaction(
+          fixture.pgDatabase,
+          (transaction) =>
+            readRunEndReason(transaction, fixture.organizationId, {
+              id: ended.runId,
+              status: ended.run,
+            }),
+        ),
+        { code: "coordination_plan_canceled" },
+      );
       assertEquals(
         await planStatus(fixture.pgDatabase, lane.planId),
         "canceled",

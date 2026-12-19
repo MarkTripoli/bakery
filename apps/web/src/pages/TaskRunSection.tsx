@@ -27,7 +27,7 @@ import {
 import { type RunStepRow, RunStepRows } from "./task-run-steps/RunStepRows.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import { timeStopParts } from "@bakery/contracts/review-evidence";
-import { type EndReasonRead, endReasonLine } from "./task-run-end-reason.ts";
+import { endReasonLine } from "./task-run-end-reason.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -594,12 +594,7 @@ export function TaskRunSection(
     ? run.data.workflowStop ?? null
     : null;
   const endReasonText = stop === null
-    ? endReasonLine(
-      t,
-      run.data?.status,
-      (run.data as { endReason?: EndReasonRead | null } | undefined)
-        ?.endReason,
-    )
+    ? endReasonLine(t, run.data?.status, run.data?.endReason)
     : null;
   const timeStop = stop === null || stop.fromDecision
     ? null

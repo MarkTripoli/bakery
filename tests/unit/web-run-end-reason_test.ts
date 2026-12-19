@@ -11,20 +11,21 @@ const t = (key: string, values?: Record<string, string | number>): string =>
     (_, name: string) => String(values?.[name] ?? ""),
   );
 
-test("a failed run names the step that ended it", () => {
+test("a failed run says a step failed, in plain words and without the step key", () => {
   assertEquals(
     endReasonLine(t, "failed", {
       code: "step_halted",
       stepKey: "build_result.stop_on_a_failed_phase",
+      stepOutcome: "failed",
     }),
-    "Why it failed: the step build_result.stop_on_a_failed_phase ended the run",
+    "Why it failed: a step failed and stopped the run",
   );
 });
 
 test("a failed run with only a code still says why", () => {
   assertEquals(
     endReasonLine(t, "failed", { code: "run_failed" }),
-    "Why it failed: the run ended with no step named as the cause",
+    "Why it failed: the run stopped with no step named as the cause",
   );
   assertEquals(
     endReasonLine(t, "failed", { code: "limit_reached" }),
@@ -34,15 +35,31 @@ test("a failed run with only a code still says why", () => {
 
 test("a canceled run says why it was canceled", () => {
   assertEquals(
+    endReasonLine(t, "canceled", {
+      code: "step_halted",
+      stepKey: "review.ruling",
+      stepOutcome: "canceled",
+    }),
+    "Why it was canceled: a step was canceled, so the run stopped",
+  );
+  assertEquals(
     endReasonLine(t, "canceled", { code: "step_halted" }),
-    "Why it was canceled: a step ended the run",
+    "Why it was canceled: a step stopped the run",
+  );
+  assertEquals(
+    endReasonLine(t, "canceled", { code: "dependency_failed" }),
+    "Why it was canceled: a task this one waits on failed",
+  );
+  assertEquals(
+    endReasonLine(t, "canceled", { code: "coordination_plan_canceled" }),
+    "Why it was canceled: the plan this task belongs to was canceled",
   );
 });
 
-test("an unknown code is shown as it was recorded", () => {
+test("an unknown code is never shown raw", () => {
   assertEquals(
     endReasonLine(t, "failed", { code: "odd_code" }),
-    "Why it failed: odd_code",
+    "Why it failed: Bakery recorded a reason it cannot describe yet",
   );
 });
 

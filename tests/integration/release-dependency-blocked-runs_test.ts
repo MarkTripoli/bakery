@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { reconcileCoordinationForTerminalTask } from "../../apps/server/src/modules/work/coordination-projection.ts";
+import { readRunEndReason } from "../../apps/server/src/modules/workflow-adapter/limit-stop.ts";
 import {
   type CoordinationFixture,
   openCoordinationFixture,
@@ -243,6 +244,17 @@ test("dependency release: a failed or canceled prerequisite cancels the blocked 
         reason: `dependency_${outcome}`,
         dependencyTaskId: a,
       });
+      assertEquals(
+        await withPgTransaction(
+          fx.ownerPg,
+          (transaction) =>
+            readRunEndReason(transaction, fx.organizationId, {
+              id: run.id,
+              status: ended.status,
+            }),
+        ),
+        { code: `dependency_${outcome}` },
+      );
       const events = await fx.owner`
         select event_type from bakery.domain_events
          where organization_id = ${fx.organizationId}

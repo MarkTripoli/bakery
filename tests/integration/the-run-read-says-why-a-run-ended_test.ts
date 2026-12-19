@@ -1,178 +1,124 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
-import { TaskImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
-import { createWorkTaskHandlers } from "../../apps/server/src/modules/work/index.ts";
-import { PostgresAuthorityRunner } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
-import {
-  type Database,
-  withPgTransaction,
-} from "../../apps/server/src/platform/database.ts";
+import { readRunEndReason } from "../../apps/server/src/modules/workflow-adapter/limit-stop.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { appendAudit } from "../../packages/persistence/src/event-audit.ts";
-import { createTaskActionRegistry } from "../../apps/server/src/task-actions.ts";
-import { openOutboxTestFixture } from "../helpers/outbox-fixture.ts";
+import {
+  type Seeded,
+  seedPlanRun,
+  setRow,
+  state,
+} from "../helpers/plan-run.ts";
+import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import type { WorkerFixture } from "../helpers/worker-execution.ts";
+import { compiled, noop } from "../helpers/workflow-interpreter.ts";
 
-const cursorSecret = "run-end-reason-test-secret";
-const now = new Date("2026-12-19T08:53:00.000Z");
+const chain = () =>
+  compiled([
+    noop("first"),
+    noop("second", { needs: ["first"], with: { carried: "$step.first.n" } }),
+  ]);
 
-type RunView = { readonly id: string; readonly endReason?: unknown };
-
-function contextFor(
-  organizationId: string,
-  principalId: string,
-  runId: string,
-): ActionContext {
-  return {
-    request: new Request(`http://test/v1/runs/${runId}`, {
-      headers: { "Bakery-Organization-Id": organizationId },
-    }),
-    params: { id: runId },
-    requestId: crypto.randomUUID(),
-    traceId: crypto.randomUUID(),
-    signal: new AbortController().signal,
-    principal: {
-      principalId,
-      principalType: "service",
-      displayName: "End reason regression",
-    },
-  };
+async function endReasonOf(fixture: WorkerFixture, seeded: Seeded) {
+  const { run } = await state(fixture, seeded);
+  return await withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      readRunEndReason(transaction, fixture.organizationId, {
+        id: seeded.job.runId,
+        status: run.status,
+      }),
+  );
 }
 
-test("the run read says why a failed or canceled run ended", async () => {
-  const fixture = await openOutboxTestFixture();
-  const owner: Database = fixture.owner;
-  const organizationId = fixture.organizationId;
-  const principalId = crypto.randomUUID();
-  const applicationId = crypto.randomUUID();
-  const conversationId = crypto.randomUUID();
-  const taskId = crypto.randomUUID();
-  const workflowId = crypto.randomUUID();
-  const workflowVersionId = crypto.randomUUID();
-  const insertRun = async (status: string) => {
-    const runId = crypto.randomUUID();
-    await owner`
-      insert into bakery.workflow_runs (
-        id, organization_id, task_id, workflow_version_id, requested_by,
-        status, snapshot, budget_limit_usd, created_at, updated_at, version
-      ) values (
-        ${runId}, ${organizationId}, ${taskId}, ${workflowVersionId},
-        ${principalId}, ${status}, ${owner.json({ schemaVersion: 1 })}, 0,
-        ${now}, ${now}, 1
-      )`;
-    return runId;
-  };
-  try {
-    await owner`
-      insert into bakery.principals (
-        id, provider_user_id, display_name, principal_type
-      ) values (${principalId}, null, 'End reason regression', 'service')`;
-    await owner`
-      insert into bakery.organization_memberships (
-        id, organization_id, principal_id, role, status, joined_at,
-        created_at, updated_at, version
-      ) values (
-        ${crypto.randomUUID()}, ${organizationId}, ${principalId},
-        'developer', 'active', ${now}, ${now}, ${now}, 1
-      )`;
-    await owner`
-      insert into bakery.applications (id, organization_id, slug, name, description)
-      values (${applicationId}, ${organizationId}, 'end-reason',
-        'End reason regression', '')`;
-    await owner`
-      insert into bakery.conversations (
-        id, organization_id, application_id, title, created_by
-      ) values (${conversationId}, ${organizationId}, ${applicationId},
-        'End reason regression', ${principalId})`;
-    await owner`
-      insert into bakery.tasks (
-        id, organization_id, application_id, conversation_id, title,
-        description, task_type, status, created_by
-      ) values (${taskId}, ${organizationId}, ${applicationId},
-        ${conversationId}, 'End reason regression', '', 'feature',
-        'draft', ${principalId})`;
-    await owner`
-      insert into bakery.workflow_definitions (id, organization_id, slug, name)
-      values (${workflowId}, ${organizationId}, 'end-reason',
-        'End reason regression')`;
-    await owner`
-      insert into bakery.workflow_versions (
-        id, organization_id, workflow_id, revision, source_yaml,
-        normalized_spec, digest, status, created_by
-      ) values (
-        ${workflowVersionId}, ${organizationId}, ${workflowId}, 1,
-        'name: end-reason', ${owner.json({ name: "end-reason" })},
-        'end-reason-test-digest', 'published', ${principalId}
-      )`;
-    await owner`
-      update bakery.workflow_definitions
-         set active_version_id = ${workflowVersionId}
-       where organization_id = ${organizationId} and id = ${workflowId}`;
+async function endAudits(fixture: WorkerFixture, seeded: Seeded) {
+  return (await fixture.pgDatabase.query<
+    { operation: string; outcome: string; details: Record<string, unknown> }
+  >(
+    `select operation, outcome, details from bakery.audit_events
+      where resource_id = $1
+        and operation in ('workflow.plan_failed', 'workflow.plan_canceled')
+      order by created_at, id`,
+    [seeded.job.runId],
+  )).rows;
+}
 
-    const record = (
-      runId: string,
-      operation: string,
-      details: Record<string, unknown>,
-    ) =>
-      withPgTransaction(
-        fixture.appPg,
-        (transaction) =>
-          appendAudit(transaction, {
-            organizationId,
-            principalId,
-            operation,
-            resourceType: "workflow_run",
-            resourceId: runId,
-            requestId: crypto.randomUUID(),
-            traceId: crypto.randomUUID(),
-            details,
-          }),
-      );
-    const halted = await insertRun("failed");
-    await record(halted, "workflow.plan_failed", {
+async function haltOn(
+  fixture: WorkerFixture,
+  outcome: "failed" | "canceled",
+): Promise<Seeded> {
+  const seeded = await seedPlanRun(fixture, await chain());
+  await setRow(fixture, seeded, seeded.firstKey, outcome);
+  assertEquals(
+    await seeded.repository.findNext(seeded.job.runId, seeded.owner),
+    undefined,
+  );
+  return seeded;
+}
+
+test("a step that fails ends the run failed and the read names the halting step", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await haltOn(fixture, "failed");
+    assertEquals((await state(fixture, seeded)).run.status, "failed");
+    assertEquals(await endReasonOf(fixture, seeded), {
       code: "step_halted",
-      stepKey: "build_result.stop_on_a_failed_phase",
+      stepKey: seeded.firstKey,
       stepOutcome: "failed",
     });
-    const unnamed = await insertRun("failed");
-    await record(unnamed, "workflow.plan_failed", { code: "run_failed" });
-    const ruled = await insertRun("canceled");
-    await record(ruled, "workflow.plan_canceled", {
+  }));
+
+test("a canceled step ends the run canceled with a reason, audited as a cancel that succeeded", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await haltOn(fixture, "canceled");
+    assertEquals((await state(fixture, seeded)).run.status, "canceled");
+    assertEquals(await endAudits(fixture, seeded), [{
+      operation: "workflow.plan_canceled",
+      outcome: "succeeded",
+      details: {
+        code: "step_halted",
+        runOutcome: "canceled",
+        stepKey: seeded.firstKey,
+        stepOutcome: "canceled",
+      },
+    }]);
+    assertEquals(await endReasonOf(fixture, seeded), {
       code: "step_halted",
-      stepKey: "review.ruling",
+      stepKey: seeded.firstKey,
       stepOutcome: "canceled",
     });
-    const reopened = await insertRun("running");
-    await record(reopened, "workflow.plan_failed", { code: "run_failed" });
-    const bare = await insertRun("failed");
+  }));
 
-    const registry = createTaskActionRegistry(
-      createWorkTaskHandlers(cursorSecret),
-      { authorityRunner: new PostgresAuthorityRunner(fixture.appPg) },
+test("a reopen after the end clears the reason", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await haltOn(fixture, "canceled");
+    await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        appendAudit(transaction, {
+          organizationId: fixture.organizationId,
+          principalId: null,
+          operation: "runs.reopen",
+          resourceType: "workflow_run",
+          resourceId: seeded.job.runId,
+          requestId: crypto.randomUUID(),
+          traceId: crypto.randomUUID(),
+          details: {},
+        }),
     );
-    const reasonOf = async (runId: string) =>
-      (await registry.execute(
-        TaskImplementedAction.RunsGet,
-        contextFor(organizationId, principalId, runId),
-        { id: runId },
-      ) as RunView).endReason;
-    assertEquals(await reasonOf(halted), {
-      code: "step_halted",
-      stepKey: "build_result.stop_on_a_failed_phase",
-      stepOutcome: "failed",
-    });
-    assertEquals(await reasonOf(unnamed), { code: "run_failed" });
-    assertEquals(await reasonOf(ruled), {
-      code: "step_halted",
-      stepKey: "review.ruling",
-      stepOutcome: "canceled",
-    });
-    assertEquals(await reasonOf(reopened), null);
-    assertEquals(await reasonOf(bare), null);
-  } finally {
-    await owner`
-      delete from bakery.organization_memberships
-       where organization_id = ${organizationId}
-         and principal_id = ${principalId}`;
-    await fixture.close();
-  }
-});
+    assertEquals(await endReasonOf(fixture, seeded), null);
+  }));
+
+test("a plan that finishes has no end reason", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedPlanRun(fixture, await chain());
+    await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
+    const second = await seeded.repository.findNext(
+      seeded.job.runId,
+      seeded.owner,
+    );
+    await setRow(fixture, seeded, second?.stepKey ?? "", "completed", { n: 2 });
+    await seeded.repository.findNext(seeded.job.runId, seeded.owner);
+    assertEquals((await state(fixture, seeded)).run.status, "completed");
+    assertEquals(await endReasonOf(fixture, seeded), null);
+    assertEquals(await endAudits(fixture, seeded), []);
+  }));

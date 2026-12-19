@@ -1263,8 +1263,12 @@ async function finishPlanRunIn(
     resourceId: context.runId,
     requestId: `plan-run:${context.runId}`,
     traceId: originalTraceId(context),
-    outcome: "failed",
-    details: { code: reason, ...details },
+    ...(outcome === "canceled"
+      ? {
+        outcome: "succeeded" as const,
+        details: { code: reason, runOutcome: outcome, ...details },
+      }
+      : { outcome: "failed" as const, details: { code: reason, ...details } }),
   });
 }
 

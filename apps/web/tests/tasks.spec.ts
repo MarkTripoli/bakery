@@ -1570,7 +1570,7 @@ test("a run that failed with no failed step says why it ended (#2054)", async ({
   });
   await page.goto(`/tasks/${id}`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
-    "Why it failed: the step build_result.stop_on_a_failed_phase ended the run",
+    "Why it failed: a step failed and stopped the run",
   );
 });
 
@@ -1579,11 +1579,15 @@ test("a run canceled by a ruling says why it ended (#2054)", async ({ page }) =>
     runStatus: "canceled",
     finishedAt: "2026-01-01T00:01:00.000Z",
     steps: [stepOf("brief", "completed")],
-    endReason: { code: "step_halted", stepKey: "review.ruling" },
+    endReason: {
+      code: "step_halted",
+      stepKey: "review.ruling",
+      stepOutcome: "canceled",
+    },
   });
   await page.goto(`/tasks/${id}`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
-    "Why it was canceled: the step review.ruling ended the run",
+    "Why it was canceled: a step was canceled, so the run stopped",
   );
 });
 

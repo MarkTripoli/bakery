@@ -65,19 +65,20 @@ export async function readRunEndReason(
       where organization_id = $1 and resource_type = 'workflow_run'
         and resource_id = $2
         and operation in ('workflow.plan_failed', 'workflow.plan_canceled',
-                          'runs.reopen')
+                          'runs.dependency_cancel', 'runs.reopen')
       order by created_at desc, id desc limit 1`,
     [organizationId, run.id],
   );
   const event = latest.rows[0];
   if (event === undefined || event.operation === "runs.reopen") return null;
   const details = event.details;
-  if (!details || typeof details.code !== "string" || details.code === "") {
-    return null;
-  }
+  const code = event.operation === "runs.dependency_cancel"
+    ? details?.reason
+    : details?.code;
+  if (!details || typeof code !== "string" || code === "") return null;
   const { stepKey, stepOutcome } = details;
   return {
-    code: details.code,
+    code,
     ...(typeof stepKey === "string" && stepKey !== "" ? { stepKey } : {}),
     ...(typeof stepOutcome === "string" && stepOutcome !== ""
       ? { stepOutcome }
