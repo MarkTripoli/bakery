@@ -63,8 +63,8 @@ async function publishPlan(
     values (${stepId}, ${fixture.fx.organizationId}, ${run.runId}, ${stepKey},
             ${run.position + revision}, 0, 'completed', '{}'::jsonb,
             ${
-    JSON.stringify({ artifacts: [{ versionId }] })
-  }::jsonb, clock_timestamp())`;
+    fixture.fx.owner.json({ artifacts: [{ versionId }] })
+  }, clock_timestamp())`;
   await fixture.fx.owner`
     insert into bakery.artifact_versions
       (id, organization_id, artifact_id, task_id, run_id, run_step_id,
@@ -79,6 +79,7 @@ async function publishPlan(
 async function askApproval(
   fixture: Fixture,
   run: Awaited<ReturnType<typeof seedRun>>,
+  stepKey = "human.approval",
 ) {
   const application = (
     await fixture.fx.owner<{ application_id: string }[]>`
@@ -93,7 +94,7 @@ async function askApproval(
       runId: run.runId,
       taskId: run.task.taskId,
       conversationId: run.task.conversationId,
-      stepKey: "human.approval",
+      stepKey,
       prompt: "Approve the plan?",
       ownerPrincipalId: fixture.fx.admin.principalId,
       traceId: crypto.randomUUID(),
@@ -199,7 +200,7 @@ test("several approval questions with none approved return the newest asked plan
     const first = await publishPlan(fixture, run, 1, FIRST, "plan");
     const firstAsked = await askApproval(fixture, run);
     const second = await publishPlan(fixture, run, 2, SECOND, "replan");
-    const secondAsked = await askApproval(fixture, run);
+    const secondAsked = await askApproval(fixture, run, "human.reapproval");
     await fixture.fx.owner`
       update bakery.questions set created_at = now() - interval '1 hour'
        where id = ${firstAsked.approvalId}`;
@@ -241,7 +242,7 @@ test("a later plan published for the run does not replace the approved plan", as
   }
 });
 
-test("the plan route refuses a reader without access and answers not found for a missing run", async () => {
+test("the plan route serves an organization reader, hides the run from an outsider and answers not found for a missing run", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -251,7 +252,13 @@ test("the plan route refuses a reader without access and answers not found for a
       "GET",
       `/v1/runs/${run.runId}/plan`,
     );
-    assertEquals(viewer.status, 403);
+    assertEquals(viewer.status, 200);
+    const outsider = await fixture.call(
+      await fixture.as(fixture.fx.outsider),
+      "GET",
+      `/v1/runs/${run.runId}/plan`,
+    );
+    assertEquals(outsider.status, 404);
     const missing = await readPlan(fixture, crypto.randomUUID());
     assertEquals(missing.status, 404);
     const noPlan = await seedRun(fixture);
