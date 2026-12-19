@@ -206,13 +206,20 @@ test("a pnpm script lane is read from the checkout's package.json", async () => 
         },
       }),
     );
-    const unit = await changedTestLane(["pnpm", "test:unit"], dir);
+    const unit = await changedTestLane("test", ["pnpm", "test:unit"], dir);
     assertEquals(unit?.prefixes, ["tests/unit/"]);
     assert(unit!.owns("tests/unit/a_test.ts"));
     assert(!unit!.owns("tests/integration/a_test.ts"));
-    const spec = await changedTestLane(["pnpm", "run", "test:spec"], dir);
+    const spec = await changedTestLane(
+      "spec",
+      ["pnpm", "run", "test:spec"],
+      dir,
+    );
     assertEquals(spec?.prefixes, ["src/specs/"]);
-    assertEquals(await changedTestLane(["pnpm", "lint"], dir), undefined);
+    assertEquals(
+      await changedTestLane("lint", ["pnpm", "lint"], dir),
+      undefined,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -265,6 +272,7 @@ test("when time runs out after the full suite the skipped pass is logged and the
 
 test("only safe unit test paths are selected and the rest is reported", async () => {
   const unit = (await changedTestLane(
+    "test",
     ["node", "scripts/run-tests.ts", "unit"],
     tmpdir(),
   ))!;
@@ -294,7 +302,23 @@ test("only safe unit test paths are selected and the rest is reported", async ()
   const capped = selectChangedTests(many, unit);
   assertEquals(capped.run.length, 200);
   assertEquals(capped.overflow, 5);
-  assertEquals(await changedTestLane(["eslint", "."], tmpdir()), undefined);
+  assertEquals(
+    await changedTestLane("lint", ["eslint", "."], tmpdir()),
+    undefined,
+  );
+  assertEquals(
+    await changedTestLane("lint", ["eslint", "tests/unit/"], tmpdir()),
+    undefined,
+  );
+  assertEquals(
+    await changedTestLane("lint", ["eslint", "apps/worker/src"], tmpdir()),
+    undefined,
+  );
+  assertEquals(
+    (await changedTestLane("check", ["vitest", "run", "src/specs"], tmpdir()))
+      ?.prefixes,
+    ["src/specs/"],
+  );
   assertEquals(withChangedTests(["pnpm", "test:unit"], ["a_test.ts"]), [
     "pnpm",
     "test:unit",

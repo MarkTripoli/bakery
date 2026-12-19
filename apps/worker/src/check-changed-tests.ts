@@ -54,7 +54,21 @@ async function scriptBody(
   }
 }
 
+const TEST_CHECK_ID = /(?:^|[-_:.])tests?(?:$|[-_:.])/i;
+
+const TEST_RUNNER_TOKEN =
+  /^(?:vitest|jest|mocha|ava|playwright|bun-test|node:test)$/;
+
+function namesTestRunner(tokens: readonly string[]): boolean {
+  return tokens.some((token, index) =>
+    TEST_RUNNER_TOKEN.test(token.split("/").pop()!) ||
+    RUNNER_SCRIPT.test(token) ||
+    (token === "test" && tokens[index - 1]?.split("/").pop() === "deno")
+  );
+}
+
 export async function changedTestLane(
+  checkId: string,
   argv: readonly string[],
   worktree: string,
 ): Promise<ChangedTestLane | undefined> {
@@ -66,6 +80,9 @@ export async function changedTestLane(
     ...argv,
     ...(body === undefined ? [] : body.split(/\s+/)),
   ];
+  if (!TEST_CHECK_ID.test(checkId) && !namesTestRunner(tokens)) {
+    return undefined;
+  }
   const prefixes = lanePrefixes(tokens);
   if (prefixes.length === 0) return undefined;
   return {

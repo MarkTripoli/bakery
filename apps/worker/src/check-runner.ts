@@ -949,7 +949,11 @@ async function executeCheck(
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
       const lane = planned.unavailable === null && planned.argv !== null
-        ? await changedTestLane(planned.argv, layout.worktree)
+        ? await changedTestLane(
+          planned.checkId,
+          planned.argv,
+          layout.worktree,
+        )
         : undefined;
       const changed = lane === undefined ? null : await changedPaths(
         layout.worktree,
