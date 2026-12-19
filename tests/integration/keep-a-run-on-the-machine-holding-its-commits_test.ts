@@ -219,3 +219,26 @@ test("a later step goes to another machine while the holder is draining (#2005)"
     );
     assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
+
+test("a placement-fault retry is not held for, or handed back to, the holder that faulted (#2044)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    const look = await waiting.claimOnHolder("agent.freeform");
+    assertEquals(look.assignment.jobId, waiting.lookJobId);
+    await fixture.pgDatabase.query(
+      `update bakery.job_attempts
+          set status = 'failed', ended_at = clock_timestamp(),
+              result = jsonb_build_object('fault',
+                jsonb_build_object('code', 'CHECK_REVISION_UNAVAILABLE'))
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, look.assignment.attemptId],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.jobs set status = 'queued', available_at = clock_timestamp()
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.lookJobId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
