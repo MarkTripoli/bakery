@@ -626,9 +626,13 @@ export function TaskConversation(
       cursor: undefined,
       limit: 25,
     }),
-    enabled: enabled && content && task.currentRunId !== null,
+    enabled: enabled && task.currentRunId !== null &&
+      (content || taskRun?.status === "failed"),
     refetchInterval: poll,
   });
+  const failedStep = content
+    ? undefined
+    : (contentSteps.data?.items ?? []).find((step) => step.status === "failed");
   const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
@@ -717,7 +721,9 @@ export function TaskConversation(
       (statusShowsStage(statusWord) || ending !== undefined) &&
       stage !== null
     ? t("tasks.conversation.status.withStage", {
-      stage: t(`tasks.conversation.stage.${stage}`),
+      stage: ending === "failed" && failedStep !== undefined
+        ? stepTitle(t, failedStep)
+        : t(`tasks.conversation.stage.${stage}`),
       status: statusText,
     })
     : statusText;
