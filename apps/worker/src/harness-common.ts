@@ -2674,6 +2674,24 @@ async function addedFiles(root: string): Promise<string[]> {
   return [...found];
 }
 
+function namesWholePath(text: string, rel: string): boolean {
+  const pathChar = /[A-Za-z0-9_.\-/]/;
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(rel, from);
+    if (at < 0) return false;
+    const before = at === 0 ? "" : text[at - 1]!;
+    const after = text[at + rel.length] ?? "";
+    const trailingDot = after === "." &&
+      !pathChar.test(text[at + rel.length + 1] ?? "");
+    if (
+      (before === "" || !pathChar.test(before)) &&
+      (after === "" || !pathChar.test(after) || trailingDot)
+    ) return true;
+    from = at + 1;
+  }
+}
+
 export async function applyRepairMoves(
   repository: string,
   answer: string,
@@ -2688,7 +2706,7 @@ export async function applyRepairMoves(
     blocking.some(({ path, detail }) => {
       const full = worktreePath(root, path);
       return (full !== undefined && relativePath(root, full) === rel) ||
-        detail.includes(rel);
+        namesWholePath(detail, rel);
     });
   const problems: string[] = [];
   const handled = new Set<string>();
