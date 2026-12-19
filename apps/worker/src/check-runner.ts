@@ -1101,11 +1101,11 @@ async function executeCheck(
         }
       }
       if (signal.aborted) return provenCanceledOutcome();
-      const changed = pinned === undefined
+      const contextChange = pinned === undefined
         ? null
         : await contextChangeDetail(layout.context, pinned);
-      if (changed !== null) {
-        return checkFault("CHECK_CONTEXT_CHANGED", changed, 409);
+      if (contextChange !== null) {
+        return checkFault("CHECK_CONTEXT_CHANGED", contextChange, 409);
       }
 
       const decode = (tail: TailBuffer | null) =>
