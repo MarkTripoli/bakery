@@ -1302,6 +1302,7 @@ export type ContractInputName =
   | "RunBlockingTask"
   | "RunControl"
   | "RunCreate"
+  | "RunEndReason"
   | "RunLimitStop"
   | "RunRequestCreate"
   | "RunRetry"

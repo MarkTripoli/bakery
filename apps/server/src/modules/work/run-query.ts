@@ -41,6 +41,7 @@ import { withSeatDeciders } from "./person-seat.ts";
 import { opensTaskTarget } from "../knowledge/derived-file-access.ts";
 import {
   readLimitStop,
+  readRunEndReason,
   readSeatStops,
 } from "../workflow-adapter/limit-stop.ts";
 import { readWorkflowStop } from "./human-approval-store.ts";
@@ -702,6 +703,9 @@ export function createRunQueryHandlers(secret: string) {
         organizationId,
         run.workflow_version_id,
       );
+      const workflowStop = run.status === "canceled"
+        ? await readWorkflowStop(transaction, organizationId, run.id)
+        : null;
       return {
         ...toRun(
           run,
@@ -734,8 +738,9 @@ export function createRunQueryHandlers(secret: string) {
           ? await readSeatWait(transaction, { organizationId, runId: run.id })
           : null,
         ...await readSeatStops(transaction, organizationId, run),
-        workflowStop: run.status === "canceled"
-          ? await readWorkflowStop(transaction, organizationId, run.id)
+        workflowStop,
+        endReason: workflowStop === null
+          ? await readRunEndReason(transaction, organizationId, run)
           : null,
         parentRun: toParentRun(
           await readParentRun(transaction, organizationId, run.id),

@@ -1197,6 +1197,10 @@ export const PLAN_HALTED_CODE = "step_halted";
 
 export const PLAN_FAILED_UNNAMED_CODE = "run_failed";
 
+export const PLAN_CANCELED_UNNAMED_CODE = "run_canceled";
+
+export const PLAN_CANCELED_OPERATION = "workflow.plan_canceled";
+
 /**
  * Ends a plan run as failed for a reason that belongs to no step (the plan
  * cannot be read, or asks for something this engine does not run yet). The run
@@ -1243,12 +1247,18 @@ async function finishPlanRunIn(
     owner,
     "WORKFLOW_PLAN_PROJECTION_CONFLICT",
   );
-  const reason = outcome === "failed" ? code ?? PLAN_FAILED_UNNAMED_CODE : code;
+  const reason = outcome === "failed"
+    ? code ?? PLAN_FAILED_UNNAMED_CODE
+    : outcome === "canceled"
+    ? code ?? PLAN_CANCELED_UNNAMED_CODE
+    : code;
   if (reason === undefined) return;
   await appendAudit(transaction, {
     organizationId: context.organizationId,
     principalId: context.requestedBy,
-    operation: "workflow.plan_failed",
+    operation: outcome === "canceled"
+      ? PLAN_CANCELED_OPERATION
+      : "workflow.plan_failed",
     resourceType: "workflow_run",
     resourceId: context.runId,
     requestId: `plan-run:${context.runId}`,
@@ -1513,8 +1523,22 @@ async function findNextPlanKeys(
     return undefined;
   }
   if (answer.kind === "halted") {
-    if (answer.outcome === "canceled" || answer.outcome === "needs_human") {
+    const haltDetails = answer.key === undefined || answer.key === null
+      ? { stepOutcome: answer.outcome }
+      : { stepKey: answer.key, stepOutcome: answer.outcome };
+    if (answer.outcome === "needs_human") {
       await finishPlanRunIn(transaction, context, answer.outcome, activeOwner);
+      return undefined;
+    }
+    if (answer.outcome === "canceled") {
+      await finishPlanRunIn(
+        transaction,
+        context,
+        answer.outcome,
+        activeOwner,
+        PLAN_HALTED_CODE,
+        haltDetails,
+      );
       return undefined;
     }
     await endPlanRunFailed(
@@ -1522,9 +1546,7 @@ async function findNextPlanKeys(
       context,
       activeOwner,
       PLAN_HALTED_CODE,
-      answer.key === undefined || answer.key === null
-        ? { stepOutcome: answer.outcome }
-        : { stepKey: answer.key, stepOutcome: answer.outcome },
+      haltDetails,
     );
     return undefined;
   }
