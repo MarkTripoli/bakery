@@ -21,6 +21,7 @@ import {
   connectivityState,
   type DispatchGate,
   dispatchGate,
+  machineHeardSql,
   openMutatingMaintenance,
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
@@ -103,6 +104,49 @@ export function claimableRunStepSql(jobAlias: string): string {
        and candidate_task.current_run_id = candidate_run.id
   )`;
 }
+export const RUN_HOLDER_WAIT_SECONDS = 600;
+
+export function heldByOtherLiveMachineSql(
+  jobAlias: string,
+  hostParam: string,
+): string {
+  return `exists (
+    select 1
+      from bakery.run_steps held_step
+      join lateral (
+        select holder_attempt.worker_host_id
+          from bakery.run_steps earlier_step
+          join bakery.jobs earlier_job
+            on earlier_job.organization_id = earlier_step.organization_id
+           and earlier_job.run_step_id = earlier_step.id
+          join bakery.job_attempts holder_attempt
+            on holder_attempt.organization_id = earlier_job.organization_id
+           and holder_attempt.job_id = earlier_job.id
+         where earlier_step.organization_id = held_step.organization_id
+           and earlier_step.run_id = held_step.run_id
+           and earlier_job.id <> ${jobAlias}.id
+           and earlier_job.repository_id is not null
+           and holder_attempt.status = 'completed'
+         order by holder_attempt.ended_at desc nulls last,
+                  holder_attempt.created_at desc,
+                  holder_attempt.id desc
+         limit 1
+      ) holder on true
+      join bakery.worker_hosts holder_host
+        on holder_host.organization_id = held_step.organization_id
+       and holder_host.id = holder.worker_host_id
+     where held_step.organization_id = ${jobAlias}.organization_id
+       and held_step.id = ${jobAlias}.run_step_id
+       and ${jobAlias}.repository_id is not null
+       and holder.worker_host_id <> ${hostParam}
+       and holder_host.archived_at is null
+       and holder_host.desired_mode = 'accepting'
+       and ${machineHeardSql("holder_host")}
+       and ${jobAlias}.available_at >
+         clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+  )`;
+}
+
 export {
   DEFAULT_LEASE_SECONDS,
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
@@ -609,6 +653,7 @@ export function createClaimsRepository(
            requirements->>'workerHostId' is null
            or requirements->>'workerHostId' = $6::uuid::text
          )
+         and not ${heldByOtherLiveMachineSql("jobs", "$6::uuid")}
          and (
            cardinality($5::text[]) = 0
            or jsonb_typeof(agent_config) is distinct from 'object'

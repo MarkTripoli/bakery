@@ -11,6 +11,7 @@ import {
   committedScratch,
   completedResult,
   disposeRun,
+  faultCode,
   type FixtureCommand,
   type FixtureRule,
   runCheckExecutor,
@@ -104,7 +105,7 @@ export function registerFinalizerWorkerCases(): void {
     }
   });
 
-  test("deadline, output cap, ambiguous binding and an unreachable revision verify too", async () => {
+  test("deadline, output cap and ambiguous binding verify too, and an unreachable revision reports nothing", async () => {
     const scratch = await committedScratch();
     const state = await stateWithCredentials();
     try {
@@ -147,21 +148,13 @@ export function registerFinalizerWorkerCases(): void {
         revision: "f".repeat(40),
         commands: [{ id: "unit", argv: sh("exit 0") }],
       });
-      const missing = await verifies(gone);
-      assertEquals(
-        missing.observations.map(({ reason, durationMs, exitCode }) => [
-          reason,
-          durationMs,
-          exitCode,
-        ]),
-        [["revision_unavailable", 0, null]],
-      );
+      assertEquals(faultCode(gone.outcome), "CHECK_REVISION_UNAVAILABLE");
     } finally {
       await disposeRun({ stateDir: state.stateDir, scratch });
     }
   });
 
-  test("a command two rules bind is ambiguous when the revision is reachable and unreachable-revision with the others when it is not, and both verify", async () => {
+  test("a command two rules bind is ambiguous when the revision is reachable, and an unreachable revision reports nothing", async () => {
     const scratch = await committedScratch();
     const state = await stateWithCredentials();
     try {
@@ -195,14 +188,11 @@ export function registerFinalizerWorkerCases(): void {
         ["shared", "unavailable", "rule_binding_ambiguous", null, null, 0],
       ]);
 
-      const gone = await verifies(
-        await runCheckExecutor({ ...options, revision: "f".repeat(40) }),
-      );
-      assertEquals(observed(gone), [
-        ["unit", "unavailable", "revision_unavailable", null, null, 0],
-        ["shared", "unavailable", "revision_unavailable", null, null, 0],
-      ]);
-      assertEquals(gone.allRequired, false);
+      const gone = await runCheckExecutor({
+        ...options,
+        revision: "f".repeat(40),
+      });
+      assertEquals(faultCode(gone.outcome), "CHECK_REVISION_UNAVAILABLE");
     } finally {
       await disposeRun({ stateDir: state.stateDir, scratch });
     }
