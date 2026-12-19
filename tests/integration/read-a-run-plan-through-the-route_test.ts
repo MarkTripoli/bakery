@@ -176,6 +176,44 @@ test("an approved run returns the exact plan version the build step is handed", 
     assertEquals(plan.versionId, handed);
     assertEquals(plan.versionId, first.versionId);
     assertEquals(plan.text, FIRST);
+    const builderContent = (
+      await fixture.fx.owner<{ content: Buffer }[]>`
+        select version.content
+          from bakery.run_steps step
+          join bakery.artifact_versions version
+            on version.organization_id = step.organization_id
+           and version.id::text = step.output #>> '{artifacts,0,versionId}'
+         where step.organization_id = ${fixture.fx.organizationId}
+           and step.run_id = ${run.runId} and step.step_key = 'plan'`
+    )[0]!.content;
+    assertEquals(new TextDecoder().decode(builderContent), plan.text);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("several approval questions with none approved return the newest asked plan", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const run = await seedRun(fixture);
+    const first = await publishPlan(fixture, run, 1, FIRST, "plan");
+    const firstAsked = await askApproval(fixture, run);
+    const second = await publishPlan(fixture, run, 2, SECOND, "replan");
+    const secondAsked = await askApproval(fixture, run);
+    await fixture.fx.owner`
+      update bakery.questions set created_at = now() - interval '1 hour'
+       where id = ${firstAsked.approvalId}`;
+    await fixture.fx.owner`
+      update bakery.questions set plan_version_id = ${first.versionId}
+       where id = ${firstAsked.approvalId}`;
+    await fixture.fx.owner`
+      update bakery.questions set plan_version_id = ${second.versionId}
+       where id = ${secondAsked.approvalId}`;
+    const response = await readPlan(fixture, run.runId);
+    assertEquals(response.status, 200);
+    const plan = await response.json();
+    assertEquals(plan.versionId, second.versionId);
+    assertEquals(plan.text, SECOND);
   } finally {
     await fixture.close();
   }
