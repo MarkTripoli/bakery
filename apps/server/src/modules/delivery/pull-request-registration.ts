@@ -532,6 +532,7 @@ async function rewriteContinuedDescription(
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   update: { number: number; title?: string; body: string },
+  pushedHead: string | null,
   signal: AbortSignal,
 ): Promise<{ sent: string; replaced: string }> {
   const current = await readPullRequest(
@@ -541,6 +542,7 @@ async function rewriteContinuedDescription(
     credentials,
     update.number,
     signal,
+    { edited: false, pushedHead },
   );
   const previous = await readPullRequestBody(
     dependencies,
@@ -591,16 +593,53 @@ async function rewriteContinuedDescription(
 }
 
 const OWN_EDIT_SETTLE_ATTEMPTS = 3;
+const OWN_WRITE_SETTLE_ATTEMPTS = 5;
 const OWN_EDIT_SETTLE_DELAY_MS = 1_000;
 
-function onlyUpdatedAtMovedForward(
+type OwnWrites = Readonly<{ edited: boolean; pushedHead: string | null }>;
+
+const NO_OWN_WRITES: OwnWrites = { edited: false, pushedHead: null };
+
+function hasOwnWrites(own: OwnWrites): boolean {
+  return own.edited || own.pushedHead !== null;
+}
+
+function sameOutsideFacts(
   initial: GitHubPullRequest,
   confirmed: GitHubPullRequest,
 ): boolean {
-  return samePullRequest(
-    { ...initial, updatedAt: confirmed.updatedAt },
-    confirmed,
-  ) && Date.parse(confirmed.updatedAt) > Date.parse(initial.updatedAt);
+  return initial.number === confirmed.number &&
+    initial.state === confirmed.state &&
+    initial.merged === confirmed.merged &&
+    initial.baseSha === confirmed.baseSha &&
+    initial.mergedSha === confirmed.mergedSha &&
+    initial.url === confirmed.url &&
+    initial.openedAt === confirmed.openedAt &&
+    initial.closedAt === confirmed.closedAt &&
+    initial.mergedAt === confirmed.mergedAt &&
+    Date.parse(confirmed.updatedAt) >= Date.parse(initial.updatedAt);
+}
+
+function sameDiff(
+  initial: GitHubPullRequest,
+  confirmed: GitHubPullRequest,
+): boolean {
+  return initial.headSha === confirmed.headSha &&
+    initial.additions === confirmed.additions &&
+    initial.deletions === confirmed.deletions &&
+    initial.changedFiles === confirmed.changedFiles;
+}
+
+function settlingFromOwnWrites(
+  initial: GitHubPullRequest,
+  confirmed: GitHubPullRequest,
+  own: OwnWrites,
+): boolean {
+  if (!sameOutsideFacts(initial, confirmed)) return false;
+  if (own.pushedHead !== null && confirmed.headSha === own.pushedHead) {
+    return true;
+  }
+  return own.edited && sameDiff(initial, confirmed);
 }
 
 function settleDelay(signal: AbortSignal): Promise<void> {
@@ -624,9 +663,9 @@ async function readPullRequest(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
   signal: AbortSignal,
-  afterOwnEdit = false,
+  own: OwnWrites = NO_OWN_WRITES,
 ): Promise<PreparedRegistration> {
-  const attempts = afterOwnEdit ? OWN_EDIT_SETTLE_ATTEMPTS : 1;
+  const attempts = hasOwnWrites(own) ? OWN_WRITE_SETTLE_ATTEMPTS : 1;
   for (let attempt = 1;; attempt++) {
     const read = await readPullRequestOnce(
       dependencies,
@@ -635,9 +674,10 @@ async function readPullRequest(
       credentials,
       number,
       signal,
+      own,
     );
     if (read.kind === "read") return read.prepared;
-    if (!read.ownEditLag || attempt >= attempts) {
+    if (!read.ownWriteLag || attempt >= attempts) {
       throw stateConflict("provider_pull_request_changed_during_registration");
     }
     await settleDelay(signal);
@@ -651,9 +691,10 @@ async function readPullRequestOnce(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
   signal: AbortSignal,
+  own: OwnWrites,
 ): Promise<
   | { kind: "read"; prepared: PreparedRegistration }
-  | { kind: "changed"; ownEditLag: boolean }
+  | { kind: "changed"; ownWriteLag: boolean }
 > {
   const tokenAuthority = tokenAuthorityOf(authority, generation, credentials);
   const pullToken = await mintReadToken(
@@ -797,11 +838,11 @@ async function readPullRequestOnce(
     signal.throwIfAborted();
     throw providerFailure(error);
   }
-  if ("kind" in confirmed) return { kind: "changed", ownEditLag: false };
+  if ("kind" in confirmed) return { kind: "changed", ownWriteLag: false };
   if (!samePullRequest(initial, confirmed)) {
     return {
       kind: "changed",
-      ownEditLag: onlyUpdatedAtMovedForward(initial, confirmed),
+      ownWriteLag: settlingFromOwnWrites(initial, confirmed, own),
     };
   }
   return {
@@ -1107,6 +1148,7 @@ export type RunPullRequestOpen = Readonly<{
   body?: string;
   draft?: boolean;
   readBack?: boolean;
+  headSha?: string;
 }>;
 
 const PULL_REQUEST_TITLE_MAX = 256;
@@ -1218,6 +1260,7 @@ export async function openPullRequestForRun(
         ...(open.title === undefined ? {} : { title: open.title }),
         body: open.body,
       },
+      open.headSha ?? null,
       signal,
     )
     : null;
@@ -1243,7 +1286,7 @@ export async function openPullRequestForRun(
     read.credentials,
     number,
     signal,
-    rewritten !== null,
+    { edited: rewritten !== null, pushedHead: open.headSha ?? null },
   );
   return await withPgTransaction(
     database,

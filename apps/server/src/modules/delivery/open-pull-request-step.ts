@@ -141,6 +141,9 @@ async function runOpen(
       ...(body === undefined ? {} : { body }),
       ...(parsed.data.draft === true ? { draft: true } : {}),
       ...(descriptionRef === null ? {} : { readBack: true }),
+      ...(parsed.data.headSha === undefined
+        ? {}
+        : { headSha: parsed.data.headSha }),
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {

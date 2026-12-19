@@ -750,6 +750,56 @@ test("a continued run rewrites the open pull request's description for its new h
     );
     fixture.github.serveStaleBodyReadsAfterPullRequestUpdate(0);
     assertEquals(staleBodyRead.providerNumber, opened.providerNumber);
+    const openContinued = (title: string, headSha: string) =>
+      openPullRequestForRun(
+        fixture.runtimePgDatabase!,
+        {
+          database: fixture.runtimePgDatabase!,
+          github: fixture.github.client,
+          secretsKey: fixture.secretsKey,
+          broker: fixture.broker,
+        },
+        {
+          organizationId: seed!.organizationId,
+          taskId: seed!.taskId,
+          runId,
+          principalId: fixture.adminId,
+          repositoryId: seed!.repositoryId,
+          headBranch: branch,
+          title,
+          body: fresh,
+          headSha,
+        },
+        AbortSignal.timeout(30_000),
+      );
+    const repositoryExternalId = Number(connection.selected[0]!.external_id);
+    const pushedHead = "d".repeat(40);
+    fixture.github.pushPullRequestHead(
+      repositoryExternalId,
+      opened.providerNumber,
+      { headSha: pushedHead, additions: 12, deletions: 3, changedFiles: 2 },
+      1,
+    );
+    const afterPush = await openContinued("after-push-round", pushedHead);
+    assertEquals(afterPush.headSha, pushedHead);
+    const outsideHead = "e".repeat(40);
+    fixture.github.pushPullRequestHead(
+      repositoryExternalId,
+      opened.providerNumber,
+      { headSha: outsideHead, additions: 13, deletions: 3, changedFiles: 2 },
+      1,
+    );
+    const readsBeforeOutside = fixture.github.pullRequestReads();
+    const outside = await openContinued("outside-push-round", pushedHead)
+      .then(() => null, (error: unknown) => error);
+    assertEquals(
+      JSON.stringify(outside).includes(
+        "provider_pull_request_changed_during_registration",
+      ),
+      true,
+      JSON.stringify(outside),
+    );
+    assertEquals(fixture.github.pullRequestReads() - readsBeforeOutside, 2);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);
