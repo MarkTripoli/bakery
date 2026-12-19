@@ -566,7 +566,8 @@ const repeatedCases: Case[] = [
     },
   },
   {
-    name: "a check named install that does not install dependencies still repairs",
+    name:
+      "a check named install that does not install dependencies still repairs",
     scenario: {
       checks: [
         { id: "install", outcome: "fail", output: 60, argv: TYPECHECK_ARGV },
@@ -593,7 +594,8 @@ const repeatedCases: Case[] = [
     },
   },
   {
-    name: "a failed typecheck recorded on another commit does not start a fix round",
+    name:
+      "a failed typecheck recorded on another commit does not start a fix round",
     scenario: {
       checks: [
         { id: "typecheck", outcome: "stale", argv: TYPECHECK_ARGV },
