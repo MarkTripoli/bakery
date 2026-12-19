@@ -348,3 +348,130 @@ test("a body that breaks the Walkthrough rule fails, and the repository validato
     true,
   );
 });
+
+test("a Closes line under the Ticket line is refused with what to move, and moving it passes", () => {
+  const ticket = BODY.split("\n", 1)[0]!;
+  const reading = structuredPullRequestDescription(
+    document(
+      "fix: x",
+      BODY.replace(ticket, `${ticket}\n\nCloses #60`).replace(
+        "\nCloses #60\n\n## Risk",
+        "\n## Risk",
+      ),
+    ),
+    STRICT,
+  );
+  assertEquals(reading.kind, "invalid");
+  const message = reading.kind === "invalid" ? reading.message : "";
+  assertEquals(
+    message.includes(
+      'it also took the text under the Ticket line: "Closes #60"',
+    ),
+    true,
+  );
+  assertEquals(message.includes("move that text into Purpose"), true);
+  assertEquals(reason(document("fix: x"), STRICT), "valid");
+});
+
+test("a Walkthrough value that is not a URL or not requested keeps the plain message", () => {
+  const reading = structuredPullRequestDescription(
+    document(
+      "fix: x",
+      BODY.replace("Walkthrough: not requested", "Walkthrough: later"),
+    ),
+    STRICT,
+  );
+  assertEquals(
+    reading.kind === "invalid" &&
+      reading.message.includes(
+        "Walkthrough must be a URL or explicitly say not requested.",
+      ) &&
+      !reading.message.includes("it also took"),
+    true,
+  );
+});
+
+test("the strict rules tell the writer the Ticket line stands alone and Closes ends Purpose", () => {
+  assertEquals(
+    PULL_REQUEST_REPOSITORY_RULES.includes(
+      'standing alone, so the next text is the "## Purpose" heading',
+    ),
+    true,
+  );
+  assertEquals(
+    PULL_REQUEST_REPOSITORY_RULES.includes(
+      'Put "Closes #<issue>" at the end of Purpose',
+    ),
+    true,
+  );
+});
+
+test("evidence prose of 84 words is refused with the count 84", () => {
+  const words = Array.from({ length: 84 }, (_, index) => `proof${index + 1}`)
+    .join(" ");
+  const errors = validateDescription(
+    "pr",
+    BODY.replace("| test | proves |", words + "\n\n| test | proves |"),
+  );
+  assertEquals(
+    errors.includes(
+      "Too long: evidence prose must be at most 60 words; it has 84.",
+    ),
+    true,
+    JSON.stringify(errors),
+  );
+});
+
+test("a refusal names the bullet, the word count and the routine check it found", () => {
+  const longBullet =
+    "risk1 risk2 risk3 risk4 risk5 risk6 risk7 risk8 risk9 risk10 risk11 risk12 risk13 risk14 risk15 risk16 risk17 risk18 risk19 risk20 risk21 risk22 risk23 risk24 risk25 risk26 risk27 risk28 risk29 risk30 risk31";
+  const longEvidence =
+    "proof1 proof2 proof3 proof4 proof5 proof6 proof7 proof8 proof9 proof10 proof11 proof12 proof13 proof14 proof15 proof16 proof17 proof18 proof19 proof20 proof21 proof22 proof23 proof24 proof25 proof26 proof27 proof28 proof29 proof30 proof31 proof32 proof33 proof34 proof35 proof36 proof37 proof38 proof39 proof40 proof41 proof42 proof43 proof44 proof45 proof46 proof47 proof48 proof49 proof50 proof51 proof52 proof53 proof54 proof55 proof56 proof57 proof58 proof59 proof60 proof61 proof62 proof63 proof64 proof65 proof66 proof67 proof68 proof69 proof70 proof71 proof72 proof73 proof74 proof75 proof76 proof77 proof78 proof79 proof80 proof81 proof82 proof83 proof84";
+  const errors = validateDescription(
+    "pr",
+    BODY.replace(
+      "- A build that needs a shell fails early; revert the commit to roll back.",
+      "- A build that needs a shell fails early.\n- " + longBullet,
+    ).replace(
+      "| test | proves |",
+      longEvidence + " and lint passes.\n\n| test | proves |",
+    ),
+  );
+  assertEquals(
+    errors.includes(
+      'Too long: each risk bullet must be at most 25 words; bullet 2 has 31: "risk1 risk2 risk3 risk4 risk5 risk6 risk7 risk8…".',
+    ),
+    true,
+    JSON.stringify(errors),
+  );
+  assertEquals(
+    errors.includes(
+      "Too long: evidence prose must be at most 60 words; it has 87.",
+    ),
+    true,
+    JSON.stringify(errors),
+  );
+  assertEquals(
+    errors.some((error) =>
+      error.startsWith("Evidence: drop routine checks") &&
+      error.endsWith('Found "lint".')
+    ),
+    true,
+    JSON.stringify(errors),
+  );
+});
+
+test("evidence prose naming a date format or a worker install is not refused", () => {
+  const errors = validateDescription(
+    "pr",
+    BODY.replace(
+      "| test | proves |",
+      "The date format and the worker install both keep their proof.\n\n| test | proves |",
+    ),
+  );
+  assertEquals(
+    errors.some((error) => error.startsWith("Evidence: drop routine checks")),
+    false,
+    JSON.stringify(errors),
+  );
+});

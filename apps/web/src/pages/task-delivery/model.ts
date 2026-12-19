@@ -29,6 +29,7 @@ export type CheckResult =
 export type CheckReason =
   | "verified"
   | "exit_nonzero"
+  | "browser_spec_failed"
   | "signal"
   | "deadline"
   | "output_limit"

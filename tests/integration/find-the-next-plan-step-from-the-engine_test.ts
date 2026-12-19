@@ -150,6 +150,7 @@ test("a step that fails outside a repeat halts the plan: the run and its task fa
     const end = await state(fixture, seeded);
     assertEquals(end.run.status, "failed");
     assertEquals(end.task.status, "failed");
+    assertEquals(await audit(fixture, seeded), ["step_halted"]);
   }));
 
 test("a failed repeat iteration is an outcome, not the end of the run", () =>
@@ -376,7 +377,10 @@ test("a step that really fails after an answered stop leaves no stop to serve or
       undefined,
     );
     assertEquals((await state(fixture, seeded)).run.status, "failed");
-    assertEquals(await audit(fixture, seeded), ["limit_reached"]);
+    assertEquals((await audit(fixture, seeded)).sort(), [
+      "limit_reached",
+      "step_halted",
+    ]);
 
     assertEquals(await stopOf(), undefined);
     const refused = await assertRejects(() => viaAction(1), StandardError);

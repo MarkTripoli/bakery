@@ -56,6 +56,7 @@ export const CHECK_REASONS = Object.freeze(
   [
     "verified",
     "exit_nonzero",
+    "browser_spec_failed",
     "signal",
     "deadline",
     "output_limit",
@@ -91,6 +92,7 @@ export const CHECK_REASON_RESULTS: Readonly<Record<CheckReason, CheckResult>> =
   Object.freeze({
     verified: "passed",
     exit_nonzero: "failed",
+    browser_spec_failed: "failed",
     signal: "failed",
     deadline: "failed",
     output_limit: "failed",
