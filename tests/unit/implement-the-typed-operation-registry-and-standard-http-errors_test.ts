@@ -264,7 +264,7 @@ test("a state conflict carries bounded issues only when its params list them", (
         issues: [{
           path: ["checks", "x"],
           code: "y",
-          message: "m".repeat(500),
+          message: "word ".repeat(150),
         }],
       },
     }),
@@ -272,7 +272,11 @@ test("a state conflict carries bounded issues only when its params list them", (
   );
   assertEquals(listed.reason, "ticket_not_ready");
   assertEquals(listed.issues, [
-    { path: ["checks", "x"], message: "m".repeat(200), code: "y" },
+    {
+      path: ["checks", "x"],
+      message: `${"word ".repeat(99).trimEnd()}…`,
+      code: "y",
+    },
   ]);
   const bare = toProblem(
     new StandardError({

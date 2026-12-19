@@ -1,4 +1,6 @@
 import { WorkerRequestError } from "./client.ts";
+import { isHarnessEditAction } from "./harness-common.ts";
+import { RPI_RESEARCH_ACTION } from "./harness-rpi.ts";
 import { publicationAuthorityForAssignment } from "./supervisor-recovery.ts";
 import type { JobAssignment, PersistedActiveAssignment } from "./types.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
@@ -48,10 +50,26 @@ function occupiedAttemptIds(state: SupervisorState): Set<string> {
   return ids;
 }
 
-function supportedActions(state: SupervisorState): string[] | undefined {
+export function usesSharedWorkspace(action: string): boolean {
+  return isHarnessEditAction(action) || action === RPI_RESEARCH_ACTION;
+}
+
+function sharedWorkspaceTaken(state: SupervisorState): boolean {
+  return [...state.active.values()].some((active) =>
+    usesSharedWorkspace(active.assignment.action)
+  );
+}
+
+export function supportedActions(
+  state: SupervisorState,
+): string[] | undefined | null {
   const actions = new Set(state.executor?.supportedActions ?? []);
   if (state.preparedSecretInvoker) actions.add("secret.identity.read");
-  return actions.size > 0 ? [...actions] : undefined;
+  if (!sharedWorkspaceTaken(state)) {
+    return actions.size > 0 ? [...actions] : undefined;
+  }
+  const open = [...actions].filter((action) => !usesSharedWorkspace(action));
+  return open.length > 0 ? open : null;
 }
 
 export async function runClaimLoop(
@@ -85,6 +103,13 @@ export async function runClaimLoop(
       continue;
     }
     const claimActions = supportedActions(state);
+    if (!registration.pendingClaim && claimActions === null) {
+      await state.sleep(
+        state.config.claimBackoffBaseMs,
+        state.lifecycleController.signal,
+      );
+      continue;
+    }
     // Never request a capability whose local readiness check is failing. A
     // pending claim being replayed keeps its original body (idempotency).
     const claimCapabilities = claimableCapabilities(state);

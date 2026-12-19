@@ -842,7 +842,7 @@ const transportSchemas = {
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|numberedScenes|statedVerdict|pullRequestDescription|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|numberedScenes|statedVerdict|pullRequestDescription|pullRequestEvidence|pullRequestRepositoryRules|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -10307,6 +10307,16 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference."
+        },
+        {
+          "name": "continueFrom",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40
+          },
+          "description": "Full 40-character head commit SHA of the open pull request this run updates, added by the server when the run continues that pull request. The harness starts the build from this commit so the new work lands on the same branch."
         },
         {
           "name": "bakeryRunId",
@@ -36206,6 +36216,7 @@ const transportSchemas = {
         "updatedAt",
         "version",
         "route",
+        "plan",
         "mayDecide"
       ],
       "fieldTypes": {
@@ -36235,7 +36246,8 @@ const transportSchemas = {
         "updatedAt": "timestamp",
         "version": "integer",
         "mayDecide": "boolean",
-        "route": "ApprovalRoute"
+        "route": "ApprovalRoute",
+        "plan": "string"
       },
       "nullableFields": [
         "turnId",
@@ -36278,10 +36290,12 @@ const transportSchemas = {
         "updatedAt": "UTC timestamp when the approval last changed.",
         "version": "Optimistic-concurrency version used when deciding.",
         "mayDecide": "True when the person asking may decide this approval now: it is open, or it expired while its plan or reviewed commit is still the current one so a new decision can be recorded, and the person is named in its audience or holds a grant for it and may decide approvals. The web shows decision buttons only when this is true.",
-        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval."
+        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval.",
+        "plan": "Path of the route that returns the plan document the approval asks about, `/v1/runs/{id}/plan`: the full text the build step will receive. Present only on an approval of a run step in a run that has a plan; absent otherwise."
       },
       "optionalFields": [
-        "route"
+        "route",
+        "plan"
       ]
     },
     "Page<PlanRevision>": {
@@ -44206,6 +44220,78 @@ const transportSchemas = {
         "limit": "The bound that was reached, for a depth or count refusal; null otherwise."
       },
       "description": "One line of a run's record of steering and agent-started work: who steered, which tasks an agent started, what started this run, and what Bakery refused an agent."
+    },
+    "RunPlan": {
+      "fields": [
+        "runId",
+        "artifactId",
+        "versionId",
+        "revision",
+        "sha256",
+        "text",
+        "phases"
+      ],
+      "fieldTypes": {
+        "runId": "uuid",
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "revision": "integer",
+        "sha256": "sha256",
+        "text": "string",
+        "phases": "RunPlanPhase[]"
+      },
+      "nullableFields": [],
+      "fieldBounds": {
+        "revision": {
+          "min": 1
+        },
+        "text": {
+          "maxLength": 10485760
+        }
+      },
+      "fieldDescriptions": {
+        "runId": "The run the plan belongs to.",
+        "artifactId": "The plan document, to open it on its task.",
+        "versionId": "The exact plan version the build step receives. It does not change once the plan is written, so the route answers with the same version before approval, after it and when the run has moved on.",
+        "revision": "The number of that version of the plan document, counted from 1.",
+        "sha256": "SHA-256 of the plan text, as stored.",
+        "text": "The full plan text, byte for byte what the build step receives.",
+        "phases": "The plan split at its numbered phase headings, in order; empty when the text has no well-formed phase headings."
+      },
+      "description": "The plan document of a run: the full text the person approves and the build step receives, with its phases."
+    },
+    "RunPlanPhase": {
+      "fields": [
+        "number",
+        "total",
+        "title",
+        "text"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "total": "integer",
+        "title": "string",
+        "text": "string"
+      },
+      "nullableFields": [],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "total": {
+          "min": 1
+        },
+        "text": {
+          "maxLength": 10485760
+        }
+      },
+      "fieldDescriptions": {
+        "number": "Position of the phase in the plan, counted from 1.",
+        "total": "How many phases the plan has.",
+        "title": "Title written on the phase heading.",
+        "text": "The phase from its heading line up to the next phase heading, as written."
+      },
+      "description": "One numbered phase of a run's plan, with its full text."
     },
     "StepGiven": {
       "fields": [

@@ -46,6 +46,7 @@ import {
 import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
+  applyRepairMoves,
   buildRepairPrompt,
   repairMustChangeFiles,
   repairNoChangesDetail,
@@ -70,12 +71,18 @@ import {
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
-  repairRevisionMismatch,
+  restoreRepairRevision,
   requireCleanHarnessWorktree,
+  baseNotMergedEvents,
   baseSupplierFor,
   type BaseBundleReader,
+  mergeBaseSupplierFor,
+  type MergeBaseReader,
+  watchBaseMerge,
+  withBaseNotMergedNote,
   startFreshFromPinnedBase,
   runBoundedHarness,
+  sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
@@ -146,7 +153,10 @@ const CLAUDE_AUTH_UNAVAILABLE_REASON =
   "Claude Code credentials are unavailable to the worker.";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_STREAM_LINE_BYTES = 8 * 1024 * 1024;
+const MAX_STREAM_LINE_BYTES = 64 * 1024 * 1024;
+const STREAM_LINE_LIMIT_TEXT = `${MAX_STREAM_LINE_BYTES} byte (${
+  MAX_STREAM_LINE_BYTES / (1024 * 1024)
+} MiB) stream line limit`;
 const MAX_CAPABILITIES = 64;
 const MAX_CAPABILITY_LENGTH = 100;
 const MAX_API_RETRY_EVENTS = 32;
@@ -155,7 +165,7 @@ const MAX_NATIVE_STATE_FILES = 256;
 const MAX_NATIVE_STATE_BYTES = 8 * 1024 * 1024;
 const MAX_NATIVE_STATE_DEPTH = 6;
 const MAX_NATIVE_SESSION_RECORDS = 4_096;
-const MAX_NATIVE_RECORD_LINE_BYTES = MAX_STREAM_LINE_BYTES;
+const MAX_NATIVE_RECORD_LINE_BYTES = 8 * 1024 * 1024;
 const MAX_CHECKPOINT_SIDECAR_BYTES = 2_048;
 const CLAUDE_FILE_TOOLS = "Read,Edit,Write,Glob,Grep";
 const CLAUDE_AUTH_ALLOWLIST = [".credentials.json"] as const;
@@ -232,6 +242,7 @@ export type ClaudeHarnessOptions = {
     assignment: JobAssignment,
   ) => string | Promise<string>;
   readonly readBaseBundle?: BaseBundleReader;
+  readonly readMergeBase?: MergeBaseReader;
   readonly timeLimitMs?: number;
   /** Time limit of one coordinator turn; defaults to 180000 ms. */
   readonly coordinatorTimeLimitMs?: number;
@@ -877,7 +888,7 @@ function claudeStreamFaultDetail(
   const problems = [
     ...runProblems,
     state.oversizedLine === true &&
-    `a line over ${MAX_STREAM_LINE_BYTES} bytes`,
+    `a line over the ${STREAM_LINE_LIMIT_TEXT}`,
     state.malformed && state.oversizedLine !== true && "an unreadable line",
     !state.initialized && "no start record",
     state.terminalRecords === 0 && "no result record",
@@ -1483,7 +1494,11 @@ export async function claudeConfigDirectory(
     if (!safeStateSegment(assignment.attemptId)) {
       throw new Error("CLAUDE_HARNESS_ATTEMPT_ID_INVALID");
     }
-    await sweepClaudeAttemptDirectories(options.stateDir);
+    const stateDir = options.stateDir;
+    await sweepAttemptRootOnce(
+      resolve(stateDir, "claude-harness"),
+      () => sweepClaudeAttemptDirectories(stateDir),
+    );
     root = join(options.stateDir, "claude-harness", assignment.attemptId);
     await mkdir(root, { recursive: true, mode: 0o700 });
   } else {
@@ -1566,24 +1581,32 @@ async function executeClaudeHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "CLAUDE_HARNESS");
   if (dirty) return dirty;
+  const baseMerge = watchBaseMerge();
   const fresh = await startFreshFromPinnedBase(
     worktree,
     assignment.input,
     assignment.attemptId,
     "CLAUDE_HARNESS",
     baseSupplierFor(options.readBaseBundle, assignment),
+    {
+      readMergeBase: mergeBaseSupplierFor(options.readMergeBase, assignment),
+      onBaseNotMerged: baseMerge.onBaseNotMerged,
+    },
   );
   if (fresh) return fresh;
-  const baseSha = await harnessHeadRevision(worktree, "CLAUDE_HARNESS");
-  if (repair !== undefined) {
-    // Before the restore target is recorded: nothing was changed to restore.
-    const mismatch = repairRevisionMismatch(
+  const startHead = await harnessHeadRevision(worktree, "CLAUDE_HARNESS");
+  const repairStart = repair === undefined
+    ? { restored: startHead }
+    : await restoreRepairRevision(
       CLAUDE_FAULT_NAMING,
+      worktree,
       repair.revision,
-      baseSha,
+      startHead,
+      assignment.attemptId,
+      baseSupplierFor(options.readBaseBundle, assignment),
     );
-    if (mismatch) return mismatch;
-  }
+  if ("fault" in repairStart) return repairStart.fault;
+  const baseSha = repairStart.restored;
   restore.secrets = [
     assignment.leaseToken,
     ...(assignment.sessionCredential === undefined
@@ -1597,18 +1620,21 @@ async function executeClaudeHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-  const prompt = repair !== undefined
-    ? buildRepairPrompt(
-      await withFailedCheckOutput(
-        repair,
-        assignment,
-        options.readAttemptContext,
+  const prompt = withBaseNotMergedNote(
+    repair !== undefined
+      ? buildRepairPrompt(
+        await withFailedCheckOutput(
+          repair,
+          assignment,
+          options.readAttemptContext,
+        ),
+      )
+      : withStepNotes(
+        implementPrompt(planArtifact, input, { shell: false }),
+        input,
       ),
-    )
-    : withStepNotes(
-      implementPrompt(planArtifact, input, { shell: false }),
-      input,
-    );
+    baseMerge.skipped(),
+  );
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
@@ -1801,7 +1827,9 @@ async function executeClaudeHarness(
     if (run.code !== 0) {
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
-        `claude exited with code ${run.code}.`,
+        parser.state.oversizedLine === true
+          ? `claude exited with code ${run.code} after writing a line over the ${STREAM_LINE_LIMIT_TEXT}.`
+          : `claude exited with code ${run.code}.`,
         502,
         false,
         parser.state.apiRetryEvents,
@@ -1866,6 +1894,15 @@ async function executeClaudeHarness(
       ...refreshedSecrets,
     ];
     restore.secrets = patchSecrets;
+    if (repair !== undefined) {
+      const stale = await applyRepairMoves(
+        worktree,
+        claudeFinalText(parser.state),
+        { prefix: "CLAUDE_HARNESS" },
+        repair,
+      );
+      if (stale) return stale;
+    }
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1906,7 +1943,10 @@ async function executeClaudeHarness(
         claudeCodeVersion: parser.state.claudeCodeVersion,
         model: parser.state.model ?? null,
         capabilities: parser.state.capabilities,
-        events: parser.state.apiRetryEvents,
+        events: [
+          ...baseNotMergedEvents(baseMerge.skipped()),
+          ...parser.state.apiRetryEvents,
+        ],
         telemetry: { total_cost_usd: parser.state.totalCostUsd },
         ...repairDisputeResult(
           repair,
@@ -2394,6 +2434,7 @@ export function createClaudeHarnessExecutor(
           {
             repository: async () => await options.repositoryFor(assignment),
             stateDir: options.stateDir,
+            supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
           (workspace) =>

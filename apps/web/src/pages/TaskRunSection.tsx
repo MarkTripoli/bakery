@@ -130,6 +130,7 @@ import { runEnding } from "./task-delivery/run-ending.ts";
 import {
   type FinishedOffer,
   finishedWithoutPullRequest,
+  openPullRequestOfRun,
   runDelivers,
 } from "./task-delivery/run-after-finish.ts";
 import { useOpenChangesInPanel } from "./task-tools/open-changes.ts";
@@ -811,6 +812,13 @@ export function TaskRunSection(
       finishedPullRequests.data?.items,
       runId,
     );
+  const updatesPullRequest = finishedPullRequests.isError
+    ? null
+    : openPullRequestOfRun(
+      run.data?.status ?? "",
+      finishedPullRequests.data?.items,
+      runId,
+    );
   const openChanges = useOpenChangesInPanel();
   const finishedDelivers = runDelivers(run.data?.presetId);
   const finishedPreselect = finishedDelivers ? undefined : deliverPresetId;
@@ -846,6 +854,15 @@ export function TaskRunSection(
         {opened === null
           ? actionsUnknown ? <Skeleton className="h-9 w-32" /> : (
             <>
+              {updatesPullRequest === null
+                ? null
+                : (
+                  <p data-updates="pull-request" className={LINE}>
+                    {t("tasks.run.updatesPullRequest", {
+                      number: String(updatesPullRequest),
+                    })}
+                  </p>
+                )}
               {offersFresh
                 ? (
                   <p data-fresh="reason" className={LINE}>
@@ -883,7 +900,8 @@ export function TaskRunSection(
         {opened === "new"
           ? startRun(
             () => closeForm("new"),
-            endedWithoutPullRequest ? finishedPreselect : undefined,
+            (endedWithoutPullRequest ? finishedPreselect : undefined) ??
+              run.data?.presetId,
           )
           : null}
         {opened === "restart" && run.data !== undefined
@@ -1235,7 +1253,13 @@ export function TaskRunSection(
             </Notice>
           );
         }
-        if (!endedWithoutPullRequest || !mayStartRuns) return null;
+        if (!mayStartRuns) return null;
+        if (updatesPullRequest !== null) {
+          return (
+            <div className={`flex flex-col ${offerGap}`}>{restartOffer}</div>
+          );
+        }
+        if (!endedWithoutPullRequest) return null;
         return activeRun && !outputsRefused && runWithoutCardStep !== runId &&
             opened === null
           ? null

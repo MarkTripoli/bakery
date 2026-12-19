@@ -63,6 +63,14 @@ import { type RemoteFact, upsertFact } from "../integrations/remote-facts.ts";
 import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
 import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
+import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import { withVerificationTicksForHead } from "./continued-pull-request-body.ts";
+import {
+  classifyReread,
+  type PullRequestChange,
+  pullRequestChanges,
+  type PullRequestReread,
+} from "./pull-request-reread.ts";
 
 type RegistrationInput = z.output<
   typeof contractSchemas.PullRequestRegistrationCreate
@@ -297,26 +305,6 @@ function sameAuthority(
     expected.displayName === current.displayName;
 }
 
-function samePullRequest(
-  expected: GitHubPullRequest,
-  current: GitHubPullRequest,
-): boolean {
-  return expected.number === current.number &&
-    expected.state === current.state &&
-    expected.merged === current.merged &&
-    expected.headSha === current.headSha &&
-    expected.baseSha === current.baseSha &&
-    expected.mergedSha === current.mergedSha &&
-    expected.updatedAt === current.updatedAt &&
-    expected.url === current.url &&
-    expected.openedAt === current.openedAt &&
-    expected.closedAt === current.closedAt &&
-    expected.mergedAt === current.mergedAt &&
-    expected.additions === current.additions &&
-    expected.deletions === current.deletions &&
-    expected.changedFiles === current.changedFiles;
-}
-
 function providerFailure(error: unknown): StandardError {
   if (error instanceof GitHubReadFailure) {
     if (error.kind === "rate_limited") {
@@ -448,15 +436,19 @@ function lineEndingsOf(text: string): string {
   return text.replaceAll("\r\n", "\n");
 }
 
-async function assertBodyReadBack(
+function comparableBody(text: string): string {
+  return lineEndingsOf(text).split("\n").map((line) => line.trimEnd())
+    .join("\n").trimEnd();
+}
+
+async function readPullRequestBody(
   dependencies: ReconcileDependencies,
   authority: RegistrationAuthority,
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
-  expected: string,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<string> {
   const token = await mintReadToken(
     dependencies,
     tokenAuthorityOf(authority, generation, credentials),
@@ -487,9 +479,141 @@ async function assertBodyReadBack(
   if (detail.kind === "gone" || detail.kind === "moved") {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  if (lineEndingsOf(detail.body) !== lineEndingsOf(expected)) {
-    throw stateConflict("pull_request_body_mismatch");
+  return detail.body;
+}
+
+async function assertBodyReadBack(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  number: number,
+  expected: { body: string; replaced: string | null },
+  signal: AbortSignal,
+): Promise<void> {
+  for (let attempt = 1;; attempt++) {
+    const body = comparableBody(
+      await readPullRequestBody(
+        dependencies,
+        authority,
+        generation,
+        credentials,
+        number,
+        signal,
+      ),
+    );
+    if (body === comparableBody(expected.body)) return;
+    const ownEditLag = expected.replaced !== null &&
+      body === comparableBody(expected.replaced);
+    if (!ownEditLag || attempt >= OWN_EDIT_SETTLE_ATTEMPTS) {
+      throw stateConflict("pull_request_body_mismatch");
+    }
+    await settleDelay(signal);
   }
+}
+
+async function rewriteContinuedDescription(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  update: { number: number; title?: string; body: string },
+  pushedHead: string | null,
+  signal: AbortSignal,
+): Promise<{ sent: string; replaced: string }> {
+  const current = await readPullRequest(
+    dependencies,
+    authority,
+    generation,
+    credentials,
+    update.number,
+    signal,
+    { pushedHead },
+  );
+  const previous = await readPullRequestBody(
+    dependencies,
+    authority,
+    generation,
+    credentials,
+    update.number,
+    signal,
+  );
+  const body = withVerificationTicksForHead(
+    lineEndingsOf(previous),
+    update.body,
+    current.pullRequest.headSha,
+  );
+  const token = await mintInstallationToken(
+    dependencies,
+    tokenAuthorityOf(authority, generation, credentials),
+    OPEN_PERMISSIONS,
+    signal,
+  );
+  if (token.kind === "refused") {
+    throw stateConflict("provider_open_authority_missing");
+  }
+  let outcome;
+  try {
+    outcome = await dependencies.github.updatePullRequest({
+      token: token.token,
+      fullName: authority.displayName,
+      number: update.number,
+      ...(update.title === undefined ? {} : { title: update.title }),
+      body,
+    }, signal);
+  } catch (error) {
+    forgetFailedToken(
+      dependencies,
+      authority.connectionId,
+      token.token,
+      error,
+      signal,
+    );
+    signal.throwIfAborted();
+    throw providerFailure(error);
+  }
+  if (outcome.kind === "refused") {
+    throw stateConflict("pull_request_update_refused");
+  }
+  return { sent: body, replaced: previous };
+}
+
+const OWN_EDIT_SETTLE_ATTEMPTS = 3;
+const SETTLE_ATTEMPTS = 5;
+const SETTLE_READ_DELAY_MS = 1_000;
+
+type OwnWrites = Readonly<{ pushedHead: string | null }>;
+
+const NO_OWN_WRITES: OwnWrites = { pushedHead: null };
+
+function sameHead(left: string, right: string): boolean {
+  return left.toLowerCase() === right.toLowerCase();
+}
+
+function changedDuringRegistration(
+  changes: readonly PullRequestChange[],
+): StandardError {
+  return new StandardError({
+    code: "STATE_CONFLICT",
+    params: {
+      reason: "provider_pull_request_changed_during_registration",
+      changes,
+    },
+  });
+}
+
+function settleDelay(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, SETTLE_READ_DELAY_MS);
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+  });
 }
 
 async function readPullRequest(
@@ -499,7 +623,60 @@ async function readPullRequest(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
   signal: AbortSignal,
+  own: OwnWrites = NO_OWN_WRITES,
 ): Promise<PreparedRegistration> {
+  let mustEndAtPushedHead = false;
+  for (let attempt = 1;; attempt++) {
+    const read = await readPullRequestOnce(
+      dependencies,
+      authority,
+      generation,
+      credentials,
+      number,
+      signal,
+      own,
+    );
+    if (read.kind === "read") {
+      const settledHead = read.prepared.pullRequest.headSha;
+      if (
+        mustEndAtPushedHead && own.pushedHead !== null &&
+        !sameHead(settledHead, own.pushedHead)
+      ) {
+        throw changedDuringRegistration([{
+          field: "headSha",
+          before: own.pushedHead,
+          after: settledHead,
+        }]);
+      }
+      return read.prepared;
+    }
+    if (read.reread.kind === "changed") {
+      throw changedDuringRegistration(read.reread.changes);
+    }
+    if (read.reread.towardPushedHead) mustEndAtPushedHead = true;
+    if (attempt >= SETTLE_ATTEMPTS) {
+      throw changedDuringRegistration(read.changes);
+    }
+    await settleDelay(signal);
+  }
+}
+
+async function readPullRequestOnce(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  number: number,
+  signal: AbortSignal,
+  own: OwnWrites,
+): Promise<
+  | { kind: "read"; prepared: PreparedRegistration }
+  | {
+    kind: "changed";
+    reread: Exclude<PullRequestReread, { kind: "same" }>;
+    changes: readonly PullRequestChange[];
+  }
+> {
   const tokenAuthority = tokenAuthorityOf(authority, generation, credentials);
   const pullToken = await mintReadToken(
     dependencies,
@@ -642,15 +819,30 @@ async function readPullRequest(
     signal.throwIfAborted();
     throw providerFailure(error);
   }
-  if ("kind" in confirmed || !samePullRequest(initial, confirmed)) {
-    throw stateConflict("provider_pull_request_changed_during_registration");
+  if ("kind" in confirmed) {
+    throw stateConflict(
+      confirmed.kind === "moved"
+        ? "provider_repository_moved"
+        : "provider_pull_request_gone_during_registration",
+    );
+  }
+  const reread = classifyReread(initial, confirmed, own.pushedHead);
+  if (reread.kind !== "same") {
+    return {
+      kind: "changed",
+      reread,
+      changes: pullRequestChanges(initial, confirmed),
+    };
   }
   return {
-    authority,
-    pullRequest: confirmed,
-    observedStartedAt,
-    checkFacts,
-    lineCount,
+    kind: "read",
+    prepared: {
+      authority,
+      pullRequest: confirmed,
+      observedStartedAt,
+      checkFacts,
+      lineCount,
+    },
   };
 }
 
@@ -793,6 +985,7 @@ async function commitRegistration(
   parsed: RegistrationScope,
   prepared: PreparedRegistration,
   actor: OrganizationActor,
+  continuesEarlierRun = false,
 ): Promise<PullRequestOutput> {
   const denied = await authorityDeniedAtWrite(transaction, {
     organizationId: organizationId,
@@ -826,7 +1019,7 @@ async function commitRegistration(
     ...(currentAuthority.runId === null
       ? {}
       : { runId: currentAuthority.runId }),
-  });
+  }, { continuesEarlierRun });
   await observePullRequest(transaction, currentAuthority.repositoryId, {
     organizationId: organizationId,
     number: read.number,
@@ -944,6 +1137,7 @@ export type RunPullRequestOpen = Readonly<{
   body?: string;
   draft?: boolean;
   readBack?: boolean;
+  headSha?: string;
 }>;
 
 const PULL_REQUEST_TITLE_MAX = 256;
@@ -1018,7 +1212,15 @@ export async function openPullRequestForRun(
       open.repositoryId,
     ),
     task: await taskTextOf(transaction, open.organizationId, open.taskId),
+    continued: await runContinuedPullRequest(
+      transaction,
+      open.organizationId,
+      open.runId,
+    ),
   }));
+  const continues = read.continued !== null &&
+    read.continued.repositoryId === open.repositoryId &&
+    read.continued.branch === open.headBranch;
   const number = await openOnProvider(
     dependencies,
     read.authority,
@@ -1035,14 +1237,34 @@ export async function openPullRequestForRun(
     },
     signal,
   );
-  if (open.readBack === true) {
+  const updatesContinued = continues && number === read.continued?.number;
+  const rewritten = updatesContinued && open.body !== undefined
+    ? await rewriteContinuedDescription(
+      dependencies,
+      read.authority,
+      generation,
+      read.credentials,
+      {
+        number,
+        ...(open.title === undefined ? {} : { title: open.title }),
+        body: open.body,
+      },
+      open.headSha ?? null,
+      signal,
+    )
+    : null;
+  if (open.readBack === true && (!updatesContinued || rewritten !== null)) {
     await assertBodyReadBack(
       dependencies,
       read.authority,
       generation,
       read.credentials,
       number,
-      open.body ?? read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+      {
+        body: rewritten?.sent ?? open.body ??
+          read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+        replaced: rewritten?.replaced ?? null,
+      },
       signal,
     );
   }
@@ -1053,6 +1275,7 @@ export async function openPullRequestForRun(
     read.credentials,
     number,
     signal,
+    { pushedHead: open.headSha ?? null },
   );
   return await withPgTransaction(
     database,
@@ -1064,6 +1287,7 @@ export async function openPullRequestForRun(
         scope,
         prepared,
         await runActor(transaction, open),
+        updatesContinued,
       ),
   );
 }

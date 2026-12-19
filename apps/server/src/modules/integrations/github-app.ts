@@ -1,3 +1,4 @@
+import { isGitBranchName } from "@bakery/contracts/continued-pull-request";
 import { StandardError } from "@bakery/contracts/http";
 import {
   importGitHubAppPrivateKey,
@@ -707,6 +708,10 @@ export type GitHubOpenOutcome =
   | { kind: "refused"; status: number }
   | { kind: "unknown" };
 
+export type GitHubUpdateOutcome =
+  | { kind: "updated" }
+  | { kind: "refused"; status: number };
+
 const GitHubOpenedPullRequestSchema = z.object({
   number: z.number().int().positive().describe(
     "Number GitHub assigned to the pull request it opened.",
@@ -719,32 +724,7 @@ const GitHubOpenPullRequestListSchema = z.array(
   "At most one open pull request of GET /repos/{owner}/{repo}/pulls for one head and base.",
 );
 
-const GIT_REF_FORBIDDEN = new Set(["~", "^", ":", "?", "*", "[", "\\"]);
-
-function hasForbiddenRefCharacter(name: string): boolean {
-  for (const character of name) {
-    const code = character.codePointAt(0)!;
-    if (code <= 0x20 || code === 0x7f || GIT_REF_FORBIDDEN.has(character)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function isGitBranchName(name: string): boolean {
-  if (name.length === 0 || name.length > 250 || name === "@") return false;
-  if (name.startsWith("-")) return false;
-  if (hasForbiddenRefCharacter(name)) return false;
-  if (name.includes("..") || name.includes("@{") || name.includes("//")) {
-    return false;
-  }
-  if (name.startsWith("/") || name.endsWith("/") || name.endsWith(".")) {
-    return false;
-  }
-  return name.split("/").every((part) =>
-    !part.startsWith(".") && !part.endsWith(".lock")
-  );
-}
+export { isGitBranchName };
 
 /** The merge methods GitHub supports; anything else is refused unseen. */
 export type GitHubMergeMethod = "merge" | "squash" | "rebase";
@@ -806,6 +786,9 @@ const GitHubPullRequestSchema = z.object({
   }).describe("Head branch of the pull request; other fields are dropped."),
   base: z.object({
     sha: GitHubCommitShaSchema.describe("Commit at the base of the branch."),
+    ref: z.string().min(1).max(255).describe(
+      "Name of the branch the pull request merges into.",
+    ),
   }).describe("Base branch of the pull request; other fields are dropped."),
 }).describe(
   "Selected fields of GET /repos/{owner}/{repo}/pulls/{number}; unknown fields, the body and the title are dropped.",
@@ -815,6 +798,7 @@ const GitHubPullRequestSchema = z.object({
   merged: wire.merged,
   headSha: wire.head.sha,
   baseSha: wire.base.sha,
+  baseRef: wire.base.ref,
   // Only a merged pull request has a merge commit worth recording.
   mergedSha: wire.merged ? wire.merge_commit_sha ?? null : null,
   updatedAt: wire.updated_at,
@@ -826,7 +810,7 @@ const GitHubPullRequestSchema = z.object({
   deletions: wire.deletions ?? null,
   changedFiles: wire.changed_files ?? null,
 })).describe(
-  "Pull request number, state, head, base and merge commit SHAs, lifecycle times, diff totals, update time and web URL.",
+  "Pull request number, state, head, base and merge commit SHAs, base branch, lifecycle times, diff totals, update time and web URL.",
 );
 export type GitHubPullRequest = z.output<typeof GitHubPullRequestSchema>;
 
@@ -1612,6 +1596,16 @@ export type GitHubAppClient = {
     request: { token: string; fullName: string; head: string; base: string },
     signal: AbortSignal,
   ): Promise<number | null>;
+  updatePullRequest(
+    request: {
+      token: string;
+      fullName: string;
+      number: number;
+      title?: string;
+      body: string;
+    },
+    signal: AbortSignal,
+  ): Promise<GitHubUpdateOutcome>;
   /**
    * One page of 50 check runs on a commit
    * (`GET /repos/{owner}/{repo}/commits/{sha}/check-runs`). `headSha` is a
@@ -2565,6 +2559,29 @@ export function createFetchGitHubAppClient(
         signal,
       );
       return parsed(GitHubOpenPullRequestListSchema, body)[0]?.number ?? null;
+    },
+    async updatePullRequest(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      const number = positiveInteger(request.number);
+      const { status } = await readJson(
+        transport,
+        `${GITHUB_API_ORIGIN}${path}/pulls/${number}`,
+        {
+          method: "PATCH",
+          expectedStatus: 200,
+          absentStatuses: [403, 404, 422],
+          classify: "token",
+          authorization,
+          body: {
+            ...(request.title === undefined ? {} : { title: request.title }),
+            body: request.body,
+          },
+          maxBytes: MAX_SINGLE_READ_BYTES,
+        },
+        signal,
+      );
+      return status === 200 ? { kind: "updated" } : { kind: "refused", status };
     },
     async listCommitPullRequests(request, signal) {
       const authorization = bearer(request.token);
