@@ -114,7 +114,10 @@ async function runOpen(
     }
     const structured = structuredPullRequestDescription(description.text);
     if (structured.kind === "invalid") {
-      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", structured.reason);
+      return failed(
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        `${structured.reason}: ${structured.message}`,
+      );
     }
     const mismatch = descriptionMismatch(structured, parsed.data.headSha);
     if (mismatch !== null) {
@@ -138,6 +141,9 @@ async function runOpen(
       ...(body === undefined ? {} : { body }),
       ...(parsed.data.draft === true ? { draft: true } : {}),
       ...(descriptionRef === null ? {} : { readBack: true }),
+      ...(parsed.data.headSha === undefined
+        ? {}
+        : { headSha: parsed.data.headSha }),
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {

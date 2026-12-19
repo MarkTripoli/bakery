@@ -312,6 +312,86 @@ test("a bundle of saved failed work is refused before the remote is asked", asyn
   }
 });
 
+test("a run that continues a pull request moves that pull request's branch forward", async () => {
+  const fixture = await openFixture();
+  try {
+    await gitText(fixture.work, [
+      "push",
+      "-q",
+      fixture.remote,
+      `${fixture.baseSha}:refs/heads/bakery/run-earlier`,
+    ]);
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha]),
+      headSha: fixture.headSha,
+      branch: "bakery/run-earlier",
+      replaces: fixture.baseSha,
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, { kind: "pushed" });
+    assertEquals(
+      await remoteBranch(fixture, "bakery/run-earlier"),
+      fixture.headSha,
+    );
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+test("a run that continues a pull request whose head moved is refused", async () => {
+  const fixture = await openFixture();
+  try {
+    await gitText(fixture.work, [
+      "push",
+      "-q",
+      fixture.remote,
+      `${fixture.otherSha}:refs/heads/bakery/run-earlier`,
+    ]);
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha]),
+      headSha: fixture.headSha,
+      branch: "bakery/run-earlier",
+      replaces: fixture.baseSha,
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(result, { kind: "refused", code: "RUN_BRANCH_EXISTS" });
+    assertEquals(
+      await remoteBranch(fixture, "bakery/run-earlier"),
+      fixture.otherSha,
+    );
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+test("a run that continues a pull request starts from the pull request's head", async () => {
+  const fixture = await openFixture();
+  try {
+    const copy = `${fixture.root}/copy`;
+    await gitText(fixture.root, ["clone", "-q", fixture.work, copy]);
+    await gitText(copy, ["fetch", "-q", "origin", fixture.headSha]);
+    await gitText(copy, ["checkout", "-q", "--detach", fixture.baseSha]);
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      {
+        startFresh: true,
+        continueFrom: fixture.headSha,
+        repositoryProfile: { baseSha: fixture.baseSha },
+      },
+      "attempt-continue",
+      "TEST_HARNESS",
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), fixture.headSha);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
 test("a branch that already holds another commit is refused", async () => {
   const fixture = await openFixture();
   try {

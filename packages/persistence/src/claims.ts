@@ -1,6 +1,7 @@
 import {
   hostAllowedCapabilities,
   isHarnessCapability,
+  WORKFLOW_ACTION_METADATA,
 } from "@bakery/contracts/workflow-action-registry";
 import type { PgTransactionClient } from "./postgres.ts";
 import { StandardError } from "@bakery/contracts/http";
@@ -21,6 +22,7 @@ import {
   connectivityState,
   type DispatchGate,
   dispatchGate,
+  machineHeardSql,
   openMutatingMaintenance,
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
@@ -35,6 +37,7 @@ import { hasHeldJobBudgetReservation } from "./budget-admission.ts";
 import {
   markJobAssignmentPayloadInvalid,
   markJobAttemptBudgetExhausted,
+  PLACEMENT_FAULT_CODES,
   rebindLiveClaimAttempt,
   reclaimExpiredAttempts,
 } from "./attempts.ts";
@@ -103,6 +106,316 @@ export function claimableRunStepSql(jobAlias: string): string {
        and candidate_task.current_run_id = candidate_run.id
   )`;
 }
+export const RUN_HOLDER_WAIT_SECONDS = 600;
+
+export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
+  [
+    ...Object.entries(WORKFLOW_ACTION_METADATA)
+      .filter(([, metadata]) => metadata.effectPolicy === "workspace_revision")
+      .map(([action]) => action),
+    "agent.freeform",
+  ].sort(),
+);
+
+export function placementFaultedOnHostSql(
+  jobAlias: string,
+  hostExpression: string,
+  placementFaultCodesParam: string,
+): string {
+  return `exists (
+    select 1
+      from bakery.job_attempts faulted_attempt
+     where faulted_attempt.organization_id = ${jobAlias}.organization_id
+       and faulted_attempt.job_id = ${jobAlias}.id
+       and faulted_attempt.worker_host_id = ${hostExpression}
+       and faulted_attempt.status = 'failed'
+       and faulted_attempt.result->'fault'->>'code' = any(${placementFaultCodesParam})
+       and faulted_attempt.ended_at >
+         clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+  )`;
+}
+
+export function runHolderHostSql(
+  jobAlias: string,
+  hostParam: string,
+  commitWritingActionsParam: string,
+  placementFaultCodesParam: string,
+): string {
+  return `(
+    select holder_host.id
+      from bakery.worker_hosts holder_host
+     where holder_host.organization_id = ${jobAlias}.organization_id
+       and holder_host.id = (
+         select holder_attempt.worker_host_id
+           from bakery.run_steps held_step
+           join bakery.run_steps earlier_step
+             on earlier_step.organization_id = held_step.organization_id
+            and earlier_step.run_id = held_step.run_id
+           join bakery.jobs earlier_job
+             on earlier_job.organization_id = earlier_step.organization_id
+            and earlier_job.run_step_id = earlier_step.id
+           join bakery.job_attempts holder_attempt
+             on holder_attempt.organization_id = earlier_job.organization_id
+            and holder_attempt.job_id = earlier_job.id
+          where held_step.organization_id = ${jobAlias}.organization_id
+            and held_step.id = ${jobAlias}.run_step_id
+            and earlier_job.id <> ${jobAlias}.id
+            and earlier_job.repository_id is not null
+            and earlier_job.action = any(${commitWritingActionsParam})
+            and holder_attempt.status = 'completed'
+          order by holder_attempt.ended_at desc nulls last,
+                   holder_attempt.created_at desc,
+                   holder_attempt.id desc
+          limit 1
+       )
+       and ${jobAlias}.repository_id is not null
+       and ${jobAlias}.requirements->>'workerHostId' is null
+       and holder_host.id <> ${hostParam}
+       and not ${
+    placementFaultedOnHostSql(
+      jobAlias,
+      "holder_host.id",
+      placementFaultCodesParam,
+    )
+  }
+       and holder_host.archived_at is null
+       and holder_host.desired_mode = 'accepting'
+       and ${machineHeardSql("holder_host")}
+       and ${jobAlias}.available_at >
+         clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+  )`;
+}
+
+type HolderCandidate = {
+  readonly action: string;
+  readonly requirements: unknown;
+  readonly agentConfig: unknown;
+};
+
+function stringsOf(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+}
+
+function jobRequirementsOf(requirements: unknown): {
+  capabilities: string[];
+  platform?: string;
+} {
+  if (Array.isArray(requirements)) {
+    return { capabilities: stringsOf(requirements) };
+  }
+  if (requirements === null || typeof requirements !== "object") {
+    return { capabilities: [] };
+  }
+  const { capabilities, platform } = requirements as {
+    capabilities?: unknown;
+    platform?: unknown;
+  };
+  return typeof platform === "string"
+    ? { capabilities: stringsOf(capabilities), platform }
+    : { capabilities: stringsOf(capabilities) };
+}
+
+function harnessOf(agentConfig: unknown): string | null {
+  if (agentConfig === null || typeof agentConfig !== "object") return null;
+  const harness = (agentConfig as { harness?: unknown }).harness;
+  return typeof harness === "string" ? harness : null;
+}
+
+function heardConnectivity(
+  connectivity: "online" | "stale" | "offline",
+  lateHeartbeatCounts: boolean,
+): "online" | "stale" | "offline" {
+  return lateHeartbeatCounts && connectivity === "stale"
+    ? "online"
+    : connectivity;
+}
+
+async function storedDispatchGate(
+  transaction: Pick<PgTransactionClient, "query">,
+  host: {
+    id: string;
+    status: string;
+    desiredMode: string;
+    credentialGeneration: number;
+    inventoryRevision: number;
+    lastHeartbeatAt: Date | string | null;
+    lateHeartbeatCounts?: boolean;
+  },
+): Promise<DispatchGate> {
+  const clock = await transaction.query<{ now: Date }>(
+    "select clock_timestamp() as now",
+  );
+  const now = clock.rows[0]?.now;
+  if (!now) throw new Error("WORKER_CLAIM_TIME_MISSING");
+  const rows = await transaction.query<{
+    check_id: string;
+    status: string;
+    reason: string | null;
+    host_generation: number;
+    inventory_revision: number;
+    expires_at: Date | string;
+  }>(
+    `select check_id, status, reason, host_generation, inventory_revision,
+            expires_at
+     from bakery.worker_checks
+     where worker_host_id = $1
+     order by check_id asc, id asc`,
+    [host.id],
+  );
+  const gate = dispatchGate({
+    now,
+    connectivity: heardConnectivity(
+      connectivityState(host.lastHeartbeatAt, now),
+      host.lateHeartbeatCounts === true,
+    ),
+    status: host.status,
+    desiredMode: host.desiredMode,
+    credentialGeneration: host.credentialGeneration,
+    inventoryRevision: host.inventoryRevision,
+    checks: rows.rows.map((row) => ({
+      checkId: row.check_id,
+      componentKey: null,
+      status: row.status,
+      reason: row.reason,
+      hostGeneration: row.host_generation,
+      inventoryRevision: row.inventory_revision,
+      expiresAt: row.expires_at,
+    })),
+  });
+  if (
+    await openMutatingMaintenance(transaction, host.id, { forClaims: true })
+  ) {
+    return { ...gate, allBlocked: true };
+  }
+  return gate;
+}
+
+export async function runHolderCanTake(
+  transaction: Pick<PgTransactionClient, "query">,
+  organizationId: string,
+  holderHostId: string,
+  job: HolderCandidate,
+): Promise<boolean> {
+  const found = await transaction.query<{
+    os: string;
+    capabilities: unknown;
+    status: string;
+    desired_mode: string;
+    credential_generation: number;
+    inventory_revision: number;
+    last_heartbeat_at: Date | null;
+    claim_capabilities: unknown;
+    takes_action: boolean;
+    agent_turned_off: boolean;
+    has_installed_agent: boolean;
+    has_enabled_agent: boolean;
+  }>(
+    `select host.os, host.capabilities, host.status, host.desired_mode,
+            host.credential_generation, host.inventory_revision,
+            host.last_heartbeat_at,
+            latest.claim_capabilities,
+            (
+              latest.claim_actions is null
+              or exists (
+                select 1
+                  from bakery.job_attempts session_attempt
+                 where session_attempt.organization_id = host.organization_id
+                   and session_attempt.worker_host_id = host.id
+                   and session_attempt.worker_session_id
+                     is not distinct from latest.worker_session_id
+                   and (
+                     session_attempt.claim_actions is null
+                     or session_attempt.claim_actions ? $4
+                   )
+              )
+            ) as takes_action,
+            exists (
+              select 1 from bakery.worker_agent_settings turned_off_agent
+               where turned_off_agent.organization_id = host.organization_id
+                 and turned_off_agent.worker_host_id = host.id
+                 and turned_off_agent.enabled = false
+                 and turned_off_agent.agent_key = $3
+            ) as agent_turned_off,
+            exists (
+              select 1
+                from bakery.worker_agent_settings host_agent
+                join bakery.worker_components installed
+                  on installed.organization_id = host_agent.organization_id
+                 and installed.worker_host_id = host_agent.worker_host_id
+                 and installed.agent_key = host_agent.agent_key
+               where host_agent.organization_id = host.organization_id
+                 and host_agent.worker_host_id = host.id
+                 and host_agent.agent_key not like 'acp:%'
+            ) as has_installed_agent,
+            exists (
+              select 1
+                from bakery.worker_agent_settings host_agent
+                join bakery.worker_components installed
+                  on installed.organization_id = host_agent.organization_id
+                 and installed.worker_host_id = host_agent.worker_host_id
+                 and installed.agent_key = host_agent.agent_key
+               where host_agent.organization_id = host.organization_id
+                 and host_agent.worker_host_id = host.id
+                 and host_agent.agent_key not like 'acp:%'
+                 and host_agent.enabled
+            ) as has_enabled_agent
+       from bakery.worker_hosts host
+       left join lateral (
+         select attempt.claim_capabilities, attempt.claim_actions,
+                attempt.worker_session_id
+           from bakery.job_attempts attempt
+          where attempt.organization_id = host.organization_id
+            and attempt.worker_host_id = host.id
+          order by attempt.created_at desc, attempt.id desc
+          limit 1
+       ) latest on true
+      where host.organization_id = $1 and host.id = $2`,
+    [organizationId, holderHostId, harnessOf(job.agentConfig), job.action],
+  );
+  const holder = found.rows[0];
+  if (!holder) return false;
+  const requested = stringsOf(holder.claim_capabilities);
+  const enrolled = hostAllowedCapabilities(
+    stringsOf(holder.capabilities).map((entry) => entry.toLowerCase()),
+    requested,
+  );
+  const capabilities = requested.filter((capability) =>
+    enrolled.includes(capability)
+  );
+  if (!holder.takes_action) return false;
+  const requirements = jobRequirementsOf(job.requirements);
+  if (
+    !hostMeetsJobRequirements(requirements, {
+      id: holderHostId,
+      os: holder.os,
+      capabilities,
+    })
+  ) return false;
+  const harness = harnessOf(job.agentConfig);
+  const harnesses = capabilities.filter(isHarnessCapability);
+  if (
+    harness !== null && harnesses.length > 0 &&
+    !harnesses.includes(`harness:${harness}`)
+  ) return false;
+  if (harness !== null && holder.agent_turned_off) return false;
+  if (holder.has_installed_agent && !holder.has_enabled_agent) return false;
+  const gate = await storedDispatchGate(transaction, {
+    lateHeartbeatCounts: true,
+    id: holderHostId,
+    status: holder.status,
+    desiredMode: holder.desired_mode,
+    credentialGeneration: holder.credential_generation,
+    inventoryRevision: holder.inventory_revision,
+    lastHeartbeatAt: holder.last_heartbeat_at,
+  });
+  return !gate.allBlocked &&
+    !requirements.capabilities.some((capability) =>
+      gate.blockedCapabilities.includes(capability)
+    );
+}
+
 export {
   DEFAULT_LEASE_SECONDS,
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
@@ -243,6 +556,7 @@ export type ClaimsRepository = {
     fence: bigint;
     leaseToken: string;
     claimCapabilities: readonly string[];
+    claimActions?: readonly string[] | undefined;
     metadata: RequestMetadata;
   }): Promise<ClaimLease>;
   prepareIdentityOperation(
@@ -314,57 +628,7 @@ export function createClaimsRepository(
 ): ClaimsRepository {
   return {
     async readinessGate() {
-      // The heartbeat stores the database clock (clock_timestamp()) as the
-      // receipt time, so the gate judges connectivity against the same clock.
-      const clock = await transaction.query<{ now: Date }>(
-        "select clock_timestamp() as now",
-      );
-      const now = clock.rows[0]?.now;
-      if (!now) throw new Error("WORKER_CLAIM_TIME_MISSING");
-      const rows = await transaction.query<{
-        check_id: string;
-        status: string;
-        reason: string | null;
-        host_generation: number;
-        inventory_revision: number;
-        expires_at: Date | string;
-      }>(
-        `select check_id, status, reason, host_generation, inventory_revision,
-                expires_at
-         from bakery.worker_checks
-         where worker_host_id = $1
-         order by check_id asc, id asc`,
-        [identity.host.id],
-      );
-      const gate = dispatchGate({
-        now,
-        connectivity: connectivityState(identity.host.lastHeartbeatAt, now),
-        status: identity.host.status,
-        desiredMode: identity.host.desiredMode,
-        credentialGeneration: identity.host.credentialGeneration,
-        inventoryRevision: identity.host.inventoryRevision,
-        checks: rows.rows.map((row) => ({
-          checkId: row.check_id,
-          componentKey: null,
-          status: row.status,
-          reason: row.reason,
-          hostGeneration: row.host_generation,
-          inventoryRevision: row.inventory_revision,
-          expiresAt: row.expires_at,
-        })),
-      });
-      // An unfinished mutating maintenance operation closes the claim gate
-      // (issue #25). The host row is already locked FOR UPDATE by
-      // loadWorkerIdentity, the same lock the Admin create path takes.
-      // needs_attention reopens claims: a busy host waits, it is never bricked.
-      if (
-        await openMutatingMaintenance(transaction, identity.host.id, {
-          forClaims: true,
-        })
-      ) {
-        return { ...gate, allBlocked: true };
-      }
-      return gate;
+      return await storedDispatchGate(transaction, identity.host);
     },
     async holdsModelKey() {
       return await hostHoldsModelKey(
@@ -494,6 +758,9 @@ export function createClaimsRepository(
              limit 1
           ) as acts_for_principal_type,
           run_step_id,
+          ${
+          runHolderHostSql("jobs", "$6::uuid", "$7::text[]", "$8::text[]")
+        } as run_holder_host_id,
           (
             select ${
           writtenFolderSql("claim_step.step_key", "candidate_run.snapshot")
@@ -595,6 +862,18 @@ export function createClaimsRepository(
         }
               end
          )
+         and not (
+           ${placementFaultedOnHostSql("jobs", "$6::uuid", "$8::text[]")}
+           and exists (
+             select 1
+               from bakery.worker_hosts other_host
+              where other_host.organization_id = jobs.organization_id
+                and other_host.id <> $6::uuid
+                and other_host.archived_at is null
+                and other_host.desired_mode = 'accepting'
+                and ${machineHeardSql("other_host")}
+           )
+         )
          and ($3::text[] is null or action = any($3::text[]))
          and (
            case
@@ -660,6 +939,8 @@ export function createClaimsRepository(
           identity.host.os,
           advertisedHarnesses,
           identity.host.id,
+          COMMIT_WRITING_ACTIONS,
+          PLACEMENT_FAULT_CODES,
         ],
       );
       // Bound durable writes and retained locks without starving valid work
@@ -690,12 +971,30 @@ export function createClaimsRepository(
           original_traceparent: string | null;
           run_step_id: string | null;
           written_folder_id: string | null;
+          run_holder_host_id: string | null;
         }>("fetch forward 1 from claim_candidates");
         const row = jobs.rows[0];
         if (!row) {
           await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");
           break;
+        }
+        if (
+          row.run_holder_host_id !== null &&
+          await runHolderCanTake(
+            transaction,
+            organizationId,
+            row.run_holder_host_id,
+            {
+              action: row.action,
+              requirements: row.requirements,
+              agentConfig: row.agent_config,
+            },
+          )
+        ) {
+          await transaction.query("rollback to savepoint claim_candidate");
+          await transaction.query("release savepoint claim_candidate");
+          continue;
         }
         const keyScope = requiresModel(row.requirements)
           ? await readJobKeyScope(transaction, organizationId, row.id)
@@ -927,8 +1226,9 @@ export function createClaimsRepository(
          organization_id, job_id, worker_host_id,
          worker_session_id, worker_session_generation,
          attempt_no, fence, lease_token_hash, lease_expires_at, status,
-         claim_capabilities
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased', $10::jsonb)
+         claim_capabilities, claim_actions
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased', $10::jsonb,
+                 $11::jsonb)
        returning id`,
         [
           options.organizationId,
@@ -941,6 +1241,9 @@ export function createClaimsRepository(
           await sha256Hex(options.leaseToken),
           timingRow.expires_at,
           JSON.stringify(options.claimCapabilities),
+          options.claimActions === undefined
+            ? null
+            : JSON.stringify(options.claimActions),
         ],
       );
       const jobUpdate = await transaction.query<{ version: number }>(

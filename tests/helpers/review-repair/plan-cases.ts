@@ -136,6 +136,7 @@ export function registerPlanCases(): void {
   registerDisputeCases();
   registerFailedRepairCases();
   registerVerdictCases();
+  registerPullRequestDescriptionCases();
   registerRulingCases();
 }
 
@@ -311,6 +312,37 @@ function registerVerdictCases(): void {
         }, { plan: { repairs: 2, verification: true } }),
     );
   }
+}
+
+function registerPullRequestDescriptionCases(): void {
+  loopTest(
+    "the pull request description step a worker claims carries the repository context it recorded (#1966)",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([]));
+        const claim = await claimingWorker(world.fixture);
+        const asked = await world.admitNext();
+        assertEquals(asked.stepKey, "pr_description");
+        const step = await claim("agent.freeform");
+        const input = step.assignment.input as { prompt?: string };
+        const recorded = await world.fixture.pgDatabase.query<
+          { context: string | null }
+        >(
+          `select dispatch ->> 'pullRequestDescriptionContext' as context
+             from bakery.run_steps
+            where organization_id = $1 and run_id = $2
+              and step_key = 'pr_description'`,
+          [world.fixture.organizationId, world.runId],
+        );
+        const context = recorded.rows[0]?.context;
+        assert(context, "the dispatch recorded no context");
+        assertEquals(
+          input.prompt,
+          `Describe the pull request.\n\n${context}`,
+        );
+      }, { plan: { repairs: 2, description: true } }),
+  );
 }
 
 const DISPUTE = "The retry is already bounded by the caller.";

@@ -4,6 +4,7 @@ import {
   type ArtifactRef,
   type WorkerArtifactPublishRequest,
 } from "./client.ts";
+import { abortableDelay, installBackoffMs } from "./check-install-retry.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { isTransientControlPlaneFailure } from "./supervisor-support.ts";
 import type { JobAssignment } from "./types.ts";
@@ -160,22 +161,49 @@ const LEASE_FAULT_CODES: ReadonlySet<string> = new Set([
   "LEASE_FENCED",
 ]);
 
-/**
- * Maps a failed publish to the worker's outcome: an aborted job is canceled,
- * a transient transport or server failure is a dependency fault, and anything
- * else (lease loss, rejection) propagates to the supervisor. The fault is not
- * `retryable`: the engine finishes the step as failed and never re-admits it
- * from the worker's report, so the label states what happens.
- */
+export type PublishRetry = Readonly<{
+  attempts: number;
+  backoffMs: readonly number[];
+}>;
+
+export const ARTIFACT_PUBLISH_RETRY: PublishRetry = Object.freeze({
+  attempts: 5,
+  backoffMs: Object.freeze([1_000, 3_000, 10_000, 30_000]),
+});
+
+function isRetryablePublishFailure(error: unknown): boolean {
+  return isTransientControlPlaneFailure(error) &&
+    !LEASE_FAULT_CODES.has(error.code);
+}
+
+export function retryingPublish(
+  publish: PublishArtifact,
+  retry: PublishRetry = ARTIFACT_PUBLISH_RETRY,
+  delay: (ms: number, signal: AbortSignal) => Promise<void> = abortableDelay,
+): PublishArtifact {
+  return async (request, signal) => {
+    const stop = signal ?? new AbortController().signal;
+    for (let failedTries = 1;; failedTries += 1) {
+      try {
+        return await publish(request, signal);
+      } catch (error) {
+        if (
+          failedTries >= retry.attempts || stop.aborted ||
+          !isRetryablePublishFailure(error)
+        ) throw error;
+        await delay(installBackoffMs(retry, failedTries), stop);
+        if (stop.aborted) throw error;
+      }
+    }
+  };
+}
+
 export function publishFailureOutcome(
   error: unknown,
   signal: AbortSignal,
 ): ExecutionOutcome {
   if (signal.aborted) return provenCanceledOutcome();
-  if (
-    isTransientControlPlaneFailure(error) &&
-    !LEASE_FAULT_CODES.has(error.code)
-  ) {
+  if (isRetryablePublishFailure(error)) {
     return {
       status: "failed",
       fault: {
@@ -183,9 +211,9 @@ export function publishFailureOutcome(
         title: "Artifact publication is temporarily unavailable",
         status: 503,
         detail: "The artifact byte boundary could not be reached.",
-        code: "DEPENDENCY_UNAVAILABLE",
+        code: "ARTIFACT_PUBLISH_UNAVAILABLE",
         requestId: crypto.randomUUID(),
-        retryable: false,
+        retryable: true,
       },
     };
   }

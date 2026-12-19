@@ -487,6 +487,8 @@ const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_BASE_BUNDLE_BYTES = 268_435_456;
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
+export const MERGE_BASE_HEADER = "x-bakery-merge-base";
+export const MERGE_BASE_ONLY_HEADER = "x-bakery-merge-base-only";
 const BASE_BUNDLE_DEADLINE_MS = 180_000;
 export const WORKER_PROTOCOL_VERSION = 2;
 const TERMINAL_EVENT_TYPES: Record<string, true> = {
@@ -587,6 +589,7 @@ function hasNoStore(response: Response): boolean {
 const PROBLEM_SECRET_FIELD =
   /(?:api[-_]?key|authorization|cookie|credential|password|secret|token)/i;
 const PROBLEM_LOG_DETAIL_BYTES = 400;
+const KIND_REFUSAL_BYTES = 4000;
 const PROBLEM_LOG_PARAMS_BYTES = 800;
 const PROBLEM_LOG_ROUTE_BYTES = 512;
 const PROBLEM_LOG_CODE_BYTES = 160;
@@ -735,7 +738,7 @@ function kindRefusalOf(
   ) as { message?: unknown } | undefined;
   return boundedProblemText(
     refusal?.message,
-    PROBLEM_LOG_DETAIL_BYTES,
+    KIND_REFUSAL_BYTES,
     secrets,
   ) ?? undefined;
 }
@@ -2779,6 +2782,7 @@ export class WorkerApiClient {
             "X-Worker-Fence": request.fence,
             "X-Worker-Session-Id": request.workerSessionId,
             "X-Worker-Session-Generation": request.workerSessionGeneration,
+            "X-Bakery-Base-Sha": request.baseSha,
           },
           signal: controller.signal,
         });
@@ -2848,6 +2852,102 @@ export class WorkerApiClient {
         throw invalid("BASE_BUNDLE_RESPONSE_INVALID", response.status);
       }
       return { bytes: written };
+    } finally {
+      clearTimeout(timer);
+      this.lifecycleController.signal.removeEventListener("abort", abort);
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+
+  async getRepositoryMergeBase(
+    attemptId: string,
+    request: {
+      leaseToken: string;
+      fence: string;
+      workerSessionId: string;
+      workerSessionGeneration: string;
+      headSha: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    if (!this.credential) {
+      throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
+    }
+    if (!/^[0-9a-f]{40}$/.test(request.headSha)) {
+      throw new WorkerRequestError("BASE_BUNDLE_REQUEST_INVALID", null, false);
+    }
+    const path = `/v1/job-attempts/${
+      encodeURIComponent(attemptId)
+    }/repository-base-bundle`;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    for (
+      const current of [this.lifecycleController.signal, signal].filter(
+        (value): value is AbortSignal => value !== undefined,
+      )
+    ) {
+      if (current.aborted) controller.abort();
+      else current.addEventListener("abort", abort, { once: true });
+    }
+    const timer = setTimeout(abort, BASE_BUNDLE_DEADLINE_MS);
+    try {
+      let response: Response;
+      try {
+        response = await this.fetcher(`${this.baseUrl}${path}`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${this.credential}`,
+            "X-Bakery-Worker-Protocol-Version": String(WORKER_PROTOCOL_VERSION),
+            "X-Worker-Lease-Token": request.leaseToken,
+            "X-Worker-Fence": request.fence,
+            "X-Worker-Session-Id": request.workerSessionId,
+            "X-Worker-Session-Generation": request.workerSessionGeneration,
+            "X-Bakery-Base-Sha": request.headSha,
+            [MERGE_BASE_ONLY_HEADER]: "true",
+          },
+          signal: controller.signal,
+        });
+      } catch {
+        throw new WorkerRequestError(
+          controller.signal.aborted
+            ? "WORKER_REQUEST_ABORTED"
+            : "WORKER_NETWORK_ERROR",
+          null,
+          !controller.signal.aborted,
+        );
+      }
+      const protocolHeader = response.headers.get(
+        "X-Bakery-Worker-Protocol-Version",
+      );
+      if (protocolHeader !== String(WORKER_PROTOCOL_VERSION)) {
+        await response.body?.cancel().catch(() => undefined);
+        throw unversionedResponseError(
+          response.status,
+          protocolHeader,
+          undefined,
+        );
+      }
+      if (!response.ok) {
+        await throwWorkerHttpError(response, path, this.logProblem, [
+          this.credential,
+          request.leaseToken,
+          request.workerSessionId,
+        ]);
+      }
+      await response.body?.cancel().catch(() => undefined);
+      if (
+        response.status !== 204 ||
+        response.headers.get("x-bakery-base-sha") !== request.headSha ||
+        !hasNoStore(response)
+      ) {
+        throw new WorkerRequestError(
+          "BASE_BUNDLE_RESPONSE_INVALID",
+          response.status,
+          false,
+        );
+      }
+      const mergeBase = response.headers.get(MERGE_BASE_HEADER) ?? "";
+      return /^[0-9a-f]{40}$/.test(mergeBase) ? mergeBase : null;
     } finally {
       clearTimeout(timer);
       this.lifecycleController.signal.removeEventListener("abort", abort);

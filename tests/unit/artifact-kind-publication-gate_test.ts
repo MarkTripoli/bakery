@@ -102,7 +102,8 @@ test("a require rule refuses, and names the kind, revision and rule that refused
   assertEquals(body.params.issues, [{
     path: ["content"],
     code: "kind_rule_refused",
-    message: 'The document kind "brief" refused it under its mediaType rule.',
+    message:
+      'The document kind "brief" refused it under its mediaType rule. Kind brief accepts image/png, not text/markdown.',
   }]);
   // The refusal says whether the rule ran at all. A publisher chasing a binary
   // document under a text rule needs "could not check", not "failed the check".

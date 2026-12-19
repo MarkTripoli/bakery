@@ -29,6 +29,7 @@ import {
   runActor,
   tokenAuthorityOf,
 } from "./pull-request-registration.ts";
+import { runContinuedPullRequest } from "./continued-pull-request.ts";
 import {
   pushRunBranch,
   type RunBranchPushDependencies,
@@ -141,8 +142,21 @@ async function runPush(
     return failed("STEP_INPUT_INVALID", "The step's input is not valid.");
   }
   const { headSha } = parsed.data;
-  const branch = parsed.data.branch ?? runBranchName(request.runId);
   const repositoryId = parsed.data.repositoryId ?? request.repositoryId;
+  const continued = parsed.data.branch !== undefined || repositoryId === null
+    ? null
+    : await withPgTransaction(
+      deps.database,
+      async (transaction) =>
+        await runContinuedPullRequest(
+          transaction,
+          request.organizationId,
+          request.runId,
+        ),
+    );
+  const updates = continued?.repositoryId === repositoryId ? continued : null;
+  const branch = parsed.data.branch ?? updates?.branch ??
+    runBranchName(request.runId);
   if (repositoryId === null) {
     return failed(
       "REPOSITORY_REQUIRED",
@@ -236,6 +250,7 @@ async function runPush(
       headSha,
       earlierBundles,
       branch,
+      ...(updates === null ? {} : { replaces: updates.headSha }),
       remoteUrl: (deps.remoteUrl ?? githubRunBranchRemote)(
         read.authority.displayName,
       ),

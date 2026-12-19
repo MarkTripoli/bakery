@@ -121,7 +121,14 @@ export async function claimAt(
     assert(admitted.jobId !== undefined, JSON.stringify(admitted));
     return await claim("agent.freeform");
   };
-  return { ...await claimNext(stepKey), claimNext, runId, engine, owner };
+  return {
+    ...await claimNext(stepKey),
+    claim,
+    claimNext,
+    runId,
+    engine,
+    owner,
+  };
 }
 
 export function answer(

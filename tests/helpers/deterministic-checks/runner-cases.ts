@@ -517,7 +517,7 @@ export function registerRunnerCases(): void {
   );
 
   test(
-    "a missing, tree or tag revision is unavailable/revision_unavailable and runs nothing",
+    "a missing, tree or tag revision fails the attempt retryably, publishes nothing and runs nothing",
     async () => {
       const scratch = await committedScratch();
       const ran = join(scratch.markers, "ran");
@@ -537,20 +537,17 @@ export function registerRunnerCases(): void {
               { id: "lint", argv: sh(`touch '${ran}'`), mode: "warn" },
             ],
           });
-          const result = completedResult(run.outcome);
           assertEquals(
-            result.observations.map((
-              { result, reason, exitCode, durationMs },
-            ) => [result, reason, exitCode, durationMs]),
-            [
-              ["unavailable", "revision_unavailable", null, 0],
-              ["unavailable", "revision_unavailable", null, 0],
-            ],
+            faultCode(run.outcome),
+            "CHECK_REVISION_UNAVAILABLE",
             revision,
           );
-          assertEquals(result.allRequired, false);
-          assertEquals(result.headSha, revision);
-          assertEquals(run.publications.length, 2);
+          assert(run.outcome.status === "failed");
+          assertEquals(
+            (run.outcome.fault as { retryable: boolean }).retryable,
+            true,
+          );
+          assertEquals(run.publications.length, 0);
           assertEquals(
             await exists(ran),
             false,

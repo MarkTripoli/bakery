@@ -1,3 +1,9 @@
+import {
+  fields,
+  splitMessages,
+  validateDescription,
+} from "./description-policy.ts";
+
 export const PULL_REQUEST_TITLE_MAX_CHARACTERS = 65;
 
 export const CONVENTIONAL_COMMIT_TYPES = Object.freeze(
@@ -28,14 +34,20 @@ export type PullRequestDescriptionRefusal =
   | "description_body_blank"
   | "description_wrapped_in_code_block"
   | "description_has_placeholder"
-  | "description_evidence_missing";
+  | "description_evidence_missing"
+  | "description_breaks_repository_rules";
+
+export type PullRequestDescriptionRules = Readonly<{
+  evidence?: boolean;
+  repositoryRules?: boolean;
+}>;
 
 export type StructuredPullRequestDescription =
   | Readonly<{
     kind: "valid";
     title: string;
     body: string;
-    evidenceSha: string;
+    evidenceSha: string | undefined;
   }>
   | Readonly<{
     kind: "invalid";
@@ -55,6 +67,11 @@ const EVIDENCE_HEADING =
 
 export const PULL_REQUEST_EVIDENCE_RULE =
   'Give the description one section headed "## Evidence @ <short-sha>" for the head commit, built from Bakery\'s recorded check and review evidence, where the template puts its evidence or else at the end.';
+
+export const PULL_REQUEST_REPOSITORY_RULES =
+  `Follow the repository's description template: a first line "Ticket: [#<issue>](<issue link>) | Task: [#<issue>](<issue link>) | Walkthrough: not requested" (or a walkthrough URL) standing alone, so the next text is the "## Purpose" heading, then the sections ${
+    fields.pr.slice(3).map((name) => `"## ${name}"`).join(", ")
+  } in that order. Purpose and Change outline prose at most 40 words each; Risk starts "Level: Low", "Level: Medium" or "Level: High" then one to three bullets of at most 25 words; Special things to note has one to four bullets of at most 25 words, or "- None."; Change outline holds one to three fenced views or a line "No structural change: <reason>"; Decisions has one to three bullets of at most 30 words, or "- None."; Evidence lists at most eight items with at most 60 words of prose and never names routine checks such as fmt, lint, typecheck or tsc; Verification keeps the template's four unticked lines. At most four images and 300 words of prose in all. The Walkthrough value must be a URL or the words "not requested", nothing else. Put "Closes #<issue>" at the end of Purpose, never under the first line.`;
 
 function evidenceShaOf(lines: readonly string[]): string | undefined {
   const headings = lines.flatMap((line) => {
@@ -82,6 +99,7 @@ function wrapsInCodeBlock(lines: readonly string[]): boolean {
 
 export function structuredPullRequestDescription(
   text: string,
+  rules: PullRequestDescriptionRules = {},
 ): StructuredPullRequestDescription {
   const [first = "", ...rest] = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const title = TITLE_LINE.exec(first)?.[1];
@@ -124,10 +142,21 @@ export function structuredPullRequestDescription(
     );
   }
   const evidenceSha = evidenceShaOf(rest);
-  if (evidenceSha === undefined) {
+  if (rules.evidence === true && evidenceSha === undefined) {
     return invalid(
       "description_evidence_missing",
       `The pull request description needs exactly one evidence section. ${PULL_REQUEST_EVIDENCE_RULE}`,
+    );
+  }
+  const { errors } = rules.repositoryRules === true
+    ? splitMessages(validateDescription("pr", body))
+    : { errors: [] };
+  if (errors.length > 0) {
+    return invalid(
+      "description_breaks_repository_rules",
+      `The pull request description breaks the repository's description rules: ${
+        errors.join(" ")
+      }`,
     );
   }
   return { kind: "valid", title, body, evidenceSha };
@@ -136,8 +165,13 @@ export function structuredPullRequestDescription(
 export function pullRequestRepositoryContext(
   owner: string,
   name: string,
+  rules: PullRequestDescriptionRules = {},
 ): string {
-  return `The repository is ${owner}/${name} on GitHub. Link its issues as https://github.com/${owner}/${name}/issues/<number> and its files as https://github.com/${owner}/${name}/blob/<commit>/<path>.`;
+  const links =
+    `The repository is ${owner}/${name} on GitHub. Link its issues as https://github.com/${owner}/${name}/issues/<number> and its files as https://github.com/${owner}/${name}/blob/<commit>/<path>.`;
+  return rules.repositoryRules === true
+    ? `${links} ${PULL_REQUEST_REPOSITORY_RULES}`
+    : links;
 }
 
 export function pullRequestHeadContext(revision: string): string {

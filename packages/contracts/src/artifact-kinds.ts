@@ -3,16 +3,21 @@ import { canonicalJson } from "./workflow-compiler/canonical.ts";
 import {
   PULL_REQUEST_EVIDENCE_RULE,
   PULL_REQUEST_TITLE_LINE_RULE,
+  type PullRequestDescriptionRules,
   structuredPullRequestDescription,
 } from "./pull-request-description.ts";
 export {
   PULL_REQUEST_EVIDENCE_RULE,
+  PULL_REQUEST_REPOSITORY_RULES,
   PULL_REQUEST_TITLE_LINE_RULE,
   pullRequestHeadContext,
   pullRequestRepositoryContext,
   structuredPullRequestDescription,
 } from "./pull-request-description.ts";
-export type { StructuredPullRequestDescription } from "./pull-request-description.ts";
+export type {
+  PullRequestDescriptionRules,
+  StructuredPullRequestDescription,
+} from "./pull-request-description.ts";
 import type {
   ArtifactProbeKind,
   ArtifactProbeResult,
@@ -44,6 +49,8 @@ export const PLATFORM_RULE_TYPES = Object.freeze(
     "numberedScenes",
     "statedVerdict",
     "pullRequestDescription",
+    "pullRequestEvidence",
+    "pullRequestRepositoryRules",
     "probedMediaType",
     "maxPixels",
     "maxDurationSeconds",
@@ -475,8 +482,20 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
     markdownDocumentKind(
       "pr-description",
       "Pull request description",
-      `The pull request's title and description: what the change does and why, how it was checked, and what the reviewer should look at. ${PULL_REQUEST_TITLE_LINE_RULE} ${PULL_REQUEST_EVIDENCE_RULE}`,
+      `The pull request's title and description: what the change does and why, how it was checked, and what the reviewer should look at. ${PULL_REQUEST_TITLE_LINE_RULE}`,
       { content: ["pullRequestDescription"] },
+    ),
+    markdownDocumentKind(
+      "pr-description-repository-rules",
+      "Pull request description with repository rules",
+      `The pull request's title and description, written to the repository's description template and rules, with an evidence section for the head commit. ${PULL_REQUEST_TITLE_LINE_RULE} ${PULL_REQUEST_EVIDENCE_RULE}`,
+      {
+        content: [
+          "pullRequestDescription",
+          "pullRequestEvidence",
+          "pullRequestRepositoryRules",
+        ],
+      },
     ),
     markdownDocumentKind(
       "implementation-receipt",
@@ -487,6 +506,18 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
   ].map((definition) => [definition.key, definition]),
 );
 export type ArtifactKindRule = z.output<typeof ArtifactKindRuleSchema>;
+
+export function pullRequestDescriptionRulesOf(
+  definition: ArtifactKindDefinition | undefined,
+): PullRequestDescriptionRules | undefined {
+  const types = new Set(definition?.rules.map((rule) => rule.type));
+  return types.has("pullRequestDescription")
+    ? {
+      evidence: types.has("pullRequestEvidence"),
+      repositoryRules: types.has("pullRequestRepositoryRules"),
+    }
+    : undefined;
+}
 
 export function yieldsDocumentPhases(
   definition: ArtifactKindDefinition,
@@ -924,6 +955,22 @@ function applyRule(
   if (rule.type === "pullRequestDescription") {
     const reading = structuredPullRequestDescription(text);
     return reading.kind === "valid" ? null : defect(reading.message);
+  }
+  if (rule.type === "pullRequestEvidence") {
+    const reading = structuredPullRequestDescription(text, { evidence: true });
+    return reading.kind === "invalid" &&
+        reading.reason === "description_evidence_missing"
+      ? defect(reading.message)
+      : null;
+  }
+  if (rule.type === "pullRequestRepositoryRules") {
+    const reading = structuredPullRequestDescription(text, {
+      repositoryRules: true,
+    });
+    return reading.kind === "invalid" &&
+        reading.reason === "description_breaks_repository_rules"
+      ? defect(reading.message)
+      : null;
   }
   if (rule.type === "numberedScenes") {
     return documentScenes(text, value) !== null ? null : defect(

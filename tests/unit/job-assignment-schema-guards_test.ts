@@ -89,6 +89,54 @@ test("an implement assignment that asks to start fresh passes both payload schem
   );
 });
 
+const continuedHead = "0123456789abcdef0123456789abcdef01234567";
+
+function withContinueFrom(action: FixtureAction): Record<string, unknown> {
+  const payload = validPayload(action);
+  return {
+    ...payload,
+    input: {
+      ...(payload.input as Record<string, unknown>),
+      continueFrom: continuedHead,
+    },
+  };
+}
+
+test("an implement assignment that continues an open pull request passes both payload schemas", () => {
+  const payload = withContinueFrom("harness.implement");
+  assertEquals(jobAssignmentPayloadSchema.safeParse(payload).success, true);
+  assertEquals(
+    unfundedJobAssignmentPayloadSchema.safeParse(payload).success,
+    true,
+  );
+});
+
+test("an implement assignment refuses a continueFrom that is not a full commit SHA", () => {
+  const payload = withContinueFrom("harness.implement");
+  (payload.input as Record<string, unknown>).continueFrom = "abc123";
+  const result = jobAssignmentPayloadSchema.safeParse(payload);
+  assert(!result.success);
+  assertEquals(result.error.issues.map((issue) => issue.path), [["input"]]);
+});
+
+for (const action of ["rpi.design", "quality.check"] as const) {
+  test(`a ${action} assignment carrying continueFrom is refused on its input`, () => {
+    for (
+      const schema of [
+        jobAssignmentPayloadSchema,
+        unfundedJobAssignmentPayloadSchema,
+      ]
+    ) {
+      const result = schema.safeParse(withContinueFrom(action));
+      assert(!result.success);
+      assertEquals(
+        result.error.issues.map((issue) => issue.path),
+        [["input"]],
+      );
+    }
+  });
+}
+
 function issues(result: ReturnType<typeof assignmentSchema.safeParse>) {
   assert(!result.success);
   return result.error.issues;

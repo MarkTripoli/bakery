@@ -111,6 +111,30 @@ function verifyingTheCandidate(
   };
 }
 
+function describingThePullRequest(
+  document: ReturnType<typeof flatPlanDocument>,
+) {
+  const description = {
+    id: "pr_description",
+    needs: ["repair"],
+    uses: "agent.freeform",
+    outputs: [{ name: "pr_description", kind: "bakery-pr-description" }],
+    with: {
+      repositoryId: "$input.repositoryId",
+      revision: "$delivery.headSha",
+      prompt: "Describe the pull request.",
+      maxTurns: 3,
+      timeout: "PT5M",
+      maxCostUsd: 1,
+      allowedTools: ["read"],
+    },
+  };
+  return {
+    ...document,
+    steps: [...document.steps, description] as typeof document.steps,
+  };
+}
+
 function stoppingOnTheRuling(
   document: ReturnType<typeof flatPlanDocument>,
 ) {
@@ -179,13 +203,17 @@ export function reviewedPlanDocument(
     readonly phases?: boolean;
     readonly documents?: boolean;
     readonly verification?: boolean;
+    readonly description?: boolean;
   },
 ) {
   const flat = flatPlanDocument(options);
   const ruled = options.ruling === true ? stoppingOnTheRuling(flat) : flat;
-  const verified = options.verification === true
+  const checked = options.verification === true
     ? verifyingTheCandidate(ruled)
     : ruled;
+  const verified = options.description === true
+    ? describingThePullRequest(checked)
+    : checked;
   const document = options.documents === true
     ? writingDocuments(verified)
     : verified;
