@@ -123,15 +123,15 @@ export function SetupInstructions(
       </p>
       <Numbered
         n={++n}
-        text={translate("machines.wizard.install.sandbox" as never)}
+        text={translate("machines.wizard.install.sandbox")}
       />
       <Copyable
         code={workerSandboxCommand()}
-        label={translate("machines.wizard.install.sandbox" as never)}
+        label={translate("machines.wizard.install.sandbox")}
         translate={translate}
       />
       <p className="m-0 text-muted-foreground">
-        {translate("machines.wizard.install.sandboxHint" as never, {
+        {translate("machines.wizard.install.sandboxHint", {
           version: WORKER_NODE_MAJOR,
           path: WORKER_NODE_PATH,
         })}

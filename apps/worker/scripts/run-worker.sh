@@ -16,12 +16,10 @@ launcher="${repository_root}/infra/exec-boundary/launch.sh"
 egress_launcher="${repository_root}/infra/exec-boundary/egress.sh"
 egress_script="${worker_directory}/scripts/egress-relay.ts"
 
-worker_bwrap=${BAKERY_WORKER_BWRAP_COPY:-/usr/lib/bakery-worker/bwrap}
-userns_restriction=${BAKERY_WORKER_USERNS_RESTRICTION:-/proc/sys/kernel/apparmor_restrict_unprivileged_userns}
-if [[ -r "${userns_restriction}" && "$(<"${userns_restriction}")" == 1 && ! -x "${worker_bwrap}" ]]; then
-  echo "WORKER_SANDBOX_UNAVAILABLE: this system blocks user namespaces and ${worker_bwrap} is missing; run the \"On Ubuntu, give the worker its own copy of Bubblewrap\" step of Set it up by hand" >&2
-  exit 71
-fi
+worker_bwrap=/usr/lib/bakery-worker/bwrap
+worker_bwrap_profile=/etc/apparmor.d/bakery-worker-bwrap
+userns_restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+source "${script_directory}/worker-sandbox.sh"
 
 node_command=${BAKERY_NODE:-$(command -v node || true)}
 [[ "${node_command}" == /* && -x "${node_command}" ]] || {
@@ -142,6 +140,8 @@ if [[ "${1:-}" == --print-plan ]]; then
     "${node_flags[@]}" src/main.ts
   exit 0
 fi
+
+worker_sandbox_problem "${userns_restriction}" "${worker_bwrap}" "${worker_bwrap_profile}" /sys/kernel/security/apparmor/profiles || exit 71
 
 export BAKERY_WORKER_NET_ALLOW="${worker_grants[2]}"
 export BAKERY_WORKER_RUN_ALLOW="${worker_grants[3]}"

@@ -489,7 +489,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
             number={4}
             status="upcoming"
             statusLabel={step(4, installPhase)}
-            title={translate("machines.wizard.install.sandbox" as never)}
+            title={translate("machines.wizard.install.sandbox")}
           >
             {hasCode
               ? (
@@ -497,13 +497,13 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                   <CopyBox
                     code={workerSandboxCommand()}
                     label={translate(
-                      "machines.wizard.install.sandbox" as never,
+                      "machines.wizard.install.sandbox",
                     )}
-                    copyLabel={translate("machines.add.copy.sandbox" as never)}
+                    copyLabel={translate("machines.add.copy.sandbox")}
                     translate={translate}
                   />
                   <p className="text-sm text-muted-foreground">
-                    {translate("machines.wizard.install.sandboxHint" as never, {
+                    {translate("machines.wizard.install.sandboxHint", {
                       version: WORKER_NODE_MAJOR,
                       path: WORKER_NODE_PATH,
                     })}
