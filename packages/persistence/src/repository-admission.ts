@@ -92,6 +92,7 @@ const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "repositoryProfile",
   "stepNotes",
   "startFresh",
+  "continueFrom",
   "bakeryRunId",
 ];
 
@@ -110,6 +111,21 @@ function startFreshMatchesRun(
   return snapshot.startFresh === true && action === "harness.implement"
     ? input.startFresh === true
     : !Object.hasOwn(input, "startFresh");
+}
+
+function continueFromMatchesRun(
+  input: Record<string, unknown>,
+  snapshot: { continuesPullRequest?: unknown },
+  action: string,
+): boolean {
+  const continued = snapshot.continuesPullRequest;
+  const headSha = continued !== null && typeof continued === "object" &&
+      !Array.isArray(continued)
+    ? (continued as Record<string, unknown>).headSha
+    : undefined;
+  return typeof headSha === "string" && action === "harness.implement"
+    ? input.continueFrom === headSha
+    : !Object.hasOwn(input, "continueFrom");
 }
 
 /**
@@ -1933,6 +1949,7 @@ export async function admitRepositoryExecutionJob(
       repositoryProfile?: unknown;
       stepAgents?: unknown;
       startFresh?: unknown;
+      continuesPullRequest?: unknown;
     };
     step_key: string;
     step_dispatch: unknown;
@@ -2032,6 +2049,11 @@ export async function admitRepositoryExecutionJob(
         input as Record<string, unknown>,
       ) ||
       !startFreshMatchesRun(
+        input as Record<string, unknown>,
+        row.snapshot,
+        row.action,
+      ) ||
+      !continueFromMatchesRun(
         input as Record<string, unknown>,
         row.snapshot,
         row.action,

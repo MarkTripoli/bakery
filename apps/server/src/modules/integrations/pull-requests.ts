@@ -197,6 +197,7 @@ export type PullRequestRegistration = z.output<
 export async function registerPullRequest(
   transaction: PgTransactionClient,
   input: PullRequestRegistration,
+  options: { continuesEarlierRun?: boolean } = {},
 ): Promise<{ created: boolean; pullRequest: PullRequestRecord }> {
   const registration = PullRequestRegistrationSchema.parse(input);
   const inserted = await transaction.query(
@@ -245,7 +246,10 @@ export async function registerPullRequest(
       params: { reason: "pull_request_registered_for_another_task" },
     });
   }
-  if (pullRequest.runId !== (registration.runId ?? null)) {
+  if (
+    pullRequest.runId !== (registration.runId ?? null) &&
+    options.continuesEarlierRun !== true
+  ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "pull_request_registered_for_another_run" },

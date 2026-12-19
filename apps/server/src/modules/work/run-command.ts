@@ -77,6 +77,10 @@ import {
 } from "./postgres.ts";
 import { type FixedWorkflowStep } from "./run-steps.ts";
 import {
+  type ContinuedPullRequest,
+  openPullRequestToContinue,
+} from "../delivery/continued-pull-request.ts";
+import {
   resolveScopeProfileDefaults,
   type ScopeProfileDefaults,
   type WorkspaceRequirement,
@@ -354,6 +358,7 @@ type RunSnapshot = {
   filesWriters?: Readonly<Record<string, string>>;
   attachmentVersionIds?: readonly string[];
   startFresh?: true;
+  continuesPullRequest?: ContinuedPullRequest;
   taskSkills?: readonly TaskSkillPin[];
   stepSkills?: Readonly<Record<string, readonly StepSkillPin[]>>;
   /**
@@ -1309,7 +1314,10 @@ export async function createRunCommand(
       params: { reason: "task_archived" },
     });
   }
-  const restartsEndedRun = await currentRunEnded(
+  const continuation = task.status === "completed"
+    ? await openPullRequestToContinue(transaction, organizationId, task)
+    : null;
+  const restartsEndedRun = continuation !== null || await currentRunEnded(
     transaction,
     organizationId,
     task,
@@ -1756,6 +1764,7 @@ export async function createRunCommand(
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
     ...(input.startFresh === true ? { startFresh: true as const } : {}),
+    ...(continuation === null ? {} : { continuesPullRequest: continuation }),
     ...await stepSkillsSection(
       transaction,
       organizationId,
