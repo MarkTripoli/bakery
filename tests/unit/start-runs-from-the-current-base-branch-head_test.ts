@@ -158,7 +158,7 @@ test("the branch head is read with no transaction open, and a check is requested
   const refresh = createBaseRefresh({
     transact: fake.transact,
     connected: {
-      readToken: () => Promise.resolve("token"),
+      prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
       gitOrigin: "http://127.0.0.1:1",
       listBranches: () => {
         openWhileReading = fake.open();
@@ -183,7 +183,7 @@ test("a slow branch head read gives up after the timeout and keeps the current b
     transact: fake.transact,
     headTimeoutMs: 20,
     connected: {
-      readToken: () => Promise.resolve("token"),
+      prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
       gitOrigin: "http://127.0.0.1:1",
       listBranches: (_repository, _search, signal) =>
         new Promise((_resolve, reject) => {
@@ -204,7 +204,7 @@ test("a repository without a working GitHub connection is left alone", async () 
   const fake = fakeTransact(() => []);
   const refresh = createBaseRefresh({
     transact: fake.transact,
-    connected: { readToken: null, gitOrigin: "" },
+    connected: { prepareToken: null, gitOrigin: "" },
   });
   assertEquals(await refresh(scope), "not_connected");
 });
@@ -214,7 +214,7 @@ test("a branch head read that fails for another reason than the timeout is not h
   const refresh = createBaseRefresh({
     transact: fake.transact,
     connected: {
-      readToken: () => Promise.resolve("token"),
+      prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
       gitOrigin: "http://127.0.0.1:1",
       listBranches: () => Promise.reject(new TypeError("bad answer")),
     },

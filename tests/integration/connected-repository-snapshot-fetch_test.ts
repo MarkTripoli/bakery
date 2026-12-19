@@ -6,8 +6,14 @@ import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   type ConnectedRepositoryRow,
   fetchConnectedRepositorySnapshot,
+  prepareConnectedSource,
 } from "../../apps/server/src/modules/projects/connected-source.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
+
+const tokenOnly = {
+  prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
+  gitOrigin: "",
+};
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -51,11 +57,15 @@ test("a fetch stopped by its deadline or an abort is a dependency outage, and gi
   const controller = new AbortController();
   try {
     const refusal = assertRejects(
-      () =>
-        fetchConnectedRepositorySnapshot(
-          transactionAnswering(() => [row]),
+      async () =>
+        await fetchConnectedRepositorySnapshot(
+          await prepareConnectedSource(
+            transactionAnswering(() => [row]),
+            tokenOnly,
+            scope,
+          ),
           {
-            readToken: () => Promise.resolve("token"),
+            prepareToken: tokenOnly.prepareToken,
             gitOrigin: `http://127.0.0.1:${
               (listener.address() as AddressInfo).port
             }`,

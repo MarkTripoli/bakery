@@ -45,6 +45,7 @@ import type { InstallationTokenBroker, TokenTarget } from "./token-broker.ts";
 import type {
   ConnectedRepositoryDependencies,
   ConnectedRepositoryRow,
+  ConnectedTokenMint,
 } from "../projects/connected-source.ts";
 import {
   fanOutConnections,
@@ -1511,8 +1512,8 @@ export function githubConnectedRepositories(
   broker: InstallationTokenBroker,
 ): ConnectedRepositoryDependencies {
   return {
-    readToken: (transaction, row, signal) =>
-      mintReadToken(transaction, broker, row, signal),
+    prepareToken: (transaction, row) =>
+      prepareReadToken(transaction, broker, row),
     gitOrigin: "https://github.com",
     listBranches: createGitHubBranchLister(),
     readMergeBase: createGitHubMergeBaseReader(),
@@ -1532,12 +1533,11 @@ function reportReadTokenFailure(
   }));
 }
 
-async function mintReadToken(
+async function prepareReadToken(
   transaction: PgTransactionClient,
   broker: InstallationTokenBroker,
   row: ConnectedRepositoryRow,
-  signal: AbortSignal,
-): Promise<string> {
+): Promise<ConnectedTokenMint> {
   const credentials = await readAppCredentials(transaction);
   if (
     credentials === null || credentials.registrationId !== row.registrationId
@@ -1559,6 +1559,15 @@ async function mintReadToken(
     repositoryIds: [Number(row.providerRepoId)],
     permissions: { ...CONNECTED_REPOSITORY_READ },
   };
+  return (signal) => mintReadToken(broker, row, target, signal);
+}
+
+async function mintReadToken(
+  broker: InstallationTokenBroker,
+  row: ConnectedRepositoryRow,
+  target: TokenTarget,
+  signal: AbortSignal,
+): Promise<string> {
   let minted: Awaited<ReturnType<InstallationTokenBroker["token"]>>;
   try {
     minted = await broker.token(target, signal);
