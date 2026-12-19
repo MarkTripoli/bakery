@@ -1,31 +1,10 @@
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { isGitBranchName } from "../integrations/github-app.ts";
+import {
+  type ContinuedPullRequest,
+  continuedPullRequestOf,
+} from "@bakery/contracts/continued-pull-request";
 
-export type ContinuedPullRequest = Readonly<{
-  number: number;
-  repositoryId: string;
-  branch: string;
-  headSha: string;
-}>;
-
-const FULL_SHA = /^[0-9a-f]{40}$/;
-
-export function continuedPullRequestOf(
-  value: unknown,
-): ContinuedPullRequest | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  const record = value as Record<string, unknown>;
-  const { number, repositoryId, branch, headSha } = record;
-  if (
-    typeof number !== "number" || !Number.isSafeInteger(number) ||
-    number < 1 || typeof repositoryId !== "string" ||
-    typeof branch !== "string" || !isGitBranchName(branch) ||
-    typeof headSha !== "string" || !FULL_SHA.test(headSha)
-  ) return null;
-  return { number, repositoryId, branch, headSha };
-}
+export { type ContinuedPullRequest, continuedPullRequestOf };
 
 export async function openPullRequestToContinue(
   transaction: PgTransactionClient,

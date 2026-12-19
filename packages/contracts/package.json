@@ -28,6 +28,7 @@
     "./task-target-types": "./src/task-target-types.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
+    "./continued-pull-request": "./src/continued-pull-request.ts",
     "./coding-agents": "./src/coding-agents.ts",
     "./coordinator-turn": "./src/coordinator-turn.ts",
     "./description-quality": "./src/description-quality.ts",
