@@ -141,6 +141,7 @@ export const ExecutionImplementedAction = Object.freeze(
     RunStepsRevertWrites: "runSteps.revertWrites",
     RunStepsGiven: "runSteps.given",
     RunsMedia: "runs.media",
+    RunsPlan: "runs.plan",
     HandoffManifestsGet: "handoffManifests.get",
     HandoffManifestsContinue: "handoffManifests.continue",
     TranscriptStatus: "outputStreams.transcript",

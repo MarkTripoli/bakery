@@ -77,6 +77,7 @@ import {
 import { createRunStepNote } from "./step-notes.ts";
 import { readStepGiven } from "../knowledge/step-given.ts";
 import { readRunMedia } from "../work/run-media-read.ts";
+import { readRunPlan } from "../work/run-plan-read.ts";
 import { readerMayReadArtifactVersions } from "../knowledge/memory-source-state.ts";
 import { getHandoffManifest } from "./handoff-manifests.ts";
 import { admitHandoffContinuation } from "./handoff-continuations.ts";
@@ -956,6 +957,30 @@ export function createRunControlRegistry(
       const runId = context.params.id;
       if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       return await readRunMedia(transaction, organizationId, runId);
+    },
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunsPlan,
+    method: HttpMethod.Get,
+    path: "/v1/runs/:id/plan",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.RunPlan,
+    policy: {
+      type: ActionKind.Query,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: async (context) => {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const runId = context.params.id;
+      if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      // The plan is a stored document version, so it is read under the same
+      // permission as any other version.
+      if (!readerMayReadArtifactVersions(context)) {
+        throw new StandardError({ code: "AUTH_FORBIDDEN" });
+      }
+      return await readRunPlan(transaction, organizationId, runId);
     },
   });
   registry.register({

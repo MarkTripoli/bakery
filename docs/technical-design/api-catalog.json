@@ -1250,6 +1250,29 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/plan",
+      "action": "runs.plan",
+      "access": "Developer",
+      "permission": "run:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "RunPlan",
+      "event": "",
+      "mcp": "bakery_runs_plan",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/output-streams",
       "action": "output.streams.list",
       "access": "Developer",
