@@ -66,7 +66,7 @@ const publishKind = (
     },
   );
 
-function refusedForGood(
+function refusedWithTheRule(
   outcome: Awaited<ReturnType<typeof answer>>,
   refusal: string,
 ) {
@@ -76,10 +76,10 @@ function refusedForGood(
     detail: string;
     retryable: boolean;
   };
-  assert(fault.detail.endsWith(` ${refusal}`), fault.detail);
+  assert(fault.detail.includes(` ${refusal} Kind `), fault.detail);
   assertEquals(
     [fault.code, fault.retryable],
-    ["FREEFORM_DOCUMENT_REFUSED", false],
+    ["FREEFORM_DOCUMENT_REFUSED", true],
     JSON.stringify(outcome),
   );
 }
@@ -130,7 +130,7 @@ test("an organization's own kind holds a step whose output slot names it (#429)"
   withWorkerFixture(async (fixture) => {
     await expectJson(await publishKind(fixture, "draft"), 201);
     const draft = await contentDraftStep(fixture);
-    refusedForGood(
+    refusedWithTheRule(
       await answer(draft, "A note far longer than twenty characters."),
       'The document kind "draft" refused it under its maxLength rule.',
     );
@@ -426,7 +426,7 @@ test("a Deliver build takes one phase of the published plan at a time (#429)", (
   withWorkerFixture(async (fixture) => {
     const plan = await deliverPlanStep(fixture);
     const { engine, owner, runId } = plan;
-    refusedForGood(
+    refusedWithTheRule(
       await answer(plan, "# Plan\n\nDo it all at once."),
       'The document kind "bakery-structure-outline" refused it under its numberedPhases rule.',
     );

@@ -371,7 +371,10 @@ test("every Deliver template pushes its run branch and opens the pull request af
     assertEquals(describe.role, "writer", id);
     assertEquals(describe.needs, ["verification_result"], id);
     assertEquals(describe.outputs, [
-      { name: "pr_description", kind: "bakery-pr-description" },
+      {
+        name: "pr_description",
+        kind: "bakery-pr-description-repository-rules",
+      },
     ], id);
     assertEquals(push.uses, "delivery.push_run_branch", id);
     assertEquals(push.needs, ["pr_description"], id);
@@ -673,7 +676,8 @@ test("every document a Deliver template writes names one of Bakery's kinds (#429
     [...BUILT_IN_ARTIFACT_KINDS.values()]
       .filter((definition) =>
         !isWriterPrivateKind(definition) &&
-        definition.key !== VIDEO_FACTORY_STORYBOARD_KIND
+        definition.key !== VIDEO_FACTORY_STORYBOARD_KIND &&
+        definition.key !== "bakery-pr-description"
       )
       .map((definition) => definition.key).sort(),
   );

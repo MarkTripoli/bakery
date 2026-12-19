@@ -132,9 +132,12 @@ function kindRefusal(
   finding: ArtifactKindFinding | undefined,
 ): string {
   const rule = finding?.ruleType ?? "unknown";
-  return finding?.unavailable === true
-    ? `The document kind "${kindKey}" could not check its ${rule} rule.`
-    : `The document kind "${kindKey}" refused it under its ${rule} rule.`;
+  if (finding?.unavailable === true) {
+    return `The document kind "${kindKey}" could not check its ${rule} rule.`;
+  }
+  const refusal =
+    `The document kind "${kindKey}" refused it under its ${rule} rule.`;
+  return finding === undefined ? refusal : `${refusal} ${finding.message}`;
 }
 
 /**

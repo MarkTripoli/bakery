@@ -63,7 +63,7 @@ export const DELIVER_OUTPUT_KINDS = Object.freeze(
     review: "bakery-review-record",
     fix_report: "bakery-repair-receipt",
     verification: "bakery-verification",
-    pr_description: "bakery-pr-description",
+    pr_description: "bakery-pr-description-repository-rules",
   } as const,
 );
 type DeliverOutput = keyof typeof DELIVER_OUTPUT_KINDS;

@@ -3,9 +3,11 @@ import { assertEquals } from "../helpers/assert.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
   PULL_REQUEST_REPOSITORY_RULES,
+  pullRequestDescriptionRulesOf,
   pullRequestHeadContext,
   pullRequestRepositoryContext,
   structuredPullRequestDescription,
+  validateArtifactKindDocument,
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import {
   splitMessages,
@@ -67,10 +69,17 @@ const BEFORE_VERIFICATION = [
 const BODY = BEFORE_VERIFICATION + VERIFICATION;
 
 const document = (title: string, body = BODY) => `Title: ${title}\n\n${body}`;
-const reason = (text: string) => {
-  const reading = structuredPullRequestDescription(text);
+const STRICT = { evidence: true, repositoryRules: true } as const;
+const reason = (text: string, rules = {}) => {
+  const reading = structuredPullRequestDescription(text, rules);
   return reading.kind === "invalid" ? reading.reason : reading.kind;
 };
+const kindFindings = (key: string, text: string) =>
+  validateArtifactKindDocument(BUILT_IN_ARTIFACT_KINDS.get(key)!, {
+    mediaType: "text/markdown",
+    content: new TextEncoder().encode(text),
+    facts: {},
+  }).map((finding) => finding.ruleType);
 
 test("a title line and a description split into the pull request's title and body", () => {
   assertEquals(
@@ -144,10 +153,10 @@ test("the template's OWNER/REPOSITORY placeholder is refused", () => {
   );
 });
 
-test("a blank body, or one without exactly one evidence section, is refused", () => {
+test("a blank body, or one without exactly one evidence section when evidence is asked for, is refused", () => {
   assertEquals(reason("Title: fix: x\n\n  \n"), "description_body_blank");
   assertEquals(
-    reason(document("fix: x", "## Purpose\n\nWhy.\n")),
+    reason(document("fix: x", "## Purpose\n\nWhy.\n"), { evidence: true }),
     "description_evidence_missing",
   );
   assertEquals(
@@ -156,8 +165,55 @@ test("a blank body, or one without exactly one evidence section, is refused", ()
         "fix: x",
         "## Evidence @ cd2600435\n\n## Evidence @ abcdef1\n\nTwice.\n",
       ),
+      { evidence: true },
     ),
     "description_evidence_missing",
+  );
+});
+
+test("with no rules asked for, a title and a plain description are valid", () => {
+  const plain = document("fix: x", "Fixes the build step.\n");
+  assertEquals(structuredPullRequestDescription(plain), {
+    kind: "valid",
+    title: "fix: x",
+    body: "Fixes the build step.\n",
+    evidenceSha: undefined,
+  });
+  assertEquals(
+    reason(plain, { repositoryRules: true }),
+    "description_breaks_repository_rules",
+  );
+  const reading = structuredPullRequestDescription(plain);
+  if (reading.kind !== "valid") throw new Error(reading.message);
+  assertEquals(descriptionMismatch(reading, "a".repeat(40)), null);
+});
+
+test("each pull request description kind says which rules a workflow asked for", () => {
+  const plain = document("fix: x", "Fixes the build step.\n");
+  assertEquals(
+    pullRequestDescriptionRulesOf(
+      BUILT_IN_ARTIFACT_KINDS.get("bakery-pr-description"),
+    ),
+    { evidence: false, repositoryRules: false },
+  );
+  assertEquals(
+    pullRequestDescriptionRulesOf(
+      BUILT_IN_ARTIFACT_KINDS.get("bakery-pr-description-repository-rules"),
+    ),
+    { evidence: true, repositoryRules: true },
+  );
+  assertEquals(
+    pullRequestDescriptionRulesOf(BUILT_IN_ARTIFACT_KINDS.get("bakery-plan")),
+    undefined,
+  );
+  assertEquals(kindFindings("bakery-pr-description", plain), []);
+  assertEquals(
+    kindFindings("bakery-pr-description-repository-rules", plain),
+    ["pullRequestEvidence", "pullRequestRepositoryRules"],
+  );
+  assertEquals(
+    kindFindings("bakery-pr-description-repository-rules", document("fix: x")),
+    [],
   );
 });
 
@@ -174,7 +230,7 @@ test("the evidence section must name the head commit the pull request opens from
   );
 });
 
-test("the built-in pull request description kind applies the rule and says the format", () => {
+test("the built-in pull request description kinds apply their rules and say the format", () => {
   const kind = BUILT_IN_ARTIFACT_KINDS.get("bakery-pr-description")!;
   assertEquals(
     kind.rules.some((rule) => rule.type === "pullRequestDescription"),
@@ -184,7 +240,11 @@ test("the built-in pull request description kind applies the rule and says the f
     kind.description.includes('"Title: type(scope): summary"'),
     true,
   );
-  assertEquals(kind.description.includes("## Evidence @ <short-sha>"), true);
+  assertEquals(kind.description.includes("## Evidence @ <short-sha>"), false);
+  const strict = BUILT_IN_ARTIFACT_KINDS.get(
+    "bakery-pr-description-repository-rules",
+  )!;
+  assertEquals(strict.description.includes("## Evidence @ <short-sha>"), true);
 });
 
 test("every deliver template asks for the title line, the template, Closes and the evidence section", () => {
@@ -206,9 +266,13 @@ test("every deliver template asks for the title line, the template, Closes and t
 
 test("the description step is told the real repository and the head commit", () => {
   assertEquals(
-    pullRequestRepositoryContext("MarkTripoli", "bakery"),
+    pullRequestRepositoryContext("MarkTripoli", "bakery", STRICT),
     "The repository is MarkTripoli/bakery on GitHub. Link its issues as https://github.com/MarkTripoli/bakery/issues/<number> and its files as https://github.com/MarkTripoli/bakery/blob/<commit>/<path>. " +
       PULL_REQUEST_REPOSITORY_RULES,
+  );
+  assertEquals(
+    pullRequestRepositoryContext("MarkTripoli", "bakery"),
+    "The repository is MarkTripoli/bakery on GitHub. Link its issues as https://github.com/MarkTripoli/bakery/issues/<number> and its files as https://github.com/MarkTripoli/bakery/blob/<commit>/<path>.",
   );
   assertEquals(
     pullRequestHeadContext("cd2600435" + "0".repeat(31)),
@@ -238,6 +302,7 @@ test("a body that lists routine checks in Evidence fails with the repository val
         "| pnpm fmt, pnpm lint, pnpm typecheck | pass |",
       ),
     ),
+    STRICT,
   );
   assertEquals(reading.kind, "invalid");
   if (reading.kind !== "invalid") return;
@@ -273,6 +338,7 @@ test("a body that breaks the Walkthrough rule fails, and the repository validato
       "fix: x",
       BODY.replace("Walkthrough: not requested", "Walkthrough: later"),
     ),
+    STRICT,
   );
   assertEquals(
     reading.kind === "invalid" &&

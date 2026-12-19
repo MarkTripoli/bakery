@@ -587,6 +587,7 @@ function hasNoStore(response: Response): boolean {
 const PROBLEM_SECRET_FIELD =
   /(?:api[-_]?key|authorization|cookie|credential|password|secret|token)/i;
 const PROBLEM_LOG_DETAIL_BYTES = 400;
+const KIND_REFUSAL_BYTES = 4000;
 const PROBLEM_LOG_PARAMS_BYTES = 800;
 const PROBLEM_LOG_ROUTE_BYTES = 512;
 const PROBLEM_LOG_CODE_BYTES = 160;
@@ -735,7 +736,7 @@ function kindRefusalOf(
   ) as { message?: unknown } | undefined;
   return boundedProblemText(
     refusal?.message,
-    PROBLEM_LOG_DETAIL_BYTES,
+    KIND_REFUSAL_BYTES,
     secrets,
   ) ?? undefined;
 }

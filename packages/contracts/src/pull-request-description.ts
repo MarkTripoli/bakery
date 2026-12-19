@@ -37,12 +37,17 @@ export type PullRequestDescriptionRefusal =
   | "description_evidence_missing"
   | "description_breaks_repository_rules";
 
+export type PullRequestDescriptionRules = Readonly<{
+  evidence?: boolean;
+  repositoryRules?: boolean;
+}>;
+
 export type StructuredPullRequestDescription =
   | Readonly<{
     kind: "valid";
     title: string;
     body: string;
-    evidenceSha: string;
+    evidenceSha: string | undefined;
   }>
   | Readonly<{
     kind: "invalid";
@@ -94,6 +99,7 @@ function wrapsInCodeBlock(lines: readonly string[]): boolean {
 
 export function structuredPullRequestDescription(
   text: string,
+  rules: PullRequestDescriptionRules = {},
 ): StructuredPullRequestDescription {
   const [first = "", ...rest] = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const title = TITLE_LINE.exec(first)?.[1];
@@ -136,13 +142,15 @@ export function structuredPullRequestDescription(
     );
   }
   const evidenceSha = evidenceShaOf(rest);
-  if (evidenceSha === undefined) {
+  if (rules.evidence === true && evidenceSha === undefined) {
     return invalid(
       "description_evidence_missing",
       `The pull request description needs exactly one evidence section. ${PULL_REQUEST_EVIDENCE_RULE}`,
     );
   }
-  const { errors } = splitMessages(validateDescription("pr", body));
+  const { errors } = rules.repositoryRules === true
+    ? splitMessages(validateDescription("pr", body))
+    : { errors: [] };
   if (errors.length > 0) {
     return invalid(
       "description_breaks_repository_rules",
@@ -157,8 +165,13 @@ export function structuredPullRequestDescription(
 export function pullRequestRepositoryContext(
   owner: string,
   name: string,
+  rules: PullRequestDescriptionRules = {},
 ): string {
-  return `The repository is ${owner}/${name} on GitHub. Link its issues as https://github.com/${owner}/${name}/issues/<number> and its files as https://github.com/${owner}/${name}/blob/<commit>/<path>. ${PULL_REQUEST_REPOSITORY_RULES}`;
+  const links =
+    `The repository is ${owner}/${name} on GitHub. Link its issues as https://github.com/${owner}/${name}/issues/<number> and its files as https://github.com/${owner}/${name}/blob/<commit>/<path>.`;
+  return rules.repositoryRules === true
+    ? `${links} ${PULL_REQUEST_REPOSITORY_RULES}`
+    : links;
 }
 
 export function pullRequestHeadContext(revision: string): string {

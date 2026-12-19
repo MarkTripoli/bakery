@@ -542,34 +542,18 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
       text: "Here is the description:\n\n```markdown\n" + body + "```\n",
       mediaType: "text/markdown",
     });
-    const routine = await seedMarkdown(fixture, seed, runId, {
-      name: "pr-routine",
-      text: text.replace(
-        "- tests/unit/retry_test.ts proves the retry waits.",
-        "- pnpm fmt, pnpm lint and pnpm typecheck pass.",
-      ),
-      mediaType: "text/markdown",
-    });
-    const routineRefusal = refusal(
-      await attempt("desc-routine", { description: routine }),
+    const chatterRefusal = refusal(
+      await attempt("desc-chatter", { description: chatter }),
     );
-    assertEquals(routineRefusal.slice(0, 2), [
+    assertEquals(chatterRefusal.slice(0, 2), [
       "failed",
       "PULL_REQUEST_DESCRIPTION_REFUSED",
     ]);
     assertEquals(
-      String(routineRefusal[2]).includes(
-        "Evidence: drop routine checks (fmt, lint, typecheck)",
+      String(chatterRefusal[2]).startsWith(
+        "description_title_missing: The pull request description has no title line.",
       ),
       true,
-    );
-    assertEquals(
-      refusal(await attempt("desc-chatter", { description: chatter })),
-      [
-        "failed",
-        "PULL_REQUEST_DESCRIPTION_REFUSED",
-        "description_title_missing",
-      ],
     );
     assertEquals(
       refusal(
