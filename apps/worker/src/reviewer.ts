@@ -386,6 +386,10 @@ function gitReadFault(
  * Prompt of one review. The untrusted candidate text sits behind a boundary
  * with a fresh random id, so the diff cannot forge a closing marker.
  */
+export function reviewDiffRange(baseSha: string, revision: string): string {
+  return `${baseSha}...${revision}`;
+}
+
 export function reviewPrompt(input: {
   readonly revision: string;
   readonly baseSha: string;
@@ -648,7 +652,7 @@ async function executeReview(
       );
     }
 
-    const range = `${pins.baseSha}..${revision}`;
+    const range = reviewDiffRange(pins.baseSha, revision);
     const stat = await boundedGit(
       layout.worktree,
       [

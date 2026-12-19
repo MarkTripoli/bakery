@@ -1239,7 +1239,33 @@ export async function startFreshFromPinnedBase(
       parked,
     ]);
   }
+  if (parked === null && continued !== null) {
+    await bringContinuedBranchUpToDate(cwd, pinned, continued);
+  }
   return null;
+}
+
+async function bringContinuedBranchUpToDate(
+  cwd: string,
+  pinned: string,
+  continued: string,
+): Promise<void> {
+  if (await isAncestor(cwd, pinned, continued)) return;
+  const merged = await runHarnessGit(cwd, [
+    "-c",
+    "user.name=Bakery",
+    "-c",
+    "user.email=bakery@localhost",
+    "merge",
+    "--no-ff",
+    "--no-edit",
+    "-m",
+    "Merge the base branch into the pull request",
+    pinned,
+  ]);
+  if (merged.code === 0) return;
+  await runHarnessGit(cwd, ["merge", "--abort"]);
+  await runHarnessGit(cwd, ["reset", "--hard", continued]);
 }
 
 /** Repository and base revision a started harness run must be restored to. */
