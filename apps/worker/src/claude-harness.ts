@@ -76,6 +76,7 @@ import {
   type BaseBundleReader,
   startFreshFromPinnedBase,
   runBoundedHarness,
+  sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
@@ -1483,7 +1484,11 @@ export async function claudeConfigDirectory(
     if (!safeStateSegment(assignment.attemptId)) {
       throw new Error("CLAUDE_HARNESS_ATTEMPT_ID_INVALID");
     }
-    await sweepClaudeAttemptDirectories(options.stateDir);
+    const stateDir = options.stateDir;
+    await sweepAttemptRootOnce(
+      resolve(stateDir, "claude-harness"),
+      () => sweepClaudeAttemptDirectories(stateDir),
+    );
     root = join(options.stateDir, "claude-harness", assignment.attemptId);
     await mkdir(root, { recursive: true, mode: 0o700 });
   } else {

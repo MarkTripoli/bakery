@@ -11,6 +11,7 @@ import {
   SYNTHETIC_CLAUDE_CREDENTIALS,
 } from "../helpers/harness-auth.ts";
 import {
+  claudeConfigDirectory,
   createClaudeHarnessExecutor,
   selectClaudeResumeSession,
 } from "../../apps/worker/src/claude-harness.ts";
@@ -35,7 +36,17 @@ import {
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
-import { mkdir, writeFile, chmod, readFile, readdir } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 const SESSION_ID = "00000000-0000-4000-8000-000000000001";
@@ -1643,5 +1654,41 @@ test("Claude accepts no output from a step that changed its pinned inputs", asyn
       "CLAUDE_HARNESS_CONTEXT_CHANGED",
     );
     assertEquals(publications.count, 0);
+  }
+});
+
+test("a second Claude attempt keeps the running attempt's credentials and work folder", async () => {
+  const stateDir = await mkdtemp(join(tmpdir(), "bakery-claude-sweep-"));
+  try {
+    await mkdir(join(stateDir, "claude-harness", "earlier-process"), {
+      recursive: true,
+    });
+    const first = await claudeConfigDirectory(
+      { stateDir },
+      { ...localAssignment(), attemptId: "attempt-one" },
+    );
+    const credentials = join(first.path, ".credentials.json");
+    const work = join(first.root, "work");
+    await writeFile(credentials, SYNTHETIC_CLAUDE_CREDENTIALS);
+    await mkdir(work);
+    await writeFile(join(work, "notes.txt"), "in progress\n");
+    await claudeConfigDirectory(
+      { stateDir },
+      { ...localAssignment(), attemptId: "attempt-two" },
+    );
+    assertEquals(
+      await readFile(credentials, "utf8"),
+      SYNTHETIC_CLAUDE_CREDENTIALS,
+    );
+    assertEquals(
+      await readFile(join(work, "notes.txt"), "utf8"),
+      "in progress\n",
+    );
+    assertEquals(
+      (await readdir(join(stateDir, "claude-harness"))).sort(),
+      ["attempt-one", "attempt-two"],
+    );
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
   }
 });
