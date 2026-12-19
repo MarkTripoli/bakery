@@ -220,6 +220,8 @@ async function shallowCopyOf(upstream: string, commit: string) {
   await gitText(copy, ["init", "-q"]);
   await gitText(copy, ["config", "user.email", "test@bakery.local"]);
   await gitText(copy, ["config", "user.name", "Test"]);
+  await gitText(copy, ["config", "gc.auto", "0"]);
+  await gitText(copy, ["config", "maintenance.auto", "false"]);
   await gitText(copy, [
     "fetch",
     "-q",
