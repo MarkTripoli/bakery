@@ -10503,6 +10503,41 @@ const transportSchemas = {
         }
       ]
     },
+    "RunEndReason": {
+      "description": "Why a failed or canceled run ended when no workflow stop step ended it: a stable reason code, and the step that ended it when the run has one. Read live from the run's last plan end.",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Stable code naming why the run ended, such as step_halted, limit_reached or run_failed."
+        },
+        {
+          "name": "stepKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Step key of the plan step that ended the run, when one did."
+        },
+        {
+          "name": "stepOutcome",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "Outcome the ending step reported, such as failed or canceled, when one did."
+        }
+      ]
+    },
     "RunLimitStop": {
       "description": "Where a failed run stopped at a repeat's ask-a-person limit: the repeat, the rounds it ran, the rounds it may run without a decision, and its most. Read live from the run's last plan failure.",
       "fields": [
@@ -26907,6 +26942,7 @@ const transportSchemas = {
         "stage",
         "planSignoff",
         "workflowStop",
+        "endReason",
         "parentRun",
         "placementReason",
         "presetId",
@@ -26917,6 +26953,7 @@ const transportSchemas = {
         "planSignoff": "enum(needed|approved)",
         "currentPhase": "DocumentPhase",
         "workflowStop": "RunWorkflowStop|null",
+        "endReason": "RunEndReason|null",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -26977,6 +27014,7 @@ const transportSchemas = {
         "agentWaitReason",
         "agentWaitAgentKey",
         "workflowStop",
+        "endReason",
         "parentRun"
       ],
       "optionalFields": [
@@ -26998,6 +27036,7 @@ const transportSchemas = {
         "stage",
         "planSignoff",
         "workflowStop",
+        "endReason",
         "parentRun",
         "placementReason",
         "presetId",
@@ -27007,6 +27046,7 @@ const transportSchemas = {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
         "planSignoff": "For a run whose frozen plan builds code: approved once every sign-off before the first build step that applies to the run was approved, and needed while one is still ahead, open or sent back. A run started without waiting for approval has none. Served on the run read.",
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
+        "endReason": "The reason code and ending step of the last plan end of a failed run, or of a canceled run no workflow stop step ended; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "seatStuckStop": "True when this failed run ended because a team seat got stuck twice and no other seat could decide. Served on the run read.",
@@ -27027,6 +27067,7 @@ const transportSchemas = {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
+        "endReason": "Why a failed run ended, or why a canceled run ended when no workflow step stopped it: a reason code and the step that ended it; null when none was recorded. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "planSignoff": "Whether the run still needs a sign-off before it builds, or has it; absent when no such sign-off applies. Served by runs.get; omitted by other run responses.",
