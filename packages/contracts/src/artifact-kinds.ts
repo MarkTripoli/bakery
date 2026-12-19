@@ -156,6 +156,17 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
   return numberedHeadings(text, "Phase", MAX_DOCUMENT_PHASES);
 }
 
+const VERIFY_ONLY_PHASE_TITLE =
+  /^(?:verify|validate|confirm|review|re-?check|run\s+(?:the\s+|all\s+)?(?:checks|tests|gates)|final\s+(?:check|checks|verification|review))\b/i;
+
+export function verifyOnlyPhases(
+  phases: readonly DocumentPhase[],
+): readonly DocumentPhase[] {
+  return phases.filter(({ title }) =>
+    VERIFY_ONLY_PHASE_TITLE.test(title.trim())
+  );
+}
+
 export type DocumentPhaseSection = DocumentPhase & Readonly<{ text: string }>;
 
 export function documentPhaseSections(
@@ -973,8 +984,18 @@ function applyRule(
     );
   }
   if (rule.type === "numberedPhases") {
-    return documentPhases(text) !== null ? null : defect(
-      `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+    const phases = documentPhases(text);
+    if (phases === null) {
+      return defect(
+        `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+      );
+    }
+    const verifyOnly = verifyOnlyPhases(phases);
+    return verifyOnly.length === 0 ? null : defect(
+      `Every phase must change at least one file; the checks run after every phase. Fold these verify-only phases into the phases they check: ${
+        verifyOnly.map(({ number, title }) => `Phase ${number}: ${title}`)
+          .join(", ")
+      }.`,
     );
   }
   if (rule.type === "statedVerdict") {

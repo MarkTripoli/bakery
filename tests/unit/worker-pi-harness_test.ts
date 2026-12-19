@@ -269,6 +269,27 @@ test("Pi rejects a successful run that makes no repository changes", async () =>
   );
 });
 
+test("Pi completes an outlined phase that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-phase-only-");
+  const fake = await fakePi(scratch.dir, "no-change");
+  const base = await assignment(scratch.dir);
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+  ).execute(
+    {
+      ...base,
+      input: {
+        ...(base.input as Record<string, unknown>),
+        phase: { number: 2, total: 2, title: "Wire the flag" },
+      },
+    } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+});
+
 function executorFor(
   worktree: string,
   fakeExecutable: string,

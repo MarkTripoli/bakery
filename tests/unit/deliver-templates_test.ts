@@ -472,7 +472,10 @@ function isJsonObject(
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-async function runDeliver(statuses: readonly string[]) {
+async function runDeliver(
+  statuses: readonly string[],
+  { builtHead = "head-0" }: { readonly builtHead?: string } = {},
+) {
   const { result } = await compileWorkflowDocumentDetailed(
     deliverTemplateDefinition("deliver-oneshot"),
     { catalog: defaultWorkflowCompilerCatalog() },
@@ -512,7 +515,7 @@ async function runDeliver(statuses: readonly string[]) {
         return completed({ outputs: { [dispatch.id]: document(dispatch.id) } });
       }
       case "harness.implement":
-        return completed({ headSha: "head-0" });
+        return completed({ headSha: builtHead });
       case "harness.repair":
         repairs += 1;
         return completed({
@@ -588,6 +591,20 @@ test("a run whose verification asks for changes repairs on the same run and then
   assertEquals(given.failedChecks, []);
   assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
   assert(trace.includes("pr_description"));
+  assert(trace.includes("open_pull_request"));
+});
+
+test("a phase that changed no file still has its checks and review run on the unchanged head (#2008)", async () => {
+  const { trace, dispatched } = await runDeliver(["approve"], {
+    builtHead: "base",
+  });
+  const check = dispatched.find((step) =>
+    step.key.endsWith("check_the_phase")
+  ) as ActionDispatch | undefined;
+  assert(check !== undefined, JSON.stringify(trace));
+  assertEquals((check.input as Record<string, unknown>).revision, "base");
+  assertEquals(keyIn(trace, "review_the_phase").length, 1);
+  assertEquals(keyIn(trace, "stop_on_a_failed_phase"), []);
   assert(trace.includes("open_pull_request"));
 });
 

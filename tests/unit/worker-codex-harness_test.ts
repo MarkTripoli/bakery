@@ -118,6 +118,27 @@ test("Codex rejects a successful run that makes no repository changes", async ()
   assertEquals(faultOf(outcome).code, "CODEX_HARNESS_NO_CHANGES");
 });
 
+test("Codex completes an outlined phase that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-codex-phase-only-");
+  const fake = await fakeCodex(
+    scratch.dir,
+    "echo 'codex-cli 0.0.0-fake'; exit 0",
+    false,
+  );
+  const base = await assignment(scratch.dir);
+  const outcome = await executorFor(scratch.dir, fake.executable).execute(
+    {
+      ...base,
+      input: {
+        ...(base.input as Record<string, unknown>),
+        phase: { number: 2, total: 2, title: "Wire the flag" },
+      },
+    } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+});
+
 function executorFor(
   dir: string,
   executable: string,

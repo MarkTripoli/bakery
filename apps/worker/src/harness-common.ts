@@ -51,6 +51,7 @@ import {
   type NativeOutputSink,
   secretNeedleVariants,
 } from "./native-output.ts";
+import { DocumentPhaseSchema } from "../../../packages/contracts/src/artifact-kinds.ts";
 import { MAX_ARTIFACT_BYTES } from "../../../packages/contracts/src/catalog-literals.ts";
 import {
   REVIEW_FINDING_DETAIL_MAX_LENGTH,
@@ -2947,8 +2948,12 @@ export async function applyRepairMoves(
 
 export function repairMustChangeFiles(
   repair: RepairRequest | undefined,
+  input: Readonly<Record<string, unknown>> | null,
 ): boolean {
-  return repair === undefined || repair.failedChecks.length > 0;
+  if (repair === undefined) {
+    return !DocumentPhaseSchema.safeParse(input?.phase).success;
+  }
+  return repair.failedChecks.length > 0;
 }
 
 const NO_CHANGE_MESSAGE_MAX_CHARS = 600;
