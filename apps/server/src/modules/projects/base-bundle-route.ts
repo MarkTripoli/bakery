@@ -330,8 +330,9 @@ export async function repositoryBaseBundleRoute(
       repositoryId: read.repositoryId,
       baseSha: read.baseSha,
     },
-    () =>
-      fetchConnectedBaseBundle(read.source, connected, read.baseSha, signal),
+    (shared) =>
+      fetchConnectedBaseBundle(read.source, connected, read.baseSha, shared),
+    signal,
   );
   return new Response(bundle, {
     status: 200,
