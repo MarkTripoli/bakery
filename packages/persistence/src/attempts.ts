@@ -864,6 +864,7 @@ export async function reclaimExpiredAttempts(
 
 export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
   "CHECK_REVISION_UNAVAILABLE",
+  "ARTIFACT_PUBLISH_UNAVAILABLE",
 ]);
 export const PLACEMENT_RETRY_LIMIT = 3;
 

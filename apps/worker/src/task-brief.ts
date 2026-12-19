@@ -191,8 +191,9 @@ export function retryingPublish(
           failedTries >= retry.attempts || stop.aborted ||
           !isRetryablePublishFailure(error)
         ) throw error;
+        await delay(installBackoffMs(retry, failedTries), stop);
+        if (stop.aborted) throw error;
       }
-      await delay(installBackoffMs(retry, failedTries), stop);
     }
   };
 }
@@ -210,7 +211,7 @@ export function publishFailureOutcome(
         title: "Artifact publication is temporarily unavailable",
         status: 503,
         detail: "The artifact byte boundary could not be reached.",
-        code: "DEPENDENCY_UNAVAILABLE",
+        code: "ARTIFACT_PUBLISH_UNAVAILABLE",
         requestId: crypto.randomUUID(),
         retryable: true,
       },

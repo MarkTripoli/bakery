@@ -16,6 +16,7 @@ import {
   taskBriefArtifactName,
 } from "../../apps/worker/src/task-brief.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
+import { isPlacementFault } from "../../packages/persistence/src/attempts.ts";
 
 const profile = {
   id: crypto.randomUUID(),
@@ -274,7 +275,7 @@ test("publish failures map to canceled, a retryable fault, or propagate", () => 
   assert(transient.status === "failed");
   const fault = transient.fault as { retryable: boolean; code: string };
   assertEquals(fault.retryable, true);
-  assertEquals(fault.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(fault.code, "ARTIFACT_PUBLISH_UNAVAILABLE");
   for (const code of ["LEASE_EXPIRED", "LEASE_FENCED"]) {
     const lease = new WorkerRequestError(code, 409, true);
     try {
@@ -386,8 +387,27 @@ test("an upload that keeps failing ends as a retryable dependency fault (#2032)"
   const outcome = publishFailureOutcome(thrown, new AbortController().signal);
   assert(outcome.status === "failed");
   const fault = outcome.fault as { retryable: boolean; code: string };
-  assertEquals(fault.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(fault.code, "ARTIFACT_PUBLISH_UNAVAILABLE");
   assertEquals(fault.retryable, true);
+});
+
+test("a cancel during the upload backoff stops before another try (#2032)", async () => {
+  const unavailable = new WorkerRequestError("WORKER_HTTP_503", 503, true);
+  const { calls, publish } = scriptedPublish([unavailable, unavailable]);
+  const controller = new AbortController();
+  await assertRejects(() =>
+    retryingPublish(publish, fastRetry, () => {
+      controller.abort();
+      return Promise.resolve();
+    })(publishRequest, controller.signal)
+  );
+  assertEquals(calls.length, 1);
+});
+
+test("only the artifact publish fault joins the placement retry, not every dependency fault (#2032)", () => {
+  assert(isPlacementFault("ARTIFACT_PUBLISH_UNAVAILABLE"));
+  assert(isPlacementFault("CHECK_REVISION_UNAVAILABLE"));
+  assert(!isPlacementFault("DEPENDENCY_UNAVAILABLE"));
 });
 
 test("brief artifact names are unique per job and fence", () => {
