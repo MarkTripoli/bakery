@@ -487,6 +487,7 @@ const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_BASE_BUNDLE_BYTES = 268_435_456;
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
+export const MERGE_BASE_HEADER = "x-bakery-merge-base";
 const BASE_BUNDLE_DEADLINE_MS = 180_000;
 export const WORKER_PROTOCOL_VERSION = 2;
 const TERMINAL_EVENT_TYPES: Record<string, true> = {
@@ -2739,7 +2740,7 @@ export class WorkerApiClient {
     },
     destination: string,
     signal?: AbortSignal,
-  ): Promise<{ bytes: number }> {
+  ): Promise<{ bytes: number; mergeBase: string | null }> {
     if (!this.credential) {
       throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
     }
@@ -2849,7 +2850,11 @@ export class WorkerApiClient {
       if (written !== declared) {
         throw invalid("BASE_BUNDLE_RESPONSE_INVALID", response.status);
       }
-      return { bytes: written };
+      const mergeBase = response.headers.get(MERGE_BASE_HEADER) ?? "";
+      return {
+        bytes: written,
+        mergeBase: /^[0-9a-f]{40}$/.test(mergeBase) ? mergeBase : null,
+      };
     } finally {
       clearTimeout(timer);
       this.lifecycleController.signal.removeEventListener("abort", abort);

@@ -203,14 +203,14 @@ export async function main(
         assignment.workerSessionId === undefined ||
         assignment.workerSessionGeneration === undefined
       ) return false;
-      await client.getRepositoryBaseBundle(assignment.attemptId, {
+      const taken = await client.getRepositoryBaseBundle(assignment.attemptId, {
         leaseToken: assignment.leaseToken,
         fence: String(assignment.fence),
         workerSessionId: assignment.workerSessionId,
         workerSessionGeneration: String(assignment.workerSessionGeneration),
         baseSha,
       }, destination);
-      return true;
+      return { mergeBase: taken.mergeBase };
     };
     const publishArtifactFor = (assignment: JobAssignment): PublishArtifact =>
       retryingPublish((request, signal) => {

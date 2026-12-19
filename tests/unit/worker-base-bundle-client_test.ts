@@ -72,7 +72,7 @@ test("the base bundle is streamed to the destination with the lease headers sent
       lease,
       destination,
     );
-    assertEquals(result, { bytes: BODY.byteLength });
+    assertEquals(result, { bytes: BODY.byteLength, mergeBase: null });
     assertEquals(new Uint8Array(await readFile(destination)), BODY);
     assertEquals((await stat(destination)).mode & 0o777, 0o600);
     const request = seen[0]!;
@@ -214,5 +214,23 @@ test("a server refusal keeps its reason on the error and in the logged problem",
       entry.event === "problem_response"
     );
     assertEquals(problem?.reason, "source_unreadable");
+  });
+});
+
+test("the merge base the server names is handed back, and a malformed one is dropped", async () => {
+  await withDirectory(async (directory) => {
+    const fork = "b".repeat(40);
+    const named = await clientAnswering(() =>
+      bundleResponse({ "x-bakery-merge-base": fork })
+    ).getRepositoryBaseBundle(ATTEMPT, lease, join(directory, "named.bundle"));
+    assertEquals(named.mergeBase, fork);
+    const malformed = await clientAnswering(() =>
+      bundleResponse({ "x-bakery-merge-base": "main" })
+    ).getRepositoryBaseBundle(
+      ATTEMPT,
+      lease,
+      join(directory, "malformed.bundle"),
+    );
+    assertEquals(malformed.mergeBase, null);
   });
 });

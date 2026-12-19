@@ -3,6 +3,7 @@ import { writeFile, rm } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 import { gitText } from "../helpers/harness.ts";
 import { makeTempDir } from "../helpers/temp.ts";
+import type { PinnedBaseSupplier } from "../../apps/worker/src/harness-common.ts";
 import { startFreshFromPinnedBase } from "../../apps/worker/src/harness-common.ts";
 import {
   resolveReviewDiffRange,
@@ -27,7 +28,7 @@ async function branchBehindMain(prefix: string, mainFile: string) {
   await gitText(dir, ["checkout", "-q", "main"]);
   const main = await commitFile(dir, mainFile, "main moved on\n");
   await gitText(dir, ["checkout", "-q", "--detach", fork]);
-  return { dir, main, head };
+  return { dir, main, head, fork };
 }
 
 const continuing = (main: string, head: string) => ({
@@ -178,5 +179,170 @@ test("a continued run resuming parked work is not merged again", async () => {
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), parked);
   } finally {
     await rm(repo.dir, { recursive: true });
+  }
+});
+
+async function shallowCopyOf(upstream: string, commit: string) {
+  const copy = await makeTempDir({ prefix: "continued-copy-" });
+  await gitText(copy, ["init", "-q"]);
+  await gitText(copy, ["config", "user.email", "test@bakery.local"]);
+  await gitText(copy, ["config", "user.name", "Test"]);
+  await gitText(copy, [
+    "fetch",
+    "-q",
+    "--depth=1",
+    `file://${upstream}`,
+    commit,
+  ]);
+  await gitText(copy, ["checkout", "-q", "--detach", commit]);
+  return copy;
+}
+
+function serverSupplying(
+  upstream: string,
+  continued: string,
+  mergeBase: string | null,
+  asked: string[],
+): PinnedBaseSupplier {
+  return async (sha, destination) => {
+    asked.push(sha);
+    const bare = await makeTempDir({ prefix: "continued-server-" });
+    try {
+      await gitText(bare, ["init", "-q", "--bare"]);
+      await gitText(bare, [
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--depth=1",
+        `file://${upstream}`,
+        sha,
+      ]);
+      await gitText(bare, [
+        "bundle",
+        "create",
+        "-q",
+        destination,
+        "FETCH_HEAD",
+      ]);
+    } finally {
+      await rm(bare, { recursive: true });
+    }
+    return sha === continued ? { mergeBase } : true;
+  };
+}
+
+test("a continued run on a shallow copy merges main with the server's merge base, so its diff is the pull request's own change", async () => {
+  const repo = await branchBehindMain("continued-shallow-merge-", "newer.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    const asked: string[] = [];
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-shallow",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, repo.head, repo.fork, asked),
+    );
+    assertEquals(outcome, null);
+    assertEquals(asked, [repo.head, repo.fork]);
+    const head = await gitText(copy, ["rev-parse", "HEAD"]);
+    assertEquals(
+      await gitText(copy, ["rev-list", "--parents", "-n", "1", head]),
+      `${head} ${repo.head} ${repo.main}`,
+    );
+    assertEquals(await gitText(copy, ["status", "--porcelain"]), "");
+    assertEquals(
+      (await gitText(copy, ["ls-tree", "--name-only", "HEAD"])).split("\n"),
+      ["newer.txt", "pr.txt", "shared.txt"],
+    );
+    const range = await resolveReviewDiffRange(
+      copy,
+      repo.main,
+      head,
+      10_000,
+      new AbortController().signal,
+    );
+    assertEquals(range, `${repo.main}...${head}`);
+    assertEquals(
+      (await gitText(copy, ["diff", "--name-status", range])).split("\n"),
+      ["A\tpr.txt"],
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
+});
+
+test("a continued run on a shallow copy asks the server for the merge base when it already holds the pull request head", async () => {
+  const repo = await branchBehindMain("continued-shallow-held-", "newer.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    await gitText(copy, [
+      "fetch",
+      "-q",
+      "--depth=1",
+      `file://${repo.dir}`,
+      repo.head,
+    ]);
+    const asked: string[] = [];
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-held",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, repo.head, repo.fork, asked),
+    );
+    assertEquals(outcome, null);
+    assertEquals(asked, [repo.head, repo.fork]);
+    assertEquals(
+      await gitText(copy, ["diff", "--name-only", `${repo.main}...HEAD`]),
+      "pr.txt",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
+});
+
+test("a continued run on a shallow copy whose server names no merge base builds on the pull request head", async () => {
+  const repo = await branchBehindMain(
+    "continued-shallow-unknown-",
+    "newer.txt",
+  );
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-unknown",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, repo.head, null, []),
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), repo.head);
+    assertEquals(await gitText(copy, ["status", "--porcelain"]), "");
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
+});
+
+test("a continued run on a shallow copy whose change conflicts with main builds on the pull request head", async () => {
+  const repo = await branchBehindMain("continued-shallow-conflict-", "pr.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-shallow-conflict",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, repo.head, repo.fork, []),
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), repo.head);
+    assertEquals(await gitText(copy, ["status", "--porcelain"]), "");
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
   }
 });

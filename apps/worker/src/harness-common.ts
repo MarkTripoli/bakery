@@ -801,16 +801,18 @@ function gitLine(output: { stdout: Uint8Array }): string {
   return new TextDecoder().decode(output.stdout).trim();
 }
 
+export type BaseBundleTaken = { readonly mergeBase: string | null };
+
 export type PinnedBaseSupplier = (
   baseSha: string,
   destination: string,
-) => Promise<boolean>;
+) => Promise<boolean | BaseBundleTaken>;
 
 export type BaseBundleReader = (
   assignment: JobAssignment,
   baseSha: string,
   destination: string,
-) => Promise<boolean>;
+) => Promise<boolean | BaseBundleTaken>;
 
 export function baseSupplierFor(
   reader: BaseBundleReader | undefined,
@@ -900,16 +902,21 @@ function baseRefusalOf(error: unknown): string {
 const BASE_NOT_OFFERED = "no worker session to ask with";
 const BASE_BUNDLE_UNUSABLE = "its bundle did not hold the commit";
 
-async function takeBaseFromServer(
+async function supplyFromServer(
   cwd: string,
   pinned: string,
   supply: PinnedBaseSupplier,
-): Promise<string | null> {
+): Promise<string | BaseBundleTaken> {
   const directory = await mkdtemp(joinPath(tmpdir(), "bakery-base-"));
   try {
     const bundle = joinPath(directory, "base.bundle");
+    let mergeBase: string | null = null;
     const supplied = await supply(pinned, bundle).then(
-      (taken) => taken ? null : BASE_NOT_OFFERED,
+      (taken) => {
+        if (taken === false) return BASE_NOT_OFFERED;
+        if (taken !== true) mergeBase = taken.mergeBase;
+        return null;
+      },
       baseRefusalOf,
     );
     if (supplied !== null) return supplied;
@@ -922,11 +929,20 @@ async function takeBaseFromServer(
     }
     return await unbundleBase(cwd, bundle, pinned) &&
         await copyHasCommit(cwd, pinned)
-      ? null
+      ? { mergeBase }
       : BASE_BUNDLE_UNUSABLE;
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function takeBaseFromServer(
+  cwd: string,
+  pinned: string,
+  supply: PinnedBaseSupplier,
+): Promise<string | null> {
+  const taken = await supplyFromServer(cwd, pinned, supply);
+  return typeof taken === "string" ? taken : null;
 }
 
 async function copyHasCommit(cwd: string, sha: string): Promise<boolean> {
@@ -1163,21 +1179,25 @@ export async function startFreshFromPinnedBase(
       /^[0-9a-f]{40}$/.test(continueFrom)
     ? continueFrom
     : null;
-  const continuedMissing = continued === null ||
+  const continuedTaken = continued === null ||
       await copyHasCommit(cwd, continued)
     ? null
     : supplyBase === undefined
     ? "this worker cannot ask the server for it"
-    : await takeBaseFromServer(cwd, continued, supplyBase);
-  if (continued !== null && continuedMissing !== null) {
+    : await supplyFromServer(cwd, continued, supplyBase);
+  if (continued !== null && typeof continuedTaken === "string") {
     return startFreshFault(
       failurePrefix,
       "PULL_REQUEST_HEAD_MISSING",
       `The machine's copy at ${cwd} does not have the pull request's head ${
         continued.slice(0, 12)
-      }, and the server did not supply it (${continuedMissing}). On that machine run "git -C ${cwd} fetch origin ${continued}", then retry the run.`,
+      }, and the server did not supply it (${continuedTaken}). On that machine run "git -C ${cwd} fetch origin ${continued}", then retry the run.`,
     );
   }
+  const suppliedMergeBase = continuedTaken === null ||
+      typeof continuedTaken === "string"
+    ? null
+    : continuedTaken.mergeBase;
   const parked = ownedRun === null
     ? null
     : await parkedWorkOfRun(cwd, ownedRun, continued ?? pinned);
@@ -1241,7 +1261,13 @@ export async function startFreshFromPinnedBase(
     ]);
   }
   if (parked === null && continued !== null) {
-    const kept = await bringContinuedBranchUpToDate(cwd, pinned, continued);
+    const kept = await bringContinuedBranchUpToDate(
+      cwd,
+      pinned,
+      continued,
+      suppliedMergeBase,
+      supplyBase,
+    );
     if (!kept) {
       if (ownedRun !== null && claim !== null) {
         await releaseRunClaim(cwd, ownedRun, claim);
@@ -1258,39 +1284,52 @@ export async function startFreshFromPinnedBase(
   return null;
 }
 
-async function bringContinuedBranchUpToDate(
+const BAKERY_COMMITTER = [
+  "-c",
+  "user.name=Bakery",
+  "-c",
+  "user.email=bakery@localhost",
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "commit.gpgsign=false",
+] as const;
+
+const CONTINUED_MERGE_MESSAGE = "Merge the base branch into the pull request";
+
+type ContinuedMerge =
+  | { readonly merged: true }
+  | {
+    readonly merged: false;
+    readonly reason: string;
+    readonly exitCode: number | null;
+    readonly detail: string;
+  };
+
+function continuedMergeSkipped(
+  reason: string,
+  exitCode: number | null,
+  detail: string,
+): ContinuedMerge {
+  return { merged: false, reason, exitCode, detail };
+}
+
+async function mergeWithLocalHistory(
   cwd: string,
   pinned: string,
-  continued: string,
-): Promise<boolean> {
-  if (await isAncestor(cwd, pinned, continued)) return true;
+): Promise<ContinuedMerge> {
   const merged = await runHarnessGit(cwd, [
-    "-c",
-    "user.name=Bakery",
-    "-c",
-    "user.email=bakery@localhost",
-    "-c",
-    "core.hooksPath=/dev/null",
-    "-c",
-    "commit.gpgsign=false",
+    ...BAKERY_COMMITTER,
     "merge",
     "--no-ff",
     "--no-edit",
     "-m",
-    "Merge the base branch into the pull request",
+    CONTINUED_MERGE_MESSAGE,
     pinned,
   ]);
-  if (merged.code === 0) return true;
+  if (merged.code === 0) return { merged: true };
   const conflicted = await runHarnessGit(cwd, ["ls-files", "--unmerged"]);
-  const reason = conflicted.code === 0 && conflicted.stdout.length > 0
-    ? "conflict"
-    : "error";
-  console.warn(JSON.stringify({
-    event: "harness.continued_merge_skipped",
-    reason,
-    exitCode: merged.code,
-    detail: boundedNativeDiagnostic(merged.stderr),
-  }));
+  const detail = boundedNativeDiagnostic(merged.stderr);
   const aborted = await runHarnessGit(cwd, ["merge", "--abort"]);
   if (aborted.code !== 0) {
     console.warn(JSON.stringify({
@@ -1299,6 +1338,123 @@ async function bringContinuedBranchUpToDate(
       detail: boundedNativeDiagnostic(aborted.stderr),
     }));
   }
+  return continuedMergeSkipped(
+    conflicted.code === 0 && conflicted.stdout.length > 0
+      ? "conflict"
+      : "error",
+    merged.code,
+    detail,
+  );
+}
+
+async function mergeBaseFromServer(
+  cwd: string,
+  continued: string,
+  supplied: string | null,
+  supplyBase: PinnedBaseSupplier | undefined,
+): Promise<string | null> {
+  if (supplied !== null || supplyBase === undefined) return supplied;
+  const taken = await supplyFromServer(cwd, continued, supplyBase);
+  return typeof taken === "string" ? null : taken.mergeBase;
+}
+
+async function mergeWithServerMergeBase(
+  cwd: string,
+  pinned: string,
+  continued: string,
+  supplied: string | null,
+  supplyBase: PinnedBaseSupplier | undefined,
+): Promise<ContinuedMerge> {
+  const mergeBase = await mergeBaseFromServer(
+    cwd,
+    continued,
+    supplied,
+    supplyBase,
+  );
+  if (mergeBase === null) {
+    return continuedMergeSkipped(
+      "merge_base_unknown",
+      null,
+      "the copy has no shared history and the server named no merge base",
+    );
+  }
+  const missing = await copyHasCommit(cwd, mergeBase)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, mergeBase, supplyBase);
+  if (missing !== null) {
+    return continuedMergeSkipped("merge_base_missing", null, missing);
+  }
+  const tree = await runHarnessGit(cwd, [
+    "merge-tree",
+    "--write-tree",
+    `--merge-base=${mergeBase}`,
+    continued,
+    pinned,
+  ]);
+  if (tree.code !== 0) {
+    return continuedMergeSkipped(
+      tree.code === 1 ? "conflict" : "error",
+      tree.code,
+      boundedNativeDiagnostic(tree.stderr),
+    );
+  }
+  const commit = await runHarnessGit(cwd, [
+    ...BAKERY_COMMITTER,
+    "commit-tree",
+    gitLine(tree).split("\n")[0]!,
+    "-p",
+    continued,
+    "-p",
+    pinned,
+    "-m",
+    CONTINUED_MERGE_MESSAGE,
+  ]);
+  if (commit.code !== 0) {
+    return continuedMergeSkipped(
+      "error",
+      commit.code,
+      boundedNativeDiagnostic(commit.stderr),
+    );
+  }
+  const moved = await runHarnessGit(cwd, ["reset", "--hard", gitLine(commit)]);
+  return moved.code === 0 ? { merged: true } : continuedMergeSkipped(
+    "error",
+    moved.code,
+    boundedNativeDiagnostic(moved.stderr),
+  );
+}
+
+async function bringContinuedBranchUpToDate(
+  cwd: string,
+  pinned: string,
+  continued: string,
+  suppliedMergeBase: string | null,
+  supplyBase: PinnedBaseSupplier | undefined,
+): Promise<boolean> {
+  if (await isAncestor(cwd, pinned, continued)) return true;
+  const sharedHistory = await runHarnessGit(cwd, [
+    "merge-base",
+    pinned,
+    continued,
+  ]);
+  const outcome = sharedHistory.code === 0
+    ? await mergeWithLocalHistory(cwd, pinned)
+    : await mergeWithServerMergeBase(
+      cwd,
+      pinned,
+      continued,
+      suppliedMergeBase,
+      supplyBase,
+    );
+  if (outcome.merged) return true;
+  console.warn(JSON.stringify({
+    event: "harness.continued_merge_skipped",
+    reason: outcome.reason,
+    exitCode: outcome.exitCode,
+    detail: outcome.detail,
+  }));
   const reset = await runHarnessGit(cwd, ["reset", "--hard", continued]);
   if (reset.code !== 0) {
     console.error(JSON.stringify({
