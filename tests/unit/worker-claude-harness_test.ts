@@ -143,6 +143,27 @@ test("Claude rejects a successful run that makes no repository changes", async (
   );
 });
 
+test("Claude completes an outlined phase that makes no repository changes", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-phase-only-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'\nprintf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+    false,
+  );
+  const base = await assignment(scratch.dir);
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    {
+      ...base,
+      input: {
+        ...(base.input as Record<string, unknown>),
+        phase: { number: 2, total: 2, title: "Verify the change" },
+      },
+    } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+});
+
 function executorFor(
   dir: string,
   executable: string,

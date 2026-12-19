@@ -42,6 +42,7 @@ import {
   type NativeOutputSink,
   secretNeedleVariants,
 } from "./native-output.ts";
+import { DocumentPhaseSchema } from "../../../packages/contracts/src/artifact-kinds.ts";
 import { MAX_ARTIFACT_BYTES } from "../../../packages/contracts/src/catalog-literals.ts";
 import { REVIEW_FINDING_DETAIL_MAX_LENGTH } from "../../../packages/contracts/src/review-evidence.ts";
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
@@ -2288,8 +2289,14 @@ export function repairDisputeResult(
 
 export function repairMustChangeFiles(
   repair: RepairRequest | undefined,
+  input?: unknown,
 ): boolean {
-  return repair === undefined || repair.failedChecks.length > 0;
+  if (repair === undefined) {
+    const phase = (input as { readonly phase?: unknown } | null | undefined)
+      ?.phase;
+    return !DocumentPhaseSchema.safeParse(phase).success;
+  }
+  return repair.failedChecks.length > 0;
 }
 
 export function repairNoChangesDetail(

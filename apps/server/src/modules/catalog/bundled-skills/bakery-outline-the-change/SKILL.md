@@ -19,6 +19,8 @@ you were given and where each one is. You need:
 
 1. List the files and parts the change touches.
 2. Group them into phases that can each be built and checked on their own.
+   Every phase must change at least one file. Never write a phase that only
+   verifies, runs checks, or reviews; the checks run after every phase.
 3. Order the phases so each one builds on the ones before it.
 4. Give each phase its own heading, exactly `## Phase 1: Title`,
    `## Phase 2: Title` and so on, numbered from 1 with no gaps, at most twelve.
