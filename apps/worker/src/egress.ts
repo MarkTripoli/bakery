@@ -144,15 +144,27 @@ export function parseRouteMap(text: string): EgressRoute[] {
   });
 }
 
-function bridge(first: Socket, second: Socket): void {
+export const TUNNEL_HALF_CLOSE_MS = 5_000;
+
+function bridge(
+  first: Socket,
+  second: Socket,
+  halfCloseMs: number = TUNNEL_HALF_CLOSE_MS,
+): void {
+  let lingering: ReturnType<typeof setTimeout> | undefined;
   const close = () => {
+    clearTimeout(lingering);
     first.destroy();
     second.destroy();
   };
-  first.on("error", close);
-  second.on("error", close);
-  first.on("close", close);
-  second.on("close", close);
+  const ended = () => {
+    lingering ??= setTimeout(close, halfCloseMs);
+  };
+  for (const socket of [first, second]) {
+    socket.on("error", close);
+    socket.on("close", close);
+    socket.on("end", ended);
+  }
 }
 
 export type OuterRelayOptions = Readonly<{
@@ -162,6 +174,7 @@ export type OuterRelayOptions = Readonly<{
   gatewayIdleMs?: number;
   gatewayMaxOpen?: number;
   idleMs?: number;
+  halfCloseMs?: number;
 }>;
 
 function joinUpstream(
@@ -169,8 +182,13 @@ function joinUpstream(
   upstream: Socket,
   rest: Buffer,
   idleMs?: number,
+  halfCloseMs?: number,
 ): void {
-  bridge(client, upstream);
+  if (client.destroyed) {
+    upstream.destroy();
+    return;
+  }
+  bridge(client, upstream, halfCloseMs);
   if (idleMs !== undefined) {
     client.setTimeout(idleMs, () => client.destroy());
     upstream.setTimeout(idleMs, () => upstream.destroy());
@@ -185,6 +203,13 @@ function joinUpstream(
   else start();
 }
 
+const relayClients = new WeakMap<Server, Set<Socket>>();
+
+export function closeOuterRelay(server: Server): void {
+  server.close();
+  for (const client of relayClients.get(server) ?? []) client.destroy();
+}
+
 export function serveOuterRelay(
   socketPath: string,
   allowed: readonly EgressEndpoint[],
@@ -196,7 +221,10 @@ export function serveOuterRelay(
   const dial = options.dial ??
     ((endpoint: EgressEndpoint): Socket | Promise<Socket> =>
       connect({ host: endpoint.host, port: endpoint.port }));
+  const clients = new Set<Socket>();
   const server = createServer((client) => {
+    clients.add(client);
+    client.once("close", () => clients.delete(client));
     let buffered = Buffer.alloc(0);
     const onData = (chunk: Buffer) => {
       buffered = Buffer.concat([buffered, chunk]);
@@ -219,7 +247,13 @@ export function serveOuterRelay(
           client,
           rest,
           (from, upstream, remainder) =>
-            joinUpstream(from, upstream, remainder, gatewayIdleMs),
+            joinUpstream(
+              from,
+              upstream,
+              remainder,
+              gatewayIdleMs,
+              options.halfCloseMs,
+            ),
           options.gatewayDial,
           options.gatewayMaxOpen,
         );
@@ -227,13 +261,21 @@ export function serveOuterRelay(
       }
       const endpoint = parseEgressEndpoint(request);
       Promise.resolve(dial(endpoint)).then(
-        (upstream) => joinUpstream(client, upstream, rest, options.idleMs),
+        (upstream) =>
+          joinUpstream(
+            client,
+            upstream,
+            rest,
+            options.idleMs,
+            options.halfCloseMs,
+          ),
         () => client.destroy(),
       );
     };
     client.on("data", onData);
     client.on("error", () => client.destroy());
   });
+  relayClients.set(server, clients);
   server.listen(socketPath);
   return server;
 }
