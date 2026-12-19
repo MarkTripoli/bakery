@@ -45,6 +45,8 @@ import {
   type ReadAttemptContext,
 } from "./harness-context.ts";
 import {
+  type BaseBundleReader,
+  baseSupplierFor,
   claudeReadDenials,
   harnessCanceledOutcome,
   harnessCredentialSecrets,
@@ -53,6 +55,7 @@ import {
   prepareHarnessHome,
   probeHarnessVersion,
   runBoundedHarness,
+  supplyMissingCommit,
 } from "./harness-common.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
@@ -197,6 +200,7 @@ export type ReviewerExecutorOptions = {
   /** Private worker state root; attempt roots live in its `reviews` subdirectory. */
   readonly stateDir: string;
   readonly claude: ReviewerClaudeOptions;
+  readonly readBaseBundle?: BaseBundleReader;
   readonly readModelKey?: ReadModelKey;
   readonly readAttemptContext?: ReadAttemptContext;
   /** Values that must never reach a report (configured secrets). */
@@ -636,13 +640,22 @@ async function executeReview(
   }
   let worktreeAdded = false;
   try {
+    const missing = await supplyMissingCommit(
+      attempt.repository,
+      revision,
+      baseSupplierFor(options.readBaseBundle, assignment),
+    );
     const worktree = await addWorktree(attempt, layout, revision, signal);
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
     if (worktree.state === "unavailable") {
       return reviewerFault(
         REVIEWER_FAULTS.revisionUnavailable,
-        "The candidate revision could not be checked out of the harness repository; no model started.",
+        missing === null
+          ? "The candidate revision could not be checked out of the harness repository; no model started."
+          : `This machine does not have the candidate revision ${
+            revision.slice(0, 12)
+          } and the server did not supply it (${missing}); no model started.`,
         422,
         false,
       );

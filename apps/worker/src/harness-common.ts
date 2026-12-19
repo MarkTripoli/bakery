@@ -8,6 +8,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   realpath,
   rename,
@@ -1001,11 +1002,52 @@ function baseRefusalOf(error: unknown): string {
 
 const BASE_NOT_OFFERED = "no worker session to ask with";
 const BASE_BUNDLE_UNUSABLE = "its bundle did not hold the commit";
+const BASE_CHAIN_TOO_LONG = "the run's commits came in too many bundles";
+const SUPPLIED_BUNDLE_HEADS = ["FETCH_HEAD", "refs/bakery/candidate"];
+const SUPPLIED_CHAIN_LIMIT = 16;
+const BUNDLE_HEADER_BYTES = 1 << 20;
+
+async function bundlePrerequisites(
+  bundle: string,
+): Promise<readonly string[] | null> {
+  const handle = await open(bundle, "r");
+  try {
+    const buffer = new Uint8Array(BUNDLE_HEADER_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, BUNDLE_HEADER_BYTES, 0);
+    const lines = new TextDecoder("latin1").decode(
+      buffer.subarray(0, bytesRead),
+    ).split("\n");
+    if (!/^# v[23] git bundle$/.test(lines[0] ?? "")) return null;
+    const prerequisites: string[] = [];
+    for (const line of lines.slice(1)) {
+      if (line === "") return prerequisites;
+      if (!line.startsWith("-")) continue;
+      const sha = line.slice(1, 41);
+      if (!/^[0-9a-f]{40}$/.test(sha)) return null;
+      prerequisites.push(sha);
+    }
+    return null;
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function supplyMissingCommit(
+  cwd: string,
+  sha: string,
+  supply: PinnedBaseSupplier | undefined,
+): Promise<string | null> {
+  if (await copyHasCommit(cwd, sha)) return null;
+  return supply === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, sha, supply);
+}
 
 async function takeBaseFromServer(
   cwd: string,
   pinned: string,
   supply: PinnedBaseSupplier,
+  depth = 0,
 ): Promise<string | null> {
   const directory = await mkdtemp(joinPath(tmpdir(), "bakery-base-"));
   try {
@@ -1015,13 +1057,24 @@ async function takeBaseFromServer(
       baseRefusalOf,
     );
     if (supplied !== null) return supplied;
+    const heads = await lockedGit(cwd, ["bundle", "list-heads", bundle]);
+    if (
+      heads.code !== 0 ||
+      !SUPPLIED_BUNDLE_HEADS.some((ref) =>
+        gitLine(heads) === `${pinned} ${ref}`
+      )
+    ) return BASE_BUNDLE_UNUSABLE;
+    const prerequisites = await bundlePrerequisites(bundle);
+    if (prerequisites === null) return BASE_BUNDLE_UNUSABLE;
+    for (const earlier of prerequisites) {
+      if (await copyHasCommit(cwd, earlier)) continue;
+      if (depth >= SUPPLIED_CHAIN_LIMIT) return BASE_CHAIN_TOO_LONG;
+      const missing = await takeBaseFromServer(cwd, earlier, supply, depth + 1);
+      if (missing !== null) return missing;
+    }
     if (
       (await lockedGit(cwd, ["bundle", "verify", "--quiet", bundle])).code !== 0
     ) return BASE_BUNDLE_UNUSABLE;
-    const heads = await lockedGit(cwd, ["bundle", "list-heads", bundle]);
-    if (heads.code !== 0 || gitLine(heads) !== `${pinned} FETCH_HEAD`) {
-      return BASE_BUNDLE_UNUSABLE;
-    }
     return await unbundleBase(cwd, bundle, pinned) &&
         await copyHasCommit(cwd, pinned)
       ? null
@@ -2877,11 +2930,7 @@ export async function restoreRepairRevision(
   supplyBase?: PinnedBaseSupplier,
 ): Promise<RepairRevisionRestore> {
   if (head === revision) return { restored: head };
-  const missing = await copyHasCommit(cwd, revision)
-    ? null
-    : supplyBase === undefined
-    ? "this worker cannot ask the server for it"
-    : await takeBaseFromServer(cwd, revision, supplyBase);
+  const missing = await supplyMissingCommit(cwd, revision, supplyBase);
   if (missing !== null) {
     return repairRevisionUnavailable(naming, revision, missing);
   }
