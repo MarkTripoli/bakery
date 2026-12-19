@@ -2195,7 +2195,11 @@ async function executePiHarness(
       digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "PI_HARNESS",
       requireChanges: repairMustChangeFiles(repair),
-      noChangesDetail: repairNoChangesDetail(repair),
+      noChangesDetail: repairNoChangesDetail(
+        repair,
+        rpc.parser.state.lastMessageText ?? "",
+        patchSecrets,
+      ),
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,

@@ -363,6 +363,116 @@ test("an artifact publish fault on the only attempt is retried with one more att
     assertEquals((await claimAssignment(fixture, worker)).jobId, job.jobId);
   }));
 
+test("a busy fault requeues the job with a growing delay and shares the placement limit", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "retry-fault-busy-backoff",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      { maxAttempts: 1 },
+    );
+    const delays: number[] = [];
+    const statuses: string[] = [];
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      await fixture.pgDatabase.query(
+        `update bakery.jobs set available_at = clock_timestamp()
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, job.jobId],
+      );
+      const assignment = await claimAssignment(fixture, worker);
+      assertEquals(assignment.jobId, job.jobId);
+      assertEquals(
+        (await failAttempt(
+          fixture,
+          worker,
+          assignment,
+          true,
+          "CLAUDE_HARNESS_BUSY",
+        )).status,
+        200,
+      );
+      statuses.push((await lifecycle(fixture, job)).jobStatus);
+      if (attempt < 4) {
+        const wait = (await fixture.pgDatabase.query<{ seconds: number }>(
+          `select extract(epoch from (available_at - clock_timestamp()))
+                    ::double precision as seconds
+             from bakery.jobs where organization_id = $1 and id = $2`,
+          [fixture.organizationId, job.jobId],
+        )).rows[0]?.seconds;
+        assert(wait !== undefined);
+        delays.push(Math.round(wait / 10) * 10);
+        const claimKey = crypto.randomUUID();
+        const early = await workerRequest(
+          fixture,
+          worker.credential,
+          "/v1/worker/claims",
+          {
+            claimKey,
+            workerHostId: worker.registration.workerHostId,
+            capabilities: workerFixtureCapabilities,
+          },
+          { idempotencyKey: claimKey },
+        );
+        assertEquals(early.status, 204);
+      }
+    }
+    assertEquals(statuses, ["queued", "queued", "queued", "failed"]);
+    assertEquals(delays, [30, 90, 180]);
+    const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    assertEquals(state.step.status, "failed");
+    assertEquals(
+      (state.step.error as { code?: string }).code,
+      "CLAUDE_HARNESS_BUSY",
+    );
+    assertEquals((await lifecycle(fixture, job)).runStatus, "failed");
+  }));
+
+test("a busy fault is requeued at once while another machine is online", () =>
+  withWorkerFixture(async (fixture) => {
+    const busy = await registeredWorker(fixture, {
+      name: "retry-fault-busy-machine",
+    });
+    const other = await registeredWorker(fixture, {
+      name: "retry-fault-other-machine",
+    });
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts set last_heartbeat_at = clock_timestamp()
+        where organization_id = $1 and id = any($2::uuid[])`,
+      [fixture.organizationId, [
+        busy.registration.workerHostId,
+        other.registration.workerHostId,
+      ]],
+    );
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      { maxAttempts: 1 },
+    );
+    const assignment = await claimAssignment(fixture, busy);
+    assertEquals(
+      (await failAttempt(
+        fixture,
+        busy,
+        assignment,
+        true,
+        "CLAUDE_HARNESS_BUSY",
+      )).status,
+      200,
+    );
+    assertEquals((await lifecycle(fixture, job)).jobStatus, "queued");
+    const ready = (await fixture.pgDatabase.query<{ ready: boolean }>(
+      `select available_at <= clock_timestamp() as ready
+         from bakery.jobs where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    )).rows[0]?.ready;
+    assertEquals(ready, true);
+    assertEquals((await claimAssignment(fixture, other)).jobId, job.jobId);
+  }));
+
 test("a retryable fault after a cancel request is not requeued", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {

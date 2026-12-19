@@ -71,6 +71,13 @@ import {
   withChangedTests,
 } from "./check-changed-tests.ts";
 import {
+  browserSpecsLaneFailedNotice,
+  browserSpecsNotRunNotice,
+  browserSpecsOverLimitNotice,
+  type BrowserSpecRunner,
+  selectChangedBrowserSpecs,
+} from "./check-browser-specs.ts";
+import {
   type CheckLaunch,
   type CheckNetwork,
   type CheckNetworkSession,
@@ -214,6 +221,7 @@ export type CheckExecutorOptions = {
   readonly checkNetwork?: CheckNetwork;
   readonly installRetry?: InstallRetry;
   readonly nodePath?: string;
+  readonly browserSpecs?: BrowserSpecRunner;
 };
 
 type FixedPolicy = NonNullable<
@@ -945,6 +953,7 @@ async function executeCheck(
 
     const scriptPresence = await checkoutScriptPresence(layout.worktree);
     const observations: CheckObservation[] = [];
+    let browserSpecsHandled = false;
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
@@ -1122,6 +1131,68 @@ async function executeCheck(
                   durationMs: observed.durationMs + extraObserved.durationMs,
                 };
               }
+            }
+            const browserSelection = lane === undefined ||
+                browserSpecsHandled || typeof changed !== "object" ||
+                changed === null
+              ? null
+              : selectChangedBrowserSpecs(changed);
+            const browserSpecs = browserSelection?.run ?? [];
+            if (browserSpecs.length > 0) browserSpecsHandled = true;
+            const browser = browserSpecs.length === 0 ||
+                observed.result !== "passed" ||
+                options.browserSpecs === undefined
+              ? null
+              : await options.browserSpecs.run({
+                worktree: layout.worktree,
+                specs: browserSpecs,
+                environment,
+                launch: session?.launchLoopback,
+                deadlineMs: Math.max(1, Math.floor(remainingMs())),
+                signal,
+                changedPaths: Array.isArray(changed) ? changed : [],
+              });
+            if (browser?.outcome === "aborted") {
+              return provenCanceledOutcome();
+            }
+            if (browser?.outcome === "teardown_failed") {
+              return checkFault(
+                "CHECK_BROWSER_STACK_TEARDOWN",
+                browser.report.trim(),
+                500,
+              );
+            }
+            if (browserSpecs.length > 0) {
+              const notice = browser !== null
+                ? browser.report
+                : observed.result !== "passed"
+                ? browserSpecsLaneFailedNotice(browserSpecs.length)
+                : browserSpecsNotRunNotice(browserSpecs.length);
+              const report = new TextEncoder().encode(
+                `${notice}${
+                  browserSelection!.skipped > 0
+                    ? browserSpecsOverLimitNotice(browserSelection!.skipped)
+                    : ""
+                }`,
+              );
+              await output?.write("stdout", report);
+              const stdout = observed.stdout ??
+                new TailBuffer(limits.evidenceStreamBytes);
+              stdout.push(report);
+              observed = {
+                ...observed,
+                stdout,
+                durationMs: observed.durationMs + (browser?.durationMs ?? 0),
+                ...(browser?.outcome === "failed"
+                  ? {
+                    result: "failed" as const,
+                    reason: browser.timedOut
+                      ? "deadline" as const
+                      : "browser_spec_failed" as const,
+                    exitCode: null,
+                  }
+                  : {}),
+              };
             }
           }
         } finally {
