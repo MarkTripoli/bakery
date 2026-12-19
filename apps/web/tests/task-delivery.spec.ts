@@ -3882,15 +3882,15 @@ async function offerDeliverAndFixedPresets(page: Page) {
         }),
         presetRead({
           ...ready,
-          id: "deliver-lean",
-          nameKey: "workflowPresets.deliverLean.name",
+          id: "deliver-oneshot",
+          nameKey: "workflowPresets.deliverOneshot.name",
         }),
       ]),
     }));
 }
 
-test("Start a run preselects the workflow the last run used", async ({ page }) => {
-  await mockRun(page, { status: "completed", presetId: "deliver-lean" });
+async function openStartRunAfterDeliverRun(page: Page) {
+  await mockRun(page, { status: "completed", presetId: "deliver-oneshot" });
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverAndFixedPresets(page);
@@ -3898,10 +3898,32 @@ test("Start a run preselects the workflow the last run used", async ({ page }) =
   await page.getByTestId("delivery-now").getByRole("button", {
     name: "Start a new run",
   }).click();
-  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
-    "deliver-lean",
+  const workflow = page.getByRole("combobox", { name: /^Workflow/ });
+  await expect(workflow).toHaveValue("deliver-oneshot");
+  await expect(workflow.locator("option:checked")).toHaveText(
+    "Deliver: small change",
   );
+  return workflow;
+}
+
+test("Start a run preselects the workflow the last run used", async ({ page }) => {
+  await openStartRunAfterDeliverRun(page);
 });
+
+for (const [size, width, height] of STILL_SIZES) {
+  test(`still: Start a run preselects Deliver: small change, ${size} light`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    test.setTimeout(laneBudgetMs(90_000));
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width, height });
+    const workflow = await openStartRunAfterDeliverRun(page);
+    await workflow.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: `${STILLS}/start-run-preselected-${size}-light.png`,
+      animations: "disabled",
+    });
+  });
+}
 
 test("Start a run keeps the default workflow when the task has no run", async ({ page }) => {
   await mockRun(page);
