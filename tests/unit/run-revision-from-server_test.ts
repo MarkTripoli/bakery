@@ -180,3 +180,131 @@ test("the server hands out only a bundle the reading job's own run published", a
     ]
   ) assertEquals(calls[0]!.sql.includes(clause), true);
 });
+
+async function faultFor(
+  missing: string,
+  supplyRevision: (sha: string, destination: string) => Promise<boolean>,
+): Promise<string> {
+  const reader = await prepareScratchRepository("run-revision-fault-r-");
+  const state = await mkdtemp(join(tmpdir(), "run-revision-fault-s-"));
+  try {
+    const outcome = await withFreeformWorkspace(
+      {
+        attemptId: "attempt-run-revision-fault",
+        input: { repositoryId: "repository-1", revision: missing },
+      } as unknown as JobAssignment,
+      {
+        repository: () => Promise.resolve(reader.dir),
+        stateDir: state,
+        supplyRevision,
+      },
+      AbortSignal.timeout(60_000),
+      () => Promise.reject(new Error("no model should start")),
+    );
+    assertEquals(outcome.status, "failed");
+    return JSON.stringify(outcome);
+  } finally {
+    await rm(reader.dir, { recursive: true });
+    await rm(state, { recursive: true });
+  }
+}
+
+test("a bundle that names a head besides the asked commit is refused", async () => {
+  const builder = await prepareScratchRepository("run-revision-heads-b-");
+  try {
+    const base = await commitOn(builder.dir, "base.txt");
+    const head = await commitOn(builder.dir, "head.txt");
+    const reported = await faultFor(head, async (_sha, destination) => {
+      await gitText(builder.dir, ["update-ref", "refs/bakery/candidate", head]);
+      await gitText(builder.dir, ["update-ref", "refs/bakery/extra", base]);
+      await gitText(builder.dir, [
+        "bundle",
+        "create",
+        "--quiet",
+        destination,
+        "refs/bakery/candidate",
+        "refs/bakery/extra",
+      ]);
+      return true;
+    });
+    assertEquals(reported.includes("its bundle did not hold the commit"), true);
+  } finally {
+    await rm(builder.dir, { recursive: true });
+  }
+});
+
+test("a bundle header past 1 MiB names its size in the fault", async () => {
+  const reported = await faultFor("c".repeat(40), async (_sha, destination) => {
+    const prerequisite = `-${"d".repeat(40)}\n`;
+    await writeFile(
+      destination,
+      "# v2 git bundle\n" + prerequisite.repeat(30_000),
+    );
+    return true;
+  });
+  assertEquals(reported.includes("its bundle header was larger than"), true);
+});
+
+test("a step stops asking the server after 16 bundles in one chain", async () => {
+  const builder = await prepareScratchRepository("run-revision-wide-b-");
+  try {
+    const base = await commitOn(builder.dir, "base.txt");
+    const sides: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      await gitText(builder.dir, [
+        "checkout",
+        "--quiet",
+        "-B",
+        `side-${index}`,
+        base,
+      ]);
+      sides.push(await commitOn(builder.dir, `side-${index}.txt`));
+    }
+    await gitText(builder.dir, [
+      "checkout",
+      "--quiet",
+      "-B",
+      "joined",
+      sides[0]!,
+    ]);
+    await gitText(builder.dir, [
+      "merge",
+      "--quiet",
+      "--no-edit",
+      ...sides.slice(1),
+    ]);
+    const joined = await gitText(builder.dir, ["rev-parse", "HEAD"]);
+    const asked: string[] = [];
+    const reported = await faultFor(joined, async (sha, destination) => {
+      asked.push(sha);
+      const excluded = sha === joined ? sides : sha === base ? [] : [base];
+      await runBundleExcluding(builder.dir, sha, excluded, destination);
+      return true;
+    });
+    assertEquals(asked.length, 16);
+    assertEquals(
+      reported.includes("the run's commits came in too many bundles"),
+      true,
+    );
+  } finally {
+    await rm(builder.dir, { recursive: true });
+  }
+});
+
+async function runBundleExcluding(
+  dir: string,
+  head: string,
+  excluded: readonly string[],
+  to: string,
+) {
+  await gitText(dir, ["update-ref", "refs/bakery/candidate", head]);
+  await gitText(dir, [
+    "bundle",
+    "create",
+    "--quiet",
+    to,
+    "refs/bakery/candidate",
+    ...excluded.map((sha) => `^${sha}`),
+  ]);
+  await gitText(dir, ["update-ref", "-d", "refs/bakery/candidate"]);
+}
