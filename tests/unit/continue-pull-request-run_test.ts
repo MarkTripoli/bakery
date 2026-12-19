@@ -7,6 +7,7 @@ import {
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 import { openPullRequestOfRun } from "../../apps/web/src/pages/task-delivery/run-after-finish.ts";
 import type { DeliveryPullRequest } from "../../apps/web/src/pages/task-delivery/model.ts";
+import { registerPullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 
 const HEAD = "c".repeat(40);
@@ -133,4 +134,98 @@ test("a finished run whose pull request is open offers a run that updates it", (
   );
   assertEquals(openPullRequestOfRun("running", [pullRequest], "run-1"), null);
   assertEquals(openPullRequestOfRun("completed", undefined, "run-1"), null);
+});
+
+const ORG = "00000000-0000-4000-8000-0000000000a1";
+const TASK = "00000000-0000-4000-8000-0000000000b1";
+const PR_ROW = "00000000-0000-4000-8000-0000000000c1";
+const RUNS = [
+  "00000000-0000-4000-8000-0000000000d1",
+  "00000000-0000-4000-8000-0000000000d2",
+  "00000000-0000-4000-8000-0000000000d3",
+];
+
+function storedPullRequests() {
+  const row = {
+    id: PR_ROW,
+    organizationId: ORG,
+    taskId: TASK,
+    repositoryId: REPOSITORY,
+    providerNumber: 1973,
+    url: "https://example.test/pull/1973",
+    headSha: "a".repeat(40),
+    baseSha: "b".repeat(40),
+    status: "open",
+    mergedSha: null,
+    additions: null,
+    deletions: null,
+    changedFiles: null,
+    providerUpdatedAt: null,
+    observedStartedAt: null,
+    lastObservedAt: null,
+    runId: RUNS[0],
+    createdAt: new Date("2026-12-01T10:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T10:00:00.000Z"),
+    version: 1,
+  };
+  const transaction = {
+    query: (text: string, values: unknown[]) => {
+      if (text.includes("insert into")) return Promise.resolve({ rows: [] });
+      if (text.includes("update bakery.pull_requests")) {
+        row.runId = values[2] as string;
+        row.headSha = values[3] as string;
+        row.version += 1;
+      }
+      return Promise.resolve({ rows: [{ ...row }] });
+    },
+  } as unknown as PgTransactionClient;
+  return { transaction, row };
+}
+
+function continuing(runId: string, headSha: string) {
+  return {
+    organizationId: ORG,
+    taskId: TASK,
+    repositoryId: REPOSITORY,
+    providerNumber: 1973,
+    url: "https://example.test/pull/1973",
+    headSha,
+    baseSha: "b".repeat(40),
+    runId,
+  };
+}
+
+test("each continuing run takes over the open pull request it updates", async () => {
+  const { transaction } = storedPullRequests();
+  for (const [index, runId] of RUNS.slice(1).entries()) {
+    const head = String(index + 1).repeat(40);
+    const { created, pullRequest } = await registerPullRequest(
+      transaction,
+      continuing(runId, head),
+      { continuesEarlierRun: true },
+    );
+    assertEquals(created, false);
+    assertEquals(pullRequest.runId, runId);
+    assertEquals(pullRequest.headSha, head);
+    const listed = [{
+      ...pullRequest,
+      createdAt: pullRequest.createdAt.toISOString(),
+      targetBranch: "main",
+      mayMerge: true,
+      mergeMethod: "squash" as const,
+    }];
+    assertEquals(openPullRequestOfRun("completed", listed, runId), 1973);
+  }
+});
+
+test("a run that does not continue the pull request may not take it over", async () => {
+  const { transaction, row } = storedPullRequests();
+  let refused = false;
+  try {
+    await registerPullRequest(transaction, continuing(RUNS[1]!, HEAD));
+  } catch {
+    refused = true;
+  }
+  assertEquals(refused, true);
+  assertEquals(row.runId, RUNS[0]);
 });
