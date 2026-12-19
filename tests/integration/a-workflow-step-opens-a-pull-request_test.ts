@@ -15,6 +15,7 @@ import {
   seedRun,
   seedViewer,
 } from "../helpers/workflow-step-run-seed.ts";
+import type { FakePullRequest } from "../helpers/fake-github-app.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 import { openPullRequestForRun } from "../../apps/server/src/modules/delivery/pull-request-registration.ts";
 
@@ -750,6 +751,111 @@ test("a continued run rewrites the open pull request's description for its new h
     );
     fixture.github.serveStaleBodyReadsAfterPullRequestUpdate(0);
     assertEquals(staleBodyRead.providerNumber, opened.providerNumber);
+    const openContinued = (title: string, headSha: string) =>
+      openPullRequestForRun(
+        fixture.runtimePgDatabase!,
+        {
+          database: fixture.runtimePgDatabase!,
+          github: fixture.github.client,
+          secretsKey: fixture.secretsKey,
+          broker: fixture.broker,
+        },
+        {
+          organizationId: seed!.organizationId,
+          taskId: seed!.taskId,
+          runId,
+          principalId: fixture.adminId,
+          repositoryId: seed!.repositoryId,
+          headBranch: branch,
+          title,
+          body: fresh,
+          headSha,
+        },
+        AbortSignal.timeout(30_000),
+      );
+    const repositoryExternalId = Number(connection.selected[0]!.external_id);
+    const pushedHead = "d".repeat(40);
+    fixture.github.pushPullRequestHead(
+      repositoryExternalId,
+      opened.providerNumber,
+      { headSha: pushedHead, additions: 12, deletions: 3, changedFiles: 2 },
+      1,
+    );
+    const afterPush = await openContinued("after-push-round", pushedHead);
+    assertEquals(afterPush.headSha, pushedHead);
+    const outsideHead = "e".repeat(40);
+    fixture.github.pushPullRequestHead(
+      repositoryExternalId,
+      opened.providerNumber,
+      { headSha: outsideHead, additions: 13, deletions: 3, changedFiles: 2 },
+      1,
+    );
+    const readsBeforeOutside = fixture.github.pullRequestReads();
+    const outside = await openContinued("outside-push-round", pushedHead)
+      .then(() => null, (error: unknown) => error);
+    assertEquals(
+      JSON.stringify(outside).includes(
+        "provider_pull_request_changed_during_registration",
+      ),
+      true,
+      JSON.stringify(outside),
+    );
+    assertEquals(fixture.github.pullRequestReads() - readsBeforeOutside, 2);
+    const reversedPush = "a".repeat(40);
+    fixture.github.pushPullRequestHead(
+      repositoryExternalId,
+      opened.providerNumber,
+      { headSha: reversedPush, additions: 14, deletions: 3, changedFiles: 2 },
+      0,
+    );
+    fixture.github.serveReadsAfterPullRequestUpdate([
+      (pull) => pull,
+      (pull, beforeUpdate) => ({
+        ...beforeUpdate,
+        headSha: outsideHead,
+        updatedAt: beforeUpdate.updatedAt,
+      }),
+    ]);
+    const reversed = await openContinued(
+      "reversed-read-round",
+      reversedPush.toUpperCase(),
+    );
+    fixture.github.serveReadsAfterPullRequestUpdate([]);
+    assertEquals(reversed.headSha, reversedPush);
+    const outsideChanges: [
+      string,
+      (pull: FakePullRequest) => FakePullRequest,
+    ][] = [
+      ["closed-round", (pull) => ({ ...pull, state: "closed" })],
+      [
+        "merged-round",
+        (pull) => ({
+          ...pull,
+          state: "closed",
+          merged: true,
+          mergedSha: "c".repeat(40),
+        }),
+      ],
+      ["base-round", (pull) => ({ ...pull, baseSha: "b".repeat(40) })],
+    ];
+    for (const [title, change] of outsideChanges) {
+      fixture.github.serveReadsAfterPullRequestUpdate([
+        (pull) => pull,
+        change,
+      ]);
+      const changed = await openContinued(title, reversedPush)
+        .then(() => null, (error: unknown) => error);
+      const reads = fixture.github.pullReadsAfterPullRequestUpdate();
+      fixture.github.serveReadsAfterPullRequestUpdate([]);
+      assertEquals(
+        JSON.stringify(changed).includes(
+          "provider_pull_request_changed_during_registration",
+        ),
+        true,
+        `${title}: ${JSON.stringify(changed)}`,
+      );
+      assertEquals(reads, 2, title);
+    }
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

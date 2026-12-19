@@ -483,6 +483,10 @@ export function createFakeGitHubApp(
     | { number: number; before: FakePullRequest; reads: number }
     | null = null;
   let staleBodyReadsAfterUpdate = 0;
+  let pushLag:
+    | { number: number; before: FakePullRequest; remaining: number }
+    | null = null;
+  let pullReadCount = 0;
   let staleBody: { number: number; body: string; remaining: number } | null =
     null;
   const codes = new Map<string, FakeGitHubApp>();
@@ -2163,6 +2167,13 @@ export function createFakeGitHubApp(
           return Response.json(pullRequestWire(installation, repository, pull));
         }
         if (pull === undefined) return notFound();
+        pullReadCount++;
+        if (pushLag?.number === number && pushLag.remaining > 0) {
+          pushLag.remaining--;
+          return Response.json(
+            pullRequestWire(installation, repository, pushLag.before),
+          );
+        }
         const served = lastUpdate?.number === number
           ? readsAfterUpdate[lastUpdate.reads++]?.(pull, lastUpdate.before)
           : undefined;
@@ -2448,6 +2459,25 @@ export function createFakeGitHubApp(
       readsAfterUpdate = transforms;
     },
     pullReadsAfterPullRequestUpdate: () => lastUpdate?.reads ?? 0,
+    pushPullRequestHead: (
+      repositoryId: number,
+      number: number,
+      head: Pick<
+        FakePullRequest,
+        "headSha" | "additions" | "deletions" | "changedFiles"
+      >,
+      lagReads: number,
+    ) => {
+      const pull = readsOf(repositoryId).pullRequests.get(number);
+      if (pull === undefined) throw new Error(`no pull request ${number}`);
+      pushLag = { number, before: { ...pull }, remaining: lagReads };
+      Object.assign(pull, head, {
+        updatedAt: fakeTimestamp(
+          Math.max(Date.now(), Date.parse(pull.updatedAt) + 1_000),
+        ),
+      });
+    },
+    pullRequestReads: () => pullReadCount,
     serveStaleBodyReadsAfterPullRequestUpdate: (count: number) => {
       staleBodyReadsAfterUpdate = count;
     },
