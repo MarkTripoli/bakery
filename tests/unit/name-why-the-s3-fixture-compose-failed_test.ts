@@ -92,7 +92,6 @@ test("a taken published port is recognised as a conflict worth retrying", () => 
   );
 });
 
-
 test("a failed compose names its exit code and what it printed", () => {
   assertEquals(
     composeFailureMessage(1, "network test-access: pool overlaps\n"),
