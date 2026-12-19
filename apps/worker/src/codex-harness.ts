@@ -84,7 +84,7 @@ import {
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
-  repairRevisionMismatch,
+  restoreRepairRevision,
   requireCleanHarnessWorktree,
   baseSupplierFor,
   type BaseBundleReader,
@@ -352,16 +352,19 @@ async function executeCodexHarness(
     baseSupplierFor(options.readBaseBundle, assignment),
   );
   if (fresh) return fresh;
-  const baseSha = await harnessHeadRevision(worktree, "CODEX_HARNESS");
-  if (repair !== undefined) {
-    // Before the restore target is recorded: nothing was changed to restore.
-    const mismatch = repairRevisionMismatch(
+  const startHead = await harnessHeadRevision(worktree, "CODEX_HARNESS");
+  const repairStart = repair === undefined
+    ? { restored: startHead }
+    : await restoreRepairRevision(
       CODEX_FAULT_NAMING,
+      worktree,
       repair.revision,
-      baseSha,
+      startHead,
+      assignment.attemptId,
+      baseSupplierFor(options.readBaseBundle, assignment),
     );
-    if (mismatch) return mismatch;
-  }
+  if ("fault" in repairStart) return repairStart.fault;
+  const baseSha = repairStart.restored;
   restore.secrets = [
     assignment.leaseToken,
     ...(assignment.sessionCredential === undefined

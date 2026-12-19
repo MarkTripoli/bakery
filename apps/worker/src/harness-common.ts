@@ -1196,6 +1196,7 @@ export async function startFreshFromPinnedBase(
         "The earlier change could not be kept under refs/bakery/replaced, so the machine's copy was left as it is.",
       );
     }
+    await pruneReplacedRefs(cwd, `refs/bakery/replaced/${attemptId}`);
   }
   const claim = ownedRun === null
     ? null
@@ -2374,23 +2375,89 @@ export function repairCommitMessage(revision: string): string {
   return `fix: repair ${revision}`;
 }
 
-/**
- * Refuses a repair whose clean worktree is not at the revision it was asked
- * to repair: patching another commit would report a candidate nobody checked.
- * Non-retryable, because waiting cannot move the worktree. Returns null when
- * `head` equals `revision`.
- */
-export function repairRevisionMismatch(
+export const REPLACED_REFS_KEPT = 20;
+
+export async function pruneReplacedRefs(
+  cwd: string,
+  justKept: string,
+  keep: number = REPLACED_REFS_KEPT,
+): Promise<void> {
+  const listed = await runHarnessGit(cwd, [
+    "for-each-ref",
+    "--sort=-creatordate",
+    "--format=%(refname)",
+    "refs/bakery/replaced/",
+  ]);
+  if (listed.code !== 0) return;
+  const stale = gitLine(listed).split("\n")
+    .filter((ref) => ref !== "" && ref !== justKept)
+    .slice(keep - 1);
+  for (const ref of stale) {
+    await runHarnessGit(cwd, ["update-ref", "-d", ref]);
+  }
+}
+
+export type RepairRevisionRestore =
+  | { readonly restored: string }
+  | { readonly fault: ExecutionOutcome };
+
+function repairRevisionUnavailable(
   naming: RepairFaultNaming,
   revision: string,
+  reason: string,
+): { fault: ExecutionOutcome } {
+  return {
+    fault: harnessFault(
+      `${naming.prefix}_REPAIR_REVISION_UNAVAILABLE`,
+      `This machine's copy could not be put on commit ${
+        revision.slice(0, 12)
+      } that the repair was asked to fix (${reason}); nothing was executed, so the repair can run on a machine that has it.`,
+      409,
+      true,
+      naming.title,
+    ),
+  };
+}
+
+export async function restoreRepairRevision(
+  naming: RepairFaultNaming,
+  cwd: string,
+  revision: string,
   head: string,
-): ExecutionOutcome | null {
-  if (head === revision) return null;
-  return harnessFault(
-    `${naming.prefix}_REVISION_MISMATCH`,
-    "The harness repository is not at the revision the repair was asked to fix; nothing was executed.",
-    409,
-    false,
-    naming.title,
-  );
+  attemptId: string,
+  supplyBase?: PinnedBaseSupplier,
+): Promise<RepairRevisionRestore> {
+  if (head === revision) return { restored: head };
+  const missing = await copyHasCommit(cwd, revision)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, revision, supplyBase);
+  if (missing !== null) {
+    return repairRevisionUnavailable(naming, revision, missing);
+  }
+  const kept = await runHarnessGit(cwd, [
+    "update-ref",
+    `refs/bakery/replaced/${attemptId}-repair`,
+    head,
+  ]);
+  if (kept.code !== 0) {
+    return repairRevisionUnavailable(
+      naming,
+      revision,
+      "the earlier commit could not be kept under refs/bakery/replaced",
+    );
+  }
+  await pruneReplacedRefs(cwd, `refs/bakery/replaced/${attemptId}-repair`);
+  for (const args of [["reset", "--hard", revision], ["clean", "-fd"]]) {
+    const step = await runHarnessGit(cwd, args);
+    if (step.code !== 0) {
+      return repairRevisionUnavailable(
+        naming,
+        revision,
+        `git ${args[0]} failed: ${boundedNativeDiagnostic(step.stderr)}`,
+      );
+    }
+  }
+  return { restored: revision };
 }

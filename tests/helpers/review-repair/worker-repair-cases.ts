@@ -39,6 +39,7 @@ import {
   type ReviewProfile,
   reviewProfile,
 } from "./worker-fixtures.ts";
+import { isPlacementFault } from "../../../packages/persistence/src/attempts.ts";
 import { test } from "node:test";
 import { writeFile, chmod, mkdir, readFile, lstat } from "node:fs/promises";
 
@@ -436,20 +437,55 @@ export function registerWorkerRepairCases(): void {
     );
 
     repairTest(
-      `${adapter.name} refuses a clean worktree that is not at the revision`,
+      `${adapter.name} restores the reviewed revision when another run moved the copy`,
+      () =>
+        withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
+          const assignment = repairAssignment(
+            profile,
+            inputFor(repository, { revision: repository.baseSha }),
+          );
+          workerActionOutputSchema("harness.repair").parse(
+            completed(
+              await driver.executor.execute(
+                assignment,
+                new AbortController().signal,
+              ),
+            ),
+          );
+          assert(await exists(driver.ranPath), "the CLI did not start");
+          assertEquals(
+            await gitText(repository.dir, [
+              "rev-parse",
+              `refs/bakery/replaced/${assignment.attemptId}-repair`,
+            ]),
+            repository.revision,
+          );
+          assertEquals(
+            await gitText(repository.dir, ["status", "--porcelain"]),
+            "",
+          );
+        }),
+    );
+
+    repairTest(
+      `${adapter.name} asks for another machine when the revision cannot be restored`,
       () =>
         withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
           const fault = faultOf(
             await driver.executor.execute(
               repairAssignment(
                 profile,
-                inputFor(repository, { revision: repository.baseSha }),
+                inputFor(repository, { revision: "e".repeat(40) }),
               ),
               new AbortController().signal,
             ),
           );
-          assertEquals(fault.code, `${adapter.prefix}_REVISION_MISMATCH`);
-          assertEquals(fault.retryable, false);
+          assertEquals(
+            fault.code,
+            `${adapter.prefix}_REPAIR_REVISION_UNAVAILABLE`,
+          );
+          assertEquals(fault.retryable, true);
+          assert(isPlacementFault(fault.code));
           assertFalse(await exists(driver.ranPath), "the CLI started");
           assertEquals(
             await gitText(repository.dir, ["rev-parse", "HEAD"]),
