@@ -8,13 +8,13 @@ const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
   "fixed-coding-reviewed@2":
     "4d58f2ae7bf98aa4fa7a51b2e087266e0e4c6985baa785eb2bdb985e4908b4b2",
   "deliver-oneshot@14":
-    "ada405310eeb39d957b2a6442e1e635021069628702ab0ac7355e72ae462eeb8",
+    "8cd0ac68661487dc7f6ee171809e5b1c2c7b7a220466dea841ce68d37a6fb64d",
   "deliver-lean@14":
-    "7a86c72adfd675387828c07c44de495415fda63b9ee62668656f7bd9408cf0b6",
+    "3cd0e0e453364c8839f0aa359dee4d18dfc0ec130503ee183c8c3d53f1527507",
   "deliver-full@14":
-    "f2f07dcd2816ef0ebd9ff967857afc43332604d74c3255f52a5a9630e761fd32",
+    "a1caeef5b6d25b82571a92ecd5bb9ec43a3663f12b4f259186aab6b5769e389d",
   "deliver-prd@14":
-    "b8457665457b684b8b5707a86dd56cafe817eb07f038cc0101194f3665eced48",
+    "65bdc7397c22fcfbdc3cb52c905f824d94ceb820545e10fe9fe53b192013c788",
   "deliver-oneshot@13":
     "aa548609aaa15bb9a5dbd3fb43b4ade4b6855992a1656047f55047ed843b0a53",
   "deliver-lean@13":
