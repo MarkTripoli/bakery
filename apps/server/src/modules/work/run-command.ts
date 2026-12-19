@@ -89,6 +89,10 @@ import {
   isStartBranchProfile,
   resolveExecutableBinding,
 } from "../projects/binding.ts";
+import type {
+  BaseRefresh,
+  BaseRefreshOutcome,
+} from "../projects/base-refresh.ts";
 import { readProjectScopeProfile } from "../projects/scope-profiles.ts";
 import {
   formatMicroUsd,
@@ -1259,6 +1263,20 @@ async function resolveRunPlacement(
   };
 }
 
+export async function refreshBaseForRun(
+  baseRefresh: BaseRefresh,
+  scope: { organizationId: string; repositoryId: string },
+): Promise<BaseRefreshOutcome> {
+  const outcome = await baseRefresh(scope);
+  if (outcome === "head_unknown" || outcome === "check_refused") {
+    throw new StandardError({
+      code: "DEPENDENCY_UNAVAILABLE",
+      params: { reason: "base_refresh_failed", outcome },
+    });
+  }
+  return outcome;
+}
+
 export async function createRunCommand(
   context: ActionContext,
   input: RunCreateInput,
@@ -1266,6 +1284,7 @@ export async function createRunCommand(
     placement?: RunPlacement;
     storageConnections?: StorageConnectionDeps;
     blobStore?: OrganizationBlobStore;
+    baseRefresh?: BaseRefresh;
   } = {},
 ): Promise<RunOutput> {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
@@ -1283,6 +1302,15 @@ export async function createRunCommand(
     undefined,
     false,
   );
+  if (
+    options.baseRefresh !== undefined &&
+    input.executionMode === "repository" && taskScope.repository_id !== null
+  ) {
+    await refreshBaseForRun(options.baseRefresh, {
+      organizationId,
+      repositoryId: taskScope.repository_id,
+    });
+  }
   if (taskScope.application_id !== null) {
     await lockApplication(
       transaction,

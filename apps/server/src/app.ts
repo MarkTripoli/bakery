@@ -87,6 +87,10 @@ import { createPluginAuthoringRoutes } from "./modules/workflows/plugin-authorin
 import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-authoring/runner.ts";
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
 import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
+import {
+  createBaseRefresh,
+  transactOn,
+} from "./modules/projects/base-refresh.ts";
 import { createEvaluationRoutes } from "./modules/evaluations/routes.ts";
 import {
   createFetchGitHubAppClient,
@@ -612,6 +616,10 @@ export function createApp(options: {
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {
         trackerReaders,
+        baseRefresh: createBaseRefresh({
+          transact: transactOn(options.pgDatabase),
+          connected: githubConnectedRepositories(installationTokenBroker),
+        }),
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,

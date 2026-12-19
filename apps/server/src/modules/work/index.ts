@@ -25,6 +25,7 @@ import type { AgentSpawnConfig, BudgetRuntimeConfig } from "@bakery/config";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { createReferenceSearchHandler } from "./reference-search.ts";
 import type { TrackerReaders } from "./reference-reader.ts";
+import type { BaseRefresh } from "../projects/base-refresh.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 import {
   readTaskPreview,
@@ -50,6 +51,7 @@ export function createWorkTaskHandlers(
     storageLocalRoot?: string;
     blobStore?: OrganizationBlobStore;
     trackerReaders?: TrackerReaders;
+    baseRefresh?: BaseRefresh;
   } = {},
 ) {
   return {
@@ -77,6 +79,7 @@ export function createWorkTaskHandlers(
             storageLocalRoot: options.storageLocalRoot,
           }),
           blobStore: options.blobStore,
+          baseRefresh: options.baseRefresh,
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
