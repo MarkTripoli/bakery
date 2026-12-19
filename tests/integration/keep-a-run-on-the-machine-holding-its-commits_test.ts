@@ -105,8 +105,7 @@ async function buildThenReviewWaiting(fixture: WorkerFixture) {
   );
   const build = await claimAt(fixture, run.id, "build");
   const holder = build.assignment;
-  const done = await answer(build, "Built it.");
-  assert(done.status !== "failed", JSON.stringify(done));
+  await build.complete(await answer(build, "Built it."));
   const key = await build.engine.findNext(run.id, build.owner);
   assertEquals(key?.stepKey, "look");
   const admitted = await build.engine.admit(key!, build.owner);
