@@ -114,7 +114,12 @@ async function runOpen(
     }
     const structured = structuredPullRequestDescription(description.text);
     if (structured.kind === "invalid") {
-      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", structured.reason);
+      return failed(
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        structured.reason === "description_breaks_repository_rules"
+          ? `${structured.reason}: ${structured.message}`
+          : structured.reason,
+      );
     }
     const mismatch = descriptionMismatch(structured, parsed.data.headSha);
     if (mismatch !== null) {

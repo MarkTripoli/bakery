@@ -67,7 +67,7 @@ jobs:
           BAKERY_NET_ALLOW: ""
           BODY: ${{ github.event.comment.body || github.event.review.body }}
         run: |
-          if result=$(printf '%s' "$BODY" | node --permission --allow-fs-read=scripts/authoring --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts review -); then
+          if result=$(printf '%s' "$BODY" | node --permission --allow-fs-read=scripts/authoring --allow-fs-read=packages/contracts/src/description-policy.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts review -); then
             echo "Verdict is short and well formed."
           else
             echo "::error::Verdict is not in the required format."

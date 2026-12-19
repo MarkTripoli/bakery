@@ -7,6 +7,7 @@ import {
 } from "./pull-request-description.ts";
 export {
   PULL_REQUEST_EVIDENCE_RULE,
+  PULL_REQUEST_REPOSITORY_RULES,
   PULL_REQUEST_TITLE_LINE_RULE,
   pullRequestHeadContext,
   pullRequestRepositoryContext,

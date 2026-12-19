@@ -2,10 +2,15 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
+  PULL_REQUEST_REPOSITORY_RULES,
   pullRequestHeadContext,
   pullRequestRepositoryContext,
   structuredPullRequestDescription,
 } from "../../packages/contracts/src/artifact-kinds.ts";
+import {
+  splitMessages,
+  validateDescription,
+} from "../../scripts/authoring/validate.ts";
 import {
   DELIVER_TEMPLATE_IDS,
   deliverTemplateDefinition,
@@ -14,8 +19,18 @@ import {
   descriptionMismatch,
 } from "../../apps/server/src/modules/delivery/pull-request-description.ts";
 
-const BODY = [
-  "Ticket: [#60](https://github.com/MarkTripoli/bakery/issues/60)",
+const VERIFICATION = [
+  "## Verification",
+  "",
+  "- [ ] Backend verified (reviewer): contracts, data, permissions and errors behave as described.",
+  "- [ ] UI verified (design-ux): no duplicate of an existing screen or component.",
+  "- [ ] Implementation clean (reviewer): follows existing patterns, no dead code.",
+  "- [ ] Tests cover the change (qa): new behavior has tests that fail without it.",
+  "",
+].join("\n");
+
+const BEFORE_VERIFICATION = [
+  "Ticket: [#60](https://github.com/MarkTripoli/bakery/issues/60) | Task: [#60](https://github.com/MarkTripoli/bakery/issues/60) | Walkthrough: not requested",
   "",
   "## Purpose",
   "",
@@ -23,13 +38,33 @@ const BODY = [
   "",
   "Closes #60",
   "",
+  "## Risk",
+  "",
+  "Level: Low",
+  "",
+  "- A build that needs a shell fails early; revert the commit to roll back.",
+  "",
+  "## Special things to note",
+  "",
+  "- None.",
+  "",
+  "## Change outline",
+  "",
+  "No structural change: the build step reads one more flag from its input.",
+  "",
+  "## Decisions",
+  "",
+  "- None.",
+  "",
   "## Evidence @ cd2600435",
   "",
-  "| check | result |",
+  "| test | proves |",
   "| --- | --- |",
-  "| lint | pass |",
+  "| tests/unit/build-shell_test.ts | the build step refuses without a shell |",
   "",
 ].join("\n");
+
+const BODY = BEFORE_VERIFICATION + VERIFICATION;
 
 const document = (title: string, body = BODY) => `Title: ${title}\n\n${body}`;
 const reason = (text: string) => {
@@ -172,7 +207,8 @@ test("every deliver template asks for the title line, the template, Closes and t
 test("the description step is told the real repository and the head commit", () => {
   assertEquals(
     pullRequestRepositoryContext("MarkTripoli", "bakery"),
-    "The repository is MarkTripoli/bakery on GitHub. Link its issues as https://github.com/MarkTripoli/bakery/issues/<number> and its files as https://github.com/MarkTripoli/bakery/blob/<commit>/<path>.",
+    "The repository is MarkTripoli/bakery on GitHub. Link its issues as https://github.com/MarkTripoli/bakery/issues/<number> and its files as https://github.com/MarkTripoli/bakery/blob/<commit>/<path>. " +
+      PULL_REQUEST_REPOSITORY_RULES,
   );
   assertEquals(
     pullRequestHeadContext("cd2600435" + "0".repeat(31)),
@@ -186,9 +222,63 @@ test("the evidence section may sit before the template's Verification section", 
     reason(
       document(
         "fix: x",
-        BODY + "\n## Verification\n\n- [ ] Backend verified (reviewer).\n",
+        BEFORE_VERIFICATION + VERIFICATION,
       ),
     ),
     "valid",
+  );
+});
+
+test("a body that lists routine checks in Evidence fails with the repository validator's message", () => {
+  const reading = structuredPullRequestDescription(
+    document(
+      "fix: x",
+      BODY.replace(
+        "| tests/unit/build-shell_test.ts | the build step refuses without a shell |",
+        "| pnpm fmt, pnpm lint, pnpm typecheck | pass |",
+      ),
+    ),
+  );
+  assertEquals(reading.kind, "invalid");
+  if (reading.kind !== "invalid") return;
+  assertEquals(reading.reason, "description_breaks_repository_rules");
+  for (
+    const message of splitMessages(validateDescription(
+      "pr",
+      BODY.replace(
+        "| tests/unit/build-shell_test.ts | the build step refuses without a shell |",
+        "| pnpm fmt, pnpm lint, pnpm typecheck | pass |",
+      ),
+    )).errors
+  ) {
+    assertEquals(reading.message.includes(message), true, message);
+  }
+  assertEquals(
+    reading.message.includes(
+      "Evidence: drop routine checks (fmt, lint, typecheck)",
+    ),
+    true,
+  );
+});
+
+test("a body that breaks the Walkthrough rule fails, and the repository validator passes the fixture", () => {
+  assertEquals(validateDescription("pr", BODY), [
+    'Verification pending: "backend verified" is not ticked or marked N/A: <reason>.',
+    'Verification pending: "ui verified" is not ticked or marked N/A: <reason>.',
+    'Verification pending: "implementation clean" is not ticked or marked N/A: <reason>.',
+    'Verification pending: "tests cover" is not ticked or marked N/A: <reason>.',
+  ]);
+  const reading = structuredPullRequestDescription(
+    document(
+      "fix: x",
+      BODY.replace("Walkthrough: not requested", "Walkthrough: later"),
+    ),
+  );
+  assertEquals(
+    reading.kind === "invalid" &&
+      reading.message.includes(
+        "Walkthrough must be a URL or explicitly say not requested.",
+      ),
+    true,
   );
 });
