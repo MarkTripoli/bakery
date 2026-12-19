@@ -223,7 +223,7 @@ test("a base bundle fetch that runs past its deadline logs the fetch stage and a
           {
             readToken: null,
             gitOrigin: `http://127.0.0.1:${port}`,
-            baseFetchDeadlineMs: 500,
+            baseFetchDeadlineMs: 3_000,
           },
           "c".repeat(40),
           new AbortController().signal,
@@ -241,6 +241,6 @@ test("a base bundle fetch that runs past its deadline logs the fetch stage and a
   assertEquals(warnings[0]?.stage, "fetch");
   assertEquals(
     warnings[0]?.stderrTail,
-    "stopped: git ran past its 500 ms deadline",
+    "stopped: git ran past its 3000 ms deadline",
   );
 });

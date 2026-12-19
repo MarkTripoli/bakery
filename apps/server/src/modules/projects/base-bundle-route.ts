@@ -16,18 +16,23 @@ import {
 import {
   type ConnectedRepositoryDependencies,
   type ConnectedSource,
+  BASE_BUNDLE_DEADLINE_MS,
   connectedSourceFailureRecord,
   fetchConnectedBaseBundle,
   readConnectedSource,
   reportStageFailure,
 } from "./connected-source.ts";
 import { readStoredVersionBytes } from "../knowledge/reads.ts";
+import {
+  BASE_BUNDLE_CACHE_LIMITS,
+  createBaseBundleCache,
+} from "./base-bundle-cache.ts";
 
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 export const BASE_SHA_HEADER = "X-Bakery-Base-Sha";
 export const MERGE_BASE_HEADER = "X-Bakery-Merge-Base";
 export const MERGE_BASE_ONLY_HEADER = "X-Bakery-Merge-Base-Only";
-const BASE_BUNDLE_DEADLINE_MS = 150_000;
+const sharedBaseBundleCache = createBaseBundleCache(BASE_BUNDLE_CACHE_LIMITS);
 
 const PinnedBaseSchema = z.object({
   repositoryId: z.string().uuid().describe(
@@ -70,7 +75,12 @@ export async function authorizeBaseBundle(
   requested: string | null = null,
   mergeBaseOnly = false,
 ): Promise<
-  { source: ConnectedSource; baseSha: string; mergeBase: string | null }
+  {
+    source: ConnectedSource;
+    repositoryId: string;
+    baseSha: string;
+    mergeBase: string | null;
+  }
 > {
   const { attempt } = await claimAttempt({
     transaction,
@@ -106,6 +116,7 @@ export async function authorizeBaseBundle(
   ) {
     return {
       source: await readSource(),
+      repositoryId: pinned.repositoryId,
       baseSha: pinned.baseSha,
       mergeBase: null,
     };
@@ -116,7 +127,12 @@ export async function authorizeBaseBundle(
   }
   const source = await readSource();
   if (!mergeBaseOnly && requested === continued) {
-    return { source, baseSha: continued, mergeBase: null };
+    return {
+      source,
+      repositoryId: pinned.repositoryId,
+      baseSha: continued,
+      mergeBase: null,
+    };
   }
   const mergeBase = await mergeBaseOf(
     connected,
@@ -124,9 +140,21 @@ export async function authorizeBaseBundle(
     { base: pinned.baseSha, head: continued },
     signal,
   );
-  if (mergeBaseOnly) return { source, baseSha: continued, mergeBase };
+  if (mergeBaseOnly) {
+    return {
+      source,
+      repositoryId: pinned.repositoryId,
+      baseSha: continued,
+      mergeBase,
+    };
+  }
   if (mergeBase !== null && requested === mergeBase) {
-    return { source, baseSha: mergeBase, mergeBase };
+    return {
+      source,
+      repositoryId: pinned.repositoryId,
+      baseSha: mergeBase,
+      mergeBase,
+    };
   }
   return unavailable("base_not_pinned");
 }
@@ -254,7 +282,10 @@ export async function repositoryBaseBundleRoute(
         signal,
         requested,
         mergeBaseOnly,
-      ).catch(async (error: unknown) => {
+      ).then((authorized) => ({
+        ...authorized,
+        organizationId: identity.host.organization_id,
+      })).catch(async (error: unknown) => {
         if (
           !refusedAsUnpinned(error) || requested === null || mergeBaseOnly
         ) throw error;
@@ -293,11 +324,14 @@ export async function repositoryBaseBundleRoute(
       },
     });
   }
-  const bundle = await fetchConnectedBaseBundle(
-    read.source,
-    connected,
-    read.baseSha,
-    signal,
+  const bundle = await sharedBaseBundleCache.read(
+    {
+      organizationId: read.organizationId,
+      repositoryId: read.repositoryId,
+      baseSha: read.baseSha,
+    },
+    () =>
+      fetchConnectedBaseBundle(read.source, connected, read.baseSha, signal),
   );
   return new Response(bundle, {
     status: 200,

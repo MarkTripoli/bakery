@@ -17,7 +17,10 @@ import { nodeResolver } from "../../platform/telemetry-destinations/address-poli
 
 export const CONNECTED_MAPPING_PREFIX = "connection:";
 const FETCH_DEADLINE_MS = 60_000;
-export const BASE_FETCH_DEADLINE_MS = 140_000;
+export const BASE_BUNDLE_DEADLINE_MS = 150_000;
+export const BASE_BUNDLE_STEPS_RESERVE_MS = 40_000;
+export const BASE_FETCH_DEADLINE_MS = BASE_BUNDLE_DEADLINE_MS -
+  BASE_BUNDLE_STEPS_RESERVE_MS;
 const FETCH_CONFIG = [
   "-c",
   "credential.helper=",
