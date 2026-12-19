@@ -204,7 +204,7 @@ test("a short id that matches no task says the task is not available", async ({ 
   ).toContainText("This task is not available");
 });
 
-test("the Work list loads as five skeleton rows under the filter bar",async ({ page }) => {
+test("the Work list loads as five skeleton rows under the filter bar", async ({ page }) => {
   await prepare(page);
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => release = resolve);
