@@ -610,7 +610,7 @@ async function executeCodexHarness(
       commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CODEX_HARNESS",
-      requireChanges: repairMustChangeFiles(repair),
+      requireChanges: repairMustChangeFiles(repair, input),
       noChangesDetail: repairNoChangesDetail(repair),
       secrets: patchSecrets,
       restoreTarget: restore,

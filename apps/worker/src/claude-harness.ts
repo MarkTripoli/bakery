@@ -1917,7 +1917,7 @@ async function executeClaudeHarness(
       commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CLAUDE_HARNESS",
-      requireChanges: repairMustChangeFiles(repair),
+      requireChanges: repairMustChangeFiles(repair, input),
       noChangesDetail: repairNoChangesDetail(repair),
       secrets: patchSecrets,
       restoreTarget: restore,
