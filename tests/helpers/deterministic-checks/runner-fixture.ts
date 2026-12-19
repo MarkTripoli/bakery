@@ -11,6 +11,7 @@ import {
   RepositoryRuleOverridesSchema,
   resolveRepositoryRules,
 } from "../../../packages/contracts/src/repository-rules.ts";
+import type { BrowserSpecRunner } from "../../../apps/worker/src/check-browser-specs.ts";
 import {
   type CheckExecutorOptions,
   createCheckExecutor,
@@ -361,6 +362,7 @@ export type RunOptions = {
   readonly checkNetwork?: CheckExecutorOptions["checkNetwork"];
   readonly installRetry?: CheckExecutorOptions["installRetry"];
   readonly nodePath?: string;
+  readonly browserSpecs?: BrowserSpecRunner;
   readonly credentialPaths?: (state: {
     stateDir: string;
     registrationPath: string;
@@ -399,6 +401,7 @@ export async function runCheckExecutor(options: RunOptions): Promise<
       checkNetwork: options.checkNetwork,
       installRetry: options.installRetry,
       nodePath: options.nodePath,
+      browserSpecs: options.browserSpecs,
     },
   );
   const base = checkAssignment({
