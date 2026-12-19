@@ -18,6 +18,7 @@ import {
   resolveReviewDiffRange,
   reviewDiffRange,
 } from "../../apps/worker/src/reviewer.ts";
+import { changedPaths } from "../../apps/worker/src/check-changed-tests.ts";
 
 async function commitFile(dir: string, name: string, text = name) {
   await writeFile(`${dir}/${name}`, text);
@@ -428,4 +429,42 @@ test("git before 2.40 is known to lack merge-tree --merge-base", () => {
   assertEquals(mergeTreeTakesMergeBase("git version 2.40.0"), true);
   assertEquals(mergeTreeTakesMergeBase("git version 2.47.1.windows.1"), true);
   assertEquals(mergeTreeTakesMergeBase("git version 3.0.0"), true);
+});
+
+test("a shallow copy whose merge with main conflicts reviews and tests only the pull request's own change", async () => {
+  const repo = await branchBehindMain("continued-review-fork-", "pr.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-review-fork",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, []),
+      { readMergeBase: serverNaming(repo.fork, []) },
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), repo.head);
+    const fix = await commitFile(copy, "fix.txt");
+    const signal = new AbortController().signal;
+    const range = await resolveReviewDiffRange(
+      copy,
+      repo.main,
+      fix,
+      10_000,
+      signal,
+    );
+    assertEquals(range, `${repo.fork}..${fix}`);
+    assertEquals(
+      (await gitText(copy, ["diff", "--name-status", range])).split("\n"),
+      ["A\tfix.txt", "A\tpr.txt"],
+    );
+    assertEquals(await changedPaths(copy, repo.main, fix, 10_000, signal), [
+      "fix.txt",
+      "pr.txt",
+    ]);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
 });

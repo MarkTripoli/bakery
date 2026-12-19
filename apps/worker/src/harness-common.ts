@@ -1381,6 +1381,12 @@ const CONTINUED_MERGE_MESSAGE = "Merge the base branch into the pull request";
 
 export const CONTINUED_MERGE_REF = "refs/bakery/continued-merge";
 
+export const CONTINUED_FORK_REFS = "refs/bakery/continued-fork/";
+
+export function continuedForkRef(continued: string): string {
+  return `${CONTINUED_FORK_REFS}${continued}`;
+}
+
 async function recordContinuedMerge(cwd: string): Promise<void> {
   const head = await runHarnessGit(cwd, ["rev-parse", "HEAD"]);
   if (head.code !== 0) return;
@@ -1462,6 +1468,11 @@ async function mergeWithServerMergeBase(
   if (missing !== null) {
     return continuedMergeSkipped("merge_base_missing", null, missing);
   }
+  await runHarnessGit(cwd, [
+    "update-ref",
+    continuedForkRef(continued),
+    mergeBase,
+  ]);
   const tree = await runHarnessGit(cwd, [
     "merge-tree",
     "--write-tree",

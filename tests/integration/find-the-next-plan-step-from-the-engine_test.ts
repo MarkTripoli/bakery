@@ -150,6 +150,30 @@ test("a step that fails outside a repeat halts the plan: the run and its task fa
     const end = await state(fixture, seeded);
     assertEquals(end.run.status, "failed");
     assertEquals(end.task.status, "failed");
+    assertEquals(await audit(fixture, seeded), ["step_halted"]);
+  }));
+
+test("a step that times out halts the plan with a reason that names the step", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedPlanRun(fixture, await chain());
+    await setRow(fixture, seeded, seeded.firstKey, "timed_out", null);
+    assertEquals(
+      await seeded.repository.findNext(seeded.job.runId, seeded.owner),
+      undefined,
+    );
+    assertEquals((await state(fixture, seeded)).run.status, "failed");
+    const details = (await fixture.pgDatabase.query<
+      { details: Record<string, unknown> }
+    >(
+      `select details from bakery.audit_events
+        where resource_id = $1 and operation = 'workflow.plan_failed'`,
+      [seeded.job.runId],
+    )).rows.map((row) => row.details);
+    assertEquals(details, [{
+      code: "step_halted",
+      stepKey: seeded.firstKey,
+      stepOutcome: "timed_out",
+    }]);
   }));
 
 test("a failed repeat iteration is an outcome, not the end of the run", () =>

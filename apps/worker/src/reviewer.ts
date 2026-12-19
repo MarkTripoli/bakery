@@ -81,6 +81,7 @@ import {
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
+import { pullRequestDiffRange } from "./pull-request-base.ts";
 
 /**
  * The independent reviewer (issue #94): the worker executor of
@@ -397,15 +398,13 @@ export async function resolveReviewDiffRange(
   timeoutMs: number,
   signal: AbortSignal,
 ): Promise<string | "aborted"> {
-  const found = await boundedGit(
+  return await pullRequestDiffRange(
     worktree,
-    ["merge-base", baseSha, revision],
-    256,
+    baseSha,
+    revision,
     timeoutMs,
     signal,
   );
-  if (found === "aborted") return found;
-  return reviewDiffRange(baseSha, revision, found.code === 0);
 }
 
 /**
