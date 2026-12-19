@@ -261,6 +261,14 @@ export async function publishedBundleResponse(
   });
 }
 
+function fallsBackToPublished(
+  error: unknown,
+  requested: string | null,
+  mergeBaseOnly: boolean,
+): requested is string {
+  return refusedAsUnpinned(error) && requested !== null && !mergeBaseOnly;
+}
+
 async function publishedFallback(
   error: unknown,
   transaction: PgTransactionClient,
@@ -269,9 +277,7 @@ async function publishedFallback(
   requested: string | null,
   mergeBaseOnly: boolean,
 ): Promise<{ published: PublishedRunRevision; baseSha: string }> {
-  if (!refusedAsUnpinned(error) || requested === null || mergeBaseOnly) {
-    throw error;
-  }
+  if (!fallsBackToPublished(error, requested, mergeBaseOnly)) throw error;
   const published = await readPublishedRunRevision(
     transaction,
     organizationId,
@@ -280,6 +286,79 @@ async function publishedFallback(
   );
   if (published === null) throw error;
   return { published, baseSha: requested };
+}
+
+export type WorkerTransact = <T>(
+  work: (
+    transaction: PgTransactionClient,
+    identity: WorkerIdentity,
+  ) => Promise<T>,
+) => Promise<T>;
+
+export type BaseBundleRequest = {
+  attemptId: string;
+  proof: LeaseProof;
+  requested: string | null;
+  mergeBaseOnly: boolean;
+  signal: AbortSignal;
+};
+
+export async function readBaseBundle(
+  transact: WorkerTransact,
+  connected: ConnectedRepositoryDependencies,
+  request: BaseBundleRequest,
+) {
+  const { attemptId, proof, requested, mergeBaseOnly, signal } = request;
+  const granted = await transact(async (transaction, identity) => ({
+    organizationId: identity.host.organization_id,
+    grant: await authorizeBaseBundle(
+      transaction,
+      identity,
+      attemptId,
+      proof,
+      connected,
+      requested,
+      mergeBaseOnly,
+    ).catch((error: unknown) =>
+      publishedFallback(
+        error,
+        transaction,
+        identity.host.organization_id,
+        attemptId,
+        requested,
+        mergeBaseOnly,
+      )
+    ),
+  }));
+  if ("published" in granted.grant) {
+    return { ...granted.grant, organizationId: granted.organizationId };
+  }
+  return await resolveBaseBundle(granted.grant, connected, signal).then(
+    (resolved) => ({ ...resolved, organizationId: granted.organizationId }),
+    (error: unknown) => {
+      if (!fallsBackToPublished(error, requested, mergeBaseOnly)) throw error;
+      return transact(async (transaction, identity) => {
+        await claimAttempt({
+          transaction,
+          identity,
+          attemptId,
+          proof,
+          lock: "no key update",
+        });
+        return {
+          ...await publishedFallback(
+            error,
+            transaction,
+            identity.host.organization_id,
+            attemptId,
+            requested,
+            mergeBaseOnly,
+          ),
+          organizationId: identity.host.organization_id,
+        };
+      });
+    },
+  );
 }
 
 export async function repositoryBaseBundleRoute(
@@ -300,61 +379,12 @@ export async function repositoryBaseBundleRoute(
   }
   const signal = AbortSignal.timeout(BASE_BUNDLE_DEADLINE_MS);
   const requested = context.req.raw.headers.get(BASE_SHA_HEADER);
-  const granted = await workerTransaction(
-    options.database,
-    context.req.raw.headers,
-    async (transaction, identity) => ({
-      organizationId: identity.host.organization_id,
-      grant: await authorizeBaseBundle(
-        transaction,
-        identity,
-        attemptId,
-        proof,
-        connected,
-        requested,
-        mergeBaseOnly,
-      ).catch((error: unknown) =>
-        publishedFallback(
-          error,
-          transaction,
-          identity.host.organization_id,
-          attemptId,
-          requested,
-          mergeBaseOnly,
-        )
-      ),
-    }),
+  const read = await readBaseBundle(
+    (work) =>
+      workerTransaction(options.database, context.req.raw.headers, work),
+    connected,
+    { attemptId, proof, requested, mergeBaseOnly, signal },
   );
-  const read = "published" in granted.grant
-    ? { ...granted.grant, organizationId: granted.organizationId }
-    : await resolveBaseBundle(granted.grant, connected, signal).then(
-      (resolved) => ({ ...resolved, organizationId: granted.organizationId }),
-      (error: unknown) =>
-        workerTransaction(
-          options.database,
-          context.req.raw.headers,
-          async (transaction, identity) => {
-            await claimAttempt({
-              transaction,
-              identity,
-              attemptId,
-              proof,
-              lock: "no key update",
-            });
-            return {
-              ...await publishedFallback(
-                error,
-                transaction,
-                identity.host.organization_id,
-                attemptId,
-                requested,
-                mergeBaseOnly,
-              ),
-              organizationId: identity.host.organization_id,
-            };
-          },
-        ),
-    );
   if ("published" in read) {
     return await publishedBundleResponse(
       options.storageBlobStore,

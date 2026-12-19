@@ -7,8 +7,10 @@ import {
   authorizeBaseBundle,
   pinnedBase,
   publishedBundleResponse,
+  readBaseBundle,
   repositoryBaseBundleRoute,
   resolveBaseBundle,
+  type WorkerTransact,
 } from "../../apps/server/src/modules/projects/base-bundle-route.ts";
 import type {
   ExecutionRouteOptions,
@@ -53,6 +55,7 @@ const identity: WorkerIdentity = { tokenHash: "unused", host };
 type Scenario = {
   attempt?: Record<string, unknown>;
   job?: Record<string, unknown> | null;
+  published?: Record<string, unknown>;
 };
 
 async function transactionFor(scenario: Scenario) {
@@ -91,6 +94,11 @@ async function transactionFor(scenario: Scenario) {
       queries.push(sql);
       if (sql.includes("from bakery.job_attempts attempt")) {
         return Promise.resolve({ rows: [attempt] });
+      }
+      if (sql.includes("from bakery.artifact_versions version")) {
+        return Promise.resolve({
+          rows: scenario.published === undefined ? [] : [scenario.published],
+        });
       }
       if (sql.includes("from bakery.jobs")) {
         return Promise.resolve({ rows: job === null ? [] : [job] });
@@ -537,4 +545,59 @@ test("a published bundle whose bytes cannot be read is refused as unpinned, not 
       "base_not_pinned",
     );
   }
+});
+
+function countedTransact(scenario: Scenario) {
+  const opened: string[][] = [];
+  const transact: WorkerTransact = async (work) => {
+    const { transaction, queries } = await transactionFor(scenario);
+    opened.push(queries);
+    return await work(transaction, identity);
+  };
+  return { transact, opened };
+}
+
+test("a token failure after the grant opens no second transaction and surfaces as itself", async () => {
+  const tokenFailure = new Error("installation token refused");
+  const failing: ConnectedRepositoryDependencies = {
+    prepareToken: () => Promise.resolve(() => Promise.reject(tokenFailure)),
+    gitOrigin: "https://github.com",
+  };
+  const { transact, opened } = countedTransact({ job: continuedJob });
+  const thrown = await readBaseBundle(transact, failing, {
+    attemptId: ATTEMPT,
+    proof: lease,
+    requested: FORK,
+    mergeBaseOnly: false,
+    signal: AbortSignal.timeout(5_000),
+  }).then(() => null, (error: unknown) => error);
+  assertEquals(thrown, tokenFailure);
+  assertEquals(opened.length, 1);
+});
+
+test("an unpinned refusal from GitHub serves the published revision from a second transaction", async () => {
+  const published = {
+    content: null,
+    blob_id: "blob-1",
+    sha256: "f".repeat(64),
+    size_bytes: 3,
+    subject_revision: FORK,
+  };
+  const { transact, opened } = countedTransact({
+    job: continuedJob,
+    published,
+  });
+  const read = await readBaseBundle(transact, comparing(null, []), {
+    attemptId: ATTEMPT,
+    proof: lease,
+    requested: FORK,
+    mergeBaseOnly: false,
+    signal: AbortSignal.timeout(5_000),
+  });
+  assertEquals(opened.length, 2);
+  assertEquals(
+    opened[1].some((sql) => sql.includes("from bakery.job_attempts attempt")),
+    true,
+  );
+  assertEquals(read, { published, baseSha: FORK, organizationId: ORG });
 });

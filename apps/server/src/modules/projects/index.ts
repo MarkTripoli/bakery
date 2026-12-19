@@ -3,7 +3,12 @@ import { contractSchemas } from "@bakery/contracts/contracts";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
 import type { z } from "zod";
 import { resolveRepositoryBinding } from "./binding.ts";
-import { createListRepositoryBranches } from "./branches.ts";
+import { ProjectsImplementedAction } from "@bakery/contracts/implemented-actions";
+import {
+  createListRepositoryBranches,
+  createRepositoryBranchesStage,
+} from "./branches.ts";
+import { networkStage } from "./network-stage.ts";
 import { getEffectiveRepositoryRules } from "../repository-rules/effective.ts";
 import { previewRepositoryRuleOverrides } from "../repository-rules/previews.ts";
 import {
@@ -14,6 +19,7 @@ import {
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
   createOnboardRepository,
+  createOnboardRepositoryStage,
   getRepositoryObservation,
   getRepositoryOnboarding,
 } from "./onboarding.ts";
@@ -184,7 +190,7 @@ export function createProjectsHandlers(
     createApplication,
     updateApplication,
     listRepositories: createRepositoriesListHandler(secret),
-    listRepositoryBranches: createListRepositoryBranches(connected),
+    listRepositoryBranches: createListRepositoryBranches(),
     getRepository,
     createRepository,
     updateRepository,
@@ -196,7 +202,7 @@ export function createProjectsHandlers(
     createProfile,
     getEffectiveRules: getEffectiveRepositoryRules,
     previewRepositoryRules: previewRepositoryRuleOverrides,
-    onboardRepository: createOnboardRepository(connected),
+    onboardRepository: createOnboardRepository(),
     getRepositoryOnboarding,
     getRepositoryObservation,
     listRoles: createRolesListHandler(secret),
@@ -205,5 +211,13 @@ export function createProjectsHandlers(
     resolveRole,
     getScopeProfile: getProjectScopeProfile,
     putScopeProfile: putProjectScopeProfile,
+    networkStages: {
+      [ProjectsImplementedAction.RepositoriesListBranches]: networkStage(
+        createRepositoryBranchesStage(connected),
+      ),
+      [ProjectsImplementedAction.RepositoriesOnboard]: networkStage(
+        createOnboardRepositoryStage(connected),
+      ),
+    },
   };
 }

@@ -27,7 +27,9 @@ import {
   fetchConnectedSnapshot,
   openConnectedSource,
   prepareConnectedSource,
+  type PreparedConnectedSource,
 } from "./connected-source.ts";
+import { fetchedByNetworkStage, type NetworkStage } from "./network-stage.ts";
 import {
   encodedByteLength,
   inspectionInputWithinBudget,
@@ -180,20 +182,69 @@ function logRefusal(context: ActionContext, error: unknown): void {
   }));
 }
 
-export function createOnboardRepository(
-  dependencies: ConnectedRepositoryDependencies,
-) {
-  return async (
-    context: ActionContext,
-    input: z.output<typeof contractSchemas.RepositoryOnboardingStart>,
-  ) => {
-    try {
-      return await onboardRepository(context, dependencies, input.branch);
-    } catch (error) {
-      logRefusal(context, error);
-      throw error;
-    }
+type OnboardingStartInput = z.output<
+  typeof contractSchemas.RepositoryOnboardingStart
+>;
+
+type InspectedPlan = { planned: PlannedInspection; inspected: InspectedSource };
+
+async function loggingRefusal<T>(
+  context: ActionContext,
+  work: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    logRefusal(context, error);
+    throw error;
+  }
+}
+
+function actionOnboardingRequest(
+  context: ActionContext,
+  requestedBranch: string | undefined,
+): OnboardingRequest {
+  const { organizationId, principalId } = requireWorkTransaction(context);
+  return {
+    organizationId,
+    repositoryId: pathId(context),
+    principalId,
+    requestedBranch,
+    signal: context.signal,
+    requestId: context.requestId,
+    traceId: context.traceId,
   };
+}
+
+export function createOnboardRepositoryStage(
+  dependencies: ConnectedRepositoryDependencies,
+): NetworkStage<PlannedInspection, InspectedPlan> {
+  return {
+    prepare: (context, input) =>
+      loggingRefusal(context, () =>
+        planInspection(
+          requireWorkTransaction(context).transaction,
+          dependencies,
+          actionOnboardingRequest(
+            context,
+            (input as OnboardingStartInput).branch,
+          ),
+        )),
+    fetch: (planned, context) =>
+      loggingRefusal(context, async () => ({
+        planned,
+        inspected: await inspectPlannedSource(
+          dependencies,
+          planned,
+          context.signal,
+        ),
+      })),
+  };
+}
+
+export function createOnboardRepository() {
+  return (context: ActionContext, input: OnboardingStartInput) =>
+    loggingRefusal(context, () => onboardRepository(context, input.branch));
 }
 
 const START_BRANCH_NAME = /^(?!-)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._\/-]+$/;
@@ -232,6 +283,11 @@ type OnboardingPlan = {
     applicationId: string;
     repositoryUuid: string;
   };
+};
+
+type PlannedInspection = {
+  plan: OnboardingPlan;
+  source: PreparedConnectedSource | null;
 };
 
 type InspectedSource = {
@@ -397,14 +453,27 @@ async function planOnboarding(
   };
 }
 
-async function inspectPlannedSource(
-  transact: OnboardingTransact,
+async function planInspection(
+  transaction: PgTransactionClient,
   dependencies: ConnectedRepositoryDependencies,
-  plan: OnboardingPlan,
+  request: OnboardingRequest,
+): Promise<PlannedInspection> {
+  const plan = await planOnboarding(transaction, request);
+  return {
+    plan,
+    source: plan.operatorMapped
+      ? null
+      : await prepareConnectedSource(transaction, dependencies, plan.scope),
+  };
+}
+
+async function inspectPlannedSource(
+  dependencies: ConnectedRepositoryDependencies,
+  { plan, source }: PlannedInspection,
   signal: AbortSignal,
 ): Promise<InspectedSource> {
   const registryFiles: PackageFile[] = [];
-  const envelope = plan.operatorMapped
+  const envelope = source === null
     ? await inspectTrustedRepositorySource(
       plan.scope,
       await createTrustedRepositoryResolver().resolve(plan.trustedScope),
@@ -413,7 +482,7 @@ async function inspectPlannedSource(
       registryFiles,
     )
     : await inspectConnectedRepository(
-      transact,
+      source,
       dependencies,
       plan.scope,
       signal,
@@ -576,40 +645,27 @@ export async function startDefaultBranchCheck(
   return await runOnboardingStages(transact, {
     plan: async (transaction) => {
       await ensureBakeryPrincipal(transaction);
-      return await planOnboarding(transaction, request);
+      return await planInspection(transaction, dependencies, request);
     },
-    inspect: (plan) =>
-      inspectPlannedSource(transact, dependencies, plan, request.signal),
-    record: (transaction, plan, inspected) =>
-      recordOnboarding(transaction, plan, inspected, request),
+    inspect: (planned) =>
+      inspectPlannedSource(dependencies, planned, request.signal),
+    record: (transaction, planned, inspected) =>
+      recordOnboarding(transaction, planned.plan, inspected, request),
   });
 }
 
 async function onboardRepository(
   context: ActionContext,
-  dependencies: ConnectedRepositoryDependencies,
   requestedBranch: string | undefined,
 ) {
-  const { transaction, organizationId, principalId } = requireWorkTransaction(
-    context,
+  const { transaction } = requireWorkTransaction(context);
+  const { planned, inspected } = fetchedByNetworkStage<InspectedPlan>(context);
+  const id = await recordOnboarding(
+    transaction,
+    planned.plan,
+    inspected,
+    actionOnboardingRequest(context, requestedBranch),
   );
-  const request: OnboardingRequest = {
-    organizationId,
-    repositoryId: pathId(context),
-    principalId,
-    requestedBranch,
-    signal: context.signal,
-    requestId: context.requestId,
-    traceId: context.traceId,
-  };
-  const transact: OnboardingTransact = (work) => work(transaction);
-  const id = await runOnboardingStages(transact, {
-    plan: (current) => planOnboarding(current, request),
-    inspect: (plan) =>
-      inspectPlannedSource(transact, dependencies, plan, request.signal),
-    record: (current, plan, inspected) =>
-      recordOnboarding(current, plan, inspected, request),
-  });
   return await getRepositoryOnboarding({
     ...context,
     params: { ...context.params, id },
@@ -617,7 +673,7 @@ async function onboardRepository(
 }
 
 async function inspectConnectedRepository(
-  transact: OnboardingTransact,
+  prepared: PreparedConnectedSource,
   dependencies: ConnectedRepositoryDependencies,
   scope: {
     organizationId: string;
@@ -628,9 +684,6 @@ async function inspectConnectedRepository(
   branch: string | undefined,
   registryFiles: PackageFile[],
 ) {
-  const prepared = await transact((transaction) =>
-    prepareConnectedSource(transaction, dependencies, scope)
-  );
   const source = await openConnectedSource(prepared, signal);
   const snapshot = await fetchConnectedSnapshot(
     source,
