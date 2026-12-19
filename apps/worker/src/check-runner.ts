@@ -948,25 +948,6 @@ async function executeCheck(
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
-      const lane = planned.unavailable === null && planned.argv !== null
-        ? await changedTestLane(
-          planned.checkId,
-          planned.argv,
-          layout.worktree,
-        )
-        : undefined;
-      const changed = lane === undefined ? null : await changedPaths(
-        layout.worktree,
-        baseSha,
-        revision,
-        limits.gitMs,
-        signal,
-      );
-      if (changed === "aborted") return provenCanceledOutcome();
-      const selection = lane === undefined || changed === null ||
-          changed === "unavailable"
-        ? null
-        : selectChangedTests(changed, lane);
       if (planned.unavailable !== null) {
         observed = notRun(planned.unavailable);
       } else if (remainingMs() <= 0) {
@@ -978,6 +959,23 @@ async function executeCheck(
         observed = notRun("command_missing");
       } else {
         const argv = planned.argv!;
+        const lane = await changedTestLane(
+          planned.checkId,
+          argv,
+          layout.worktree,
+        );
+        const changed = lane === undefined ? null : await changedPaths(
+          layout.worktree,
+          baseSha,
+          revision,
+          limits.gitMs,
+          signal,
+        );
+        if (changed === "aborted") return provenCanceledOutcome();
+        const selection = lane === undefined || changed === null ||
+            changed === "unavailable"
+          ? null
+          : selectChangedTests(changed, lane);
         const extraArgv = selection === null || selection.run.length === 0
           ? null
           : withChangedTests(argv, selection.run);

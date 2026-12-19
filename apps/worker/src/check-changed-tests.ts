@@ -54,7 +54,9 @@ async function scriptBody(
   }
 }
 
-const TEST_CHECK_ID = /(?:^|[-_:.])tests?(?:$|[-_:.])/i;
+const TEST_CHECK_ID = /(?:^|[-_:.])(?:tests?|specs?)(?:$|[-_:.])/i;
+
+const TEST_SCRIPT_NAME = /^(?:tests?|specs?)(?:$|[-_:.])/i;
 
 const TEST_RUNNER_TOKEN =
   /^(?:vitest|jest|mocha|ava|playwright|bun-test|node:test)$/;
@@ -63,7 +65,8 @@ function namesTestRunner(tokens: readonly string[]): boolean {
   return tokens.some((token, index) =>
     TEST_RUNNER_TOKEN.test(token.split("/").pop()!) ||
     RUNNER_SCRIPT.test(token) ||
-    (token === "test" && tokens[index - 1]?.split("/").pop() === "deno")
+    (token === "test" && tokens[index - 1]?.split("/").pop() === "deno") ||
+    (token === "--test" && tokens[index - 1]?.split("/").pop() === "node")
   );
 }
 
@@ -80,7 +83,10 @@ export async function changedTestLane(
     ...argv,
     ...(body === undefined ? [] : body.split(/\s+/)),
   ];
-  if (!TEST_CHECK_ID.test(checkId) && !namesTestRunner(tokens)) {
+  const testScript = call !== null && TEST_SCRIPT_NAME.test(call.script);
+  if (
+    !TEST_CHECK_ID.test(checkId) && !testScript && !namesTestRunner(tokens)
+  ) {
     return undefined;
   }
   const prefixes = lanePrefixes(tokens);
