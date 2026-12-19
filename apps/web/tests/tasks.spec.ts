@@ -1279,6 +1279,7 @@ async function mockSession(
     finishedAt?: string | null;
     capabilities?: unknown;
     workflowStop?: { stepId: string; reason: string };
+    endReason?: { code: string; stepKey?: string; stepOutcome?: string };
     stage?: "plan" | "implement" | "review";
   },
 ) {
@@ -1292,6 +1293,7 @@ async function mockSession(
           status: options.runStatus,
           finishedAt: options.finishedAt ?? null,
           workflowStop: options.workflowStop ?? null,
+          endReason: options.endReason ?? null,
           ...(options.stage === undefined ? {} : { stage: options.stage }),
         },
       }),
@@ -1553,6 +1555,36 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("a run that failed with no failed step says why it ended (#2054)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stepOf("implement", "completed")],
+    endReason: {
+      code: "step_halted",
+      stepKey: "build_result.stop_on_a_failed_phase",
+      stepOutcome: "failed",
+    },
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
+    "Why it failed: the step build_result.stop_on_a_failed_phase ended the run",
+  );
+});
+
+test("a run canceled by a ruling says why it ended (#2054)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed")],
+    endReason: { code: "step_halted", stepKey: "review.ruling" },
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
+    "Why it was canceled: the step review.ruling ended the run",
+  );
 });
 
 for (const subject of ["plan", "outline"] as const) {

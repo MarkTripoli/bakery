@@ -27,6 +27,7 @@ import {
 import { type RunStepRow, RunStepRows } from "./task-run-steps/RunStepRows.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import { timeStopParts } from "@bakery/contracts/review-evidence";
+import { type EndReasonRead, endReasonLine } from "./task-run-end-reason.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -591,6 +592,14 @@ export function TaskRunSection(
   const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
+    : null;
+  const endReasonText = stop === null
+    ? endReasonLine(
+      t,
+      run.data?.status,
+      (run.data as { endReason?: EndReasonRead | null } | undefined)
+        ?.endReason,
+    )
     : null;
   const timeStop = stop === null || stop.fromDecision
     ? null
@@ -1610,6 +1619,9 @@ export function TaskRunSection(
             {restartOffer}
           </div>
         )}
+      {endReasonText === null
+        ? null
+        : <p data-placement="end-reason" className={LINE}>{endReasonText}</p>}
       {phase === undefined ? null : (
         <p className={LINE}>
           {t("tasks.run.phase", {
