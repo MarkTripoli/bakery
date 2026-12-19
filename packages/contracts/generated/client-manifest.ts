@@ -48301,6 +48301,43 @@ export const clientManifest = {
                   }
                 ]
               },
+              "endReason": {
+                "description": "Run.endReason may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Stable code naming why the run ended, such as step_halted, limit_reached or run_failed. RunEndReason.code must contain at least 1 characters. RunEndReason.code must contain at most 200 characters."
+                      },
+                      "stepKey": {
+                        "description": "Step key of the plan step that ended the run, when one did. RunEndReason.stepKey must contain at least 1 characters. RunEndReason.stepKey must contain at most 500 characters.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "stepOutcome": {
+                        "description": "Outcome the ending step reported, such as failed or canceled, when one did. RunEndReason.stepOutcome must contain at least 1 characters. RunEndReason.stepOutcome must contain at most 100 characters.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "code"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Why a failed run ended, or why a canceled run ended when no workflow step stopped it: a reason code and the step that ended it; null when none was recorded. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "parentRun": {
                 "description": "Run.parentRun may be null in this transport value.",
                 "anyOf": [
@@ -73251,6 +73288,43 @@ export const clientManifest = {
               ],
               "additionalProperties": false,
               "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "endReason": {
+          "description": "Run.endReason may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Stable code naming why the run ended, such as step_halted, limit_reached or run_failed. RunEndReason.code must contain at least 1 characters. RunEndReason.code must contain at most 200 characters."
+                },
+                "stepKey": {
+                  "description": "Step key of the plan step that ended the run, when one did. RunEndReason.stepKey must contain at least 1 characters. RunEndReason.stepKey must contain at most 500 characters.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "stepOutcome": {
+                  "description": "Outcome the ending step reported, such as failed or canceled, when one did. RunEndReason.stepOutcome must contain at least 1 characters. RunEndReason.stepOutcome must contain at most 100 characters.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "code"
+              ],
+              "additionalProperties": false,
+              "description": "Why a failed run ended, or why a canceled run ended when no workflow step stopped it: a reason code and the step that ended it; null when none was recorded. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",

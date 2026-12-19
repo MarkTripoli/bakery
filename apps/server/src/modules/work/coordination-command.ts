@@ -4,7 +4,10 @@ import { compileWorkflowDocumentDetailed } from "@bakery/contracts/workflow-comp
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
-import { appendDomainEvent } from "@bakery/persistence/event-audit";
+import {
+  appendAudit,
+  appendDomainEvent,
+} from "@bakery/persistence/event-audit";
 import { endSessionsOfEndedSteps } from "@bakery/persistence";
 import type { z } from "zod";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
@@ -1045,6 +1048,8 @@ const TERMINAL_RUN = [
   "needs_human",
 ] as const;
 
+const COORDINATION_PLAN_CANCELED_CODE = "coordination_plan_canceled";
+
 async function cancelChildTask(
   transaction: PgTransactionClient,
   facts: Facts,
@@ -1063,6 +1068,21 @@ async function cancelChildTask(
   if (!row || ["completed", "failed", "canceled"].includes(row.status)) return;
   const runId = row.current_run_id;
   if (runId !== null) {
+    await appendAudit(transaction, {
+      organizationId: facts.organizationId,
+      principalId: facts.principalId,
+      operation: "workflow.plan_canceled",
+      resourceType: "workflow_run",
+      resourceId: runId,
+      requestId: facts.requestId,
+      traceId: facts.traceId,
+      outcome: "succeeded",
+      details: {
+        code: COORDINATION_PLAN_CANCELED_CODE,
+        runOutcome: "canceled",
+        planId,
+      },
+    });
     const attempt = await transaction.query<{ id: string }>(
       `select attempt.id
          from bakery.run_steps step
@@ -1088,7 +1108,7 @@ async function cancelChildTask(
           organizationId: facts.organizationId,
           attemptId: active.id,
           action: "cancel",
-          reason: "coordination_plan_canceled",
+          reason: COORDINATION_PLAN_CANCELED_CODE,
           idempotencyKey: `coordination-cancel:${planId}:${runId}`,
           requestDigest: await sha256Hex(canonicalJson({
             planId,

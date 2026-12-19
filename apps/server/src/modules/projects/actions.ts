@@ -20,8 +20,13 @@ import {
   contractSchemas,
   OrganizationContextPolicy,
 } from "@bakery/contracts/contracts";
+import {
+  createNetworkStageAuthorityRunner,
+  type NetworkStages,
+} from "./network-stage.ts";
 
 export type ProjectsActionHandlers = {
+  networkStages?: NetworkStages;
   listApplications: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.CursorQuery>,
@@ -169,7 +174,13 @@ export function createProjectsActionRegistry(
   } = {},
 ): ActionRegistry {
   const registry = new ActionRegistry(
-    options.authorityRunner,
+    options.authorityRunner && handlers.networkStages
+      ? createNetworkStageAuthorityRunner(
+        options.authorityRunner,
+        handlers.networkStages,
+        options.commandRunner !== undefined,
+      )
+      : options.authorityRunner,
     options.commandRunner,
   );
   const queryPolicy = {

@@ -492,7 +492,7 @@ function buildPhase(planStep: string): Json[] {
       id: "build_the_phase",
       name: "Build the phase",
       uses: "harness.implement",
-      inputs: stepInputs([RUN_DECISIONS]),
+      inputs: stepInputs([...documents, RUN_DECISIONS]),
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
         planArtifact: `${artifactOf(planStep)}.versionId`,
@@ -529,7 +529,7 @@ function buildPhase(planStep: string): Json[] {
             id: "fix_the_review_findings",
             name: "Fix the review findings",
             uses: "harness.repair",
-            inputs: stepInputs([RUN_DECISIONS]),
+            inputs: stepInputs([...documents, RUN_DECISIONS]),
             outputs: stepOutput("fix_report"),
             with: Object.freeze({
               repositoryId: "$input.repositoryId",
@@ -661,6 +661,7 @@ function verificationFix(planStep: string): Json {
               VERIFICATION_SLOT,
               `$repeat.currentCandidate.${VERIFICATION_SLOT}`,
             ],
+            ...documents,
             RUN_DECISIONS,
           ]),
           outputs: stepOutput("fix_report"),

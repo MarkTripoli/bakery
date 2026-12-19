@@ -9,6 +9,7 @@ import {
   fetchConnectedBaseBundle,
   LAUNCHER_STDERR_TAIL_CHARACTERS,
   fetchConnectedRepositorySnapshot,
+  prepareConnectedSource,
   packReachedSizeCap,
   SNAPSHOT_PACK_BYTES,
 } from "../../apps/server/src/modules/projects/connected-source.ts";
@@ -19,6 +20,11 @@ import type { PgTransactionClient } from "../../packages/persistence/src/postgre
 import { mkdir, rm, open, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+
+const tokenOnly = {
+  prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
+  gitOrigin: "",
+};
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -120,11 +126,15 @@ async function fetchReasonWithPackOf(packBytes: number): Promise<unknown> {
     return directory;
   };
   const error = await assertRejects(
-    () =>
-      fetchConnectedRepositorySnapshot(
-        transactionAnswering(() => [row]),
+    async () =>
+      await fetchConnectedRepositorySnapshot(
+        await prepareConnectedSource(
+          transactionAnswering(() => [row]),
+          tokenOnly,
+          scope,
+        ),
         {
-          readToken: () => Promise.resolve("token"),
+          prepareToken: tokenOnly.prepareToken,
           gitOrigin: "http://127.0.0.1:1",
           makeCheckDirectory,
         },
@@ -180,7 +190,7 @@ test("a base bundle whose fetch fails logs the fetch stage with git's stderr and
       () =>
         fetchConnectedBaseBundle(
           { row, token },
-          { readToken: null, gitOrigin: "http://127.0.0.1:1" },
+          { prepareToken: null, gitOrigin: "http://127.0.0.1:1" },
           "b".repeat(40),
           new AbortController().signal,
         ),
@@ -211,7 +221,7 @@ test("a base bundle fetch that runs past its deadline logs the fetch stage and a
         fetchConnectedBaseBundle(
           { row, token: "ghs_slowfetch" },
           {
-            readToken: null,
+            prepareToken: null,
             gitOrigin: "http://127.0.0.1:1",
             baseFetchDeadlineMs: 1,
           },
