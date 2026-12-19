@@ -862,7 +862,18 @@ export function createClaimsRepository(
         }
               end
          )
-         and not ${placementFaultedOnHostSql("jobs", "$6::uuid", "$8::text[]")}
+         and not (
+           ${placementFaultedOnHostSql("jobs", "$6::uuid", "$8::text[]")}
+           and exists (
+             select 1
+               from bakery.worker_hosts other_host
+              where other_host.organization_id = jobs.organization_id
+                and other_host.id <> $6::uuid
+                and other_host.archived_at is null
+                and other_host.desired_mode = 'accepting'
+                and ${machineHeardSql("other_host")}
+           )
+         )
          and ($3::text[] is null or action = any($3::text[]))
          and (
            case
