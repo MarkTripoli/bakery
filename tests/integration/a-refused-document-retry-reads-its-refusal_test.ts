@@ -71,7 +71,7 @@ async function rewrites(fixture: WorkerFixture, jobId: string) {
 
 const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
-test("a refused document's retry carries the server's refusal through real admission, and a second refusal replaces the first (#1992)", () =>
+test("a refused document's retry carries the server's refusal through real admission, and a second refusal is listed beside the first (#1992)", () =>
   withWorkerFixture(async (fixture) => {
     await expectJson(await publishShortNoteKind(fixture), 201);
     const first = await contentDraftStep(fixture);
@@ -127,7 +127,7 @@ test("a refused document's retry carries the server's refusal through real admis
       afterSecond.prompt,
       `${frozenPrompt}\n\n${afterSecond.documentRefusal}`,
     );
-    assertEquals(occurrences(afterSecond.prompt, KIND_REFUSAL), 1);
+    assertEquals(occurrences(afterSecond.prompt, KIND_REFUSAL), 2);
     assertEquals((await rewrites(fixture, jobId)).length, 2);
 
     const third = await first.claim("agent.freeform");

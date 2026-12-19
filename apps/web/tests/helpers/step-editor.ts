@@ -66,6 +66,7 @@ type Setup = {
   readonly steps?: readonly Step[];
   readonly membersStatus?: number;
   readonly saveDelayMs?: number;
+  readonly others?: Pick<Options, "workflows" | "versions">;
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -77,7 +78,7 @@ const json = (body: unknown, status = 200) => ({
 export async function stepEditor(page: Page, setup: Setup = {}) {
   const steps = setup.steps ?? [{ id: "brief", uses: "task.brief" }];
   const options: Options = {
-    workflows: [WORKFLOW],
+    workflows: [WORKFLOW, ...(setup.others?.workflows ?? [])],
     versions: [{
       id: uuid(1001),
       workflowId: WORKFLOW.id,
@@ -90,7 +91,7 @@ export async function stepEditor(page: Page, setup: Setup = {}) {
       revision: 2,
       status: "draft",
       steps: [{ id: "brief", uses: "task.brief" }],
-    }],
+    }, ...(setup.others?.versions ?? [])],
   };
   await libraryFixture(page, options);
   const server = {
