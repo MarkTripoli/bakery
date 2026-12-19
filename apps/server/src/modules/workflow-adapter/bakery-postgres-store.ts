@@ -9,6 +9,7 @@ import {
   type AdmittedRepositoryProfile,
   assertSecretIdentityRepositoryAdmission,
   DOCUMENT_REFUSAL_DISPATCH_KEY,
+  DOCUMENT_REFUSALS_DISPATCH_KEY,
   executionJobInputFitsTransport,
   loadExecutableRepositoryProfile,
   planDispatchFromRow,
@@ -280,7 +281,9 @@ export type VerificationEvidenceReader = (
     revision: string;
     tools: readonly string[];
   }>,
-) => Promise<Readonly<{ prompt: string; gaps: readonly string[] }>>;
+) => Promise<
+  Readonly<{ prompt: string; description: string; gaps: readonly string[] }>
+>;
 
 async function withVerificationEvidence(
   transaction: PgTransactionClient,
@@ -378,7 +381,7 @@ async function withPullRequestDescriptionContext(
     ...(revision === undefined || describes.evidence !== true
       ? []
       : [pullRequestHeadContext(revision)]),
-    ...(evidence === undefined ? [] : [evidence.prompt]),
+    ...(evidence === undefined ? [] : [evidence.description]),
   ].join("\n\n");
   const refusal = await refusalOfRetiredStep(transaction, {
     organizationId: options.organizationId,
@@ -387,9 +390,10 @@ async function withPullRequestDescriptionContext(
   });
   const recorded = {
     ...(context === "" ? {} : { pullRequestDescriptionContext: context }),
-    ...(refusal === undefined
-      ? {}
-      : { [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal }),
+    ...(refusal === undefined ? {} : {
+      [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal.note,
+      [DOCUMENT_REFUSALS_DISPATCH_KEY]: refusal.refusals,
+    }),
   };
   if (Object.keys(recorded).length === 0) return value;
   await transaction.query(
@@ -403,7 +407,7 @@ async function withPullRequestDescriptionContext(
       JSON.stringify(recorded),
     ],
   );
-  const prompt = [value.prompt, context, refusal ?? ""]
+  const prompt = [value.prompt, context, refusal?.note ?? ""]
     .filter((part) => part !== "")
     .join("\n\n");
   return { ...value, prompt };

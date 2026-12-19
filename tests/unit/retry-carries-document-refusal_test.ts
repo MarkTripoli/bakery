@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   carryDocumentRefusalIntoRetry,
   documentRefusalPrompt,
+  documentRefusalsPrompt,
   refusalOfRetiredStep,
 } from "../../packages/persistence/src/attempts.ts";
 import { withoutRecordedPromptSuffixes } from "../../packages/persistence/src/repository-admission.ts";
@@ -30,6 +31,7 @@ function fakeStore(row: { input: unknown; dispatch: unknown }) {
         row.dispatch = {
           ...(row.dispatch as Record<string, unknown>),
           [params[2] as string]: params[3],
+          [params[4] as string]: JSON.parse(params[5] as string),
         };
       } else {
         row.input = {
@@ -67,7 +69,7 @@ test("a retried document step reads the refusal its last answer got", async () =
   );
 });
 
-test("a second refusal replaces the first instead of stacking", async () => {
+test("a third attempt is told every earlier refusal once, newest last, without stacking the old note", async () => {
   const store = fakeStore({
     input: { prompt: BASE },
     dispatch: {},
@@ -81,9 +83,38 @@ test("a second refusal replaces the first instead of stacking", async () => {
     ...options,
     refusal: "second refusal",
   });
+  await carryDocumentRefusalIntoRetry(store.transaction, {
+    ...options,
+    refusal: "first refusal",
+  });
+  const note = documentRefusalsPrompt(["second refusal", "first refusal"]);
   assertEquals(
     (store.row.input as { prompt: string }).prompt,
-    `${BASE}\n\n${documentRefusalPrompt("second refusal")}`,
+    `${BASE}\n\n${note}`,
+  );
+  assert(note.includes("- second refusal\n- first refusal"));
+  assertEquals(
+    withoutRecordedPromptSuffixes(
+      store.row.input as object,
+      store.row.dispatch,
+    ),
+    { prompt: BASE },
+  );
+});
+
+test("a refusal carried from a retired step is kept when the next one arrives", async () => {
+  const store = fakeStore({
+    input: { prompt: `${BASE}\n\n${documentRefusalPrompt("old refusal")}` },
+    dispatch: { documentRefusal: documentRefusalPrompt("old refusal") },
+  });
+  await carryDocumentRefusalIntoRetry(store.transaction, {
+    organizationId: "org",
+    jobId: "job",
+    refusal: "new refusal",
+  });
+  assertEquals(
+    (store.row.input as { prompt: string }).prompt,
+    `${BASE}\n\n${documentRefusalsPrompt(["old refusal", "new refusal"])}`,
   );
 });
 
@@ -123,6 +154,7 @@ function retiredStepStore(
   rows: readonly {
     code: unknown;
     detail: unknown;
+    dispatch?: unknown;
     currentIteration?: unknown;
   }[],
 ) {
@@ -144,9 +176,35 @@ test("a step retried from the run page after a refusal reads that refusal", asyn
   ]);
   assertEquals(
     await refusalOfRetiredStep(store.transaction, STEP),
-    documentRefusalPrompt(REFUSAL),
+    { note: documentRefusalPrompt(REFUSAL), refusals: [REFUSAL] },
   );
   assertEquals(store.params, [["org", "run", "step"]]);
+});
+
+test("a step retried after two refusals and then retired keeps both refusals", async () => {
+  const carried = fakeStore({ input: { prompt: BASE }, dispatch: {} });
+  const options = { organizationId: "org", jobId: "job" };
+  await carryDocumentRefusalIntoRetry(carried.transaction, {
+    ...options,
+    refusal: "first refusal",
+  });
+  await carryDocumentRefusalIntoRetry(carried.transaction, {
+    ...options,
+    refusal: "second refusal",
+  });
+  const store = retiredStepStore([
+    {
+      code: "FREEFORM_DOCUMENT_REFUSED",
+      detail: "third refusal",
+      dispatch: carried.row.dispatch,
+      currentIteration: 0,
+    },
+  ]);
+  const refusals = ["first refusal", "second refusal", "third refusal"];
+  assertEquals(
+    await refusalOfRetiredStep(store.transaction, STEP),
+    { note: documentRefusalsPrompt(refusals), refusals },
+  );
 });
 
 test("a step whose last retired try failed another way, or never retried, gets no refusal", async () => {
