@@ -94,6 +94,59 @@ test("AC6: the owner decides a step approval through the real route", async () =
   }
 });
 
+async function listedRunId(
+  fixture: Awaited<ReturnType<typeof openApprovalFixture>>,
+  taskId: string,
+  approvalId: string,
+) {
+  const response = await fixture.call(
+    await fixture.as(fixture.fx.admin),
+    "GET",
+    `/v1/approvals?taskId=${taskId}&limit=100`,
+  );
+  assertEquals(response.status, 200);
+  const body = await response.json() as {
+    items: { id: string; status: string; runId: string | null }[];
+  };
+  const listed = body.items.find((item) => item.id === approvalId);
+  assert(listed, "the approval is listed");
+  return listed;
+}
+
+test("a listed open step approval carries the run id in runId", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
+    const approval = await listedRunId(
+      fixture,
+      asked.task.taskId,
+      asked.approvalId,
+    );
+    assertEquals(approval.status, "open");
+    assertEquals(approval.runId, asked.runId);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("an older listed step approval without a run id still lists its run", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
+    await fixture.fx.owner`
+      update bakery.questions set run_id = null
+       where id = ${asked.approvalId}`;
+    const after = await listedRunId(
+      fixture,
+      asked.task.taskId,
+      asked.approvalId,
+    );
+    assertEquals(after.runId, asked.runId);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("AC6: a stranger cannot decide a step approval through the route", async () => {
   const fixture = await openApprovalFixture();
   try {

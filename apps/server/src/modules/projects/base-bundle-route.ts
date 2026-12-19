@@ -16,15 +16,25 @@ import {
 import {
   type ConnectedRepositoryDependencies,
   type ConnectedSource,
+  BASE_BUNDLE_DEADLINE_MS,
   connectedSourceFailureRecord,
   fetchConnectedBaseBundle,
-  readConnectedSource,
+  openConnectedSource,
+  prepareConnectedSource,
+  type PreparedConnectedSource,
   reportStageFailure,
 } from "./connected-source.ts";
+import { readStoredVersionBytes } from "../knowledge/reads.ts";
+import {
+  BASE_BUNDLE_CACHE_LIMITS,
+  createBaseBundleCache,
+} from "./base-bundle-cache.ts";
 
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 export const BASE_SHA_HEADER = "X-Bakery-Base-Sha";
-const BASE_BUNDLE_DEADLINE_MS = 150_000;
+export const MERGE_BASE_HEADER = "X-Bakery-Merge-Base";
+export const MERGE_BASE_ONLY_HEADER = "X-Bakery-Merge-Base-Only";
+const sharedBaseBundleCache = createBaseBundleCache(BASE_BUNDLE_CACHE_LIMITS);
 
 const PinnedBaseSchema = z.object({
   repositoryId: z.string().uuid().describe(
@@ -47,7 +57,6 @@ function unavailable(reason: string): never {
 
 export function pinnedBase(
   input: unknown,
-  requested?: string | null,
 ): { repositoryId: string; baseSha: string } {
   const profile = input !== null && typeof input === "object" &&
       !Array.isArray(input)
@@ -55,13 +64,24 @@ export function pinnedBase(
     : undefined;
   const parsed = PinnedBaseSchema.safeParse(profile);
   if (!parsed.success) unavailable("base_not_pinned");
-  if (requested === undefined || requested === null) return parsed.data;
-  const continueFrom = (input as Record<string, unknown>).continueFrom;
-  if (requested === parsed.data.baseSha || requested === continueFrom) {
-    return { repositoryId: parsed.data.repositoryId, baseSha: requested };
-  }
-  return unavailable("base_not_pinned");
+  return parsed.data;
 }
+
+export type BaseBundleGrant = {
+  prepared: PreparedConnectedSource;
+  repositoryId: string;
+  pinnedSha: string;
+  continued: string | null;
+  requested: string | null;
+  mergeBaseOnly: boolean;
+};
+
+export type BaseBundleRead = {
+  source: ConnectedSource;
+  repositoryId: string;
+  baseSha: string;
+  mergeBase: string | null;
+};
 
 export async function authorizeBaseBundle(
   transaction: PgTransactionClient,
@@ -69,9 +89,9 @@ export async function authorizeBaseBundle(
   attemptId: string,
   proof: LeaseProof,
   connected: ConnectedRepositoryDependencies,
-  signal: AbortSignal,
   requested: string | null = null,
-): Promise<{ source: ConnectedSource; baseSha: string }> {
+  mergeBaseOnly = false,
+): Promise<BaseBundleGrant> {
   const { attempt } = await claimAttempt({
     transaction,
     identity,
@@ -94,12 +114,251 @@ export async function authorizeBaseBundle(
   ) {
     throw new StandardError({ code: "CANCEL_REQUESTED" });
   }
-  const pinned = pinnedBase(row.input, requested);
-  const source = await readConnectedSource(transaction, connected, {
-    organizationId: attempt.organization_id,
+  const pinned = pinnedBase(row.input);
+  const continued = continuedHead(row.input);
+  const servesPinned = !mergeBaseOnly &&
+    (requested === null || requested === pinned.baseSha);
+  if (!servesPinned && continued === null) unavailable("base_not_pinned");
+  if (mergeBaseOnly && requested !== continued) {
+    unavailable("base_not_pinned");
+  }
+  return {
+    prepared: await prepareConnectedSource(transaction, connected, {
+      organizationId: attempt.organization_id,
+      repositoryId: pinned.repositoryId,
+    }),
     repositoryId: pinned.repositoryId,
-  }, signal);
-  return { source, baseSha: pinned.baseSha };
+    pinnedSha: pinned.baseSha,
+    continued,
+    requested,
+    mergeBaseOnly,
+  };
+}
+
+export async function resolveBaseBundle(
+  grant: BaseBundleGrant,
+  connected: ConnectedRepositoryDependencies,
+  signal: AbortSignal,
+): Promise<BaseBundleRead> {
+  const { repositoryId, pinnedSha, continued, requested, mergeBaseOnly } =
+    grant;
+  const source = await openConnectedSource(grant.prepared, signal);
+  const served = (baseSha: string, mergeBase: string | null) => ({
+    source,
+    repositoryId,
+    baseSha,
+    mergeBase,
+  });
+  if (!mergeBaseOnly && (requested === null || requested === pinnedSha)) {
+    return served(pinnedSha, null);
+  }
+  if (continued === null) return unavailable("base_not_pinned");
+  if (!mergeBaseOnly && requested === continued) {
+    return served(continued, null);
+  }
+  const mergeBase = await mergeBaseOf(
+    connected,
+    source,
+    { base: pinnedSha, head: continued },
+    signal,
+  );
+  if (mergeBaseOnly) return served(continued, mergeBase);
+  if (mergeBase !== null && requested === mergeBase) {
+    return served(mergeBase, mergeBase);
+  }
+  return unavailable("base_not_pinned");
+}
+
+function continuedHead(input: unknown): string | null {
+  const continueFrom = input !== null && typeof input === "object" &&
+      !Array.isArray(input)
+    ? (input as Record<string, unknown>).continueFrom
+    : undefined;
+  return typeof continueFrom === "string" && /^[0-9a-f]{40}$/.test(continueFrom)
+    ? continueFrom
+    : null;
+}
+
+async function mergeBaseOf(
+  connected: ConnectedRepositoryDependencies,
+  source: ConnectedSource,
+  commits: { base: string; head: string },
+  signal: AbortSignal,
+): Promise<string | null> {
+  if (connected.readMergeBase === undefined) return null;
+  return await connected.readMergeBase(
+    { token: source.token, owner: source.row.owner, name: source.row.name },
+    commits,
+    signal,
+  ).catch(() => null);
+}
+
+export type PublishedRunRevision = {
+  content: Buffer | null;
+  blob_id: string | null;
+  sha256: string;
+  size_bytes: number;
+  subject_revision: string;
+};
+
+function refusedAsUnpinned(error: unknown): boolean {
+  return error instanceof StandardError &&
+    error.code === "STATE_CONFLICT" &&
+    (error.params as { reason?: unknown } | undefined)?.reason ===
+      "base_not_pinned";
+}
+
+export async function readPublishedRunRevision(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  attemptId: string,
+  revision: string,
+): Promise<PublishedRunRevision | null> {
+  const result = await transaction.query<PublishedRunRevision>(
+    `select version.content, version.blob_id, version.sha256,
+            version.size_bytes, version.subject_revision
+       from bakery.artifact_versions version
+       join bakery.job_attempts producer
+         on producer.organization_id = version.organization_id
+        and producer.id = version.attempt_id
+       join bakery.run_steps step
+         on step.organization_id = version.organization_id
+        and step.run_id = version.run_id
+       join bakery.jobs job
+         on job.organization_id = step.organization_id
+        and job.run_step_id = step.id
+       join bakery.job_attempts reader
+         on reader.organization_id = job.organization_id
+        and reader.job_id = job.id
+      where reader.organization_id = $1 and reader.id = $2
+        and version.subject_revision = $3 and version.media_type = $4
+        and version.publication_status = 'current'
+        and version.purged_at is null and producer.status = 'completed'
+      order by version.created_at desc, version.id desc
+      limit 1`,
+    [organizationId, attemptId, revision, BASE_BUNDLE_MEDIA_TYPE],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function publishedBundleResponse(
+  store: ExecutionRouteOptions["storageBlobStore"],
+  organizationId: string,
+  published: PublishedRunRevision,
+  baseSha: string,
+): Promise<Response> {
+  const bytes = await readStoredVersionBytes(store, organizationId, published)
+    .catch(() => unavailable("base_not_pinned"));
+  return new Response(bytes.slice(), {
+    status: 200,
+    headers: {
+      "Content-Type": BASE_BUNDLE_MEDIA_TYPE,
+      "Content-Length": String(bytes.byteLength),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      [BASE_SHA_HEADER]: baseSha,
+    },
+  });
+}
+
+function fallsBackToPublished(
+  error: unknown,
+  requested: string | null,
+  mergeBaseOnly: boolean,
+): requested is string {
+  return refusedAsUnpinned(error) && requested !== null && !mergeBaseOnly;
+}
+
+async function publishedFallback(
+  error: unknown,
+  transaction: PgTransactionClient,
+  organizationId: string,
+  attemptId: string,
+  requested: string | null,
+  mergeBaseOnly: boolean,
+): Promise<{ published: PublishedRunRevision; baseSha: string }> {
+  if (!fallsBackToPublished(error, requested, mergeBaseOnly)) throw error;
+  const published = await readPublishedRunRevision(
+    transaction,
+    organizationId,
+    attemptId,
+    requested,
+  );
+  if (published === null) throw error;
+  return { published, baseSha: requested };
+}
+
+export type WorkerTransact = <T>(
+  work: (
+    transaction: PgTransactionClient,
+    identity: WorkerIdentity,
+  ) => Promise<T>,
+) => Promise<T>;
+
+export type BaseBundleRequest = {
+  attemptId: string;
+  proof: LeaseProof;
+  requested: string | null;
+  mergeBaseOnly: boolean;
+  signal: AbortSignal;
+};
+
+export async function readBaseBundle(
+  transact: WorkerTransact,
+  connected: ConnectedRepositoryDependencies,
+  request: BaseBundleRequest,
+) {
+  const { attemptId, proof, requested, mergeBaseOnly, signal } = request;
+  const granted = await transact(async (transaction, identity) => ({
+    organizationId: identity.host.organization_id,
+    grant: await authorizeBaseBundle(
+      transaction,
+      identity,
+      attemptId,
+      proof,
+      connected,
+      requested,
+      mergeBaseOnly,
+    ).catch((error: unknown) =>
+      publishedFallback(
+        error,
+        transaction,
+        identity.host.organization_id,
+        attemptId,
+        requested,
+        mergeBaseOnly,
+      )
+    ),
+  }));
+  if ("published" in granted.grant) {
+    return { ...granted.grant, organizationId: granted.organizationId };
+  }
+  return await resolveBaseBundle(granted.grant, connected, signal).then(
+    (resolved) => ({ ...resolved, organizationId: granted.organizationId }),
+    (error: unknown) => {
+      if (!fallsBackToPublished(error, requested, mergeBaseOnly)) throw error;
+      return transact(async (transaction, identity) => {
+        await claimAttempt({
+          transaction,
+          identity,
+          attemptId,
+          proof,
+          lock: "no key update",
+        });
+        return {
+          ...await publishedFallback(
+            error,
+            transaction,
+            identity.host.organization_id,
+            attemptId,
+            requested,
+            mergeBaseOnly,
+          ),
+          organizationId: identity.host.organization_id,
+        };
+      });
+    },
+  );
 }
 
 export async function repositoryBaseBundleRoute(
@@ -109,6 +368,8 @@ export async function repositoryBaseBundleRoute(
   const attemptId = readAttemptId(context);
   if (new URL(context.req.url).search !== "") malformed();
   const proof = leaseProof(context.req.raw.headers);
+  const mergeBaseOnly =
+    context.req.raw.headers.get(MERGE_BASE_ONLY_HEADER) === "true";
   const connected = options.connectedRepositories;
   if (connected === undefined) {
     reportStageFailure(
@@ -117,24 +378,42 @@ export async function repositoryBaseBundleRoute(
     unavailable("source_unreadable");
   }
   const signal = AbortSignal.timeout(BASE_BUNDLE_DEADLINE_MS);
-  const read = await workerTransaction(
-    options.database,
-    context.req.raw.headers,
-    (transaction, identity) =>
-      authorizeBaseBundle(
-        transaction,
-        identity,
-        attemptId,
-        proof,
-        connected,
-        signal,
-        context.req.raw.headers.get(BASE_SHA_HEADER),
-      ),
-  );
-  const bundle = await fetchConnectedBaseBundle(
-    read.source,
+  const requested = context.req.raw.headers.get(BASE_SHA_HEADER);
+  const read = await readBaseBundle(
+    (work) =>
+      workerTransaction(options.database, context.req.raw.headers, work),
     connected,
-    read.baseSha,
+    { attemptId, proof, requested, mergeBaseOnly, signal },
+  );
+  if ("published" in read) {
+    return await publishedBundleResponse(
+      options.storageBlobStore,
+      read.organizationId,
+      read.published,
+      read.baseSha,
+    );
+  }
+  if (mergeBaseOnly) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        [BASE_SHA_HEADER]: read.baseSha,
+        ...(read.mergeBase === null
+          ? {}
+          : { [MERGE_BASE_HEADER]: read.mergeBase }),
+      },
+    });
+  }
+  const bundle = await sharedBaseBundleCache.read(
+    {
+      organizationId: read.organizationId,
+      repositoryId: read.repositoryId,
+      baseSha: read.baseSha,
+    },
+    (shared) =>
+      fetchConnectedBaseBundle(read.source, connected, read.baseSha, shared),
     signal,
   );
   return new Response(bundle, {

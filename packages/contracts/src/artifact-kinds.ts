@@ -156,6 +156,47 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
   return numberedHeadings(text, "Phase", MAX_DOCUMENT_PHASES);
 }
 
+const VERIFY_ONLY_PHASE_TITLE =
+  /^(?:verify|validate|confirm|review|re-?check|run\s+(?:the\s+|all\s+)?(?:checks|tests|gates)|final\s+(?:check|checks|verification|review))\b/i;
+
+export function verifyOnlyPhases(
+  phases: readonly DocumentPhase[],
+): readonly DocumentPhase[] {
+  return phases.filter(({ title }) =>
+    VERIFY_ONLY_PHASE_TITLE.test(title.trim())
+  );
+}
+
+export type DocumentPhaseSection = DocumentPhase & Readonly<{ text: string }>;
+
+export function documentPhaseSections(
+  text: string,
+): readonly DocumentPhaseSection[] | null {
+  const phases = documentPhases(text);
+  if (phases === null) return null;
+  const lines = text.split("\n");
+  const starts: number[] = [];
+  let fence: string | undefined;
+  lines.forEach((raw, index) => {
+    const line = raw.replace(/\r$/, "");
+    const [, marker, info] = CODE_FENCE.exec(line) ?? [];
+    if (fence !== undefined) {
+      if (marker?.startsWith(fence) && info!.trim() === "") fence = undefined;
+      return;
+    }
+    if (marker !== undefined) {
+      fence = marker;
+      return;
+    }
+    if (NUMBERED_HEADINGS.Phase.test(line)) starts.push(index);
+  });
+  return phases.map((phase, index) => ({
+    ...phase,
+    text: lines.slice(starts[index], starts[index + 1] ?? lines.length)
+      .join("\n"),
+  }));
+}
+
 export function documentScenes(
   text: string,
   max: number = MAX_STORYBOARD_SCENES,
@@ -943,8 +984,18 @@ function applyRule(
     );
   }
   if (rule.type === "numberedPhases") {
-    return documentPhases(text) !== null ? null : defect(
-      `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+    const phases = documentPhases(text);
+    if (phases === null) {
+      return defect(
+        `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+      );
+    }
+    const verifyOnly = verifyOnlyPhases(phases);
+    return verifyOnly.length === 0 ? null : defect(
+      `Every phase must change at least one file; the checks run after every phase. Fold these verify-only phases into the phases they check: ${
+        verifyOnly.map(({ number, title }) => `Phase ${number}: ${title}`)
+          .join(", ")
+      }.`,
     );
   }
   if (rule.type === "statedVerdict") {

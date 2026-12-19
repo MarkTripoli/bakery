@@ -1,3 +1,13 @@
+import {
+  ROUTINE_CHECK_WORDS,
+  routineCheckPattern,
+} from "@bakery/contracts/description-policy";
+
+const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
+  ...ROUTINE_CHECK_WORDS,
+  "install",
+  "format",
+]);
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   evaluateDeliveryCandidate,
@@ -20,6 +30,7 @@ export type VerificationReview = Readonly<{
   headSha: string;
   status: string;
   blockingFindings: number;
+  notedFindings: number;
 }>;
 
 export type VerificationEvidence = Readonly<{
@@ -75,7 +86,23 @@ function reviewLine(review: VerificationReview | null): string {
   const verdict = review.status === "approved"
     ? "approved"
     : "changes requested";
-  return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings`;
+  return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings, ${review.notedFindings} non-blocking findings`;
+}
+
+export function pullRequestEvidencePrompt(
+  evidence: VerificationEvidence,
+): string {
+  const shown = evidence.checks.filter((check) =>
+    !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
+  );
+  return [
+    `Bakery's evidence for the head commit ${evidence.revision}:`,
+    ...(shown.length === 0
+      ? ["- No check results beyond the routine ones"]
+      : shown.map(checkLine)),
+    reviewLine(evidence.review),
+    "Leave routine checks such as install, format, lint and typecheck out of the Evidence section; CI shows them. Show the tests and the review that prove the change.",
+  ].join("\n");
 }
 
 export function verificationEvidencePrompt(
@@ -128,6 +155,7 @@ function reviewOf(cycle: StoredCycle | null): VerificationReview | null {
     headSha: cycle.headSha,
     status: cycle.status,
     blockingFindings: cycle.blockingCount,
+    notedFindings: cycle.findingCount - cycle.blockingCount,
   };
 }
 
@@ -177,10 +205,13 @@ export async function readVerificationBrief(
     readonly revision: string;
     readonly tools: readonly string[];
   },
-): Promise<{ prompt: string; gaps: readonly string[] }> {
+): Promise<
+  { prompt: string; description: string; gaps: readonly string[] }
+> {
   const evidence = await readVerificationEvidence(transaction, input);
   return {
     prompt: verificationEvidencePrompt(evidence, input.tools),
+    description: pullRequestEvidencePrompt(evidence),
     gaps: verificationEvidenceGaps(evidence),
   };
 }

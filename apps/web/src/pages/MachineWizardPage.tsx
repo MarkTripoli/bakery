@@ -45,7 +45,10 @@ import {
   installState,
   saveSetupCodeCommand,
   startWorkerCommand,
+  WORKER_NODE_MAJOR,
+  WORKER_NODE_PATH,
   workerEnvironment,
+  workerSandboxCommand,
 } from "./machine-wizard.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
@@ -486,6 +489,33 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
             number={4}
             status="upcoming"
             statusLabel={step(4, installPhase)}
+            title={translate("machines.wizard.install.sandbox")}
+          >
+            {hasCode
+              ? (
+                <div className="flex flex-col gap-4">
+                  <CopyBox
+                    code={workerSandboxCommand()}
+                    label={translate(
+                      "machines.wizard.install.sandbox",
+                    )}
+                    copyLabel={translate("machines.add.copy.sandbox")}
+                    translate={translate}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    {translate("machines.wizard.install.sandboxHint", {
+                      version: WORKER_NODE_MAJOR,
+                      path: WORKER_NODE_PATH,
+                    })}
+                  </p>
+                </div>
+              )
+              : null}
+          </StepItem>
+          <StepItem
+            number={5}
+            status="upcoming"
+            statusLabel={step(5, installPhase)}
             title={translate("machines.wizard.install.start.linux" as never)}
           >
             {hasCode && startCommand
@@ -502,9 +532,9 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
               : null}
           </StepItem>
           <StepItem
-            number={5}
+            number={6}
             status="upcoming"
-            statusLabel={step(5, checksPhase(progress))}
+            statusLabel={step(6, checksPhase(progress))}
             title={translate("machines.add.step3" as never)}
           >
             <AddChecks

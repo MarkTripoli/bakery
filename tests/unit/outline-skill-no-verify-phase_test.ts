@@ -1,8 +1,72 @@
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import {
+  ArtifactKindDefinitionSchema,
+  refusesArtifactKindPublication,
+  validateArtifactKindDocument,
+  verifyOnlyPhases,
+} from "../../packages/contracts/src/artifact-kinds.ts";
 
-test("the outline skill forbids phases that only verify", async () => {
+const outlineKind = ArtifactKindDefinitionSchema.parse({
+  key: "structure-outline",
+  name: "Structure outline",
+  description:
+    "The files and parts the change touches, in the order to build them.",
+  text: true,
+  facts: [],
+  rules: [{ type: "numberedPhases", severity: "require", options: {} }],
+});
+
+function publish(outline: string) {
+  return validateArtifactKindDocument(outlineKind, {
+    content: new TextEncoder().encode(outline),
+    mediaType: "text/markdown",
+    facts: {},
+  });
+}
+
+test("the planner's outline is refused when a phase only verifies", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Allow no-change phases\n\nEdit harness-common.ts.\n\n## Phase 2: Verify the change\n\nRun the checks.\n",
+  );
+  assertEquals(refusesArtifactKindPublication(findings), true);
+  assert(findings[0]!.message.includes("Phase 2: Verify the change"));
+});
+
+test("the planner's outline is accepted when every phase changes a file", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Allow no-change phases\n\nEdit harness-common.ts.\n\n## Phase 2: Add the phase tests\n\nAdd tests/unit/phase_test.ts.\n",
+  );
+  assertEquals(findings, []);
+});
+
+test("verify-only titles are told apart from phases that change files", () => {
+  const titles = [
+    "Verify the change",
+    "Run the checks",
+    "Final review",
+    "Validate everything",
+    "Add the verification step to the build",
+    "Test fixtures for the parser",
+    "Reviewer queue page",
+  ];
+  const flagged = verifyOnlyPhases(
+    titles.map((title, index) => ({
+      number: index + 1,
+      total: titles.length,
+      title,
+    })),
+  ).map(({ title }) => title);
+  assertEquals(flagged, [
+    "Verify the change",
+    "Run the checks",
+    "Final review",
+    "Validate everything",
+  ]);
+});
+
+test("the outline skill tells the planner every phase changes a file", async () => {
   const text = await readFile(
     new URL(
       "../../apps/server/src/modules/catalog/bundled-skills/bakery-outline-the-change/SKILL.md",
@@ -12,7 +76,4 @@ test("the outline skill forbids phases that only verify", async () => {
   );
   const flat = text.replace(/\s+/g, " ");
   assert(flat.includes("Every phase must change at least one file."));
-  assert(
-    flat.includes("Never write a phase that only verifies, runs checks"),
-  );
 });

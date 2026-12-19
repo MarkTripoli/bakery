@@ -216,3 +216,64 @@ test("a server refusal keeps its reason on the error and in the logged problem",
     assertEquals(problem?.reason, "source_unreadable");
   });
 });
+
+function mergeBaseResponse(overrides: Record<string, string> = {}): Response {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "cache-control": "no-store",
+      "x-bakery-base-sha": BASE,
+      "X-Bakery-Worker-Protocol-Version": "2",
+      ...overrides,
+    },
+  });
+}
+
+const headLease = {
+  leaseToken: lease.leaseToken,
+  fence: lease.fence,
+  workerSessionId: lease.workerSessionId,
+  workerSessionGeneration: lease.workerSessionGeneration,
+  headSha: BASE,
+};
+
+test("the merge base is read from a header-only answer, without downloading a bundle", async () => {
+  const fork = "b".repeat(40);
+  const seen: Request[] = [];
+  const named = await clientAnswering(
+    () => mergeBaseResponse({ "x-bakery-merge-base": fork }),
+    seen,
+  ).getRepositoryMergeBase(ATTEMPT, headLease);
+  assertEquals(named, fork);
+  assertEquals(seen[0]!.headers.get("x-bakery-merge-base-only"), "true");
+  assertEquals(seen[0]!.headers.get("x-bakery-base-sha"), BASE);
+  assertEquals(seen[0]!.headers.get("accept"), null);
+  assertEquals(
+    await clientAnswering(() => mergeBaseResponse()).getRepositoryMergeBase(
+      ATTEMPT,
+      headLease,
+    ),
+    null,
+  );
+  assertEquals(
+    await clientAnswering(() =>
+      mergeBaseResponse({ "x-bakery-merge-base": "main" })
+    ).getRepositoryMergeBase(ATTEMPT, headLease),
+    null,
+  );
+});
+
+test("a merge base answer for another commit or with a bundle body is refused", async () => {
+  for (
+    const answer of [
+      () => mergeBaseResponse({ "x-bakery-base-sha": "c".repeat(40) }),
+      () => mergeBaseResponse({ "cache-control": "max-age=60" }),
+      () => bundleResponse(),
+    ]
+  ) {
+    await assertRejects(
+      () => clientAnswering(answer).getRepositoryMergeBase(ATTEMPT, headLease),
+      WorkerRequestError,
+    );
+  }
+});

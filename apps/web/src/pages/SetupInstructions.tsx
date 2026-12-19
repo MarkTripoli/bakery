@@ -7,7 +7,10 @@ import {
   minutesLeft,
   saveSetupCodeCommand,
   startWorkerCommand,
+  WORKER_NODE_MAJOR,
+  WORKER_NODE_PATH,
   workerEnvironment,
+  workerSandboxCommand,
 } from "./machine-wizard.ts";
 import { useCopiedFlash } from "../app/use-copied-flash.ts";
 
@@ -116,6 +119,21 @@ export function SetupInstructions(
       <p className="m-0 text-muted-foreground">
         {translate("machines.wizard.install.workspace" as never, {
           setting: AGENT_WORKSPACE_SETTING,
+        })}
+      </p>
+      <Numbered
+        n={++n}
+        text={translate("machines.wizard.install.sandbox")}
+      />
+      <Copyable
+        code={workerSandboxCommand()}
+        label={translate("machines.wizard.install.sandbox")}
+        translate={translate}
+      />
+      <p className="m-0 text-muted-foreground">
+        {translate("machines.wizard.install.sandboxHint", {
+          version: WORKER_NODE_MAJOR,
+          path: WORKER_NODE_PATH,
         })}
       </p>
       <Numbered

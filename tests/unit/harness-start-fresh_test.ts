@@ -7,6 +7,7 @@ import {
   claimCopyForRun,
   markRunSettled,
   releaseRunClaim,
+  REPLACED_REFS_KEPT,
   startFreshFromPinnedBase,
 } from "../../apps/worker/src/harness-common.ts";
 import {
@@ -83,6 +84,37 @@ test("starting fresh resets the copy to the pinned commit and keeps the earlier 
       ]),
       earlier,
     );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("starting fresh keeps only the newest replaced refs and always the one it just wrote", async () => {
+  const repo = await prepareScratchRepository("start-fresh-prune-");
+  try {
+    for (let index = 0; index < REPLACED_REFS_KEPT + 5; index += 1) {
+      await gitText(repo.dir, [
+        "update-ref",
+        `refs/bakery/replaced/older-${index}`,
+        repo.baseSha,
+      ]);
+    }
+    await commitEarlierChange(repo.dir, repo.notesPath);
+    await gitText(repo.dir, ["reset", "--hard", repo.baseSha]);
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      inputWith(repo.baseSha),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(outcome, null);
+    const kept = (await gitText(repo.dir, [
+      "for-each-ref",
+      "--format=%(refname)",
+      "refs/bakery/replaced/",
+    ])).split("\n").filter((ref) => ref !== "");
+    assertEquals(kept.length, REPLACED_REFS_KEPT);
+    assertEquals(kept.includes(`refs/bakery/replaced/${ATTEMPT}`), true);
   } finally {
     await rm(repo.dir, { recursive: true });
   }
@@ -828,6 +860,60 @@ test("a server refusal names its code and reason in the base-missing fault", asy
       detail,
     );
     assertEquals(detail.includes(`fetch origin ${later}`), true);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});
+
+test("a server that is briefly unavailable is asked again and the reset goes ahead", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-retry-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    let asks = 0;
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      async (sha, destination) => {
+        asks += 1;
+        if (asks === 1) {
+          await writeFile(destination, "partial");
+          throw new WorkerRequestError("DEPENDENCY_UNAVAILABLE", 503, true);
+        }
+        await serverStyleBundle(upstream, sha, destination);
+        return true;
+      },
+    );
+    assertEquals(outcome, null);
+    assertEquals(asks, 2);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), later);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});
+
+test("a refusal the server marks final is not asked again", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-final-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    let asks = 0;
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      () => {
+        asks += 1;
+        return Promise.reject(
+          new WorkerRequestError("STATE_CONFLICT", 409, false),
+        );
+      },
+    );
+    assertEquals(faultCode(outcome), "TEST_HARNESS_START_FRESH_BASE_MISSING");
+    assertEquals(asks, 1);
   } finally {
     await rm(repo.dir, { recursive: true });
     await rm(upstream, { recursive: true });

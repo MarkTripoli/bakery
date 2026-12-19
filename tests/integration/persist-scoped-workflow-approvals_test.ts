@@ -78,6 +78,15 @@ test("a plan effect creates an immutable digest-bound revision and a bound appro
     assertEquals(update, "denied");
   }));
 
+test("a plan approval that is not on a run step lists runId as null", () =>
+  withFixture(async (f) => {
+    const task = await f.newTask({ policy: HUMAN_APPROVAL });
+    await f.askAgent(task, [PLAN_EFFECT("No run")]);
+    const [approval] = await f.approvalsFor(task.taskId);
+    assert(approval.subjectType !== "run_step");
+    assertEquals(approval.runId, null);
+  }));
+
 test("an automatic policy proposes revisions without an approval request", () =>
   withFixture(async (f) => {
     const task = await f.newTask();

@@ -45,6 +45,8 @@ import {
   type ReadAttemptContext,
 } from "./harness-context.ts";
 import {
+  type BaseBundleReader,
+  baseSupplierFor,
   claudeReadDenials,
   harnessCanceledOutcome,
   harnessCredentialSecrets,
@@ -53,6 +55,7 @@ import {
   prepareHarnessHome,
   probeHarnessVersion,
   runBoundedHarness,
+  supplyMissingCommit,
 } from "./harness-common.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
@@ -81,6 +84,10 @@ import {
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
+import {
+  PULL_REQUEST_BASE_UNKNOWN,
+  pullRequestDiffRange,
+} from "./pull-request-base.ts";
 
 /**
  * The independent reviewer (issue #94): the worker executor of
@@ -127,6 +134,7 @@ export const REVIEWER_FAULTS = Object.freeze({
   inputInvalid: "REVIEWER_INPUT_INVALID",
   policyMissing: "REVIEWER_POLICY_MISSING",
   revisionUnavailable: "REVIEWER_REVISION_UNAVAILABLE",
+  baseUnknown: "REVIEWER_BASE_UNKNOWN",
   attemptRootUnsafe: "REVIEWER_ATTEMPT_ROOT_UNSAFE",
   checkoutUnsafe: "REVIEWER_CHECKOUT_UNSAFE",
   contextUnusable: "REVIEWER_CONTEXT_UNUSABLE",
@@ -197,6 +205,7 @@ export type ReviewerExecutorOptions = {
   /** Private worker state root; attempt roots live in its `reviews` subdirectory. */
   readonly stateDir: string;
   readonly claude: ReviewerClaudeOptions;
+  readonly readBaseBundle?: BaseBundleReader;
   readonly readModelKey?: ReadModelKey;
   readonly readAttemptContext?: ReadAttemptContext;
   /** Values that must never reach a report (configured secrets). */
@@ -382,10 +391,27 @@ function gitReadFault(
   );
 }
 
+export async function resolveReviewDiffRange(
+  worktree: string,
+  baseSha: string,
+  revision: string,
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<string | "aborted" | typeof PULL_REQUEST_BASE_UNKNOWN> {
+  return await pullRequestDiffRange(
+    worktree,
+    baseSha,
+    revision,
+    timeoutMs,
+    signal,
+  );
+}
+
 /**
  * Prompt of one review. The untrusted candidate text sits behind a boundary
  * with a fresh random id, so the diff cannot forge a closing marker.
  */
+
 export function reviewPrompt(input: {
   readonly revision: string;
   readonly baseSha: string;
@@ -426,6 +452,7 @@ export function reviewPrompt(input: {
       "The candidate builds one phase of a plan, named as planPhaseBuilt in the review context. Do not report work that belongs to a later phase as missing.",
     ]),
     "Judge only the change between the base commit and the candidate revision, using the surrounding code for context. Report real defects the author must fix: wrong behavior, security problems, missing error handling at boundaries, broken or missing tests, violated repository rules. Do not report style preferences or hypothetical improvements.",
+    "Check the change against every acceptance criterion in the brief and the plan, the same criteria the final verification checks. Report as a major finding each acceptance criterion that no test in the change covers, and each one the change does not meet, with the criterion named in the detail.",
     "Severity: blocker means the change is wrong or unsafe and must not ship; major means a significant defect that must be fixed before delivery; minor means a small defect worth fixing; note means an observation that needs no action. Only blocker and major findings block delivery.",
     "Each finding needs a severity, a short stable category, a short stable title without line numbers, a repository-relative path, a line number or null, and a detail of at most 500 characters saying what is wrong and how to fix it. An issue that is still present in a later review must keep the same category and title.",
     "You cannot approve anything. Bakery decides from your findings and from its own recorded check results; the check run ids below are only the identifiers of those results, and you cannot read them.",
@@ -609,13 +636,22 @@ async function executeReview(
   }
   let worktreeAdded = false;
   try {
+    const missing = await supplyMissingCommit(
+      attempt.repository,
+      revision,
+      baseSupplierFor(options.readBaseBundle, assignment),
+    );
     const worktree = await addWorktree(attempt, layout, revision, signal);
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
     if (worktree.state === "unavailable") {
       return reviewerFault(
         REVIEWER_FAULTS.revisionUnavailable,
-        "The candidate revision could not be checked out of the harness repository; no model started.",
+        missing === null
+          ? "The candidate revision could not be checked out of the harness repository; no model started."
+          : `This machine does not have the candidate revision ${
+            revision.slice(0, 12)
+          } and the server did not supply it (${missing}); no model started.`,
         422,
         false,
       );
@@ -648,7 +684,22 @@ async function executeReview(
       );
     }
 
-    const range = `${pins.baseSha}..${revision}`;
+    const range = await resolveReviewDiffRange(
+      layout.worktree,
+      pins.baseSha,
+      revision,
+      limits.statMs,
+      signal,
+    );
+    if (range === "aborted") return provenCanceledOutcome();
+    if (range === PULL_REQUEST_BASE_UNKNOWN) {
+      return reviewerFault(
+        REVIEWER_FAULTS.baseUnknown,
+        "This copy does not know where the pull request branched from the base branch, so the review cannot tell the pull request's own change apart from the base branch; no model started.",
+        422,
+        false,
+      );
+    }
     const stat = await boundedGit(
       layout.worktree,
       [

@@ -17,6 +17,10 @@ import { nodeResolver } from "../../platform/telemetry-destinations/address-poli
 
 export const CONNECTED_MAPPING_PREFIX = "connection:";
 const FETCH_DEADLINE_MS = 60_000;
+export const BASE_BUNDLE_DEADLINE_MS = 150_000;
+export const BASE_BUNDLE_STEPS_RESERVE_MS = 40_000;
+export const BASE_FETCH_DEADLINE_MS = BASE_BUNDLE_DEADLINE_MS -
+  BASE_BUNDLE_STEPS_RESERVE_MS;
 const FETCH_CONFIG = [
   "-c",
   "credential.helper=",
@@ -28,11 +32,12 @@ const FETCH_CONFIG = [
   "protocol.version=2",
 ];
 
+export type ConnectedTokenMint = (signal: AbortSignal) => Promise<string>;
+
 export type ConnectedRepositoryTokenSource = (
   transaction: PgTransactionClient,
   repository: ConnectedRepositoryRow,
-  signal: AbortSignal,
-) => Promise<string>;
+) => Promise<ConnectedTokenMint>;
 
 export type ConnectedBranch = {
   name: string;
@@ -46,11 +51,19 @@ export type ConnectedBranchLister = (
   signal: AbortSignal,
 ) => Promise<ConnectedBranch[]>;
 
+export type ConnectedMergeBaseReader = (
+  repository: { token: string; owner: string; name: string },
+  commits: { base: string; head: string },
+  signal: AbortSignal,
+) => Promise<string | null>;
+
 export type ConnectedRepositoryDependencies = {
-  readToken: ConnectedRepositoryTokenSource | null;
+  prepareToken: ConnectedRepositoryTokenSource | null;
   gitOrigin: string;
   makeCheckDirectory?: () => Promise<string>;
   listBranches?: ConnectedBranchLister;
+  readMergeBase?: ConnectedMergeBaseReader;
+  baseFetchDeadlineMs?: number;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
@@ -192,6 +205,7 @@ async function runLauncher(
   args: string[],
   signal: AbortSignal,
   readToken?: string,
+  deadlineMs = FETCH_DEADLINE_MS,
 ): Promise<string> {
   signal.throwIfAborted();
   const child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
@@ -213,11 +227,24 @@ async function runLauncher(
     stopped = true;
     child.kill("SIGTERM");
   };
-  const timer = setTimeout(kill, FETCH_DEADLINE_MS);
+  const timer = setTimeout(kill, deadlineMs);
   signal.addEventListener("abort", kill, { once: true });
   try {
     const output = await child.output();
-    if (stopped) dependencyUnavailable();
+    if (stopped) {
+      reportStageFailure(
+        connectedSourceFailureRecord(
+          stage,
+          output.code,
+          new TextEncoder().encode(
+            signal.aborted
+              ? "stopped: the request deadline passed"
+              : `stopped: git ran past its ${deadlineMs} ms deadline`,
+          ),
+        ),
+      );
+      dependencyUnavailable();
+    }
     if (!output.success) {
       reportStageFailure(
         connectedSourceFailureRecord(
@@ -269,24 +296,34 @@ export type ConnectedSource = {
   token: string;
 };
 
-export async function readConnectedSource(
+export type PreparedConnectedSource = {
+  row: ConnectedRepositoryRow;
+  mint: ConnectedTokenMint;
+};
+
+export async function prepareConnectedSource(
   transaction: PgTransactionClient,
   dependencies: ConnectedRepositoryDependencies,
   scope: { organizationId: string; repositoryId: string },
-  signal: AbortSignal,
-): Promise<ConnectedSource> {
+): Promise<PreparedConnectedSource> {
   const row = await loadConnectedRepository(
     transaction,
     scope.organizationId,
     scope.repositoryId,
   );
-  if (dependencies.readToken === null) sourceUnreadable();
-  const token = await dependencies.readToken(transaction, row, signal);
-  return { row, token };
+  if (dependencies.prepareToken === null) sourceUnreadable();
+  return { row, mint: await dependencies.prepareToken(transaction, row) };
+}
+
+export async function openConnectedSource(
+  prepared: PreparedConnectedSource,
+  signal: AbortSignal,
+): Promise<ConnectedSource> {
+  return { row: prepared.row, token: await prepared.mint(signal) };
 }
 
 export async function fetchConnectedRepositorySnapshot(
-  transaction: PgTransactionClient,
+  prepared: PreparedConnectedSource,
   dependencies: ConnectedRepositoryDependencies,
   scope: {
     organizationId: string;
@@ -297,7 +334,7 @@ export async function fetchConnectedRepositorySnapshot(
   branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
   return await fetchConnectedSnapshot(
-    await readConnectedSource(transaction, dependencies, scope, signal),
+    await openConnectedSource(prepared, signal),
     dependencies,
     scope,
     signal,
@@ -349,6 +386,7 @@ export async function fetchConnectedBaseBundle(
       ],
       signal,
       token,
+      dependencies.baseFetchDeadlineMs ?? BASE_FETCH_DEADLINE_MS,
     ).catch(async (error) => {
       if (await packReachedSizeCap(directory)) sourceTooLarge();
       throw error;

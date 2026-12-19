@@ -3859,6 +3859,124 @@ test("a Deliver run that ended before its pull request says it stopped early", a
   await still(page, "delivery-deliver-stopped-before-pull-request");
 });
 
+async function offerDeliverAndFixedPresets(page: Page) {
+  const ready = {
+    revision: 1,
+    digest: "a".repeat(64),
+    steps: [{ id: "implement", uses: "harness.implement" }],
+    acceptsTarget: false,
+    defaultBudgetLimitUsd: "5.00",
+    availability: {
+      minimumBudgetLimitUsd: null,
+      status: "ready",
+      reasons: [],
+    },
+  };
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([
+        presetRead({
+          ...ready,
+          id: "fixed-coding",
+          nameKey: "workflowPresets.fixedCoding.name",
+        }),
+        presetRead({
+          ...ready,
+          id: "deliver-oneshot",
+          nameKey: "workflowPresets.deliverOneshot.name",
+        }),
+      ]),
+    }));
+}
+
+async function openStartRunAfterDeliverRun(
+  page: Page,
+  scenario: Scenario = CHECKING,
+) {
+  await mockRun(page, { status: "completed", presetId: "deliver-oneshot" });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({ json: { ...task, repositoryProfileId: uuid(7) } }),
+  );
+  await mockDelivery(page, scenario);
+  await stubSidePanel(page);
+  await offerDeliverAndFixedPresets(page);
+  await page.goto(`/tasks/${id}`);
+  const startNew = scenario.pullRequests === undefined
+    ? page.getByTestId("delivery-now").getByRole("button", {
+      name: "Start a new run",
+    })
+    : page.locator('[data-start="new"]');
+  await startNew.click();
+  const workflow = page.getByRole("combobox", { name: /^Workflow/ });
+  await expect(workflow).toHaveValue("deliver-oneshot");
+  await expect(workflow.locator("option:checked")).toHaveText(
+    "Deliver: small change",
+  );
+  return workflow;
+}
+
+test("Start a run preselects the workflow the last run used", async ({ page }) => {
+  await openStartRunAfterDeliverRun(page);
+});
+
+test("Start a run preselects Deliver after a Deliver run that opened a pull request", async ({ page }) => {
+  await openStartRunAfterDeliverRun(page, {
+    ...CHECKING,
+    pullRequests: [pullRequestRow(482)],
+  });
+});
+
+async function openStartRunWithoutRun(page: Page) {
+  await mockRun(page);
+  await stubSidePanel(page);
+  await page.route(
+    "**/v1/approvals?*",
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({
+        json: { ...task, currentRunId: null, repositoryProfileId: uuid(7) },
+      }),
+  );
+  await offerDeliverAndFixedPresets(page);
+  await page.goto(`/tasks/${id}`);
+  const workflow = page.getByRole("combobox", { name: /^Workflow/ });
+  await expect(workflow).toHaveValue("fixed-coding");
+  return workflow;
+}
+
+test("Start a run keeps the default workflow when the task has no run", async ({ page }) => {
+  await openStartRunWithoutRun(page);
+});
+
+for (
+  const [state, open] of [
+    ["preselected", openStartRunAfterDeliverRun],
+    ["default", openStartRunWithoutRun],
+  ] as const
+) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: Start a run, ${state} workflow, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        const workflow = await open(page);
+        await workflow.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `${STILLS}/start-run-${state}-${size}-${scheme}.png`,
+          animations: "disabled",
+        });
+      });
+    }
+  }
+}
+
 test("a fixed run whose step shares a Deliver step name still finished without a pull request", async ({ page }) => {
   await mockRun(page, { status: "completed", presetId: "fixed-coding" });
   await page.route(

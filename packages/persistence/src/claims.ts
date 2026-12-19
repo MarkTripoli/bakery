@@ -37,6 +37,7 @@ import { hasHeldJobBudgetReservation } from "./budget-admission.ts";
 import {
   markJobAssignmentPayloadInvalid,
   markJobAttemptBudgetExhausted,
+  PLACEMENT_FAULT_CODES,
   rebindLiveClaimAttempt,
   reclaimExpiredAttempts,
 } from "./attempts.ts";
@@ -116,10 +117,29 @@ export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
   ].sort(),
 );
 
+export function placementFaultedOnHostSql(
+  jobAlias: string,
+  hostExpression: string,
+  placementFaultCodesParam: string,
+): string {
+  return `exists (
+    select 1
+      from bakery.job_attempts faulted_attempt
+     where faulted_attempt.organization_id = ${jobAlias}.organization_id
+       and faulted_attempt.job_id = ${jobAlias}.id
+       and faulted_attempt.worker_host_id = ${hostExpression}
+       and faulted_attempt.status = 'failed'
+       and faulted_attempt.result->'fault'->>'code' = any(${placementFaultCodesParam})
+       and faulted_attempt.ended_at >
+         clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+  )`;
+}
+
 export function runHolderHostSql(
   jobAlias: string,
   hostParam: string,
   commitWritingActionsParam: string,
+  placementFaultCodesParam: string,
 ): string {
   return `(
     select holder_host.id
@@ -151,6 +171,13 @@ export function runHolderHostSql(
        and ${jobAlias}.repository_id is not null
        and ${jobAlias}.requirements->>'workerHostId' is null
        and holder_host.id <> ${hostParam}
+       and not ${
+    placementFaultedOnHostSql(
+      jobAlias,
+      "holder_host.id",
+      placementFaultCodesParam,
+    )
+  }
        and holder_host.archived_at is null
        and holder_host.desired_mode = 'accepting'
        and ${machineHeardSql("holder_host")}
@@ -732,7 +759,7 @@ export function createClaimsRepository(
           ) as acts_for_principal_type,
           run_step_id,
           ${
-          runHolderHostSql("jobs", "$6::uuid", "$7::text[]")
+          runHolderHostSql("jobs", "$6::uuid", "$7::text[]", "$8::text[]")
         } as run_holder_host_id,
           (
             select ${
@@ -835,6 +862,18 @@ export function createClaimsRepository(
         }
               end
          )
+         and not (
+           ${placementFaultedOnHostSql("jobs", "$6::uuid", "$8::text[]")}
+           and exists (
+             select 1
+               from bakery.worker_hosts other_host
+              where other_host.organization_id = jobs.organization_id
+                and other_host.id <> $6::uuid
+                and other_host.archived_at is null
+                and other_host.desired_mode = 'accepting'
+                and ${machineHeardSql("other_host")}
+           )
+         )
          and ($3::text[] is null or action = any($3::text[]))
          and (
            case
@@ -901,6 +940,7 @@ export function createClaimsRepository(
           advertisedHarnesses,
           identity.host.id,
           COMMIT_WRITING_ACTIONS,
+          PLACEMENT_FAULT_CODES,
         ],
       );
       // Bound durable writes and retained locks without starving valid work

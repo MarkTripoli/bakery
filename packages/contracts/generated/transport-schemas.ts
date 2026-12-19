@@ -10433,7 +10433,7 @@ const transportSchemas = {
         },
         {
           "name": "reason",
-          "type": "enum(exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+          "type": "enum(exit_nonzero|browser_spec_failed|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
           "required": true,
           "description": "Machine-readable reason for the result, such as exit_nonzero, deadline or tool_missing; verified is excluded because it explains only a pass."
         },
@@ -10500,6 +10500,41 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains."
+        }
+      ]
+    },
+    "RunEndReason": {
+      "description": "Why a failed or canceled run ended when no workflow stop step ended it: a stable reason code, and the step that ended it when the run has one. Read live from the run's last plan end.",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Stable code naming why the run ended, such as step_halted, limit_reached or run_failed."
+        },
+        {
+          "name": "stepKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Step key of the plan step that ended the run, when one did."
+        },
+        {
+          "name": "stepOutcome",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "Outcome the ending step reported, such as failed or canceled, when one did."
         }
       ]
     },
@@ -21346,7 +21381,7 @@ const transportSchemas = {
         "mergeMessageDigest": "sha256|null",
         "commitSelectionDigest": "sha256|null",
         "result": "enum(pending|passed|failed|unavailable|canceled)",
-        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+        "reason": "enum(verified|exit_nonzero|browser_spec_failed|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
         "exitCode": "integer|null",
         "durationMs": "integer|null",
         "outputDigest": "sha256|null",
@@ -25385,7 +25420,7 @@ const transportSchemas = {
         "mergeMessageDigest": "sha256|null",
         "commitSelectionDigest": "sha256|null",
         "result": "enum(pending|passed|failed|unavailable|canceled)",
-        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+        "reason": "enum(verified|exit_nonzero|browser_spec_failed|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
         "exitCode": "integer|null",
         "durationMs": "integer|null",
         "outputDigest": "sha256|null",
@@ -25484,7 +25519,7 @@ const transportSchemas = {
         "kind": "enum(command|commits|title|description|merge_message)",
         "ruleKey": "enum(commits.semantic|changeRequest.semanticTitle|changeRequest.description|code.magicNumbers|code.magicStrings)|null",
         "result": "enum(pending|passed|failed|unavailable|canceled)",
-        "reason": "enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+        "reason": "enum(verified|exit_nonzero|browser_spec_failed|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
         "exitCode": "integer|null",
         "durationMs": "integer",
         "outputDigest": "sha256|null",
@@ -26907,6 +26942,7 @@ const transportSchemas = {
         "stage",
         "planSignoff",
         "workflowStop",
+        "endReason",
         "parentRun",
         "placementReason",
         "presetId",
@@ -26917,6 +26953,7 @@ const transportSchemas = {
         "planSignoff": "enum(needed|approved)",
         "currentPhase": "DocumentPhase",
         "workflowStop": "RunWorkflowStop|null",
+        "endReason": "RunEndReason|null",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -26977,6 +27014,7 @@ const transportSchemas = {
         "agentWaitReason",
         "agentWaitAgentKey",
         "workflowStop",
+        "endReason",
         "parentRun"
       ],
       "optionalFields": [
@@ -26998,6 +27036,7 @@ const transportSchemas = {
         "stage",
         "planSignoff",
         "workflowStop",
+        "endReason",
         "parentRun",
         "placementReason",
         "presetId",
@@ -27007,6 +27046,7 @@ const transportSchemas = {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
         "planSignoff": "For a run whose frozen plan builds code: approved once every sign-off before the first build step that applies to the run was approved, and needed while one is still ahead, open or sent back. A run started without waiting for approval has none. Served on the run read.",
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
+        "endReason": "The reason code and ending step of the last plan end of a failed run, or of a canceled run no workflow stop step ended; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "seatStuckStop": "True when this failed run ended because a team seat got stuck twice and no other seat could decide. Served on the run read.",
@@ -27027,6 +27067,7 @@ const transportSchemas = {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
+        "endReason": "Why a failed run ended, or why a canceled run ended when no workflow step stopped it: a reason code and the step that ended it; null when none was recorded. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "planSignoff": "Whether the run still needs a sign-off before it builds, or has it; absent when no such sign-off applies. Served by runs.get; omitted by other run responses.",
@@ -36216,6 +36257,7 @@ const transportSchemas = {
         "updatedAt",
         "version",
         "route",
+        "plan",
         "mayDecide"
       ],
       "fieldTypes": {
@@ -36245,7 +36287,8 @@ const transportSchemas = {
         "updatedAt": "timestamp",
         "version": "integer",
         "mayDecide": "boolean",
-        "route": "ApprovalRoute"
+        "route": "ApprovalRoute",
+        "plan": "string"
       },
       "nullableFields": [
         "turnId",
@@ -36288,10 +36331,12 @@ const transportSchemas = {
         "updatedAt": "UTC timestamp when the approval last changed.",
         "version": "Optimistic-concurrency version used when deciding.",
         "mayDecide": "True when the person asking may decide this approval now: it is open, or it expired while its plan or reviewed commit is still the current one so a new decision can be recorded, and the person is named in its audience or holds a grant for it and may decide approvals. The web shows decision buttons only when this is true.",
-        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval."
+        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval.",
+        "plan": "Path of the route that returns the plan document the approval asks about, `/v1/runs/{id}/plan`: the full text the build step will receive. Present only on an approval of a run step in a run that has a plan; absent otherwise."
       },
       "optionalFields": [
-        "route"
+        "route",
+        "plan"
       ]
     },
     "Page<PlanRevision>": {
@@ -44216,6 +44261,78 @@ const transportSchemas = {
         "limit": "The bound that was reached, for a depth or count refusal; null otherwise."
       },
       "description": "One line of a run's record of steering and agent-started work: who steered, which tasks an agent started, what started this run, and what Bakery refused an agent."
+    },
+    "RunPlan": {
+      "fields": [
+        "runId",
+        "artifactId",
+        "versionId",
+        "revision",
+        "sha256",
+        "text",
+        "phases"
+      ],
+      "fieldTypes": {
+        "runId": "uuid",
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "revision": "integer",
+        "sha256": "sha256",
+        "text": "string",
+        "phases": "RunPlanPhase[]"
+      },
+      "nullableFields": [],
+      "fieldBounds": {
+        "revision": {
+          "min": 1
+        },
+        "text": {
+          "maxLength": 10485760
+        }
+      },
+      "fieldDescriptions": {
+        "runId": "The run the plan belongs to.",
+        "artifactId": "The plan document, to open it on its task.",
+        "versionId": "The exact plan version the build step receives. It does not change once the plan is written, so the route answers with the same version before approval, after it and when the run has moved on.",
+        "revision": "The number of that version of the plan document, counted from 1.",
+        "sha256": "SHA-256 of the plan text, as stored.",
+        "text": "The full plan text, byte for byte what the build step receives.",
+        "phases": "The plan split at its numbered phase headings, in order; empty when the text has no well-formed phase headings."
+      },
+      "description": "The plan document of a run: the full text the person approves and the build step receives, with its phases."
+    },
+    "RunPlanPhase": {
+      "fields": [
+        "number",
+        "total",
+        "title",
+        "text"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "total": "integer",
+        "title": "string",
+        "text": "string"
+      },
+      "nullableFields": [],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "total": {
+          "min": 1
+        },
+        "text": {
+          "maxLength": 10485760
+        }
+      },
+      "fieldDescriptions": {
+        "number": "Position of the phase in the plan, counted from 1.",
+        "total": "How many phases the plan has.",
+        "title": "Title written on the phase heading.",
+        "text": "The phase from its heading line up to the next phase heading, as written."
+      },
+      "description": "One numbered phase of a run's plan, with its full text."
     },
     "StepGiven": {
       "fields": [

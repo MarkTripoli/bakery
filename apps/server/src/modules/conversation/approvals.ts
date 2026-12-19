@@ -37,6 +37,7 @@ import {
   assertAgentMayTarget,
 } from "../auth/application/agent-power-grants.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { runPlanPath } from "../work/run-plan-read.ts";
 import {
   mayActOnApproval,
   targetRemovedApprovalSql,
@@ -82,6 +83,7 @@ type ApprovalRow = {
   decided_at: Date | string | null;
   consumed_at: Date | string | null;
   consumed_by_run_id: string | null;
+  run_id: string | null;
   revoked_at: Date | string | null;
   revoked_by: string | null;
   expires_at: Date | string | null;
@@ -95,6 +97,7 @@ type ApprovalRow = {
   seat_input: unknown;
   deciders: unknown;
   from_documents: unknown;
+  plan_run_id?: string | null;
 };
 
 /**
@@ -115,6 +118,7 @@ const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.turn_id,
   q.prompt, ${EFFECTIVE_STATUS} as status, q.subject_type, q.subject_id,
   q.subject_digest, q.scope, q.policy_digest, q.decision, q.decision_comment,
   q.decided_by, q.decided_at, q.consumed_at, q.consumed_by_run_id,
+  q.run_id,
   q.revoked_at, q.revoked_by, q.expires_at, q.answer_digest, q.audience,
   q.created_at, q.updated_at, q.version, q.step_key,
   q.answer -> 'handoff' as answer_handoff,
@@ -123,7 +127,10 @@ const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.turn_id,
       and step.dispatch #>> '{wait,approvalId}' = q.id::text
     limit 1) as seat_input,
   ${decidersSql("q")} as deciders,
-  ${previousDocumentsSql("q")} as from_documents`;
+  ${previousDocumentsSql("q")} as from_documents,
+  case when q.subject_type = 'run_step' and q.run_id is not null
+      and q.plan_version_id is not null
+    then q.run_id end as plan_run_id`;
 
 function iso(value: Date | string): string {
   return value instanceof Date
@@ -141,6 +148,12 @@ function conflict(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
+function runStepSubjectRunId(
+  row: Pick<ApprovalRow, "subject_type" | "subject_id">,
+) {
+  return row.subject_type === "run_step" ? row.subject_id : null;
+}
+
 export function toApproval(row: ApprovalRow, mayDecide: boolean) {
   const route = approvalRouteOf(
     row.step_key,
@@ -155,7 +168,7 @@ export function toApproval(row: ApprovalRow, mayDecide: boolean) {
     taskId: row.task_id,
     conversationId: row.conversation_id,
     turnId: row.turn_id,
-    runId: row.consumed_by_run_id,
+    runId: row.run_id ?? row.consumed_by_run_id ?? runStepSubjectRunId(row),
     prompt: row.prompt,
     status: row.status,
     subjectType: row.subject_type,
@@ -176,6 +189,7 @@ export function toApproval(row: ApprovalRow, mayDecide: boolean) {
     updatedAt: iso(row.updated_at),
     version: row.version,
     ...(route === undefined ? {} : { route }),
+    ...(row.plan_run_id ? { plan: runPlanPath(row.plan_run_id) } : {}),
     mayDecide,
   });
 }

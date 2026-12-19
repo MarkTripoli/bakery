@@ -7,6 +7,7 @@ import {
 import {
   type ConnectedRepositoryDependencies,
   type ConnectedRepositoryRow,
+  type ConnectedTokenMint,
   findConnectedRepository,
 } from "./connected-source.ts";
 import { startDefaultBranchCheck } from "./onboarding.ts";
@@ -115,24 +116,25 @@ type Prepared = {
   source: ConnectedRepositoryRow;
   observed: string | null;
   running: boolean;
-  token: string;
+  mint: ConnectedTokenMint;
 };
+
+const noTokenNeeded: ConnectedTokenMint = () => Promise.resolve("");
 
 async function prepare(
   transaction: PgTransactionClient,
   dependencies: ConnectedRepositoryDependencies,
   scope: RepositoryScope,
-  signal: AbortSignal,
 ): Promise<Prepared | null> {
   const source = await findConnectedRepository(
     transaction,
     scope.organizationId,
     scope.repositoryId,
   );
-  const readToken = dependencies.readToken;
+  const prepareToken = dependencies.prepareToken;
   if (
     source === undefined || source.connectionStatus !== "enabled" ||
-    source.installationStatus !== "enabled" || readToken === null ||
+    source.installationStatus !== "enabled" || prepareToken === null ||
     dependencies.listBranches === undefined
   ) return null;
   const observed = await latestDefaultBranchBase(
@@ -145,10 +147,10 @@ async function prepare(
     scope.organizationId,
     scope.repositoryId,
   );
-  const token = observed === null || running
-    ? ""
-    : await readToken(transaction, source, signal);
-  return { source, observed, running, token };
+  const mint = observed === null || running
+    ? noTokenNeeded
+    : await prepareToken(transaction, source);
+  return { source, observed, running, mint };
 }
 
 export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
@@ -157,7 +159,7 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
   return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> => {
     const signal = new AbortController().signal;
     const prepared = await dependencies.transact((transaction) =>
-      prepare(transaction, connected, scope, signal)
+      prepare(transaction, connected, scope)
     );
     const listBranches = connected.listBranches;
     if (prepared === null || listBranches === undefined) {
@@ -172,7 +174,7 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
         try {
           const branches = await listBranches(
             {
-              token: prepared.token,
+              token: await prepared.mint(deadline.signal),
               owner: prepared.source.owner,
               name: prepared.source.name,
             },
