@@ -1128,10 +1128,7 @@ export async function claimCopyForRun(
     ) return null;
   }
   const claim = await runHarnessGit(cwd, [
-    "-c",
-    "user.name=Bakery",
-    "-c",
-    "user.email=bakery@localhost",
+    ...BAKERY_COMMITTER,
     "commit-tree",
     `${pinned}^{tree}`,
     "-p",
@@ -1356,11 +1353,13 @@ export async function startFreshFromPinnedBase(
   return null;
 }
 
+const BAKERY_COMMITTER_EMAIL = "bakery@localhost";
+
 const BAKERY_COMMITTER = [
   "-c",
   "user.name=Bakery",
   "-c",
-  "user.email=bakery@localhost",
+  `user.email=${BAKERY_COMMITTER_EMAIL}`,
   "-c",
   "core.hooksPath=/dev/null",
   "-c",
@@ -1368,6 +1367,14 @@ const BAKERY_COMMITTER = [
 ] as const;
 
 const CONTINUED_MERGE_MESSAGE = "Merge the base branch into the pull request";
+
+export const CONTINUED_MERGE_REF = "refs/bakery/continued-merge";
+
+async function recordContinuedMerge(cwd: string): Promise<void> {
+  const head = await runHarnessGit(cwd, ["rev-parse", "HEAD"]);
+  if (head.code !== 0) return;
+  await runHarnessGit(cwd, ["update-ref", CONTINUED_MERGE_REF, gitLine(head)]);
+}
 
 type ContinuedMerge =
   | { readonly merged: true }
@@ -1501,6 +1508,7 @@ async function bringContinuedBranchUpToDate(
   supplyBase: PinnedBaseSupplier | undefined,
   continuedRun: ContinuedRunOptions,
 ): Promise<boolean> {
+  await runHarnessGit(cwd, ["update-ref", "-d", CONTINUED_MERGE_REF]);
   if (await isAncestor(cwd, pinned, continued)) return true;
   const sharedHistory = await runHarnessGit(cwd, [
     "merge-base",
@@ -1516,7 +1524,10 @@ async function bringContinuedBranchUpToDate(
       supplyBase,
       continuedRun.readMergeBase,
     );
-  if (outcome.merged) return true;
+  if (outcome.merged) {
+    await recordContinuedMerge(cwd);
+    return true;
+  }
   continuedRun.onBaseNotMerged?.({
     reason: outcome.reason,
     baseSha: pinned,
@@ -2321,6 +2332,24 @@ export function harnessBundleFits(
   return Number.isSafeInteger(size) && size >= 0 && size <= limit;
 }
 
+async function bundleExclusions(
+  repository: string,
+  baseSha: string,
+): Promise<readonly string[]> {
+  if (await refValue(repository, CONTINUED_MERGE_REF) !== baseSha) {
+    return [baseSha];
+  }
+  const shown = await runHarnessGit(repository, [
+    "show",
+    "-s",
+    "--format=%P",
+    baseSha,
+  ]);
+  if (shown.code !== 0) return [baseSha];
+  const parents = gitLine(shown).split(" ").filter(Boolean);
+  return parents.length > 1 ? parents : [baseSha];
+}
+
 async function renderHarnessBundle(
   repository: string,
   baseSha: string,
@@ -2338,7 +2367,15 @@ async function renderHarnessBundle(
     try {
       await requireHarnessGit(
         repository,
-        ["bundle", "create", file, HARNESS_BUNDLE_REF, `^${baseSha}`],
+        [
+          "bundle",
+          "create",
+          file,
+          HARNESS_BUNDLE_REF,
+          ...(await bundleExclusions(repository, baseSha)).map((sha) =>
+            `^${sha}`
+          ),
+        ],
         prefix,
       );
     } finally {

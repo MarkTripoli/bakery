@@ -67,6 +67,7 @@ import {
   forceCloseOutputBinding,
   loadFinalizationGrant,
   recordFinalizationFailure,
+  isDocumentRefusal,
   isPlacementFault,
   requeueRetryableAttemptFailure,
   withPgTransaction,
@@ -615,6 +616,7 @@ export async function resultRoute(
             fence: resultInput.fence,
             metadata,
             placementFault: isPlacementFault(faultPayload?.code),
+            documentRefusal: isDocumentRefusal(faultPayload?.code),
           });
         const refusal =
           retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"
