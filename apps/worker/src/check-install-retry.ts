@@ -16,11 +16,19 @@ export const CHECK_INSTALL_RETRY: InstallRetry = Object.freeze({
 const NETWORK_FETCH_FAILURES: readonly RegExp[] = Object.freeze([
   /\btls handshake eof\b/i,
   /\bsocket disconnected before secure TLS connection\b/i,
-  /\bERR_PNPM_(?:TARBALL_FETCH|META_FETCH_FAIL|FETCH_\d{3})/,
-  /\berror sending request\b/i,
-  /\b(?:ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|EPIPE)\b/,
+  /\bERR_PNPM_(?:META_FETCH_FAIL|TARBALL_FETCH\w*|FETCH_5\d\d)\b/,
   /\bnpm (?:ERR!|error) network\b/i,
 ]);
+
+const SOCKET_ERRORS =
+  /\b(?:ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|EPIPE)\b/;
+const REGISTRY_URL = /\bhttps?:\/\/registry\.[a-z0-9.-]+\//i;
+const FAILURE_LINE_MAX_CHARS = 300;
+
+function isRegistryFetchLine(line: string): boolean {
+  return NETWORK_FETCH_FAILURES.some((pattern) => pattern.test(line)) ||
+    (SOCKET_ERRORS.test(line) && REGISTRY_URL.test(line));
+}
 
 function basename(path: string): string {
   const slash = path.lastIndexOf("/");
@@ -41,8 +49,9 @@ export function isDependencyInstall(argv: readonly string[]): boolean {
     : INSTALL_COMMANDS.has(command);
 }
 
-export function isNetworkFetchFailure(output: string): boolean {
-  return NETWORK_FETCH_FAILURES.some((pattern) => pattern.test(output));
+export function findNetworkFetchFailure(output: string): string | undefined {
+  const line = output.split("\n").find(isRegistryFetchLine);
+  return line?.trim().slice(0, FAILURE_LINE_MAX_CHARS);
 }
 
 export function installBackoffMs(

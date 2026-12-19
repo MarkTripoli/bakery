@@ -57,8 +57,8 @@ import {
   CHECK_INSTALL_RETRY,
   type InstallRetry,
   installBackoffMs,
+  findNetworkFetchFailure,
   isDependencyInstall,
-  isNetworkFetchFailure,
 } from "./check-install-retry.ts";
 import {
   type CheckLaunch,
@@ -318,25 +318,45 @@ function checkFault(
   return harnessFault(code, detail, status, false, CHECK_FAULT_TITLE);
 }
 
-function isNetworkFetchRun(run: CommandRun): boolean {
+function networkFetchFailure(
+  run: CommandRun,
+  allowed: readonly string[],
+): string | undefined {
   if (
     run.kind !== "finished" || run.breach !== null || run.signal !== null ||
     run.code === 0
-  ) return false;
+  ) return undefined;
   const decoder = new TextDecoder();
-  return isNetworkFetchFailure(
-    [run.stdout, run.stderr].map((tail) => decoder.decode(tail.bytes()))
-      .join("\n"),
+  const decoded = [run.stdout, run.stderr].map((tail) =>
+    decoder.decode(tail.bytes())
+  ).join("\n");
+  return extractBlockedHosts(decoded, allowed).length > 0
+    ? undefined
+    : findNetworkFetchFailure(decoded);
+}
+
+async function markInstallRetry(
+  output: NativeOutputSink | undefined,
+  attempt: number,
+  attempts: number,
+  failure: string,
+): Promise<void> {
+  await output?.write(
+    "stderr",
+    new TextEncoder().encode(
+      `\n[bakery] dependency install attempt ${attempt} of ${attempts}, after a network error: ${failure}\n`,
+    ),
   );
 }
 
 function installNetworkFault(
   checkId: string,
   tries: number,
+  failure: string,
 ): ExecutionOutcome {
   return harnessFault(
     "CHECK_DEPENDENCY_FETCH_FAILED",
-    `The ${checkId} check could not download dependencies after ${tries} tries because of a network error. Nothing is wrong with the code; another attempt can run.`,
+    `The ${checkId} check could not download dependencies after ${tries} tries because of a network error (${failure}). Nothing is wrong with the code; another attempt can run.`,
     503,
     true,
     CHECK_FAULT_TITLE,
@@ -880,8 +900,8 @@ async function executeCheck(
     const environment = {
       HOME: layout.home,
       TMPDIR: layout.tmp,
-      npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
       ...cache.environment,
+      npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
     };
     if (
       Object.values(environment).some((value) =>
@@ -976,17 +996,25 @@ async function executeCheck(
             const installing = isDependencyInstall(argv);
             const retry = options.installRetry ?? CHECK_INSTALL_RETRY;
             let run = await runOnce();
-            for (
-              let failedTries = 1;
-              installing && isNetworkFetchRun(run);
-              failedTries += 1
-            ) {
+            for (let failedTries = 1; installing; failedTries += 1) {
+              const failure = networkFetchFailure(run, hosts);
+              if (failure === undefined) break;
               const backoff = installBackoffMs(retry, failedTries);
               if (failedTries >= retry.attempts || backoff >= remainingMs()) {
-                return installNetworkFault(planned.checkId, failedTries);
+                return installNetworkFault(
+                  planned.checkId,
+                  failedTries,
+                  failure,
+                );
               }
               await abortableDelay(backoff, signal);
               if (signal.aborted) return provenCanceledOutcome();
+              await markInstallRetry(
+                output,
+                failedTries + 1,
+                retry.attempts,
+                failure,
+              );
               run = await runOnce();
             }
             if (run.kind === "aborted") {
