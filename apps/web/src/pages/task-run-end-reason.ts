@@ -7,6 +7,7 @@ export function endReasonLine(
   t: Translator,
   status: string | undefined,
   reason: RunEndReason | null | undefined,
+  stepName: string | null = null,
 ): string | null {
   if (reason === null || reason === undefined) return null;
   if (status !== "failed" && status !== "canceled") return null;
@@ -14,16 +15,22 @@ export function endReasonLine(
     status === "failed"
       ? "tasks.run.endReason.failed"
       : "tasks.run.endReason.canceled",
-    { reason: reasonText(t, reason) },
+    { reason: reasonText(t, reason, stepName) },
   );
 }
 
-function reasonText(t: Translator, reason: RunEndReason): string {
+function reasonText(
+  t: Translator,
+  reason: RunEndReason,
+  stepName: string | null,
+): string {
   switch (reason.code) {
     case "limit_reached":
       return t("tasks.run.endReason.reason.limit_reached");
     case "step_halted":
-      return haltText(t, reason.stepOutcome);
+      return stepName === null
+        ? haltText(t, reason.stepOutcome)
+        : namedHaltText(t, reason.stepOutcome, stepName);
     case "run_failed":
       return t("tasks.run.endReason.reason.run_failed");
     case "run_canceled":
@@ -48,4 +55,40 @@ function haltText(t: Translator, stepOutcome: string | undefined): string {
     default:
       return t("tasks.run.endReason.reason.step_halted");
   }
+}
+
+function namedHaltText(
+  t: Translator,
+  stepOutcome: string | undefined,
+  step: string,
+): string {
+  switch (stepOutcome) {
+    case "failed":
+      return t("tasks.run.endReason.reason.namedStepFailed", { step });
+    case "canceled":
+      return t("tasks.run.endReason.reason.namedStepCanceled", { step });
+    default:
+      return t("tasks.run.endReason.reason.namedStepHalted", { step });
+  }
+}
+
+export function endReasonStep<Step extends { stepKey: string; status: string }>(
+  reason: RunEndReason | null | undefined,
+  steps: readonly Step[],
+): Step | null {
+  if (reason?.code !== "step_halted") return null;
+  const keyed = reason.stepKey === undefined
+    ? undefined
+    : lastOf(steps, (step) => step.stepKey === reason.stepKey);
+  if (keyed !== undefined) return keyed;
+  const outcome = reason.stepOutcome;
+  if (outcome === undefined) return null;
+  return lastOf(steps, (step) => step.status === outcome) ?? null;
+}
+
+function lastOf<Item>(
+  items: readonly Item[],
+  matches: (item: Item) => boolean,
+): Item | undefined {
+  return [...items].reverse().find(matches);
 }

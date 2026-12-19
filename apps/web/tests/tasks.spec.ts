@@ -1557,11 +1557,12 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("a run that failed with no failed step says why it ended (#2054)", async ({ page }) => {
+test("a failed run names the step that failed and stopped it (#2054)", async ({ page }) => {
+  await quietTaskReads(page);
   await mockSession(page, {
     runStatus: "failed",
     finishedAt: "2026-01-01T00:01:00.000Z",
-    steps: [stepOf("brief", "completed"), stepOf("implement", "completed")],
+    steps: [stepOf("brief", "completed"), stepOf("implement", "failed")],
     endReason: {
       code: "step_halted",
       stepKey: "build_result.stop_on_a_failed_phase",
@@ -1570,24 +1571,25 @@ test("a run that failed with no failed step says why it ended (#2054)", async ({
   });
   await page.goto(`/tasks/${id}`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
-    "Why it failed: a step failed and stopped the run",
+    "Why it failed: Implement failed and stopped the run",
   );
 });
 
-test("a run canceled by a ruling says why it ended (#2054)", async ({ page }) => {
+test("a canceled run names the step whose cancel stopped it (#2054)", async ({ page }) => {
+  await quietTaskReads(page);
   await mockSession(page, {
     runStatus: "canceled",
     finishedAt: "2026-01-01T00:01:00.000Z",
-    steps: [stepOf("brief", "completed")],
+    steps: [stepOf("brief", "canceled")],
     endReason: {
       code: "step_halted",
-      stepKey: "review.ruling",
+      stepKey: "brief",
       stepOutcome: "canceled",
     },
   });
   await page.goto(`/tasks/${id}`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
-    "Why it was canceled: a step was canceled, so the run stopped",
+    "Why it was canceled: Write task brief was canceled, so the run stopped",
   );
 });
 
