@@ -771,8 +771,10 @@ function tail(planStep: string, afterSignoff: string): Json[] {
         headSha: "$delivery.headSha",
         evidence: Object.freeze([
           Object.freeze({
-            artifactId: `${VERIFY_FIX_STEP}.currentCandidate.verification.artifactId`,
-            versionId: `${VERIFY_FIX_STEP}.currentCandidate.verification.versionId`,
+            artifactId:
+              `${VERIFY_FIX_STEP}.currentCandidate.verification.artifactId`,
+            versionId:
+              `${VERIFY_FIX_STEP}.currentCandidate.verification.versionId`,
             sha256: `${VERIFY_FIX_STEP}.currentCandidate.verification.sha256`,
           }),
         ]),
