@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import {
   isNotFound,
   isPermissionDenied,
@@ -67,6 +68,10 @@ import {
   CheckNetworkUnavailableError,
   prepareCheckCache,
 } from "./check-network.ts";
+import {
+  linkPackageManagerShims,
+  pathWithToolBin,
+} from "./check-package-manager.ts";
 import {
   checkoutScriptPresence,
   isGonePnpmScript,
@@ -199,6 +204,7 @@ export type CheckExecutorOptions = {
   readonly killGroup?: (pid: number, signal: GroupSignal) => void;
   readonly checkNetwork?: CheckNetwork;
   readonly installRetry?: InstallRetry;
+  readonly nodePath?: string;
 };
 
 type FixedPolicy = NonNullable<
@@ -897,9 +903,16 @@ async function executeCheck(
       revision,
       baseSha,
     });
+    const shimDirectory = join(layout.root, "bin");
+    const nodePath = options.nodePath ?? process.execPath;
+    const toolPath = pathWithToolBin(
+      await linkPackageManagerShims(shimDirectory, nodePath),
+      process.env.PATH,
+    );
     const environment = {
       HOME: layout.home,
       TMPDIR: layout.tmp,
+      ...(toolPath === undefined ? {} : { PATH: toolPath }),
       ...cache.environment,
       npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
     };
@@ -975,8 +988,9 @@ async function executeCheck(
                   [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
                 }
                 : {};
-            const runOnce = () =>
-              runCommand({
+            const runOnce = async () => {
+              await linkPackageManagerShims(shimDirectory, nodePath);
+              return await runCommand({
                 argv,
                 cwd: layout.worktree,
                 launch: session?.launch,
@@ -993,6 +1007,7 @@ async function executeCheck(
                 groupKillExecutable: options.groupKillExecutable,
                 killGroup: options.killGroup,
               });
+            };
             const installing = isDependencyInstall(argv);
             const retry = options.installRetry ?? CHECK_INSTALL_RETRY;
             let run = await runOnce();
