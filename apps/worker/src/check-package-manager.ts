@@ -32,12 +32,12 @@ export async function linkPackageManagerShims(
 ): Promise<string | undefined> {
   const dist = await corepackDistDirectory(nodePath);
   if (dist === undefined) return undefined;
+  await rm(binDirectory, { recursive: true, force: true });
   await mkdir(binDirectory, { recursive: true, mode: 0o700 });
   for (const shim of COREPACK_SHIMS) {
     const target = join(dist, shim.script);
     if (!await isFile(target)) continue;
     const link = join(binDirectory, shim.name);
-    await rm(link, { force: true });
     await symlink(target, link);
   }
   return binDirectory;

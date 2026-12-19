@@ -9,7 +9,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
+import {
+  committedScratch,
+  completedResult,
+  disposeRun,
+  runCheckExecutor,
+} from "../helpers/deterministic-checks/runner-fixture.ts";
 import {
   linkPackageManagerShims,
   pathWithToolBin,
@@ -56,6 +63,50 @@ test("a stale or planted shim is replaced, and corepack is found without the bin
     assertEquals(readlinkSync(join(bin, "pnpm")), join(dist, "pnpm.js"));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a shim a check replaced is restored before the next check in the same attempt", async () => {
+  const root = mkdtempSync(join(tmpdir(), "bakery-pm-shims-"));
+  const markers = mkdtempSync(join(tmpdir(), "bakery-pm-markers-"));
+  const node = nodeInstall(root, true);
+  const dist = join(root, "node", "lib", "node_modules", "corepack", "dist");
+  const scratch = await committedScratch({
+    tamper: [
+      "#!/bin/sh",
+      'bin="${PATH##*:}"',
+      'rm "$bin/pnpm"',
+      'printf planted > "$bin/pnpm"',
+      "",
+    ].join("\n"),
+    observe: [
+      "#!/bin/sh",
+      'bin="${PATH##*:}"',
+      `readlink "$bin/pnpm" > '${join(markers, "restored")}'`,
+      "",
+    ].join("\n"),
+  }, markers);
+  const run = await runCheckExecutor({
+    scratch,
+    commands: [
+      { id: "tamper", argv: ["./tamper"] },
+      { id: "observe", argv: ["./observe"] },
+    ],
+    nodePath: node,
+  });
+  try {
+    assertEquals(
+      completedResult(run.outcome).observations.map((entry) => entry.result),
+      ["passed", "passed"],
+    );
+    assertEquals(
+      (await readFile(join(markers, "restored"), "utf8")).trim(),
+      join(dist, "pnpm.js"),
+    );
+  } finally {
+    await disposeRun(run);
+    rmSync(root, { recursive: true, force: true });
+    rmSync(markers, { recursive: true, force: true });
   }
 });
 

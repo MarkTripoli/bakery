@@ -204,6 +204,7 @@ export type CheckExecutorOptions = {
   readonly killGroup?: (pid: number, signal: GroupSignal) => void;
   readonly checkNetwork?: CheckNetwork;
   readonly installRetry?: InstallRetry;
+  readonly nodePath?: string;
 };
 
 type FixedPolicy = NonNullable<
@@ -902,8 +903,10 @@ async function executeCheck(
       revision,
       baseSha,
     });
+    const shimDirectory = join(layout.root, "bin");
+    const nodePath = options.nodePath ?? process.execPath;
     const toolPath = pathWithToolBin(
-      await linkPackageManagerShims(join(layout.root, "bin"), process.execPath),
+      await linkPackageManagerShims(shimDirectory, nodePath),
       process.env.PATH,
     );
     const environment = {
@@ -985,8 +988,9 @@ async function executeCheck(
                   [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
                 }
                 : {};
-            const runOnce = () =>
-              runCommand({
+            const runOnce = async () => {
+              await linkPackageManagerShims(shimDirectory, nodePath);
+              return await runCommand({
                 argv,
                 cwd: layout.worktree,
                 launch: session?.launch,
@@ -1003,6 +1007,7 @@ async function executeCheck(
                 groupKillExecutable: options.groupKillExecutable,
                 killGroup: options.killGroup,
               });
+            };
             const installing = isDependencyInstall(argv);
             const retry = options.installRetry ?? CHECK_INSTALL_RETRY;
             let run = await runOnce();
