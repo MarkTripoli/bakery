@@ -3,7 +3,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { isNotFound, isPermissionDenied } from "@bakery/config/process";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
-import type { BaseBundleReader } from "./harness-common.ts";
+import type { BaseBundleReader, MergeBaseReader } from "./harness-common.ts";
 import {
   AgentDetector,
   agentProbeTargets,
@@ -211,6 +211,19 @@ export async function main(
         baseSha,
       }, destination);
       return true;
+    };
+    const readMergeBase: MergeBaseReader = async (assignment, continued) => {
+      if (
+        assignment.workerSessionId === undefined ||
+        assignment.workerSessionGeneration === undefined
+      ) return null;
+      return await client.getRepositoryMergeBase(assignment.attemptId, {
+        leaseToken: assignment.leaseToken,
+        fence: String(assignment.fence),
+        workerSessionId: assignment.workerSessionId,
+        workerSessionGeneration: String(assignment.workerSessionGeneration),
+        headSha: continued,
+      });
     };
     const publishArtifactFor = (assignment: JobAssignment): PublishArtifact =>
       retryingPublish((request, signal) => {
@@ -545,6 +558,7 @@ export async function main(
         publishFor: publishArtifactFor,
         repositoryFor: () => claudeHarness.repository,
         readBaseBundle,
+        readMergeBase,
         repository: claudeHarness.repository,
         timeLimitMs: claudeHarness.timeLimitMs,
         claudeExecutable: claudeHarness.executable,
@@ -575,6 +589,7 @@ export async function main(
         publishFor: publishArtifactFor,
         repositoryFor: () => piHarness.repository,
         readBaseBundle,
+        readMergeBase,
         repository: piHarness.repository,
         timeLimitMs: piHarness.timeLimitMs,
         piExecutable: piHarness.executable,
@@ -599,6 +614,7 @@ export async function main(
         publishFor: publishArtifactFor,
         repositoryFor: () => codexHarness.repository,
         readBaseBundle,
+        readMergeBase,
         repository: codexHarness.repository,
         timeLimitMs: codexHarness.timeLimitMs,
         codexExecutable: codexHarness.executable,
@@ -623,6 +639,7 @@ export async function main(
         inner: claudeExecutor,
         repository: claudeHarness.repository,
         stateDir: config.stateDir,
+        readBaseBundle,
         claude: {
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
           accountHomeFor: (assignment) =>

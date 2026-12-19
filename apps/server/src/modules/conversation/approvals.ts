@@ -37,6 +37,7 @@ import {
   assertAgentMayTarget,
 } from "../auth/application/agent-power-grants.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { runPlanPath } from "../work/run-plan-read.ts";
 import {
   mayActOnApproval,
   targetRemovedApprovalSql,
@@ -95,6 +96,7 @@ type ApprovalRow = {
   seat_input: unknown;
   deciders: unknown;
   from_documents: unknown;
+  plan_run_id?: string | null;
 };
 
 /**
@@ -123,7 +125,10 @@ const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.turn_id,
       and step.dispatch #>> '{wait,approvalId}' = q.id::text
     limit 1) as seat_input,
   ${decidersSql("q")} as deciders,
-  ${previousDocumentsSql("q")} as from_documents`;
+  ${previousDocumentsSql("q")} as from_documents,
+  case when q.subject_type = 'run_step' and q.run_id is not null
+      and q.plan_version_id is not null
+    then q.run_id end as plan_run_id`;
 
 function iso(value: Date | string): string {
   return value instanceof Date
@@ -176,6 +181,7 @@ export function toApproval(row: ApprovalRow, mayDecide: boolean) {
     updatedAt: iso(row.updated_at),
     version: row.version,
     ...(route === undefined ? {} : { route }),
+    ...(row.plan_run_id ? { plan: runPlanPath(row.plan_run_id) } : {}),
     mayDecide,
   });
 }

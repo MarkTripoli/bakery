@@ -214,6 +214,32 @@ export function prose(text: string): string {
     .replace(/<[^>]*>/g, "");
 }
 
+function openingWords(text: string): string {
+  return prose(text).replace(/^\s*[-*]\s+/, "").trim().split(/\s+/)
+    .slice(0, 8).join(" ");
+}
+
+export const ROUTINE_CHECK_WORDS = [
+  "fmt",
+  "lint",
+  "typecheck",
+  "type-check",
+  "types",
+  "deno check",
+  "tsc",
+] as const;
+
+export function routineCheckPattern(
+  words: readonly string[] = ROUTINE_CHECK_WORDS,
+): RegExp {
+  return new RegExp(
+    `(?<![\\w/.-])(?:${words.join("|")})(?![\\w/.-])`,
+    "i",
+  );
+}
+
+export const ROUTINE_CHECK = routineCheckPattern();
+
 export function wordCount(text: string): number {
   return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’._/-]*/gu) ?? []).length;
 }
@@ -373,15 +399,16 @@ export function validateDescription(kind: Kind, body: string): string[] {
       errors.push("Decisions needs one to three bullets (or - None.).");
     }
     const evidence = sections.get("evidence") ?? "";
-    if (
-      /\b(?:fmt|lint|typecheck|type-check|types|deno check|tsc)\b/i
-        .test(
-          prose(evidence) + " " +
-            evidence.split("\n").filter((l) => /^\s*\|/.test(l)).join(" "),
-        )
-    ) {
+    const routineCheck = ROUTINE_CHECK
+      .exec(
+        prose(evidence) + " " +
+          evidence.split("\n").filter((l) => /^\s*\|/.test(l)).join(" "),
+      );
+    if (routineCheck) {
       errors.push(
-        "Evidence: drop routine checks (fmt, lint, typecheck); CI shows them. Show UI evidence and new tests.",
+        `Evidence: drop routine checks (fmt, lint, typecheck); CI shows them. Show UI evidence and new tests. Found "${
+          routineCheck[0]
+        }".`,
       );
     }
     const items = (evidence.match(/^[-*] .+/gm) ?? []).length +
@@ -452,17 +479,22 @@ export function validateDescription(kind: Kind, body: string): string[] {
     ];
     for (const [name, words, perBullet] of limits) {
       const value = sections.get(name) ?? "";
-      if (words && wordCount(prose(value)) > words) {
-        errors.push(`Too long: ${name} prose must be at most ${words} words.`);
-      }
-      if (
-        perBullet &&
-        bulletsOf(value).some((b) => wordCount(prose(b)) > perBullet)
-      ) {
+      const sectionWords = wordCount(prose(value));
+      if (words && sectionWords > words) {
         errors.push(
-          `Too long: each ${name} bullet must be at most ${perBullet} words.`,
+          `Too long: ${name} prose must be at most ${words} words; it has ${sectionWords}.`,
         );
       }
+      if (!perBullet) continue;
+      bulletsOf(value).forEach((bullet, index) => {
+        const bulletWords = wordCount(prose(bullet));
+        if (bulletWords <= perBullet) return;
+        errors.push(
+          `Too long: each ${name} bullet must be at most ${perBullet} words; bullet ${
+            index + 1
+          } has ${bulletWords}: "${openingWords(bullet)}…".`,
+        );
+      });
     }
     const outlineView = outlineViews(sections.get("change outline") ?? "");
     if (outlineView.lines > 80) {
