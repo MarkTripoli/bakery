@@ -1048,7 +1048,7 @@ export async function requeueRetryableAttemptFailure(
     `update bakery.jobs
         set status = 'queued', current_fence = current_fence + 1,
             max_attempts = max_attempts + $4::integer,
-            available_at = case when $5::double precision > 0
+            available_at = case when $5::boolean
                                 then clock_timestamp() +
                                      make_interval(secs => $6::double precision)
                                 else available_at end,
@@ -1061,7 +1061,7 @@ export async function requeueRetryableAttemptFailure(
       options.jobId,
       options.fence,
       extraAttempt ? 1 : 0,
-      delaySeconds,
+      options.placementFault === true,
       delaySeconds,
     ],
   );
