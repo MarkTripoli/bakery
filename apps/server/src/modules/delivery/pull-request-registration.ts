@@ -64,6 +64,7 @@ import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
 import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
 import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import { withVerificationTicksForHead } from "./continued-pull-request-body.ts";
 
 type RegistrationInput = z.output<
   typeof contractSchemas.PullRequestRegistrationCreate
@@ -449,15 +450,19 @@ function lineEndingsOf(text: string): string {
   return text.replaceAll("\r\n", "\n");
 }
 
-async function assertBodyReadBack(
+function comparableBody(text: string): string {
+  return lineEndingsOf(text).split("\n").map((line) => line.trimEnd())
+    .join("\n").trimEnd();
+}
+
+async function readPullRequestBody(
   dependencies: ReconcileDependencies,
   authority: RegistrationAuthority,
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
-  expected: string,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<string> {
   const token = await mintReadToken(
     dependencies,
     tokenAuthorityOf(authority, generation, credentials),
@@ -488,9 +493,93 @@ async function assertBodyReadBack(
   if (detail.kind === "gone" || detail.kind === "moved") {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  if (lineEndingsOf(detail.body) !== lineEndingsOf(expected)) {
+  return detail.body;
+}
+
+async function assertBodyReadBack(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  number: number,
+  expected: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const body = await readPullRequestBody(
+    dependencies,
+    authority,
+    generation,
+    credentials,
+    number,
+    signal,
+  );
+  if (comparableBody(body) !== comparableBody(expected)) {
     throw stateConflict("pull_request_body_mismatch");
   }
+}
+
+async function rewriteContinuedDescription(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  update: { number: number; title?: string; body: string },
+  signal: AbortSignal,
+): Promise<string> {
+  const current = await readPullRequest(
+    dependencies,
+    authority,
+    generation,
+    credentials,
+    update.number,
+    signal,
+  );
+  const previous = await readPullRequestBody(
+    dependencies,
+    authority,
+    generation,
+    credentials,
+    update.number,
+    signal,
+  );
+  const body = withVerificationTicksForHead(
+    lineEndingsOf(previous),
+    update.body,
+    current.pullRequest.headSha,
+  );
+  const token = await mintInstallationToken(
+    dependencies,
+    tokenAuthorityOf(authority, generation, credentials),
+    OPEN_PERMISSIONS,
+    signal,
+  );
+  if (token.kind === "refused") {
+    throw stateConflict("provider_open_authority_missing");
+  }
+  let outcome;
+  try {
+    outcome = await dependencies.github.updatePullRequest({
+      token: token.token,
+      fullName: authority.displayName,
+      number: update.number,
+      ...(update.title === undefined ? {} : { title: update.title }),
+      body,
+    }, signal);
+  } catch (error) {
+    forgetFailedToken(
+      dependencies,
+      authority.connectionId,
+      token.token,
+      error,
+      signal,
+    );
+    signal.throwIfAborted();
+    throw providerFailure(error);
+  }
+  if (outcome.kind === "refused") {
+    throw stateConflict("pull_request_update_refused");
+  }
+  return body;
 }
 
 async function readPullRequest(
@@ -1046,14 +1135,30 @@ export async function openPullRequestForRun(
     signal,
   );
   const updatesContinued = continues && number === read.continued?.number;
-  if (open.readBack === true && !updatesContinued) {
+  const sentBody = updatesContinued && open.body !== undefined
+    ? await rewriteContinuedDescription(
+      dependencies,
+      read.authority,
+      generation,
+      read.credentials,
+      {
+        number,
+        ...(open.title === undefined ? {} : { title: open.title }),
+        body: open.body,
+      },
+      signal,
+    )
+    : null;
+  if (open.readBack === true && (!updatesContinued || sentBody !== null)) {
     await assertBodyReadBack(
       dependencies,
       read.authority,
       generation,
       read.credentials,
       number,
-      open.body ?? read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+      sentBody ??
+        open.body ??
+        read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
       signal,
     );
   }
