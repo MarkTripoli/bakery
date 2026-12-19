@@ -1464,6 +1464,40 @@ const CONTINUED_MERGE_MESSAGE = "Merge the base branch into the pull request";
 
 export const CONTINUED_MERGE_REF = "refs/bakery/continued-merge";
 
+export const CONTINUED_FORK_REFS = "refs/bakery/continued-fork/";
+
+export function continuedForkRef(continued: string): string {
+  return `${CONTINUED_FORK_REFS}${continued}`;
+}
+
+async function recordContinuedFork(
+  cwd: string,
+  continued: string,
+  mergeBase: string,
+): Promise<ContinuedMerge | null> {
+  const listed = await runHarnessGit(cwd, [
+    "for-each-ref",
+    "--format=%(refname)",
+    CONTINUED_FORK_REFS,
+  ]);
+  const stale = listed.code === 0
+    ? gitLine(listed).split("\n").map((line) => line.trim()).filter(Boolean)
+    : [];
+  for (const ref of stale) {
+    await runHarnessGit(cwd, ["update-ref", "-d", ref]);
+  }
+  const written = await runHarnessGit(cwd, [
+    "update-ref",
+    continuedForkRef(continued),
+    mergeBase,
+  ]);
+  return written.code === 0 ? null : continuedMergeSkipped(
+    "error",
+    written.code,
+    boundedNativeDiagnostic(written.stderr),
+  );
+}
+
 async function recordContinuedMerge(cwd: string): Promise<void> {
   const head = await runHarnessGit(cwd, ["rev-parse", "HEAD"]);
   if (head.code !== 0) return;
@@ -1545,6 +1579,8 @@ async function mergeWithServerMergeBase(
   if (missing !== null) {
     return continuedMergeSkipped("merge_base_missing", null, missing);
   }
+  const recorded = await recordContinuedFork(cwd, continued, mergeBase);
+  if (recorded !== null) return recorded;
   const tree = await runHarnessGit(cwd, [
     "merge-tree",
     "--write-tree",
