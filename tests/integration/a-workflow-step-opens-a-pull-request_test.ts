@@ -743,7 +743,7 @@ test("a continued run rewrites the open pull request's description for its new h
         repositoryId: seed.repositoryId,
         headBranch: branch,
         title: "stale-body-round",
-        body: fresh,
+        body: `${fresh}\n- [ ] Docs match (qa): z.`,
         readBack: true,
       },
       AbortSignal.timeout(30_000),
