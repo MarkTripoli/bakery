@@ -43,7 +43,10 @@ import {
   secretNeedleVariants,
 } from "./native-output.ts";
 import { MAX_ARTIFACT_BYTES } from "../../../packages/contracts/src/catalog-literals.ts";
-import { REVIEW_FINDING_DETAIL_MAX_LENGTH } from "../../../packages/contracts/src/review-evidence.ts";
+import {
+  REVIEW_FINDING_DETAIL_MAX_LENGTH,
+  VERIFICATION_SLOT,
+} from "../../../packages/contracts/src/review-evidence.ts";
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
@@ -2464,8 +2467,6 @@ export type RepairRequest = {
   readonly failedChecks: readonly RepairFailedCheck[];
   readonly verification?: true;
 };
-
-const VERIFICATION_SLOT = "verification";
 
 /** Fault naming of one adapter: `<prefix>_INPUT_INVALID` and its title. */
 export type RepairFaultNaming = {

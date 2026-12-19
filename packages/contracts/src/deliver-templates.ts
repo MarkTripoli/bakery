@@ -11,6 +11,7 @@ import {
   SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
+  VERIFICATION_SLOT,
 } from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -437,7 +438,7 @@ function reviewed(
   head: string,
   evidence: string,
   documents: readonly (readonly [name: string, ref: string])[],
-  perPhase = true,
+  { perPhase = true }: { readonly perPhase?: boolean } = {},
 ): Json {
   return Object.freeze({
     id,
@@ -593,11 +594,17 @@ const VERIFY_FIX_STEP = "$step.verification_fix";
 const VERIFY_PROMPT =
   "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.";
 const VERIFY_BUDGET = { maxTurns: 50, timeout: "60m", maxCostUsd: 6 } as const;
+const REVERIFY_BUDGET = {
+  maxTurns: 30,
+  timeout: "20m",
+  maxCostUsd: 4,
+} as const;
 
 function verifier(
   id: string,
   needs: readonly string[],
   planStep: string,
+  budget: typeof VERIFY_BUDGET | typeof REVERIFY_BUDGET = VERIFY_BUDGET,
 ): Json {
   return writer(
     id,
@@ -605,7 +612,7 @@ function verifier(
     VERIFY_PROMPT,
     [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
     "verification",
-    VERIFY_BUDGET,
+    budget,
     "reviewer",
     CANDIDATE_CHECKOUT,
   );
@@ -619,7 +626,7 @@ function verificationCandidate(
   return Object.freeze({
     headSha: head,
     status,
-    verification,
+    [VERIFICATION_SLOT]: verification,
   });
 }
 
@@ -635,8 +642,7 @@ function verificationFix(planStep: string): Json {
     name: "Fix the verification findings",
     needs: Object.freeze(["verification"]),
     repeat: Object.freeze({
-      max: FIX_LOOP_MAX_TRIES,
-      allow: FIX_LOOP_ALLOWED_TRIES,
+      max: FIX_LOOP_ALLOWED_TRIES,
       seed: Object.freeze({
         currentCandidate: verificationCandidate(
           "$delivery.headSha",
@@ -651,7 +657,7 @@ function verificationFix(planStep: string): Json {
           name: "Fix the verification findings",
           uses: "harness.repair",
           inputs: stepInputs([
-            ["verification", "$repeat.currentCandidate.verification"],
+            [VERIFICATION_SLOT, `$repeat.currentCandidate.${VERIFICATION_SLOT}`],
             RUN_DECISIONS,
           ]),
           outputs: stepOutput("fix_report"),
@@ -668,16 +674,21 @@ function verificationFix(planStep: string): Json {
           "fix_the_verification_findings",
           repaired,
         ),
+        verifier(
+          "verify_the_fix",
+          ["check_the_verification_fix"],
+          planStep,
+          REVERIFY_BUDGET,
+        ),
         reviewed(
           "review_the_verification_fix",
           "Review the fix",
-          "check_the_verification_fix",
+          "verify_the_fix",
           repaired,
           `${VERIFY_FIX_STEP}.check_the_verification_fix`,
           [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
-          false,
+          { perPhase: false },
         ),
-        verifier("verify_the_fix", ["review_the_verification_fix"], planStep),
       ]),
       outputs: Object.freeze({
         currentCandidate: verificationCandidate(
@@ -800,13 +811,13 @@ export const DELIVER_TEMPLATE_DESCRIPTIONS: Readonly<
   Record<DeliverTemplateId, string>
 > = Object.freeze({
   "deliver-oneshot":
-    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
   "deliver-lean":
-    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
   "deliver-full":
-    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
   "deliver-prd":
-    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
 });
 
 const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object

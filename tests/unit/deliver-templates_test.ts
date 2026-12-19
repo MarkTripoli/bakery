@@ -24,6 +24,11 @@ import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/vide
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
+import {
+  type ActionDispatch,
+  nextStepWithLoopBounds,
+} from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import { completed, type Dispatch, drive, REPO_ID } from "../helpers/workflow-interpreter.ts";
 
 const compile = async (document: unknown) => {
   const { result } = await compileWorkflowDocumentDetailed(document, {
@@ -239,6 +244,10 @@ test("a template hands a step only the brief or a document an earlier writer pub
         from === "$step.brief.artifact.versionId" ||
           from ===
             "$step.phases.fix.fix_the_review_findings.outputs.fix_report" ||
+          from ===
+            "$step.verification_fix.fix_the_verification_findings.outputs.fix_report" ||
+          from === "$repeat.currentCandidate.verification" ||
+          from === "$step.verification_fix.currentCandidate.verification" ||
           from === "$run.decisions" ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
@@ -337,6 +346,10 @@ test("each phase review reads the brief and plan, and a rereview also reads the 
       [
         ["review_the_phase", ["brief", "plan", "decisions"]],
         ["review_the_fix", ["brief", "plan", "dispositions", "decisions"]],
+        [
+          "review_the_verification_fix",
+          ["brief", "plan", "dispositions", "decisions"],
+        ],
       ],
       id,
     );
@@ -424,7 +437,6 @@ type LoopStep = {
   branch: { then: { with: unknown }[] };
   repeat: {
     max: number;
-    allow: number;
     until: string;
     seed: { currentCandidate: { status: string } };
     outputs: { currentCandidate: { status: string } };
@@ -454,8 +466,19 @@ test("a changes verdict from verification starts a fix round, a passing round re
       '$repeat.currentCandidate.status != "changes"',
       id,
     );
-    const reverify = fix.repeat.steps[fix.repeat.steps.length - 1];
-    assertEquals(reverify.id, "verify_the_fix", id);
+    assertEquals(
+      fix.repeat.steps.map((step) => step.id),
+      [
+        "fix_the_verification_findings",
+        "check_the_verification_fix",
+        "verify_the_fix",
+        "review_the_verification_fix",
+      ],
+      id,
+    );
+    const reverify = fix.repeat.steps.find((step) =>
+      step.id === "verify_the_fix"
+    )!;
     assertEquals(reverify.outputs, [
       { name: "verification", kind: "bakery-verification" },
     ], id);
@@ -478,13 +501,155 @@ test("a changes verdict from verification starts a fix round, a passing round re
 
     const cap = steps.find((step) => step.id === "verification_result")!;
     assertEquals(cap.needs, ["verification_fix"], id);
-    assertEquals(fix.repeat.max, FIX_LOOP_MAX_TRIES, id);
-    assertEquals(fix.repeat.allow, FIX_LOOP_ALLOWED_TRIES, id);
+    assertEquals(fix.repeat.max, FIX_LOOP_ALLOWED_TRIES, id);
+    assert(fix.repeat.max <= FIX_LOOP_MAX_TRIES, id);
     assertEquals(cap.branch.then[0].with, {
       outcome: "needs_human",
       reason: UNVERIFIED_STOP_SENTENCE,
     }, id);
   }
+});
+
+async function runDeliver(statuses: readonly string[]) {
+  const { result } = await compileWorkflowDocumentDetailed(
+    deliverTemplateDefinition("deliver-oneshot"),
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
+  const queue = [...statuses];
+  const document = (id: string, facts: Record<string, unknown> = {}) => ({
+    artifactId: `${id}-artifact`,
+    versionId: `${id}-version`,
+    sha256: "a".repeat(64),
+    facts,
+  });
+  let repairs = 0;
+  const script = (step: Dispatch) => {
+    const dispatch = step as ActionDispatch;
+    switch (dispatch.action) {
+      case "task.brief":
+        return completed({ artifact: { versionId: "brief-version" } });
+      case "agent.freeform": {
+        if (dispatch.id === "plan") {
+          return completed({
+            outputs: {
+              plan: document("plan", { phases: ["one"], phaseCount: 1 }),
+            },
+          });
+        }
+        if (dispatch.id === "verification" || dispatch.id === "verify_the_fix") {
+          const status = queue.shift() ?? "approve";
+          return completed({
+            outputs: {
+              verification: document(`${dispatch.id}-${status}`, { status }),
+            },
+          });
+        }
+        return completed({ outputs: { [dispatch.id]: document(dispatch.id) } });
+      }
+      case "harness.implement":
+        return completed({ headSha: "head-0" });
+      case "harness.repair":
+        repairs += 1;
+        return completed({
+          headSha: `head-${repairs}`,
+          outputs: { fix_report: document(`fix-${repairs}`) },
+        });
+      case "quality.check":
+        return completed({
+          baseSha: "base",
+          policyDigest: "policy",
+          allRequired: true,
+          checkRunIds: [],
+          failedCheckIds: [],
+        });
+      case "review.independent":
+        return completed({
+          blockingFindings: [],
+          decision: { decision: "proceed", reason: "ok" },
+          reviewId: "review",
+          findings: [],
+          outputs: { review: document("review", { status: "approve" }) },
+        });
+      case "delivery.push_run_branch":
+        return completed({ branch: "run-branch" });
+      default:
+        return completed(dispatch.input);
+    }
+  };
+  return drive(
+    result.document,
+    script,
+    {
+      inputs: { repositoryId: REPO_ID, brief: {}, gates: "none" },
+      task: { id: "task" },
+      delivery: {
+        headSha: "head-0",
+        checkIds: [],
+        blockingFindings: [],
+        failedChecks: [],
+      },
+      run: { decisions: [] },
+    },
+    nextStepWithLoopBounds,
+  );
+}
+
+const keyIn = (trace: readonly string[], suffix: string) =>
+  trace.filter((key) => key.endsWith(suffix));
+
+test("a run whose verification asks for changes repairs on the same run and then reaches the pull request (#2007)", async () => {
+  const { trace, dispatched } = await runDeliver(["changes", "approve"]);
+  assertEquals(keyIn(trace, "fix_the_verification_findings"), [
+    "verification_fix@1.fix_the_verification_findings",
+  ]);
+  assertEquals(keyIn(trace, "verify_the_fix"), [
+    "verification_fix@1.verify_the_fix",
+  ]);
+  const repair = dispatched.find((step) =>
+    step.key === "verification_fix@1.fix_the_verification_findings"
+  ) as ActionDispatch;
+  const slot = repair.inputs!.find((input) => input.slot === "verification")!;
+  assertEquals(
+    (slot.value as { versionId: string }).versionId,
+    "verification-changes-version",
+  );
+  assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
+  assert(trace.includes("pr_description"));
+  assert(trace.includes("open_pull_request"));
+});
+
+test("a run whose verification passes first time starts no repair round (#2007)", async () => {
+  const { trace } = await runDeliver(["approve"]);
+  assertEquals(keyIn(trace, "fix_the_verification_findings"), []);
+  assert(trace.includes("open_pull_request"));
+});
+
+test("a run whose verification still asks for changes at the cap stops with the unverified sentence and opens no pull request (#2007)", async () => {
+  const { trace, dispatched } = await runDeliver(
+    Array.from({ length: FIX_LOOP_ALLOWED_TRIES + 1 }, () => "changes"),
+  );
+  assertEquals(
+    keyIn(trace, "fix_the_verification_findings").length,
+    FIX_LOOP_ALLOWED_TRIES,
+  );
+  const stop = dispatched.find((step) =>
+    step.key.endsWith("stop_on_failed_verification")
+  ) as ActionDispatch;
+  assertEquals(stop.input, {
+    outcome: "needs_human",
+    reason: UNVERIFIED_STOP_SENTENCE,
+  });
+  assertEquals(keyIn(trace, "open_pull_request"), []);
+  const last = dispatched.find((step) =>
+    step.key === `verification_fix@${FIX_LOOP_ALLOWED_TRIES}.fix_the_verification_findings`
+  ) as ActionDispatch;
+  assertEquals(
+    (last.inputs!.find((input) => input.slot === "verification")!.value as {
+      versionId: string;
+    }).versionId,
+    `verify_the_fix-changes-version`,
+  );
 });
 
 const withFixLoopMax = (id: DeliverTemplateId, max: number): unknown => {
