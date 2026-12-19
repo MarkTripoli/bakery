@@ -18,6 +18,7 @@ import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { persistAssignmentRejectionBudgetEvidence } from "./budget-release.ts";
 import type { PgTransactionClient } from "./postgres.ts";
 import { endSessionsOfEndedSteps } from "./agent-sessions.ts";
+import { machineHeardSql } from "./machine-readiness.ts";
 import {
   assertBigIntAtLeast,
   type RequestMetadata,
@@ -863,14 +864,34 @@ export async function reclaimExpiredAttempts(
   }
 }
 
+export const BUSY_FAULT_CODES: readonly string[] = Object.freeze([
+  "CLAUDE_HARNESS_BUSY",
+  "CODEX_HARNESS_BUSY",
+  "PI_HARNESS_BUSY",
+]);
 export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
   "CHECK_REVISION_UNAVAILABLE",
   "ARTIFACT_PUBLISH_UNAVAILABLE",
   "CLAUDE_HARNESS_REPAIR_REVISION_UNAVAILABLE",
   "CODEX_HARNESS_REPAIR_REVISION_UNAVAILABLE",
   "PI_HARNESS_REPAIR_REVISION_UNAVAILABLE",
+  ...BUSY_FAULT_CODES,
 ]);
 export const PLACEMENT_RETRY_LIMIT = 3;
+export const BUSY_FAULT_BACKOFF_SECONDS: readonly number[] = Object.freeze([
+  30,
+  90,
+  180,
+]);
+
+export function isBusyFault(code: unknown): boolean {
+  return typeof code === "string" && BUSY_FAULT_CODES.includes(code);
+}
+
+export function busyFaultBackoffSeconds(spent: number): number {
+  const index = Math.min(Math.max(spent, 1), BUSY_FAULT_BACKOFF_SECONDS.length);
+  return BUSY_FAULT_BACKOFF_SECONDS[index - 1] ?? 0;
+}
 export const DOCUMENT_REFUSED_FAULT_CODE = "FREEFORM_DOCUMENT_REFUSED";
 export const DOCUMENT_REPAIR_LIMIT = 2;
 
@@ -896,6 +917,27 @@ async function failedAttemptsWithFault(
     [organizationId, jobId, codes],
   );
   return Number(spent.rows[0]?.spent ?? "0");
+}
+
+async function otherMachineOnline(
+  transaction: PgTransactionClient,
+  options: { organizationId: string; attemptId: string },
+): Promise<boolean> {
+  const found = await transaction.query<{ online: boolean }>(
+    `select exists (
+       select 1
+         from bakery.job_attempts attempt
+         join bakery.worker_hosts other_host
+           on other_host.organization_id = attempt.organization_id
+          and other_host.id is distinct from attempt.worker_host_id
+        where attempt.organization_id = $1 and attempt.id = $2
+          and other_host.archived_at is null
+          and other_host.desired_mode = 'accepting'
+          and ${machineHeardSql("other_host")}
+     ) as online`,
+    [options.organizationId, options.attemptId],
+  );
+  return found.rows[0]?.online === true;
 }
 
 async function extraAttemptAllowed(
@@ -947,6 +989,7 @@ export async function requeueRetryableAttemptFailure(
     fence: string;
     metadata: RequestMetadata;
     placementFault?: boolean;
+    busyFault?: boolean;
     documentRefusal?: boolean;
   },
 ): Promise<boolean> {
@@ -985,6 +1028,17 @@ export async function requeueRetryableAttemptFailure(
   if (extraAttempt && !await extraAttemptAllowed(transaction, options)) {
     return false;
   }
+  const delaySeconds = options.busyFault === true &&
+      !await otherMachineOnline(transaction, options)
+    ? busyFaultBackoffSeconds(
+      await failedAttemptsWithFault(
+        transaction,
+        options.organizationId,
+        options.jobId,
+        PLACEMENT_FAULT_CODES,
+      ),
+    )
+    : 0;
   const context = await loadWorkflowLifecycleContext(
     transaction,
     options.organizationId,
@@ -994,7 +1048,9 @@ export async function requeueRetryableAttemptFailure(
     `update bakery.jobs
         set status = 'queued', current_fence = current_fence + 1,
             max_attempts = max_attempts + $4::integer,
-            available_at = case when $5::boolean then clock_timestamp()
+            available_at = case when $5::boolean
+                                then clock_timestamp() +
+                                     make_interval(secs => $6::double precision)
                                 else available_at end,
             updated_at = current_timestamp, version = version + 1
       where organization_id = $1 and id = $2
@@ -1006,6 +1062,7 @@ export async function requeueRetryableAttemptFailure(
       options.fence,
       extraAttempt ? 1 : 0,
       options.placementFault === true,
+      delaySeconds,
     ],
   );
   const version = update.rows[0]?.version;

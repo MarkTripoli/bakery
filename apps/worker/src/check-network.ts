@@ -223,6 +223,7 @@ export type CheckLauncherInput = Readonly<{
   bwrap?: string;
   hosts: readonly string[];
   relaySocket?: string;
+  loopbackPorts?: readonly number[];
   hidden: readonly string[];
   readable: readonly string[];
   writable: readonly string[];
@@ -255,7 +256,13 @@ export function checkLaunch(input: CheckLauncherInput): CheckLaunch {
       name,
     ) => ["--env", name]),
   ];
-  if (input.hosts.length === 0) {
+  const allow = input.loopbackPorts === undefined
+    ? checkEgressList(input.hosts)
+    : input.loopbackPorts.map((port) => `127.0.0.1:${port}`).join(",");
+  const relaySocket = input.loopbackPorts === undefined
+    ? input.relaySocket
+    : undefined;
+  if (allow === "") {
     return {
       executable: input.launcher,
       args: [...bwrap, ...sandbox, "--no-net", "--", ...argv],
@@ -270,10 +277,8 @@ export function checkLaunch(input: CheckLauncherInput): CheckLaunch {
       "--script",
       input.relayScript,
       "--allow",
-      checkEgressList(input.hosts),
-      ...(input.relaySocket === undefined
-        ? []
-        : ["--relay-socket", input.relaySocket]),
+      allow,
+      ...(relaySocket === undefined ? [] : ["--relay-socket", relaySocket]),
       "--",
       ...bwrap,
       ...sandbox,
@@ -287,6 +292,11 @@ export type CheckNetworkSession = Readonly<{
   launch: (
     argv: readonly string[],
     environment: Readonly<Record<string, string>>,
+  ) => CheckLaunch;
+  launchLoopback?: (
+    argv: readonly string[],
+    environment: Readonly<Record<string, string>>,
+    loopbackPorts: readonly number[],
   ) => CheckLaunch;
   close: () => Promise<void>;
 }>;
@@ -321,6 +331,17 @@ export function gatewayConfigured(netAllow: string | undefined): boolean {
   return (netAllow ?? "").split(",").some((entry) =>
     entry.trim() === EGRESS_GATEWAY_KEY
   );
+}
+
+export function dockerSocketPaths(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): readonly string[] {
+  const paths = ["/run/docker.sock", "/var/run/docker.sock"];
+  const host = environment.DOCKER_HOST ?? "";
+  if (host.startsWith("unix:///")) paths.push(host.slice("unix://".length));
+  const runtime = environment.XDG_RUNTIME_DIR ?? "";
+  if (runtime.startsWith("/")) paths.push(join(runtime, "docker.sock"));
+  return [...new Set(paths)];
 }
 
 function inside(parent: string, child: string): boolean {
@@ -405,6 +426,26 @@ export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
         await realpath(request.cacheDirectory),
       ];
       return {
+        launchLoopback(argv, environment, loopbackPorts) {
+          return checkLaunch({
+            egressLauncher,
+            launcher,
+            node,
+            relayScript,
+            bwrap: options.bwrap,
+            hosts: [],
+            loopbackPorts,
+            hidden: [stateReal, ...dockerSocketPaths()],
+            readable,
+            writable,
+            cwd: request.worktree,
+            environmentNames: [
+              ...INHERITED_ENVIRONMENT_NAMES,
+              ...Object.keys(environment),
+            ],
+            argv,
+          });
+        },
         launch(argv, environment) {
           return checkLaunch({
             egressLauncher,
