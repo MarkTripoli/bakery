@@ -156,6 +156,36 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
   return numberedHeadings(text, "Phase", MAX_DOCUMENT_PHASES);
 }
 
+export type DocumentPhaseSection = DocumentPhase & Readonly<{ text: string }>;
+
+export function documentPhaseSections(
+  text: string,
+): readonly DocumentPhaseSection[] | null {
+  const phases = documentPhases(text);
+  if (phases === null) return null;
+  const lines = text.split("\n");
+  const starts: number[] = [];
+  let fence: string | undefined;
+  lines.forEach((raw, index) => {
+    const line = raw.replace(/\r$/, "");
+    const [, marker, info] = CODE_FENCE.exec(line) ?? [];
+    if (fence !== undefined) {
+      if (marker?.startsWith(fence) && info!.trim() === "") fence = undefined;
+      return;
+    }
+    if (marker !== undefined) {
+      fence = marker;
+      return;
+    }
+    if (NUMBERED_HEADINGS.Phase.test(line)) starts.push(index);
+  });
+  return phases.map((phase, index) => ({
+    ...phase,
+    text: lines.slice(starts[index], starts[index + 1] ?? lines.length)
+      .join("\n"),
+  }));
+}
+
 export function documentScenes(
   text: string,
   max: number = MAX_STORYBOARD_SCENES,

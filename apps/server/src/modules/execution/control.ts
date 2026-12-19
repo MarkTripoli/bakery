@@ -77,6 +77,8 @@ import {
 import { createRunStepNote } from "./step-notes.ts";
 import { readStepGiven } from "../knowledge/step-given.ts";
 import { readRunMedia } from "../work/run-media-read.ts";
+import { readRunPlan } from "../work/run-plan-read.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { readerMayReadArtifactVersions } from "../knowledge/memory-source-state.ts";
 import { getHandoffManifest } from "./handoff-manifests.ts";
 import { admitHandoffContinuation } from "./handoff-continuations.ts";
@@ -770,7 +772,9 @@ export async function runRetryAction(
  * authority guard. The handlers hold no state, so each caller may build its own.
  */
 export function createRunControlRegistry(
-  options: Pick<ExecutionRouteOptions, "database" | "secret" | "agentSpawn">,
+  options:
+    & Pick<ExecutionRouteOptions, "database" | "secret" | "agentSpawn">
+    & { blobStore?: OrganizationBlobStore },
 ): ActionRegistry {
   const limits = options.agentSpawn ?? DEFAULT_AGENT_SPAWN;
   const registry = new ActionRegistry(
@@ -956,6 +960,33 @@ export function createRunControlRegistry(
       const runId = context.params.id;
       if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       return await readRunMedia(transaction, organizationId, runId);
+    },
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunsPlan,
+    method: HttpMethod.Get,
+    path: "/v1/runs/:id/plan",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.RunPlan,
+    policy: {
+      type: ActionKind.Query,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: async (context) => {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const runId = context.params.id;
+      if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      if (!readerMayReadArtifactVersions(context)) {
+        throw new StandardError({ code: "AUTH_FORBIDDEN" });
+      }
+      return await readRunPlan(
+        transaction,
+        organizationId,
+        runId,
+        options.blobStore,
+      );
     },
   });
   registry.register({
