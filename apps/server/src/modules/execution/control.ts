@@ -78,6 +78,7 @@ import { createRunStepNote } from "./step-notes.ts";
 import { readStepGiven } from "../knowledge/step-given.ts";
 import { readRunMedia } from "../work/run-media-read.ts";
 import { readRunPlan } from "../work/run-plan-read.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { readerMayReadArtifactVersions } from "../knowledge/memory-source-state.ts";
 import { getHandoffManifest } from "./handoff-manifests.ts";
 import { admitHandoffContinuation } from "./handoff-continuations.ts";
@@ -771,7 +772,9 @@ export async function runRetryAction(
  * authority guard. The handlers hold no state, so each caller may build its own.
  */
 export function createRunControlRegistry(
-  options: Pick<ExecutionRouteOptions, "database" | "secret" | "agentSpawn">,
+  options:
+    & Pick<ExecutionRouteOptions, "database" | "secret" | "agentSpawn">
+    & { blobStore?: OrganizationBlobStore },
 ): ActionRegistry {
   const limits = options.agentSpawn ?? DEFAULT_AGENT_SPAWN;
   const registry = new ActionRegistry(
@@ -975,12 +978,15 @@ export function createRunControlRegistry(
       const { transaction, organizationId } = requireWorkTransaction(context);
       const runId = context.params.id;
       if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-      // The plan is a stored document version, so it is read under the same
-      // permission as any other version.
       if (!readerMayReadArtifactVersions(context)) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
-      return await readRunPlan(transaction, organizationId, runId);
+      return await readRunPlan(
+        transaction,
+        organizationId,
+        runId,
+        options.blobStore,
+      );
     },
   });
   registry.register({

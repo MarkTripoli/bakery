@@ -158,11 +158,6 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
 
 export type DocumentPhaseSection = DocumentPhase & Readonly<{ text: string }>;
 
-/**
- * The phases of a document with their text: each runs from its heading line up
- * to the next phase heading (or the end), exactly as written. Null when the
- * headings are not well formed, as {@link documentPhases}.
- */
 export function documentPhaseSections(
   text: string,
 ): readonly DocumentPhaseSection[] | null {

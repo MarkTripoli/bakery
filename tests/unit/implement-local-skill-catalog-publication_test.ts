@@ -291,6 +291,7 @@ test("Bakery migrations follow the globally unique migration sequence", async ()
       "0297_draft_compaction",
       "0298_draft_epoch_rollover",
       "0299_telemetry_destination_provider",
+      "0300_approval_plan_version",
       "0300_version_provenance",
       "0301_backup_drills",
       "0302_installation_restores",
