@@ -695,6 +695,16 @@ test("a continued run rewrites the open pull request's description for its new h
         "- [ ] Tests cover (qa): y.",
       ].join("\n"),
     }]);
+    fixture.github.refusePullRequestUpdates(422);
+    const refused = await step(runId, "third-round", fresh);
+    fixture.github.refusePullRequestUpdates(null);
+    assertEquals(refused.kind, "failed", JSON.stringify(refused));
+    assertEquals(
+      JSON.stringify(refused).includes("pull_request_update_refused"),
+      true,
+      JSON.stringify(refused),
+    );
+    assertEquals(fixture.github.updatedPullRequests().length, 1);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

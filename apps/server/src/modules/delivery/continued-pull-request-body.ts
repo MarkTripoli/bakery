@@ -1,5 +1,5 @@
 const VERIFICATION_HEADING = "## Verification";
-const TICKED_AT = /^- \[[xX]\] .*? @ ([0-9a-f]{7,40})\b/;
+const NAMED_AT = /^- \[[ xX]\] .*? @ ([0-9a-f]{7,40})\b/;
 const CHECKBOX = /^- \[[ xX]\] (.*)$/;
 
 function sectionRange(
@@ -18,8 +18,8 @@ function sectionRange(
 function checkKey(line: string): string | null {
   const text = CHECKBOX.exec(line.trim())?.[1];
   if (text === undefined) return null;
-  return text.split(/[\s:(@]+/).filter((word) => word !== "").slice(0, 2)
-    .join(" ").toLowerCase();
+  const label = text.split(/[:(@]/, 1)[0]!.trim().toLowerCase();
+  return label === "" ? null : label.replaceAll(/\s+/g, " ");
 }
 
 function ticksForHead(
@@ -32,7 +32,7 @@ function ticksForHead(
   if (range === null) return ticks;
   const head = headSha.toLowerCase();
   for (const line of lines.slice(range.start, range.end)) {
-    const sha = TICKED_AT.exec(line.trim())?.[1];
+    const sha = NAMED_AT.exec(line.trim())?.[1];
     const key = checkKey(line);
     if (sha !== undefined && key !== null && head.startsWith(sha)) {
       ticks.set(key, line.trim());

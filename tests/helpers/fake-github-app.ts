@@ -474,6 +474,7 @@ export function createFakeGitHubApp(
     body: string;
   }[] = [];
   let openedBodyTransform: ((body: string) => string) | null = null;
+  let pullRequestUpdateRefusal: 403 | 422 | null = null;
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -2112,6 +2113,11 @@ export function createFakeGitHubApp(
           ? undefined
           : reads.pullRequests.get(number);
         if (request.method === "PATCH") {
+          if (pullRequestUpdateRefusal !== null) {
+            return Response.json({ message: "Validation Failed" }, {
+              status: pullRequestUpdateRefusal,
+            });
+          }
           if (grant.permissions["pull_requests"] !== "write") {
             return Response.json({
               message: "Resource not accessible by integration",
@@ -2407,6 +2413,9 @@ export function createFakeGitHubApp(
     seedPullRequest,
     openedPullRequests: () => [...openedPullRequests],
     updatedPullRequests: () => [...updatedPullRequests],
+    refusePullRequestUpdates: (status: 403 | 422 | null) => {
+      pullRequestUpdateRefusal = status;
+    },
     rewriteOpenedBodies: (transform: ((body: string) => string) | null) => {
       openedBodyTransform = transform;
     },

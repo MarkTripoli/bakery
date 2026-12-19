@@ -39,6 +39,47 @@ test("a continued description keeps only the ticks that name the new head", () =
   );
 });
 
+test("a continued description keeps an unticked sign-off that names the new head", () => {
+  const previous = [
+    "## Verification",
+    "",
+    "- [ ] UI verified: N/A, no visible change; design-ux ✓ @ 62b98b0aa1",
+    "- [ ] Backend verified (reviewer): not signed.",
+  ].join("\n");
+  assertEquals(
+    withVerificationTicksForHead(previous, fresh, HEAD).split("\n").slice(6),
+    [
+      "- [ ] Backend verified (reviewer): contracts behave as described.",
+      "- [ ] Implementation clean (reviewer): follows existing patterns.",
+      "- [ ] Tests cover the change (qa): new behavior has tests.",
+      "- [ ] UI verified: N/A, no visible change; design-ux ✓ @ 62b98b0aa1",
+    ],
+  );
+});
+
+test("a continued description matches lines by their whole label, not their first two words", () => {
+  const previous = [
+    "## Verification",
+    "",
+    "- [x] Tests cover (orch-pm) @ 62b98b0: unit tests pass.",
+  ].join("\n");
+  const next = [
+    "## Verification",
+    "",
+    "- [ ] Tests cover the change (qa): new behavior has tests.",
+    "- [ ] Tests cover (qa): the old label.",
+  ].join("\n");
+  assertEquals(
+    withVerificationTicksForHead(previous, next, HEAD),
+    [
+      "## Verification",
+      "",
+      "- [ ] Tests cover the change (qa): new behavior has tests.",
+      "- [x] Tests cover (orch-pm) @ 62b98b0: unit tests pass.",
+    ].join("\n"),
+  );
+});
+
 test("a continued description ignores ticks outside the old Verification section", () => {
   const previous = [
     "## Decisions",

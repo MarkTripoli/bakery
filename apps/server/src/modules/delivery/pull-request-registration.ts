@@ -450,6 +450,11 @@ function lineEndingsOf(text: string): string {
   return text.replaceAll("\r\n", "\n");
 }
 
+function comparableBody(text: string): string {
+  return lineEndingsOf(text).split("\n").map((line) => line.trimEnd())
+    .join("\n").trimEnd();
+}
+
 async function readPullRequestBody(
   dependencies: ReconcileDependencies,
   authority: RegistrationAuthority,
@@ -508,7 +513,7 @@ async function assertBodyReadBack(
     number,
     signal,
   );
-  if (lineEndingsOf(body) !== lineEndingsOf(expected)) {
+  if (comparableBody(body) !== comparableBody(expected)) {
     throw stateConflict("pull_request_body_mismatch");
   }
 }
