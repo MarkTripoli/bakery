@@ -6,6 +6,10 @@ import { WORKFLOW_COMPILER_LIMITS } from "@bakery/contracts/workflow-compiler/li
 import { APPROVAL_ACTION, approvalOfNode } from "./approval-step.ts";
 import { NOTIFY_ACTION, notifyOfNode } from "./notify-step.ts";
 import { TASK_ACTION, taskOfNode } from "./task-step.ts";
+import {
+  START_WORKFLOW_ACTION,
+  startWorkflowOfNode,
+} from "./start-workflow-step.ts";
 import { ACTION_TITLES, PICKER_STEPS } from "./workflow-state.ts";
 
 /**
@@ -269,6 +273,9 @@ function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
   if (uses === APPROVAL_ACTION && approvalOfNode(node) === null) return true;
   if (uses === NOTIFY_ACTION && notifyOfNode(node) === null) return true;
   if (uses === TASK_ACTION && taskOfNode(node) === null) return true;
+  if (uses === START_WORKFLOW_ACTION && startWorkflowOfNode(node) === null) {
+    return true;
+  }
   if (node.if !== undefined) return true;
   if (node.retry !== undefined) {
     const retry = record(node.retry);
