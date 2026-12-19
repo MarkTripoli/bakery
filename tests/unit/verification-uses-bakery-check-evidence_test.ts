@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type VerificationEvidence,
   verificationEvidenceGaps,
+  pullRequestEvidencePrompt,
   verificationEvidencePrompt,
 } from "../../apps/server/src/modules/delivery/verification-evidence.ts";
 import {
@@ -181,4 +182,21 @@ test("a server overrule stops the run naming each saved gap", () => {
     overruledVerificationReason(gaps),
     "Verification approved, but Bakery's evidence doesn't support it: The required check lint is failed; The independent review of this head asked for changes, with 1 blocking findings.",
   );
+});
+
+test("the pull request writer's evidence leaves out the routine checks its rules forbid naming", () => {
+  const evidence = passing();
+  const prompt = pullRequestEvidencePrompt({
+    ...evidence,
+    checks: [
+      ...evidence.checks,
+      { ...evidence.checks[0], checkId: "unit-tests" },
+    ],
+  });
+  assert(prompt.includes("- unit-tests (require): passed"));
+  for (const routine of ["install (", "format (", "lint (", "typecheck ("]) {
+    assert(!prompt.includes(routine), routine);
+  }
+  assert(prompt.includes("out of the Evidence section"));
+  assert(!prompt.includes("verdict"));
 });

@@ -10,6 +10,7 @@ import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
 import {
   admitRepositoryExecutionJob,
   DOCUMENT_REFUSAL_DISPATCH_KEY,
+  DOCUMENT_REFUSALS_DISPATCH_KEY,
   withoutRecordedSuffix,
 } from "./repository-admission.ts";
 import { hostMeetsJobRequirements } from "./job-platform.ts";
@@ -1028,8 +1029,34 @@ export async function requeueRetryableAttemptFailure(
   return true;
 }
 
+const SINGLE_REFUSAL_LEAD =
+  "Your last answer was refused and not saved. Write the whole document again and fix this: ";
+
 export function documentRefusalPrompt(refusal: string): string {
-  return `Your last answer was refused and not saved. Write the whole document again and fix this: ${refusal}`;
+  return `${SINGLE_REFUSAL_LEAD}${refusal}`;
+}
+
+export function documentRefusalsPrompt(refusals: readonly string[]): string {
+  if (refusals.length === 1) return documentRefusalPrompt(refusals[0]);
+  return [
+    "Your earlier answers were refused and not saved. Write the whole document again and fix every one of these, not only the last:",
+    ...refusals.map((refusal) => `- ${refusal}`),
+  ].join("\n");
+}
+
+function earlierRefusals(
+  dispatch: Record<string, unknown> | null,
+): readonly string[] {
+  const listed = dispatch?.[DOCUMENT_REFUSALS_DISPATCH_KEY];
+  if (Array.isArray(listed)) {
+    return listed.filter((refusal): refusal is string =>
+      typeof refusal === "string"
+    );
+  }
+  const note = dispatch?.[DOCUMENT_REFUSAL_DISPATCH_KEY];
+  return typeof note === "string" && note.startsWith(SINGLE_REFUSAL_LEAD)
+    ? [note.slice(SINGLE_REFUSAL_LEAD.length)]
+    : [];
 }
 
 export async function carryDocumentRefusalIntoRetry(
@@ -1061,17 +1088,25 @@ export async function carryDocumentRefusalIntoRetry(
     input,
     row.dispatch?.[DOCUMENT_REFUSAL_DISPATCH_KEY],
   ) as { prompt: string };
-  const note = documentRefusalPrompt(options.refusal);
+  const refusals = [
+    ...earlierRefusals(row.dispatch).filter((refusal) =>
+      refusal !== options.refusal
+    ),
+    options.refusal,
+  ];
+  const note = documentRefusalsPrompt(refusals);
   await transaction.query(
     `update bakery.run_steps
         set dispatch = coalesce(dispatch, '{}'::jsonb) ||
-              jsonb_build_object($3::text, $4::text)
+              jsonb_build_object($3::text, $4::text, $5::text, $6::jsonb)
       where organization_id = $1 and id = $2`,
     [
       options.organizationId,
       row.runStepId,
       DOCUMENT_REFUSAL_DISPATCH_KEY,
       note,
+      DOCUMENT_REFUSALS_DISPATCH_KEY,
+      JSON.stringify(refusals),
     ],
   );
   await transaction.query(
@@ -1083,14 +1118,25 @@ export async function carryDocumentRefusalIntoRetry(
   return true;
 }
 
+export type RetiredStepRefusal = Readonly<{
+  note: string;
+  refusals: readonly string[];
+}>;
+
 export async function refusalOfRetiredStep(
   transaction: Pick<PgTransactionClient, "query">,
   options: { organizationId: string; runId: string; runStepId: string },
-): Promise<string | undefined> {
+): Promise<RetiredStepRefusal | undefined> {
   const retired = await transaction.query<
-    { code: unknown; detail: unknown; currentIteration: unknown }
+    {
+      code: unknown;
+      detail: unknown;
+      dispatch?: Record<string, unknown> | null;
+      currentIteration: unknown;
+    }
   >(
     `select retired.error->>'code' as code, retired.error->>'detail' as detail,
+            retired.dispatch as dispatch,
             current.iteration as "currentIteration"
        from bakery.run_steps current
        join bakery.run_steps retired
@@ -1105,11 +1151,21 @@ export async function refusalOfRetiredStep(
     [options.organizationId, options.runId, options.runStepId],
   );
   const last = retired.rows[0];
-  return last?.currentIteration === 0 &&
-      last.code === "FREEFORM_DOCUMENT_REFUSED" &&
-      typeof last.detail === "string" && last.detail.trim() !== ""
-    ? documentRefusalPrompt(last.detail)
-    : undefined;
+  if (
+    last?.currentIteration !== 0 ||
+    last.code !== "FREEFORM_DOCUMENT_REFUSED" ||
+    typeof last.detail !== "string" || last.detail.trim() === ""
+  ) {
+    return undefined;
+  }
+  const detail = last.detail;
+  const refusals = [
+    ...earlierRefusals(last.dispatch ?? null).filter((refusal) =>
+      refusal !== detail
+    ),
+    detail,
+  ];
+  return { note: documentRefusalsPrompt(refusals), refusals };
 }
 
 export const DOCUMENT_REFUSED_AUDIT_OPERATION = "workers.document_refused";
