@@ -5,6 +5,7 @@ import {
   isCheckReason,
   isCheckResult,
 } from "@bakery/contracts/check-evidence";
+import { isDependencyInstall } from "@bakery/contracts/dependency-install";
 import { StandardError } from "@bakery/contracts/http";
 import { candidateHeadSha } from "@bakery/persistence/repository-admission";
 import { laterPhasesRemain, loopSnapshotOf } from "./plan-run-view.ts";
@@ -86,7 +87,7 @@ export type DeliveryCandidateEvaluation = {
   readonly decision: StoredDecision | null;
 };
 
-type CheckFactRow = {
+export type CheckFactRow = {
   id: string;
   check_id: string;
   result: string;
@@ -211,13 +212,25 @@ export async function evaluateReviewedChecks(
     new Map(rows.map((row) => [row.id, row.head_sha])),
     pins.headSha,
   );
-  const facts = rows.map((row): DecisionCheckFact => {
+  return { verdict, facts: checkFactsOf(rows, pins.commands) };
+}
+
+export function checkFactsOf(
+  rows: readonly CheckFactRow[],
+  commands: ReviewPins["commands"],
+): DecisionCheckFact[] {
+  const installCheckIds = new Set(
+    commands.filter(({ argv }) => isDependencyInstall(argv))
+      .map(({ checkId }) => checkId),
+  );
+  return rows.map((row): DecisionCheckFact => {
     if (!isCheckResult(row.result) || !isCheckReason(row.reason)) {
       throw new Error("DELIVERY_READ_CHECK_RUN_INVALID");
     }
     return {
       checkRunId: row.id,
       checkId: row.check_id,
+      installsDependencies: installCheckIds.has(row.check_id),
       result: row.result as CheckResult,
       reason: row.reason as CheckReason,
       exitCode: row.exit_code,
@@ -225,7 +238,6 @@ export async function evaluateReviewedChecks(
       evidenceVersionId: row.evidence_version_id,
     };
   });
-  return { verdict, facts };
 }
 
 /**
