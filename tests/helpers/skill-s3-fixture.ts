@@ -21,6 +21,23 @@ export function isHostPortConflict(message: string): boolean {
     .test(message);
 }
 
+export async function retryOnPortConflict(
+  start: () => Promise<unknown>,
+  reset: () => Promise<void>,
+  attempts: number = PORT_ATTEMPTS,
+): Promise<void> {
+  for (let attempt = 1;; attempt++) {
+    try {
+      await start();
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attempt >= attempts || !isHostPortConflict(message)) throw error;
+      await reset();
+    }
+  }
+}
+
 export function freeHostPort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -70,19 +87,13 @@ export async function openSkillS3Fixture() {
   };
   let client: S3Client | undefined;
   try {
-    for (let attempt = 1;; attempt++) {
-      try {
-        await compose("up", "-d", "s3-fixture");
-        break;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (attempt >= PORT_ATTEMPTS || !isHostPortConflict(message)) {
-          throw error;
-        }
+    await retryOnPortConflict(
+      () => compose("up", "-d", "s3-fixture"),
+      async () => {
         await compose("down", "-v", "--remove-orphans");
         hostPort = await freeHostPort();
-      }
-    }
+      },
+    );
     const address = await compose("port", "s3-fixture", "9090");
     const endpoint = `http://${address}`;
     let ready = false;
