@@ -119,7 +119,13 @@ test("a job without a prompt is left alone", async () => {
   assertEquals(store.writes.length, 0);
 });
 
-function retiredStepStore(rows: readonly { code: unknown; detail: unknown }[]) {
+function retiredStepStore(
+  rows: readonly {
+    code: unknown;
+    detail: unknown;
+    currentIteration?: unknown;
+  }[],
+) {
   const params: unknown[][] = [];
   const transaction = {
     query(_sql: string, values: readonly unknown[] = []) {
@@ -134,7 +140,7 @@ const STEP = { organizationId: "org", runId: "run", runStepId: "step" };
 
 test("a step retried from the run page after a refusal reads that refusal", async () => {
   const store = retiredStepStore([
-    { code: "FREEFORM_DOCUMENT_REFUSED", detail: REFUSAL },
+    { code: "FREEFORM_DOCUMENT_REFUSED", detail: REFUSAL, currentIteration: 0 },
   ]);
   assertEquals(
     await refusalOfRetiredStep(store.transaction, STEP),
@@ -167,4 +173,22 @@ test("admission strips a carried step refusal after the description context", ()
     ),
     { prompt: BASE },
   );
+});
+
+test("only the first dispatch after a retry reads the retired refusal, not a later iteration of the same step", async () => {
+  for (const currentIteration of [1, 3, null]) {
+    assertEquals(
+      await refusalOfRetiredStep(
+        retiredStepStore([
+          {
+            code: "FREEFORM_DOCUMENT_REFUSED",
+            detail: REFUSAL,
+            currentIteration,
+          },
+        ]).transaction,
+        STEP,
+      ),
+      undefined,
+    );
+  }
 });
