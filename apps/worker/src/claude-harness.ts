@@ -46,6 +46,7 @@ import {
 import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
+  applyRepairMoves,
   buildRepairPrompt,
   repairMustChangeFiles,
   repairNoChangesDetail,
@@ -1879,6 +1880,14 @@ async function executeClaudeHarness(
       ...refreshedSecrets,
     ];
     restore.secrets = patchSecrets;
+    if (repair !== undefined) {
+      const stale = await applyRepairMoves(
+        worktree,
+        claudeFinalText(parser.state),
+        { prefix: "CLAUDE_HARNESS" },
+      );
+      if (stale) return stale;
+    }
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,

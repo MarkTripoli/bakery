@@ -11,6 +11,7 @@ import { createCodexHarnessExecutor } from "../../../apps/worker/src/codex-harne
 import { createPiHarnessExecutor } from "../../../apps/worker/src/pi-harness.ts";
 import type { WorkerExecutor } from "../../../apps/worker/src/executor.ts";
 import {
+  applyRepairMoves,
   buildRepairPrompt,
   readRepairInput,
   repairCommitMessage,
@@ -41,7 +42,16 @@ import {
 } from "./worker-fixtures.ts";
 import { isPlacementFault } from "../../../packages/persistence/src/attempts.ts";
 import { test } from "node:test";
-import { writeFile, chmod, mkdir, readFile, lstat } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 
 /**
  * Cases for `harness.repair` in the three coding-harness adapters and the
@@ -748,6 +758,87 @@ export function registerWorkerRepairCases(): void {
       assertEquals(long.length, 500);
       assert(long.isWellFormed());
       return Promise.resolve();
+    },
+  );
+
+  repairTest(
+    "a misnumbered migration moved by a fix leaves nothing at the old path",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "select 1;\n");
+        await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
+        const stale = await applyRepairMoves(
+          root,
+          "Renumbered.\nmoved migrations/0400_add.sql -> migrations/0458_add.sql",
+          { prefix: "TEST_HARNESS" },
+        );
+        assertEquals(stale, undefined);
+        assertEquals(
+          await lstat(join(root, "migrations/0400_add.sql")).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
+        assertEquals(
+          await readFile(join(root, "migrations/0458_add.sql"), "utf8"),
+          "select 1;\n",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a move that cannot remove the old file says the old file still exists",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations/0400_add"), { recursive: true });
+        await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved migrations/0400_add -> migrations/0458_add.sql",
+          { prefix: "TEST_HARNESS" },
+        );
+        assertEquals(outcome !== undefined, true);
+        assertStringIncludes(
+          JSON.stringify(outcome),
+          "the old file still exists",
+        );
+        assertStringIncludes(
+          JSON.stringify(outcome),
+          "TEST_HARNESS_REPAIR_OLD_FILE_REMAINS",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "the repair prompt says a moved file leaves nothing at the old path",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const request = readRepairInput(
+          repairAssignment(profile, inputFor(repository, {
+              findings: [finding({ fingerprint: fingerprintOf(1) })],
+              failedChecks: [],
+            })),
+          { prefix: "TEST_HARNESS" },
+        );
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        const prompt = buildRepairPrompt(request);
+        assertStringIncludes(prompt, "the old path must not exist afterwards");
+        assertStringIncludes(prompt, "moved <old path> -> <new path>");
+      } finally {
+        await disposeRepository(repository);
+      }
     },
   );
 
