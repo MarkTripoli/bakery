@@ -1719,6 +1719,26 @@ for (
   });
 }
 
+test("a run that failed after Review passed names the failed step in the status (#1989)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("review", "completed", {
+        id: "00000000-0000-4000-8000-000000000301",
+      }),
+      stepOf("build", "failed", {
+        id: "00000000-0000-4000-8000-000000000302",
+      }),
+    ],
+    stage: "review",
+  });
+  await page.goto(`/tasks/${id}`);
+  const line = page.locator('[data-ui-region="task-status"]');
+  await expect(line).toHaveText("Build · Failed");
+  await expect(line).toHaveAttribute("data-status", "failed");
+});
+
 test("a stopped task's failed run reads Stopped in the status (#429)", async ({ page }) => {
   await mockSession(page, {
     runStatus: "failed",
