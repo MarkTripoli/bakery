@@ -219,7 +219,7 @@ test.describe("add a machine by hand", () => {
     await open(page, setup);
     await expect(page.getByRole("heading", { name: "Add a machine", level: 1 }))
       .toBeVisible();
-    await expect(steps(page)).toHaveCount(5);
+    await expect(steps(page)).toHaveCount(6);
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(page.getByText("Choose the computer you are adding."))
       .toHaveCount(0);
@@ -267,8 +267,9 @@ test.describe("add a machine by hand", () => {
       const [n, text] of [
         [2, "Save the setup code on the machine"],
         [3, "Add these settings to /etc/bakery/worker.env"],
-        [4, "Start the Bakery worker"],
-        [5, "What Bakery checks"],
+        [4, "On Ubuntu, give the worker its own copy of Bubblewrap"],
+        [5, "Start the Bakery worker"],
+        [6, "What Bakery checks"],
       ] as const
     ) {
       await expect(steps(page).nth(n - 1)).toContainText(text);
@@ -316,11 +317,11 @@ test.describe("add a machine by hand", () => {
     );
     expect(prose).not.toMatch(/harness/i);
     const copies = page.getByRole("button", { name: /^Copy / });
-    await expect(copies).toHaveCount(4);
+    await expect(copies).toHaveCount(5);
     await copies.first().click();
     await expect(page.getByRole("button", { name: "Copied", exact: true }))
       .toHaveCount(1);
-    await expect(copies).toHaveCount(4, { timeout: 4_000 });
+    await expect(copies).toHaveCount(5, { timeout: 4_000 });
     await shot(page, "machines-wizard-install");
     const axeInstall = await new AxeBuilder({ page }).analyze();
     expect(axeInstall.violations.map((v) => v.id)).toEqual([]);
@@ -344,6 +345,39 @@ test.describe("add a machine by hand", () => {
       "Who can read this sign-in",
     );
     expect(setup.creates).toHaveLength(1);
+  });
+
+  test("the Ubuntu step gives the worker its own Bubblewrap and names Node 24", async ({ page }) => {
+    const setup = newSetup();
+    await open(page, setup);
+    await fillAndShow(page, "ubuntu-box-01");
+    await expect(page.getByText(SETUP_CODE)).toBeVisible();
+    const sandboxStep = steps(page).nth(3);
+    await expect(sandboxStep).toContainText(
+      "On Ubuntu, give the worker its own copy of Bubblewrap",
+    );
+    const commands = sandboxStep.locator("[data-slot=code-block]");
+    for (
+      const line of [
+        "sudo install -D -m 0755 /usr/bin/bwrap /usr/lib/bakery-worker/bwrap",
+        "sudo tee /etc/apparmor.d/bakery-worker-bwrap > /dev/null <<'EOF'",
+        "profile bakery-worker-bwrap /usr/lib/bakery-worker/bwrap flags=(unconfined) {",
+        "userns,",
+        "sudo apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap",
+      ]
+    ) {
+      await expect(commands).toContainText(line);
+    }
+    await expect(
+      sandboxStep.getByRole("button", { name: "Copy sandbox commands" }),
+    ).toBeVisible();
+    await expect(sandboxStep).toContainText(
+      "Every machine also needs Node 24 at /usr/bin/node.",
+    );
+    await expect(steps(page).nth(4)).toContainText("Start the Bakery worker");
+    await still(page, "ubuntu-setup-steps", undefined, {
+      scrollTo: sandboxStep,
+    });
   });
 
   test("the machine's system is not asked: the setup names no os or processor", async ({ page }) => {
