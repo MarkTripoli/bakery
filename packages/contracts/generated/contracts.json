@@ -84294,6 +84294,7 @@
                                 "enum": [
                                   "verified",
                                   "exit_nonzero",
+                                  "browser_spec_failed",
                                   "signal",
                                   "deadline",
                                   "output_limit",
@@ -94187,6 +94188,7 @@
                     "type": "string",
                     "enum": [
                       "exit_nonzero",
+                      "browser_spec_failed",
                       "signal",
                       "deadline",
                       "output_limit",
@@ -94282,6 +94284,7 @@
               "type": "string",
               "enum": [
                 "exit_nonzero",
+                "browser_spec_failed",
                 "signal",
                 "deadline",
                 "output_limit",
@@ -145063,6 +145066,7 @@
               "enum": [
                 "verified",
                 "exit_nonzero",
+                "browser_spec_failed",
                 "signal",
                 "deadline",
                 "output_limit",
@@ -145427,6 +145431,7 @@
               "enum": [
                 "verified",
                 "exit_nonzero",
+                "browser_spec_failed",
                 "signal",
                 "deadline",
                 "output_limit",
@@ -145791,6 +145796,7 @@
               "enum": [
                 "verified",
                 "exit_nonzero",
+                "browser_spec_failed",
                 "signal",
                 "deadline",
                 "output_limit",
@@ -190787,6 +190793,7 @@
                           "type": "string",
                           "enum": [
                             "exit_nonzero",
+                            "browser_spec_failed",
                             "signal",
                             "deadline",
                             "output_limit",
@@ -191668,6 +191675,7 @@
                     "enum": [
                       "verified",
                       "exit_nonzero",
+                      "browser_spec_failed",
                       "signal",
                       "deadline",
                       "output_limit",
@@ -195041,6 +195049,7 @@
               "enum": [
                 "verified",
                 "exit_nonzero",
+                "browser_spec_failed",
                 "signal",
                 "deadline",
                 "output_limit",
@@ -195371,6 +195380,7 @@
                     "type": "string",
                     "enum": [
                       "exit_nonzero",
+                      "browser_spec_failed",
                       "signal",
                       "deadline",
                       "output_limit",
@@ -232101,6 +232111,7 @@
                             "type": "string",
                             "enum": [
                               "exit_nonzero",
+                              "browser_spec_failed",
                               "signal",
                               "deadline",
                               "output_limit",
@@ -338604,6 +338615,7 @@
                     "enum": [
                       "verified",
                       "exit_nonzero",
+                      "browser_spec_failed",
                       "signal",
                       "deadline",
                       "output_limit",
@@ -358118,6 +358130,7 @@
                             "enum": [
                               "verified",
                               "exit_nonzero",
+                              "browser_spec_failed",
                               "signal",
                               "deadline",
                               "output_limit",
@@ -368053,6 +368066,7 @@
                 "type": "string",
                 "enum": [
                   "exit_nonzero",
+                  "browser_spec_failed",
                   "signal",
                   "deadline",
                   "output_limit",
@@ -368148,6 +368162,7 @@
           "type": "string",
           "enum": [
             "exit_nonzero",
+            "browser_spec_failed",
             "signal",
             "deadline",
             "output_limit",
@@ -419085,6 +419100,7 @@
           "enum": [
             "verified",
             "exit_nonzero",
+            "browser_spec_failed",
             "signal",
             "deadline",
             "output_limit",
@@ -419449,6 +419465,7 @@
           "enum": [
             "verified",
             "exit_nonzero",
+            "browser_spec_failed",
             "signal",
             "deadline",
             "output_limit",
@@ -419813,6 +419830,7 @@
           "enum": [
             "verified",
             "exit_nonzero",
+            "browser_spec_failed",
             "signal",
             "deadline",
             "output_limit",
@@ -464945,6 +464963,7 @@
                       "type": "string",
                       "enum": [
                         "exit_nonzero",
+                        "browser_spec_failed",
                         "signal",
                         "deadline",
                         "output_limit",
@@ -465826,6 +465845,7 @@
                 "enum": [
                   "verified",
                   "exit_nonzero",
+                  "browser_spec_failed",
                   "signal",
                   "deadline",
                   "output_limit",
@@ -469209,6 +469229,7 @@
           "enum": [
             "verified",
             "exit_nonzero",
+            "browser_spec_failed",
             "signal",
             "deadline",
             "output_limit",
@@ -469539,6 +469560,7 @@
                 "type": "string",
                 "enum": [
                   "exit_nonzero",
+                  "browser_spec_failed",
                   "signal",
                   "deadline",
                   "output_limit",
@@ -506315,6 +506337,7 @@
                         "type": "string",
                         "enum": [
                           "exit_nonzero",
+                          "browser_spec_failed",
                           "signal",
                           "deadline",
                           "output_limit",
@@ -612944,6 +612967,7 @@
                 "enum": [
                   "verified",
                   "exit_nonzero",
+                  "browser_spec_failed",
                   "signal",
                   "deadline",
                   "output_limit",
