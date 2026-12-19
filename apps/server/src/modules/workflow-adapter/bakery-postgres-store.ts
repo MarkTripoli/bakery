@@ -9,6 +9,7 @@ import {
   type AdmittedRepositoryProfile,
   assertSecretIdentityRepositoryAdmission,
   DOCUMENT_REFUSAL_DISPATCH_KEY,
+  DOCUMENT_REFUSALS_DISPATCH_KEY,
   executionJobInputFitsTransport,
   loadExecutableRepositoryProfile,
   planDispatchFromRow,
@@ -389,9 +390,10 @@ async function withPullRequestDescriptionContext(
   });
   const recorded = {
     ...(context === "" ? {} : { pullRequestDescriptionContext: context }),
-    ...(refusal === undefined
-      ? {}
-      : { [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal }),
+    ...(refusal === undefined ? {} : {
+      [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal.note,
+      [DOCUMENT_REFUSALS_DISPATCH_KEY]: refusal.refusals,
+    }),
   };
   if (Object.keys(recorded).length === 0) return value;
   await transaction.query(
@@ -405,7 +407,7 @@ async function withPullRequestDescriptionContext(
       JSON.stringify(recorded),
     ],
   );
-  const prompt = [value.prompt, context, refusal ?? ""]
+  const prompt = [value.prompt, context, refusal?.note ?? ""]
     .filter((part) => part !== "")
     .join("\n\n");
   return { ...value, prompt };

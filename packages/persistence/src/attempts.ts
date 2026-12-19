@@ -1118,14 +1118,25 @@ export async function carryDocumentRefusalIntoRetry(
   return true;
 }
 
+export type RetiredStepRefusal = Readonly<{
+  note: string;
+  refusals: readonly string[];
+}>;
+
 export async function refusalOfRetiredStep(
   transaction: Pick<PgTransactionClient, "query">,
   options: { organizationId: string; runId: string; runStepId: string },
-): Promise<string | undefined> {
+): Promise<RetiredStepRefusal | undefined> {
   const retired = await transaction.query<
-    { code: unknown; detail: unknown; currentIteration: unknown }
+    {
+      code: unknown;
+      detail: unknown;
+      dispatch?: Record<string, unknown> | null;
+      currentIteration: unknown;
+    }
   >(
     `select retired.error->>'code' as code, retired.error->>'detail' as detail,
+            retired.dispatch as dispatch,
             current.iteration as "currentIteration"
        from bakery.run_steps current
        join bakery.run_steps retired
@@ -1140,11 +1151,21 @@ export async function refusalOfRetiredStep(
     [options.organizationId, options.runId, options.runStepId],
   );
   const last = retired.rows[0];
-  return last?.currentIteration === 0 &&
-      last.code === "FREEFORM_DOCUMENT_REFUSED" &&
-      typeof last.detail === "string" && last.detail.trim() !== ""
-    ? documentRefusalPrompt(last.detail)
-    : undefined;
+  if (
+    last?.currentIteration !== 0 ||
+    last.code !== "FREEFORM_DOCUMENT_REFUSED" ||
+    typeof last.detail !== "string" || last.detail.trim() === ""
+  ) {
+    return undefined;
+  }
+  const detail = last.detail;
+  const refusals = [
+    ...earlierRefusals(last.dispatch ?? null).filter((refusal) =>
+      refusal !== detail
+    ),
+    detail,
+  ];
+  return { note: documentRefusalsPrompt(refusals), refusals };
 }
 
 export const DOCUMENT_REFUSED_AUDIT_OPERATION = "workers.document_refused";

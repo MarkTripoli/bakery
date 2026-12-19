@@ -14,6 +14,7 @@
     "./artifact-probe": "./src/artifact-probe.ts",
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",
+    "./description-policy": "./src/description-policy.ts",
     "./client": "./src/client.ts",
     "./skill-md-rules": "./src/skill-md-rules.ts",
     "./skill-storage-reasons": "./src/skill-storage-reasons.ts",

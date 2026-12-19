@@ -406,6 +406,22 @@ test("the strict rules tell the writer the Ticket line stands alone and Closes e
   );
 });
 
+test("evidence prose of 84 words is refused with the count 84", () => {
+  const words = Array.from({ length: 84 }, (_, index) => `proof${index + 1}`)
+    .join(" ");
+  const errors = validateDescription(
+    "pr",
+    BODY.replace("| test | proves |", words + "\n\n| test | proves |"),
+  );
+  assertEquals(
+    errors.includes(
+      "Too long: evidence prose must be at most 60 words; it has 84.",
+    ),
+    true,
+    JSON.stringify(errors),
+  );
+});
+
 test("a refusal names the bullet, the word count and the routine check it found", () => {
   const longBullet =
     "risk1 risk2 risk3 risk4 risk5 risk6 risk7 risk8 risk9 risk10 risk11 risk12 risk13 risk14 risk15 risk16 risk17 risk18 risk19 risk20 risk21 risk22 risk23 risk24 risk25 risk26 risk27 risk28 risk29 risk30 risk31";

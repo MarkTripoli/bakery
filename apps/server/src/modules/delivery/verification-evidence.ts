@@ -1,3 +1,4 @@
+import { ROUTINE_CHECK } from "@bakery/contracts/description-policy";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   evaluateDeliveryCandidate,
@@ -77,9 +78,6 @@ function reviewLine(review: VerificationReview | null): string {
     : "changes requested";
   return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings`;
 }
-
-const ROUTINE_CHECK =
-  /\b(?:install|fmt|format|lint|typecheck|type-check|types|deno check|tsc)\b/i;
 
 export function pullRequestEvidencePrompt(
   evidence: VerificationEvidence,

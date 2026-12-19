@@ -219,6 +219,9 @@ function openingWords(text: string): string {
     .slice(0, 8).join(" ");
 }
 
+export const ROUTINE_CHECK =
+  /(?<![\w/.-])(?:install|fmt|format|lint|typecheck|type-check|types|deno check|tsc)(?![\w/.-])/i;
+
 export function wordCount(text: string): number {
   return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’._/-]*/gu) ?? []).length;
 }
@@ -378,12 +381,11 @@ export function validateDescription(kind: Kind, body: string): string[] {
       errors.push("Decisions needs one to three bullets (or - None.).");
     }
     const evidence = sections.get("evidence") ?? "";
-    const routineCheck =
-      /\b(?:fmt|lint|typecheck|type-check|types|deno check|tsc)\b/i
-        .exec(
-          prose(evidence) + " " +
-            evidence.split("\n").filter((l) => /^\s*\|/.test(l)).join(" "),
-        );
+    const routineCheck = ROUTINE_CHECK
+      .exec(
+        prose(evidence) + " " +
+          evidence.split("\n").filter((l) => /^\s*\|/.test(l)).join(" "),
+      );
     if (routineCheck) {
       errors.push(
         `Evidence: drop routine checks (fmt, lint, typecheck); CI shows them. Show UI evidence and new tests. Found "${
