@@ -49,6 +49,7 @@ export const CHECK_DURATION_MAX_MS = 86_400_000;
 export const COMMAND_CHECK_REASONS: readonly CheckReason[] = Object.freeze([
   "verified",
   "exit_nonzero",
+  "browser_spec_failed",
   "signal",
   "deadline",
   "output_limit",
