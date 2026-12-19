@@ -126,6 +126,60 @@ async function answeredQuestions(
   }));
 }
 
+function nonBlankLines(text: string): string[] {
+  return text.split("\n").filter((line) => line.trim() !== "");
+}
+
+export function briefEdit(
+  pinned: string,
+  current: string,
+): Record<string, unknown> | null {
+  const before = new Set(nonBlankLines(pinned));
+  const after = new Set(nonBlankLines(current));
+  const addedLines = nonBlankLines(current).filter((line) => !before.has(line));
+  const removedLines = nonBlankLines(pinned).filter((line) => !after.has(line));
+  if (addedLines.length === 0 && removedLines.length === 0) return null;
+  return {
+    kind: "brief_edit",
+    text:
+      "The task brief changed after this run started. Treat the added lines as part of the brief, and drop the removed ones.",
+    addedLines,
+    removedLines,
+  };
+}
+
+function pinnedBriefDescription(snapshot: unknown): string | null {
+  const description = (snapshot as {
+    inputs?: { brief?: { description?: unknown } };
+  } | null)?.inputs?.brief?.description;
+  return typeof description === "string" ? description : null;
+}
+
+async function briefEdits(
+  transaction: PgTransactionClient,
+  run: Run,
+): Promise<readonly Recorded[]> {
+  const pinned = pinnedBriefDescription(run.runSnapshot);
+  if (pinned === null) return [];
+  const task = (await transaction.query<{
+    description: string;
+    updated_at: Date | string;
+  }>(
+    `select task.description, task.updated_at
+       from bakery.workflow_runs run
+       join bakery.tasks task
+         on task.organization_id = run.organization_id and task.id = run.task_id
+      where run.organization_id = $1 and run.id = $2`,
+    [run.organizationId, run.runId],
+  )).rows[0];
+  const edit = task === undefined ? null : briefEdit(pinned, task.description);
+  return edit === null ? [] : [{
+    id: `brief-${run.runId}`,
+    decidedAt: task!.updated_at,
+    decision: edit,
+  }];
+}
+
 async function renderDecisions(
   transaction: PgTransactionClient,
   run: Run,
@@ -133,6 +187,7 @@ async function renderDecisions(
   const recorded = [
     ...await ledgerDecisions(transaction, run),
     ...await answeredQuestions(transaction, run),
+    ...await briefEdits(transaction, run),
   ].map((entry) => ({
     ...entry,
     decidedAt: new Date(entry.decidedAt).toISOString(),

@@ -356,6 +356,10 @@ test("the build and fix steps read the brief, the plan and the run decisions (#2
       [
         ["build_the_phase", ["brief", "plan", "decisions"]],
         ["fix_the_review_findings", ["brief", "plan", "decisions"]],
+        [
+          "fix_the_verification_findings",
+          ["verification", "brief", "plan", "decisions"],
+        ],
       ],
       id,
     );

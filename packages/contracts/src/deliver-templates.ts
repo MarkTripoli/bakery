@@ -661,6 +661,7 @@ function verificationFix(planStep: string): Json {
               VERIFICATION_SLOT,
               `$repeat.currentCandidate.${VERIFICATION_SLOT}`,
             ],
+            ...documents,
             RUN_DECISIONS,
           ]),
           outputs: stepOutput("fix_report"),
