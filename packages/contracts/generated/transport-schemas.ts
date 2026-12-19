@@ -10309,6 +10309,16 @@ const transportSchemas = {
           "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference."
         },
         {
+          "name": "continueFrom",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40
+          },
+          "description": "Full 40-character head commit SHA of the open pull request this run updates, added by the server when the run continues that pull request. The harness starts the build from this commit so the new work lands on the same branch."
+        },
+        {
           "name": "bakeryRunId",
           "type": "uuid",
           "required": false,
