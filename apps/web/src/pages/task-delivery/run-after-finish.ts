@@ -25,6 +25,17 @@ export function finishedWithoutPullRequest(
     !pullRequests.some((entry) => entry.runId === runId);
 }
 
+export function openPullRequestOfRun(
+  status: string,
+  pullRequests: readonly DeliveryPullRequest[] | undefined,
+  runId: string,
+): number | null {
+  if (status !== "completed") return null;
+  return pullRequests?.find((entry) =>
+    entry.runId === runId && entry.status === "open"
+  )?.providerNumber ?? null;
+}
+
 export function runDelivers(presetId: string | null | undefined): boolean {
   return DELIVER_PRESET_ORDER.some((id) => id === presetId);
 }

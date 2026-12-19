@@ -47,6 +47,7 @@ function unavailable(reason: string): never {
 
 export function pinnedBase(
   input: unknown,
+  requested?: string | null,
 ): { repositoryId: string; baseSha: string } {
   const profile = input !== null && typeof input === "object" &&
       !Array.isArray(input)
@@ -54,7 +55,12 @@ export function pinnedBase(
     : undefined;
   const parsed = PinnedBaseSchema.safeParse(profile);
   if (!parsed.success) unavailable("base_not_pinned");
-  return parsed.data;
+  if (requested === undefined || requested === null) return parsed.data;
+  const continueFrom = (input as Record<string, unknown>).continueFrom;
+  if (requested === parsed.data.baseSha || requested === continueFrom) {
+    return { repositoryId: parsed.data.repositoryId, baseSha: requested };
+  }
+  return unavailable("base_not_pinned");
 }
 
 export async function authorizeBaseBundle(
@@ -64,6 +70,7 @@ export async function authorizeBaseBundle(
   proof: LeaseProof,
   connected: ConnectedRepositoryDependencies,
   signal: AbortSignal,
+  requested: string | null = null,
 ): Promise<{ source: ConnectedSource; baseSha: string }> {
   const { attempt } = await claimAttempt({
     transaction,
@@ -87,7 +94,7 @@ export async function authorizeBaseBundle(
   ) {
     throw new StandardError({ code: "CANCEL_REQUESTED" });
   }
-  const pinned = pinnedBase(row.input);
+  const pinned = pinnedBase(row.input, requested);
   const source = await readConnectedSource(transaction, connected, {
     organizationId: attempt.organization_id,
     repositoryId: pinned.repositoryId,
@@ -121,6 +128,7 @@ export async function repositoryBaseBundleRoute(
         proof,
         connected,
         signal,
+        context.req.raw.headers.get(BASE_SHA_HEADER),
       ),
   );
   const bundle = await fetchConnectedBaseBundle(

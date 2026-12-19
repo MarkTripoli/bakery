@@ -63,6 +63,7 @@ import { type RemoteFact, upsertFact } from "../integrations/remote-facts.ts";
 import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
 import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
+import { runContinuedPullRequest } from "./continued-pull-request.ts";
 
 type RegistrationInput = z.output<
   typeof contractSchemas.PullRequestRegistrationCreate
@@ -793,6 +794,7 @@ async function commitRegistration(
   parsed: RegistrationScope,
   prepared: PreparedRegistration,
   actor: OrganizationActor,
+  continuesEarlierRun = false,
 ): Promise<PullRequestOutput> {
   const denied = await authorityDeniedAtWrite(transaction, {
     organizationId: organizationId,
@@ -826,7 +828,7 @@ async function commitRegistration(
     ...(currentAuthority.runId === null
       ? {}
       : { runId: currentAuthority.runId }),
-  });
+  }, { continuesEarlierRun });
   await observePullRequest(transaction, currentAuthority.repositoryId, {
     organizationId: organizationId,
     number: read.number,
@@ -1018,7 +1020,15 @@ export async function openPullRequestForRun(
       open.repositoryId,
     ),
     task: await taskTextOf(transaction, open.organizationId, open.taskId),
+    continued: await runContinuedPullRequest(
+      transaction,
+      open.organizationId,
+      open.runId,
+    ),
   }));
+  const continues = read.continued !== null &&
+    read.continued.repositoryId === open.repositoryId &&
+    read.continued.branch === open.headBranch;
   const number = await openOnProvider(
     dependencies,
     read.authority,
@@ -1035,7 +1045,8 @@ export async function openPullRequestForRun(
     },
     signal,
   );
-  if (open.readBack === true) {
+  const updatesContinued = continues && number === read.continued?.number;
+  if (open.readBack === true && !updatesContinued) {
     await assertBodyReadBack(
       dependencies,
       read.authority,
@@ -1064,6 +1075,7 @@ export async function openPullRequestForRun(
         scope,
         prepared,
         await runActor(transaction, open),
+        updatesContinued,
       ),
   );
 }

@@ -1,3 +1,4 @@
+import { isGitBranchName } from "@bakery/contracts/continued-pull-request";
 import { StandardError } from "@bakery/contracts/http";
 import {
   importGitHubAppPrivateKey,
@@ -719,32 +720,7 @@ const GitHubOpenPullRequestListSchema = z.array(
   "At most one open pull request of GET /repos/{owner}/{repo}/pulls for one head and base.",
 );
 
-const GIT_REF_FORBIDDEN = new Set(["~", "^", ":", "?", "*", "[", "\\"]);
-
-function hasForbiddenRefCharacter(name: string): boolean {
-  for (const character of name) {
-    const code = character.codePointAt(0)!;
-    if (code <= 0x20 || code === 0x7f || GIT_REF_FORBIDDEN.has(character)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function isGitBranchName(name: string): boolean {
-  if (name.length === 0 || name.length > 250 || name === "@") return false;
-  if (name.startsWith("-")) return false;
-  if (hasForbiddenRefCharacter(name)) return false;
-  if (name.includes("..") || name.includes("@{") || name.includes("//")) {
-    return false;
-  }
-  if (name.startsWith("/") || name.endsWith("/") || name.endsWith(".")) {
-    return false;
-  }
-  return name.split("/").every((part) =>
-    !part.startsWith(".") && !part.endsWith(".lock")
-  );
-}
+export { isGitBranchName };
 
 /** The merge methods GitHub supports; anything else is refused unseen. */
 export type GitHubMergeMethod = "merge" | "squash" | "rebase";

@@ -2779,6 +2779,7 @@ export class WorkerApiClient {
             "X-Worker-Fence": request.fence,
             "X-Worker-Session-Id": request.workerSessionId,
             "X-Worker-Session-Generation": request.workerSessionGeneration,
+            "X-Bakery-Base-Sha": request.baseSha,
           },
           signal: controller.signal,
         });

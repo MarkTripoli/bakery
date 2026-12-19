@@ -144,6 +144,7 @@ import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
 import { withRunIdentity } from "./run-identity.ts";
+import { continuedPullRequestOf } from "@bakery/contracts/continued-pull-request";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
@@ -222,6 +223,13 @@ function jsonRecord(value: unknown): JsonRecord | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as JsonRecord
     : undefined;
+}
+
+function continueFromOf(snapshot: unknown): { continueFrom?: string } {
+  const continued = continuedPullRequestOf(
+    jsonRecord(snapshot)?.continuesPullRequest ?? null,
+  );
+  return continued === null ? {} : { continueFrom: continued.headSha };
 }
 
 function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
@@ -3423,6 +3431,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const jobInput = withRunIdentity(notedInput, {
           action,
           startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,
+          ...continueFromOf(row.runSnapshot),
           repository: profileContext.success,
           runId: row.runId,
         });

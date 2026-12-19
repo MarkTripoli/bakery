@@ -1142,10 +1142,30 @@ export async function startFreshFromPinnedBase(
       }, and the server did not supply it (${missing}). On that machine run "git -C ${cwd} fetch origin ${pinned}", then retry the run.`,
     );
   }
+  const continueFrom = recordValue(input, "continueFrom");
+  const continued = typeof continueFrom === "string" &&
+      /^[0-9a-f]{40}$/.test(continueFrom)
+    ? continueFrom
+    : null;
+  const continuedMissing = continued === null ||
+      await copyHasCommit(cwd, continued)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, continued, supplyBase);
+  if (continued !== null && continuedMissing !== null) {
+    return startFreshFault(
+      failurePrefix,
+      "PULL_REQUEST_HEAD_MISSING",
+      `The machine's copy at ${cwd} does not have the pull request's head ${
+        continued.slice(0, 12)
+      }, and the server did not supply it (${continuedMissing}). On that machine run "git -C ${cwd} fetch origin ${continued}", then retry the run.`,
+    );
+  }
   const parked = ownedRun === null
     ? null
-    : await parkedWorkOfRun(cwd, ownedRun, pinned);
-  const target = parked ?? pinned;
+    : await parkedWorkOfRun(cwd, ownedRun, continued ?? pinned);
+  const target = parked ?? continued ?? pinned;
   const head = await runHarnessGit(cwd, ["rev-parse", "--verify", "HEAD"]);
   if (head.code === 0) {
     const replaced = await runHarnessGit(cwd, [

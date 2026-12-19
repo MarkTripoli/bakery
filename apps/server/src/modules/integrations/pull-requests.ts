@@ -197,6 +197,7 @@ export type PullRequestRegistration = z.output<
 export async function registerPullRequest(
   transaction: PgTransactionClient,
   input: PullRequestRegistration,
+  options: { continuesEarlierRun?: boolean } = {},
 ): Promise<{ created: boolean; pullRequest: PullRequestRecord }> {
   const registration = PullRequestRegistrationSchema.parse(input);
   const inserted = await transaction.query(
@@ -245,13 +246,34 @@ export async function registerPullRequest(
       params: { reason: "pull_request_registered_for_another_task" },
     });
   }
-  if (pullRequest.runId !== (registration.runId ?? null)) {
+  if (pullRequest.runId === (registration.runId ?? null)) {
+    return { created: false, pullRequest };
+  }
+  if (
+    options.continuesEarlierRun !== true || registration.runId === undefined
+  ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "pull_request_registered_for_another_run" },
     });
   }
-  return { created: false, pullRequest };
+  const moved = await transaction.query(
+    `update bakery.pull_requests
+        set run_id = $3, head_sha = $4, version = version + 1,
+            updated_at = now()
+      where organization_id = $1 and id = $2
+      returning ${PULL_REQUEST_COLUMNS}`,
+    [
+      registration.organizationId,
+      pullRequest.id,
+      registration.runId,
+      registration.headSha,
+    ],
+  );
+  return {
+    created: false,
+    pullRequest: PullRequestRecordSchema.parse(moved.rows[0]),
+  };
 }
 
 /** What to look a tracked pull request up by; at least one of the two. */
