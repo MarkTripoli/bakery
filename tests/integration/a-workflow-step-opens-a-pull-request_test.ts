@@ -836,7 +836,6 @@ test("a continued run rewrites the open pull request's description for its new h
           mergedSha: "c".repeat(40),
         }),
       ],
-      ["base-round", (pull) => ({ ...pull, baseSha: "b".repeat(40) })],
     ];
     for (const [title, change] of outsideChanges) {
       fixture.github.serveReadsAfterPullRequestUpdate([
@@ -856,6 +855,13 @@ test("a continued run rewrites the open pull request's description for its new h
       );
       assertEquals(reads, 2, title);
     }
+    fixture.github.serveReadsAfterPullRequestUpdate([
+      (pull) => pull,
+      (pull) => ({ ...pull, baseSha: "b".repeat(40) }),
+    ]);
+    const rebased = await openContinued("base-synced-round", reversedPush);
+    fixture.github.serveReadsAfterPullRequestUpdate([]);
+    assertEquals(rebased.headSha, reversedPush);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

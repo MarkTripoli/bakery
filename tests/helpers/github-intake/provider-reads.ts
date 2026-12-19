@@ -124,7 +124,7 @@ const PULL_WIRE = {
   updated_at: "2026-10-31T12:00:00Z",
   html_url: "https://github.com/o/r/pull/7",
   head: { sha: SHA },
-  base: { sha: OTHER_SHA },
+  base: { sha: OTHER_SHA, ref: "main" },
   title: "Private title",
   body: "Private body",
 };
@@ -468,6 +468,7 @@ test("issue 71 provider reads: a pull request read maps its SHAs and keeps a tes
     merged: false,
     headSha: SHA,
     baseSha: OTHER_SHA,
+    baseRef: "main",
     mergedSha: null,
     updatedAt: open.updatedAt,
     url: `https://github.com/${fullName}/pull/${open.number}`,

@@ -36246,6 +36246,7 @@
         "updatedAt",
         "version",
         "route",
+        "plan",
         "mayDecide"
       ],
       "fieldTypes": {
@@ -36275,7 +36276,8 @@
         "updatedAt": "timestamp",
         "version": "integer",
         "mayDecide": "boolean",
-        "route": "ApprovalRoute"
+        "route": "ApprovalRoute",
+        "plan": "string"
       },
       "nullableFields": [
         "turnId",
@@ -36318,10 +36320,12 @@
         "updatedAt": "UTC timestamp when the approval last changed.",
         "version": "Optimistic-concurrency version used when deciding.",
         "mayDecide": "True when the person asking may decide this approval now: it is open, or it expired while its plan or reviewed commit is still the current one so a new decision can be recorded, and the person is named in its audience or holds a grant for it and may decide approvals. The web shows decision buttons only when this is true.",
-        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval."
+        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval.",
+        "plan": "Path of the route that returns the plan document the approval asks about, `/v1/runs/{id}/plan`: the full text the build step will receive. Present only on an approval of a run step in a run that has a plan; absent otherwise."
       },
       "optionalFields": [
-        "route"
+        "route",
+        "plan"
       ]
     },
     "Page<PlanRevision>": {
@@ -44246,6 +44250,78 @@
         "limit": "The bound that was reached, for a depth or count refusal; null otherwise."
       },
       "description": "One line of a run's record of steering and agent-started work: who steered, which tasks an agent started, what started this run, and what Bakery refused an agent."
+    },
+    "RunPlan": {
+      "fields": [
+        "runId",
+        "artifactId",
+        "versionId",
+        "revision",
+        "sha256",
+        "text",
+        "phases"
+      ],
+      "fieldTypes": {
+        "runId": "uuid",
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "revision": "integer",
+        "sha256": "sha256",
+        "text": "string",
+        "phases": "RunPlanPhase[]"
+      },
+      "nullableFields": [],
+      "fieldBounds": {
+        "revision": {
+          "min": 1
+        },
+        "text": {
+          "maxLength": 10485760
+        }
+      },
+      "fieldDescriptions": {
+        "runId": "The run the plan belongs to.",
+        "artifactId": "The plan document, to open it on its task.",
+        "versionId": "The exact plan version the build step receives. It does not change once the plan is written, so the route answers with the same version before approval, after it and when the run has moved on.",
+        "revision": "The number of that version of the plan document, counted from 1.",
+        "sha256": "SHA-256 of the plan text, as stored.",
+        "text": "The full plan text, byte for byte what the build step receives.",
+        "phases": "The plan split at its numbered phase headings, in order; empty when the text has no well-formed phase headings."
+      },
+      "description": "The plan document of a run: the full text the person approves and the build step receives, with its phases."
+    },
+    "RunPlanPhase": {
+      "fields": [
+        "number",
+        "total",
+        "title",
+        "text"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "total": "integer",
+        "title": "string",
+        "text": "string"
+      },
+      "nullableFields": [],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "total": {
+          "min": 1
+        },
+        "text": {
+          "maxLength": 10485760
+        }
+      },
+      "fieldDescriptions": {
+        "number": "Position of the phase in the plan, counted from 1.",
+        "total": "How many phases the plan has.",
+        "title": "Title written on the phase heading.",
+        "text": "The phase from its heading line up to the next phase heading, as written."
+      },
+      "description": "One numbered phase of a run's plan, with its full text."
     },
     "StepGiven": {
       "fields": [
