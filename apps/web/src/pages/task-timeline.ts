@@ -373,6 +373,22 @@ export function quotaFailureWords(
     });
 }
 
+const NO_CHANGES_FAULT_CODE = /^[A-Z]+_HARNESS_NO_CHANGES$/;
+
+export function noChangesWords(
+  step: Pick<RunStep, "error">,
+): string | undefined {
+  const error = step.error as
+    | { code?: unknown; detail?: unknown }
+    | null
+    | undefined;
+  return typeof error?.code === "string" &&
+      NO_CHANGES_FAULT_CODE.test(error.code) &&
+      typeof error.detail === "string" && error.detail !== ""
+    ? error.detail
+    : undefined;
+}
+
 export function knownFailureWords(
   t: Translator,
   step: Pick<RunStep, "error">,
@@ -387,7 +403,8 @@ export function knownFailureWords(
   const quota = quotaFailureWords(t, step, formatTime);
   if (quota !== undefined) return quota;
   const reasonKey = bakeryReasonKey(faultCodeOf(step), fixesSetup);
-  return publishRefusal(step) ?? (reasonKey && t(reasonKey));
+  return publishRefusal(step) ?? noChangesWords(step) ??
+    (reasonKey && t(reasonKey));
 }
 
 export type EndedRunLine =

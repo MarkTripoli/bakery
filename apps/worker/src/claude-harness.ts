@@ -1918,7 +1918,11 @@ async function executeClaudeHarness(
       digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CLAUDE_HARNESS",
       requireChanges: repairMustChangeFiles(repair),
-      noChangesDetail: repairNoChangesDetail(repair),
+      noChangesDetail: repairNoChangesDetail(
+        repair,
+        claudeFinalText(parser.state),
+        patchSecrets,
+      ),
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
