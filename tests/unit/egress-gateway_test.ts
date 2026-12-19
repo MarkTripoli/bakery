@@ -428,7 +428,11 @@ test("a token cannot hold more connections than the cap and frees a slot when on
       return collect(socket);
     });
     await pause(120);
-    assertEquals(views.map((view) => view.text()), ["ok\n", "ok\n", ""]);
+    assertEquals(views.map((view) => view.text()), [
+      "ok\n",
+      "ok\n",
+      "busy\n",
+    ]);
     assertEquals(views[2]!.closed(), true);
     sockets[0]!.destroy();
     await pause(60);
@@ -512,6 +516,10 @@ test("the gateway client does not hand back a socket before the gateway said ok"
   assertEquals(
     await dialFailure((socket) => socket.write("no\n")),
     "GATEWAY_REFUSED",
+  );
+  assertEquals(
+    await dialFailure((socket) => socket.write("busy\n")),
+    "GATEWAY_BUSY",
   );
   assertEquals(
     await dialFailure((socket) => socket.write("x".repeat(64))),

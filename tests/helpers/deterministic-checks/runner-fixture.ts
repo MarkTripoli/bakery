@@ -359,6 +359,7 @@ export type RunOptions = {
   readonly redactionSecrets?: readonly string[];
   readonly checkHosts?: unknown;
   readonly checkNetwork?: CheckExecutorOptions["checkNetwork"];
+  readonly installRetry?: CheckExecutorOptions["installRetry"];
   readonly credentialPaths?: (state: {
     stateDir: string;
     registrationPath: string;
@@ -395,6 +396,7 @@ export async function runCheckExecutor(options: RunOptions): Promise<
       readAttemptContext: options.readAttemptContext,
       killGroup: options.killGroup,
       checkNetwork: options.checkNetwork,
+      installRetry: options.installRetry,
     },
   );
   const base = checkAssignment({
