@@ -1739,6 +1739,89 @@ test("a run that failed after Review passed names the failed step in the status 
   await expect(line).toHaveAttribute("data-status", "failed");
 });
 
+test("a run whose PR description step failed after Review passed names PR description in the status (#1989)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("review", "completed", {
+        id: "00000000-0000-4000-8000-000000000311",
+      }),
+      stepOf("pr_description", "failed", {
+        id: "00000000-0000-4000-8000-000000000312",
+      }),
+    ],
+    stage: "review",
+  });
+  await page.goto(`/tasks/${id}`);
+  const line = page.locator('[data-ui-region="task-status"]');
+  await expect(line).toHaveText(/^PR description · Failed$/i);
+  await expect(line).toHaveAttribute("data-status", "failed");
+});
+
+test("a run whose early failure was retried names the latest failed step in the status (#1989)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("build", "failed", {
+        id: "00000000-0000-4000-8000-000000000321",
+      }),
+      stepOf("review", "completed", {
+        id: "00000000-0000-4000-8000-000000000322",
+      }),
+      stepOf("pr_description", "failed", {
+        id: "00000000-0000-4000-8000-000000000323",
+      }),
+    ],
+    stage: "review",
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    /^PR description · Failed$/i,
+  );
+});
+
+test("a failed step past the first page of steps still names the status (#1989)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [],
+    stage: "review",
+  });
+  const firstPage = Array.from(
+    { length: 25 },
+    (_, index) =>
+      stepOf("review", "completed", {
+        id: `00000000-0000-4000-8000-000000000${String(400 + index)}`,
+        iteration: index + 1,
+      }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) =>
+      new URL(route.request().url()).searchParams.size > 0 &&
+        [...new URL(route.request().url()).searchParams.values()].includes(
+          "page-2",
+        )
+        ? route.fulfill({
+          json: {
+            items: [
+              stepOf("pr_description", "failed", {
+                id: "00000000-0000-4000-8000-000000000499",
+              }),
+            ],
+            nextCursor: null,
+          },
+        })
+        : route.fulfill({ json: { items: firstPage, nextCursor: "page-2" } }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    /^PR description · Failed$/i,
+  );
+});
+
 test("a stopped task's failed run reads Stopped in the status (#429)", async ({ page }) => {
   await mockSession(page, {
     runStatus: "failed",

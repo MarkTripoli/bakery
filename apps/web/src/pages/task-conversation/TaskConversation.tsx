@@ -63,6 +63,7 @@ import {
 } from "../../shell/offline-read.tsx";
 import { StartedByAgent } from "../task-activity/StartedByAgent.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
+import { everyStepPage, latestFailedStep } from "./failed-step.ts";
 import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
 import { Composer, MESSAGE_FIELD_ID } from "./Composer.tsx";
@@ -626,13 +627,31 @@ export function TaskConversation(
       cursor: undefined,
       limit: 25,
     }),
-    enabled: enabled && task.currentRunId !== null &&
-      (content || taskRun?.status === "failed"),
+    enabled: enabled && content && task.currentRunId !== null,
     refetchInterval: poll,
+  });
+  const firstStepPage = runStepsListQueryOptions(
+    api,
+    scope,
+    task.currentRunId ?? "",
+    { cursor: undefined, limit: 25 },
+  );
+  const failedRunSteps = useQuery({
+    ...firstStepPage,
+    queryKey: [...firstStepPage.queryKey, "every-page"],
+    queryFn: (context) =>
+      everyStepPage(async (cursor) =>
+        await runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
+          cursor,
+          limit: 25,
+        }).queryFn!(context)
+      ),
+    enabled: enabled && !content && task.currentRunId !== null &&
+      taskRun?.status === "failed",
   });
   const failedStep = content
     ? undefined
-    : (contentSteps.data?.items ?? []).find((step) => step.status === "failed");
+    : latestFailedStep(failedRunSteps.data?.items ?? []);
   const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
