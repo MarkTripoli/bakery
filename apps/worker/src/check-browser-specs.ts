@@ -33,7 +33,8 @@ const STACK_PORT_NAMES = Object.freeze([
 ]);
 const OUTPUT_TAIL_CHARACTERS = 64 * 1024;
 const PRIVATE_DIRECTORY_MODE = 0o700;
-const SHARED_LOCK_FILE_MODE = 0o666;
+const SHARED_LOCK_FILE_MODE = 0o660;
+const WORKER_BUILD_PATHS = /^(?:apps\/server|packages\/contracts)\//;
 
 export const BROWSER_STACK_LIMITS = Object.freeze({
   upMs: 5 * 60 * 1000,
@@ -88,6 +89,7 @@ export type BrowserSpecRequest = {
   readonly launch: BrowserLaunch | undefined;
   readonly deadlineMs: number;
   readonly signal: AbortSignal;
+  readonly changedPaths?: readonly string[];
 };
 
 export type BrowserSpecRunner = {
@@ -102,6 +104,7 @@ export type BrowserSpecRunnerOptions = {
   readonly process?: BrowserProcess;
   readonly limits?: Partial<BrowserStackLimits>;
   readonly projectName?: () => string;
+  readonly buildRevision?: string;
 };
 
 export type BrowserSpecSelection = {
@@ -173,6 +176,15 @@ export function browserSpecsNotRunNotice(count: number): string {
   return `\n[bakery] ${
     plural(count, "changed browser spec")
   } not run: this worker has no browser stack (set ${BROWSER_STACK_ENVIRONMENT_NAME}=1 on a machine with Docker, pnpm and Chromium).\n`;
+}
+
+export function workerBuildApiNotice(
+  changedPaths: readonly string[],
+  revision: string,
+): string {
+  return changedPaths.some((path) => WORKER_BUILD_PATHS.test(path))
+    ? `[bakery] the API is the worker's build at ${revision}; server changes in this PR are not under test.\n`
+    : "";
 }
 
 export function browserSpecsLaneFailedNotice(count: number): string {
@@ -253,6 +265,7 @@ export const spawnBrowserProcess: BrowserProcess = (argv, options) =>
 async function openSharedLockFile(path: string): Promise<FileHandle> {
   try {
     const handle = await open(path, "a", SHARED_LOCK_FILE_MODE);
+    await handle.chown(-1, process.getgid?.() ?? -1).catch(() => undefined);
     await chmod(path, SHARED_LOCK_FILE_MODE).catch(() => undefined);
     return handle;
   } catch (error) {
@@ -331,6 +344,11 @@ export function createBrowserSpecRunner(
         plural(request.specs.length, "changed browser spec")
       } against a per-run stack with ${BROWSER_SPEC_WORKERS} workers:\n${
         request.specs.map((spec) => `  ${spec}\n`).join("")
+      }${
+        workerBuildApiNotice(
+          request.changedPaths ?? [],
+          options.buildRevision ?? "an unknown revision",
+        )
       }`;
       const result = (
         outcome: BrowserSpecRun["outcome"],

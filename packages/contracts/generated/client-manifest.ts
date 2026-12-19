@@ -64513,6 +64513,7 @@ export const clientManifest = {
                       "type": "string",
                       "enum": [
                         "exit_nonzero",
+                        "browser_spec_failed",
                         "signal",
                         "deadline",
                         "output_limit",
@@ -65394,6 +65395,7 @@ export const clientManifest = {
                 "enum": [
                   "verified",
                   "exit_nonzero",
+                  "browser_spec_failed",
                   "signal",
                   "deadline",
                   "output_limit",

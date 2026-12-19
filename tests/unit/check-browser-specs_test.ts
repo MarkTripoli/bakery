@@ -1,4 +1,4 @@
-import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -292,6 +292,49 @@ test("a failing spec fails the run, names the spec and runs only inside the boun
   }
 });
 
+test("the machine lock file is shared with the worker's group only", async () => {
+  const stateDir = await scratch();
+  try {
+    await runner(stateDir, []).run(request(stateDir));
+    const lock = await stat(join(stateDir, "machine.lock"));
+    assertEquals(lock.mode & 0o777, 0o660);
+    assertEquals(lock.gid, process.getgid!());
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("a change to the server or contracts says the API is the worker's build", async () => {
+  const stateDir = await scratch();
+  try {
+    const touched = await createBrowserSpecRunner({
+      stateDir,
+      lockPath: join(stateDir, "machine.lock"),
+      stackRoot: STACK_ROOT,
+      process: scriptedProcess(stateDir, []),
+      projectName: () => "bakery-check-one",
+      limits: { lockPollMs: 5 },
+      buildRevision: "abc1234def",
+    }).run(request(stateDir, {
+      changedPaths: [
+        "apps/web/tests/tasks.spec.ts",
+        "packages/contracts/src/check-evidence.ts",
+      ],
+    }));
+    assert(
+      touched.report.includes(
+        "[bakery] the API is the worker's build at abc1234def; server changes in this PR are not under test.",
+      ),
+    );
+    const untouched = await runner(stateDir, []).run(request(stateDir, {
+      changedPaths: ["apps/web/tests/tasks.spec.ts", "apps/serverless/x.ts"],
+    }));
+    assert(!untouched.report.includes("worker's build"));
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
 test("the env file comes from the worker's own state, not the stack's output", async () => {
   const stateDir = await scratch();
   try {
@@ -518,7 +561,8 @@ test("a check whose change adds a failing browser spec fails and names it", asyn
     assertEquals(result.failedCheckIds.length, 1);
     const evidence = evidenceOf(run.publications, "test");
     assertEquals(evidence.result, "failed");
-    assertEquals(evidence.exitCode, 1);
+    assertEquals(evidence.reason, "browser_spec_failed");
+    assertEquals(evidence.exitCode, null);
     assert(evidence.stdout.includes("suite ran"));
     assert(
       evidence.stdout.includes(

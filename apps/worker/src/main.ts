@@ -505,7 +505,10 @@ export async function main(
         }),
         browserSpecs:
           optionalEnvironmentValue(BROWSER_STACK_ENVIRONMENT_NAME) === "1"
-            ? createBrowserSpecRunner({ stateDir: config.stateDir })
+            ? createBrowserSpecRunner({
+              stateDir: config.stateDir,
+              buildRevision: config.version,
+            })
             : undefined,
         // The check executor seeds the attempt's context from the assignment's
         // pins. Without this the executor refuses every assignment that pins

@@ -1150,6 +1150,7 @@ async function executeCheck(
                 launch: session?.launchLoopback,
                 deadlineMs: Math.max(1, Math.floor(remainingMs())),
                 signal,
+                changedPaths: Array.isArray(changed) ? changed : [],
               });
             if (browser?.outcome === "aborted") {
               return provenCanceledOutcome();
@@ -1187,11 +1188,8 @@ async function executeCheck(
                     result: "failed" as const,
                     reason: browser.timedOut
                       ? "deadline" as const
-                      : "exit_nonzero" as const,
-                    exitCode: browser.exitCode !== null &&
-                        browser.exitCode >= 1 && browser.exitCode <= 255
-                      ? browser.exitCode
-                      : null,
+                      : "browser_spec_failed" as const,
+                    exitCode: null,
                   }
                   : {}),
               };
