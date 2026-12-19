@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
+  CONTINUED_MERGE_REF,
   HARNESS_BUNDLE_MEDIA_TYPE,
   harnessBundleFits,
   publishHarnessPatch,
@@ -264,6 +265,7 @@ test("a continued run's bundle carries the worker's merge and needs only the PR 
       pinned,
     ]);
     const merge = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    await gitText(repo.dir, ["update-ref", CONTINUED_MERGE_REF, merge]);
     await writeFile(`${repo.dir}/fix.txt`, "the run's fix");
     const { result, published } = await publishFrom(repo.dir, merge);
     assert("headSha" in result);
@@ -313,5 +315,57 @@ test("a continued run's bundle carries the worker's merge and needs only the PR 
   } finally {
     await rm(repo.dir, { recursive: true });
     await rm(clone, { recursive: true });
+  }
+});
+
+test("a merge the worker did not record still bundles from the base alone", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  const agent = ["-c", "user.email=agent@bakery.local", "-c", "user.name=A"];
+  try {
+    await gitText(repo.dir, ["checkout", "-q", "-b", "side"]);
+    await writeFile(`${repo.dir}/side.txt`, "side work");
+    await gitText(repo.dir, ["add", "-A"]);
+    await gitText(repo.dir, [...agent, "commit", "-q", "-m", "side work"]);
+    await gitText(repo.dir, ["checkout", "-q", "main"]);
+    await writeFile(`${repo.dir}/main.txt`, "main work");
+    await gitText(repo.dir, ["add", "-A"]);
+    await gitText(repo.dir, [...agent, "commit", "-q", "-m", "main work"]);
+    await gitText(repo.dir, [
+      "-c",
+      "user.name=Bakery",
+      "-c",
+      "user.email=bakery@localhost",
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      "Merge the base branch into the pull request",
+      "side",
+    ]);
+    const merge = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    await writeFile(`${repo.dir}/fix.txt`, "the run's fix");
+    const { result, published } = await publishFrom(repo.dir, merge);
+    assert("headSha" in result);
+    const bundle = published.find((item) =>
+      item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+    );
+    assert(bundle !== undefined);
+    const file = `${repo.dir}/../run-${crypto.randomUUID()}.bundle`;
+    await writeFile(file, bundle.bytes);
+    try {
+      const listed = await gitText(repo.dir, ["bundle", "verify", file]);
+      assert(listed.includes(merge));
+      assertEquals(
+        listed.split("\n").filter((line) => /^[0-9a-f]{40}/.test(line))
+          .filter((line) => !line.includes("refs/")).map((line) =>
+            line.slice(0, 40)
+          ),
+        [merge],
+      );
+    } finally {
+      await rm(file, { force: true });
+    }
+  } finally {
+    await rm(repo.dir, { recursive: true });
   }
 });

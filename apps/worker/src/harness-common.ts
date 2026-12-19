@@ -1128,10 +1128,7 @@ export async function claimCopyForRun(
     ) return null;
   }
   const claim = await runHarnessGit(cwd, [
-    "-c",
-    "user.name=Bakery",
-    "-c",
-    "user.email=bakery@localhost",
+    ...BAKERY_COMMITTER,
     "commit-tree",
     `${pinned}^{tree}`,
     "-p",
@@ -1371,6 +1368,14 @@ const BAKERY_COMMITTER = [
 
 const CONTINUED_MERGE_MESSAGE = "Merge the base branch into the pull request";
 
+export const CONTINUED_MERGE_REF = "refs/bakery/continued-merge";
+
+async function recordContinuedMerge(cwd: string): Promise<void> {
+  const head = await runHarnessGit(cwd, ["rev-parse", "HEAD"]);
+  if (head.code !== 0) return;
+  await runHarnessGit(cwd, ["update-ref", CONTINUED_MERGE_REF, gitLine(head)]);
+}
+
 type ContinuedMerge =
   | { readonly merged: true }
   | {
@@ -1503,6 +1508,7 @@ async function bringContinuedBranchUpToDate(
   supplyBase: PinnedBaseSupplier | undefined,
   continuedRun: ContinuedRunOptions,
 ): Promise<boolean> {
+  await runHarnessGit(cwd, ["update-ref", "-d", CONTINUED_MERGE_REF]);
   if (await isAncestor(cwd, pinned, continued)) return true;
   const sharedHistory = await runHarnessGit(cwd, [
     "merge-base",
@@ -1518,7 +1524,10 @@ async function bringContinuedBranchUpToDate(
       supplyBase,
       continuedRun.readMergeBase,
     );
-  if (outcome.merged) return true;
+  if (outcome.merged) {
+    await recordContinuedMerge(cwd);
+    return true;
+  }
   continuedRun.onBaseNotMerged?.({
     reason: outcome.reason,
     baseSha: pinned,
@@ -2327,17 +2336,18 @@ async function bundleExclusions(
   repository: string,
   baseSha: string,
 ): Promise<readonly string[]> {
+  if (await refValue(repository, CONTINUED_MERGE_REF) !== baseSha) {
+    return [baseSha];
+  }
   const shown = await runHarnessGit(repository, [
     "show",
     "-s",
-    "--format=%ce %P",
+    "--format=%P",
     baseSha,
   ]);
   if (shown.code !== 0) return [baseSha];
-  const [committer, ...parents] = gitLine(shown).split(" ").filter(Boolean);
-  return committer === BAKERY_COMMITTER_EMAIL && parents.length > 1
-    ? parents
-    : [baseSha];
+  const parents = gitLine(shown).split(" ").filter(Boolean);
+  return parents.length > 1 ? parents : [baseSha];
 }
 
 async function renderHarnessBundle(
