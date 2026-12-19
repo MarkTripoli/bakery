@@ -90,6 +90,8 @@ export {
   RECLAIM_COORDINATOR_BATCH_SIZE,
   reclaimExpiredAttempts,
   carryDocumentRefusalIntoRetry,
+  DOCUMENT_REFUSED_AUDIT_OPERATION,
+  recordedDocumentRefusal,
   requeueRetryableAttemptFailure,
 } from "./attempts.ts";
 export {

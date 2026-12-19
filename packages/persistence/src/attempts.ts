@@ -1007,6 +1007,28 @@ export async function carryDocumentRefusalIntoRetry(
   return true;
 }
 
+export const DOCUMENT_REFUSED_AUDIT_OPERATION = "workers.document_refused";
+
+export async function recordedDocumentRefusal(
+  transaction: PgTransactionClient,
+  options: { organizationId: string; attemptId: string },
+): Promise<string | undefined> {
+  const recorded = await transaction.query<{ refusal: string | null }>(
+    `select details->>'refusal' as refusal
+       from bakery.audit_events
+      where organization_id = $1 and operation = $2
+        and resource_type = 'job_attempt' and resource_id = $3
+      order by created_at desc
+      limit 1`,
+    [
+      options.organizationId,
+      DOCUMENT_REFUSED_AUDIT_OPERATION,
+      options.attemptId,
+    ],
+  );
+  return recorded.rows[0]?.refusal ?? undefined;
+}
+
 function stringList(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === "string")
