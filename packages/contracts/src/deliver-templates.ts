@@ -677,12 +677,17 @@ function verificationFix(planStep: string): Json {
           "fix_the_verification_findings",
           repaired,
         ),
-        verifier(
-          "verify_the_fix",
-          ["check_the_verification_fix"],
-          planStep,
-          REVERIFY_BUDGET,
-        ),
+        Object.freeze({
+          ...verifier(
+            "verify_the_fix",
+            ["check_the_verification_fix"],
+            planStep,
+            REVERIFY_BUDGET,
+          ),
+          name: "Verify the fix",
+          description:
+            "Runs the plan's checks again against the fixed change and records what passed and failed.",
+        }),
         reviewed(
           "review_the_verification_fix",
           "Review the fix",
