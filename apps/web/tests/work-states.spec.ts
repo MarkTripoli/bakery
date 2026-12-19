@@ -170,6 +170,40 @@ const listedTask = {
   baseSha: null,
 };
 
+const shortTaskId = "e15c8607";
+const shortListedTask = {
+  ...listedTask,
+  id: `${shortTaskId}-0000-4000-8000-000000000012`,
+};
+
+test("a task opened by its short id opens that task", async ({ page }) => {
+  await prepare(page);
+  await page.route("**/v1/tasks?*", (route) => {
+    const search = new URL(route.request().url()).searchParams.get("search");
+    return route.fulfill({
+      json: {
+        items: search === shortTaskId ? [shortListedTask] : [],
+        nextCursor: null,
+      },
+    });
+  });
+  await page.route(
+    `**/v1/tasks/${shortListedTask.id}`,
+    (route) => route.fulfill({ json: shortListedTask }),
+  );
+  await page.goto(`/tasks/${shortTaskId}`);
+  await expect(page.getByText("Add retries to uploads").first()).toBeVisible();
+  await expect(page.getByText("This task is not available")).toHaveCount(0);
+});
+
+test("a short id that matches no task says the task is not available", async ({ page }) => {
+  await prepare(page);
+  await page.goto("/tasks/ffffffff");
+  await expect(
+    page.locator('[data-slot="empty"][data-state="empty"]'),
+  ).toContainText("This task is not available");
+});
+
 test("the Work list loads as five skeleton rows under the filter bar", async ({ page }) => {
   await prepare(page);
   let release: () => void = () => {};

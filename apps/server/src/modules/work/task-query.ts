@@ -103,7 +103,9 @@ export function createTaskQueryHandlers(secret: string) {
         const matches = (column: string) =>
           `${column} ilike '%' || $${values.length} || '%' escape E'\\\\'`;
         where.push(
-          `(${matches("title")} or ${matches("description")} or exists (
+          `(${matches("title")} or ${matches("description")}
+           or id::text ilike $${values.length} || '%' escape E'\\\\'
+           or exists (
              select 1 from bakery.repositories as repository
               where repository.organization_id = tasks.organization_id
                 and repository.id = tasks.repository_id
