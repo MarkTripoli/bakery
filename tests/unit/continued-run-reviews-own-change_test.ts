@@ -3,8 +3,17 @@ import { writeFile, rm } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 import { gitText } from "../helpers/harness.ts";
 import { makeTempDir } from "../helpers/temp.ts";
-import type { PinnedBaseSupplier } from "../../apps/worker/src/harness-common.ts";
-import { startFreshFromPinnedBase } from "../../apps/worker/src/harness-common.ts";
+import type {
+  BaseNotMerged,
+  MergeBaseSupplier,
+  PinnedBaseSupplier,
+} from "../../apps/worker/src/harness-common.ts";
+import {
+  baseNotMergedEvents,
+  mergeTreeTakesMergeBase,
+  startFreshFromPinnedBase,
+  withBaseNotMergedNote,
+} from "../../apps/worker/src/harness-common.ts";
 import {
   resolveReviewDiffRange,
   reviewDiffRange,
@@ -59,13 +68,17 @@ test("a branch behind main is reviewed for its own change only", async () => {
 test("a continued run merges main into the pull request before it builds", async () => {
   const repo = await branchBehindMain("continued-merge-", "newer.txt");
   try {
+    const skipped: BaseNotMerged[] = [];
     const outcome = await startFreshFromPinnedBase(
       repo.dir,
       continuing(repo.main, repo.head),
       "attempt-merge",
       "TEST_HARNESS",
+      undefined,
+      { onBaseNotMerged: (note) => skipped.push(note) },
     );
     assertEquals(outcome, null);
+    assertEquals(skipped, []);
     const head = await gitText(repo.dir, ["rev-parse", "HEAD"]);
     assertEquals(
       await gitText(repo.dir, ["rev-list", "--parents", "-n", "1", head]),
@@ -81,13 +94,20 @@ test("a continued run merges main into the pull request before it builds", async
 test("a continued run whose merge with main conflicts builds on the pull request head", async () => {
   const repo = await branchBehindMain("continued-conflict-", "pr.txt");
   try {
+    const skipped: BaseNotMerged[] = [];
     const outcome = await startFreshFromPinnedBase(
       repo.dir,
       continuing(repo.main, repo.head),
       "attempt-conflict",
       "TEST_HARNESS",
+      undefined,
+      { onBaseNotMerged: (note) => skipped.push(note) },
     );
     assertEquals(outcome, null);
+    assertEquals(skipped.map((note) => [note.reason, note.baseSha]), [[
+      "conflict",
+      repo.main,
+    ]]);
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.head);
     assertEquals(await gitText(repo.dir, ["status", "--porcelain"]), "");
   } finally {
@@ -200,8 +220,6 @@ async function shallowCopyOf(upstream: string, commit: string) {
 
 function serverSupplying(
   upstream: string,
-  continued: string,
-  mergeBase: string | null,
   asked: string[],
 ): PinnedBaseSupplier {
   return async (sha, destination) => {
@@ -227,7 +245,17 @@ function serverSupplying(
     } finally {
       await rm(bare, { recursive: true });
     }
-    return sha === continued ? { mergeBase } : true;
+    return true;
+  };
+}
+
+function serverNaming(
+  mergeBase: string | null,
+  asked: string[],
+): MergeBaseSupplier {
+  return (continued) => {
+    asked.push(continued);
+    return Promise.resolve(mergeBase);
   };
 }
 
@@ -235,16 +263,24 @@ test("a continued run on a shallow copy merges main with the server's merge base
   const repo = await branchBehindMain("continued-shallow-merge-", "newer.txt");
   const copy = await shallowCopyOf(repo.dir, repo.main);
   try {
-    const asked: string[] = [];
+    const bundles: string[] = [];
+    const mergeBases: string[] = [];
+    const skipped: BaseNotMerged[] = [];
     const outcome = await startFreshFromPinnedBase(
       copy,
       continuing(repo.main, repo.head),
       "attempt-shallow",
       "TEST_HARNESS",
-      serverSupplying(repo.dir, repo.head, repo.fork, asked),
+      serverSupplying(repo.dir, bundles),
+      {
+        readMergeBase: serverNaming(repo.fork, mergeBases),
+        onBaseNotMerged: (note) => skipped.push(note),
+      },
     );
     assertEquals(outcome, null);
-    assertEquals(asked, [repo.head, repo.fork]);
+    assertEquals(bundles, [repo.head, repo.fork]);
+    assertEquals(mergeBases, [repo.head]);
+    assertEquals(skipped, []);
     const head = await gitText(copy, ["rev-parse", "HEAD"]);
     assertEquals(
       await gitText(copy, ["rev-list", "--parents", "-n", "1", head]),
@@ -273,7 +309,7 @@ test("a continued run on a shallow copy merges main with the server's merge base
   }
 });
 
-test("a continued run on a shallow copy asks the server for the merge base when it already holds the pull request head", async () => {
+test("a continued run on a shallow copy that already holds the pull request head asks only for the merge base, not the head again", async () => {
   const repo = await branchBehindMain("continued-shallow-held-", "newer.txt");
   const copy = await shallowCopyOf(repo.dir, repo.main);
   try {
@@ -284,16 +320,19 @@ test("a continued run on a shallow copy asks the server for the merge base when 
       `file://${repo.dir}`,
       repo.head,
     ]);
-    const asked: string[] = [];
+    const bundles: string[] = [];
+    const mergeBases: string[] = [];
     const outcome = await startFreshFromPinnedBase(
       copy,
       continuing(repo.main, repo.head),
       "attempt-held",
       "TEST_HARNESS",
-      serverSupplying(repo.dir, repo.head, repo.fork, asked),
+      serverSupplying(repo.dir, bundles),
+      { readMergeBase: serverNaming(repo.fork, mergeBases) },
     );
     assertEquals(outcome, null);
-    assertEquals(asked, [repo.head, repo.fork]);
+    assertEquals(bundles, [repo.fork]);
+    assertEquals(mergeBases, [repo.head]);
     assertEquals(
       await gitText(copy, ["diff", "--name-only", `${repo.main}...HEAD`]),
       "pr.txt",
@@ -304,45 +343,89 @@ test("a continued run on a shallow copy asks the server for the merge base when 
   }
 });
 
-test("a continued run on a shallow copy whose server names no merge base builds on the pull request head", async () => {
+test("a continued run on a shallow copy whose server names no merge base builds on the pull request head and says main was not merged", async () => {
   const repo = await branchBehindMain(
     "continued-shallow-unknown-",
     "newer.txt",
   );
   const copy = await shallowCopyOf(repo.dir, repo.main);
   try {
+    const skipped: BaseNotMerged[] = [];
     const outcome = await startFreshFromPinnedBase(
       copy,
       continuing(repo.main, repo.head),
       "attempt-unknown",
       "TEST_HARNESS",
-      serverSupplying(repo.dir, repo.head, null, []),
+      serverSupplying(repo.dir, []),
+      {
+        readMergeBase: serverNaming(null, []),
+        onBaseNotMerged: (note) => skipped.push(note),
+      },
     );
     assertEquals(outcome, null);
     assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), repo.head);
     assertEquals(await gitText(copy, ["status", "--porcelain"]), "");
+    assertEquals(skipped.map((note) => note.reason), ["merge_base_unknown"]);
   } finally {
     await rm(repo.dir, { recursive: true });
     await rm(copy, { recursive: true });
   }
 });
 
-test("a continued run on a shallow copy whose change conflicts with main builds on the pull request head", async () => {
+test("a continued run on a shallow copy whose change conflicts with main builds on the pull request head and says main was not merged", async () => {
   const repo = await branchBehindMain("continued-shallow-conflict-", "pr.txt");
   const copy = await shallowCopyOf(repo.dir, repo.main);
   try {
+    const skipped: BaseNotMerged[] = [];
     const outcome = await startFreshFromPinnedBase(
       copy,
       continuing(repo.main, repo.head),
       "attempt-shallow-conflict",
       "TEST_HARNESS",
-      serverSupplying(repo.dir, repo.head, repo.fork, []),
+      serverSupplying(repo.dir, []),
+      {
+        readMergeBase: serverNaming(repo.fork, []),
+        onBaseNotMerged: (note) => skipped.push(note),
+      },
     );
     assertEquals(outcome, null);
     assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), repo.head);
     assertEquals(await gitText(copy, ["status", "--porcelain"]), "");
+    assertEquals(skipped.map((note) => note.reason), ["conflict"]);
   } finally {
     await rm(repo.dir, { recursive: true });
     await rm(copy, { recursive: true });
   }
+});
+
+test("main not merged reaches the step's prompt and its result events", () => {
+  const skipped: BaseNotMerged = {
+    reason: "git_too_old",
+    baseSha: "a".repeat(40),
+    detail: "git version 2.39.2",
+  };
+  const prompt = withBaseNotMergedNote("Build it.", skipped);
+  assertEquals(
+    prompt.startsWith(
+      "Build it.\n\nBakery did not merge the base branch (aaaaaaaaaaaa)",
+    ),
+    true,
+  );
+  assertEquals(prompt.includes("older than 2.40"), true);
+  assertEquals(prompt.includes("pull request description"), true);
+  assertEquals(withBaseNotMergedNote("Build it.", null), "Build it.");
+  const [event] = baseNotMergedEvents(skipped);
+  assertEquals(event?.type, "base_not_merged");
+  assertEquals(event?.reason, "git_too_old");
+  assertEquals(event?.detail, "git version 2.39.2");
+  assertEquals(event?.note, prompt.slice("Build it.\n\n".length));
+  assertEquals(baseNotMergedEvents(null), []);
+});
+
+test("git before 2.40 is known to lack merge-tree --merge-base", () => {
+  assertEquals(mergeTreeTakesMergeBase("git version 2.39.2"), false);
+  assertEquals(mergeTreeTakesMergeBase("git version 1.9.0"), false);
+  assertEquals(mergeTreeTakesMergeBase("git version 2.40.0"), true);
+  assertEquals(mergeTreeTakesMergeBase("git version 2.47.1.windows.1"), true);
+  assertEquals(mergeTreeTakesMergeBase("git version 3.0.0"), true);
 });

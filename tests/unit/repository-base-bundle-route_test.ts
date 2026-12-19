@@ -123,6 +123,7 @@ async function authorize(
   headers = lease,
   requested: string | null = null,
   dependencies: ConnectedRepositoryDependencies = connected,
+  mergeBaseOnly = false,
 ) {
   const { transaction } = await transactionFor(scenario);
   return await authorizeBaseBundle(
@@ -133,6 +134,7 @@ async function authorize(
     dependencies,
     AbortSignal.timeout(5_000),
     requested,
+    mergeBaseOnly,
   );
 }
 
@@ -295,7 +297,7 @@ function comparing(answer: string | null, asked: unknown[]) {
   };
 }
 
-test("a continued job's pull request head comes with the merge base GitHub names", async () => {
+test("a continued job's pull request head is served without asking GitHub for a merge base", async () => {
   const asked: unknown[] = [];
   const read = await authorize(
     { job: continuedJob },
@@ -304,11 +306,46 @@ test("a continued job's pull request head comes with the merge base GitHub names
     comparing(FORK, asked),
   );
   assertEquals(read.baseSha, HEAD);
+  assertEquals(read.mergeBase, null);
+  assertEquals(asked, []);
+});
+
+test("a merge-base-only request for the pull request head names the merge base GitHub gives", async () => {
+  const asked: unknown[] = [];
+  const read = await authorize(
+    { job: continuedJob },
+    lease,
+    HEAD,
+    comparing(FORK, asked),
+    true,
+  );
+  assertEquals(read.baseSha, HEAD);
   assertEquals(read.mergeBase, FORK);
   assertEquals(asked, [{
     repository: { token: "read-token", owner: "acme", name: "app" },
     commits: { base: PINNED, head: HEAD },
   }]);
+});
+
+test("a merge-base-only request must name the pull request head of a continued job", async () => {
+  for (
+    const [scenario, requested] of [
+      [{ job: continuedJob }, PINNED],
+      [{ job: continuedJob }, null],
+      [{}, HEAD],
+    ] as const
+  ) {
+    const asked: unknown[] = [];
+    const error = await assertRejects(
+      () => authorize(scenario, lease, requested, comparing(FORK, asked), true),
+      StandardError,
+    );
+    assertEquals(
+      (error.params as { reason?: string }).reason,
+      "base_not_pinned",
+    );
+    assertEquals(asked, []);
+  }
 });
 
 test("a continued job may take the merge base itself, and nothing else", async () => {
@@ -352,12 +389,18 @@ test("the pinned base is served without asking GitHub for a merge base", async (
   assertEquals(asked, []);
 });
 
-test("a merge base GitHub cannot name leaves the pull request head without one", async () => {
+test("a merge base GitHub cannot name is answered as none", async () => {
   const failing = {
     ...connected,
     readMergeBase: () => Promise.reject(new Error("rate limited")),
   };
-  const read = await authorize({ job: continuedJob }, lease, HEAD, failing);
+  const read = await authorize(
+    { job: continuedJob },
+    lease,
+    HEAD,
+    failing,
+    true,
+  );
   assertEquals(read.baseSha, HEAD);
   assertEquals(read.mergeBase, null);
 });

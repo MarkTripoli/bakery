@@ -72,8 +72,13 @@ import {
   repairDisputeResult,
   restoreRepairRevision,
   requireCleanHarnessWorktree,
+  baseNotMergedEvents,
   baseSupplierFor,
   type BaseBundleReader,
+  mergeBaseSupplierFor,
+  type MergeBaseReader,
+  watchBaseMerge,
+  withBaseNotMergedNote,
   startFreshFromPinnedBase,
   runBoundedHarness,
   sweepAttemptRootOnce,
@@ -236,6 +241,7 @@ export type ClaudeHarnessOptions = {
     assignment: JobAssignment,
   ) => string | Promise<string>;
   readonly readBaseBundle?: BaseBundleReader;
+  readonly readMergeBase?: MergeBaseReader;
   readonly timeLimitMs?: number;
   /** Time limit of one coordinator turn; defaults to 180000 ms. */
   readonly coordinatorTimeLimitMs?: number;
@@ -1574,12 +1580,17 @@ async function executeClaudeHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "CLAUDE_HARNESS");
   if (dirty) return dirty;
+  const baseMerge = watchBaseMerge();
   const fresh = await startFreshFromPinnedBase(
     worktree,
     assignment.input,
     assignment.attemptId,
     "CLAUDE_HARNESS",
     baseSupplierFor(options.readBaseBundle, assignment),
+    {
+      readMergeBase: mergeBaseSupplierFor(options.readMergeBase, assignment),
+      onBaseNotMerged: baseMerge.onBaseNotMerged,
+    },
   );
   if (fresh) return fresh;
   const startHead = await harnessHeadRevision(worktree, "CLAUDE_HARNESS");
@@ -1608,18 +1619,21 @@ async function executeClaudeHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-  const prompt = repair !== undefined
-    ? buildRepairPrompt(
-      await withFailedCheckOutput(
-        repair,
-        assignment,
-        options.readAttemptContext,
+  const prompt = withBaseNotMergedNote(
+    repair !== undefined
+      ? buildRepairPrompt(
+        await withFailedCheckOutput(
+          repair,
+          assignment,
+          options.readAttemptContext,
+        ),
+      )
+      : withStepNotes(
+        implementPrompt(planArtifact, input, { shell: false }),
+        input,
       ),
-    )
-    : withStepNotes(
-      implementPrompt(planArtifact, input, { shell: false }),
-      input,
-    );
+    baseMerge.skipped(),
+  );
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
@@ -1919,7 +1933,10 @@ async function executeClaudeHarness(
         claudeCodeVersion: parser.state.claudeCodeVersion,
         model: parser.state.model ?? null,
         capabilities: parser.state.capabilities,
-        events: parser.state.apiRetryEvents,
+        events: [
+          ...baseNotMergedEvents(baseMerge.skipped()),
+          ...parser.state.apiRetryEvents,
+        ],
         telemetry: { total_cost_usd: parser.state.totalCostUsd },
         ...repairDisputeResult(
           repair,

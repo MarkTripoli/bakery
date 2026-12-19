@@ -801,18 +801,107 @@ function gitLine(output: { stdout: Uint8Array }): string {
   return new TextDecoder().decode(output.stdout).trim();
 }
 
-export type BaseBundleTaken = { readonly mergeBase: string | null };
-
 export type PinnedBaseSupplier = (
   baseSha: string,
   destination: string,
-) => Promise<boolean | BaseBundleTaken>;
+) => Promise<boolean>;
 
 export type BaseBundleReader = (
   assignment: JobAssignment,
   baseSha: string,
   destination: string,
-) => Promise<boolean | BaseBundleTaken>;
+) => Promise<boolean>;
+
+export type MergeBaseSupplier = (continued: string) => Promise<string | null>;
+
+export type MergeBaseReader = (
+  assignment: JobAssignment,
+  continued: string,
+) => Promise<string | null>;
+
+export function mergeBaseSupplierFor(
+  reader: MergeBaseReader | undefined,
+  assignment: JobAssignment,
+): MergeBaseSupplier | undefined {
+  return reader === undefined
+    ? undefined
+    : (continued) => reader(assignment, continued);
+}
+
+export type BaseNotMerged = {
+  readonly reason:
+    | "conflict"
+    | "error"
+    | "merge_base_unknown"
+    | "merge_base_missing"
+    | "git_too_old";
+  readonly baseSha: string;
+  readonly detail: string;
+};
+
+export type ContinuedRunOptions = {
+  readonly readMergeBase?: MergeBaseSupplier;
+  readonly onBaseNotMerged?: (skipped: BaseNotMerged) => void;
+};
+
+const BASE_NOT_MERGED_WHY: Record<BaseNotMerged["reason"], string> = {
+  conflict: "the pull request's change conflicts with it",
+  error: "git could not merge it",
+  merge_base_unknown:
+    "the machine's copy has no shared history with it and the server named no merge base",
+  merge_base_missing: "the server could not supply the merge base",
+  git_too_old:
+    "git on this machine is older than 2.40, so it cannot merge on a shallow copy; update git there",
+};
+
+export function baseNotMergedNote(skipped: BaseNotMerged): string {
+  return `Bakery did not merge the base branch (${
+    skipped.baseSha.slice(0, 12)
+  }) into this pull request before the step started, because ${
+    BASE_NOT_MERGED_WHY[skipped.reason]
+  }. The work builds on the pull request's own head, so the pull request may still be behind the base branch. Say so in the pull request description.`;
+}
+
+export function withBaseNotMergedNote(
+  prompt: string,
+  skipped: BaseNotMerged | null,
+): string {
+  return skipped === null
+    ? prompt
+    : `${prompt}\n\n${baseNotMergedNote(skipped)}`;
+}
+
+export function baseNotMergedEvents(
+  skipped: BaseNotMerged | null,
+): { type: string; [field: string]: string }[] {
+  return skipped === null ? [] : [{
+    type: "base_not_merged",
+    reason: skipped.reason,
+    baseSha: skipped.baseSha,
+    detail: skipped.detail,
+    note: baseNotMergedNote(skipped),
+  }];
+}
+
+export function watchBaseMerge(): {
+  readonly onBaseNotMerged: (skipped: BaseNotMerged) => void;
+  readonly skipped: () => BaseNotMerged | null;
+} {
+  let seen: BaseNotMerged | null = null;
+  return {
+    onBaseNotMerged: (skipped) => {
+      seen = skipped;
+    },
+    skipped: () => seen,
+  };
+}
+
+export function mergeTreeTakesMergeBase(versionOutput: string): boolean {
+  const version = /git version (\d+)\.(\d+)/.exec(versionOutput);
+  if (version === null) return true;
+  const major = Number(version[1]);
+  return major > 2 || (major === 2 && Number(version[2]) >= 40);
+}
 
 export function baseSupplierFor(
   reader: BaseBundleReader | undefined,
@@ -902,21 +991,16 @@ function baseRefusalOf(error: unknown): string {
 const BASE_NOT_OFFERED = "no worker session to ask with";
 const BASE_BUNDLE_UNUSABLE = "its bundle did not hold the commit";
 
-async function supplyFromServer(
+async function takeBaseFromServer(
   cwd: string,
   pinned: string,
   supply: PinnedBaseSupplier,
-): Promise<string | BaseBundleTaken> {
+): Promise<string | null> {
   const directory = await mkdtemp(joinPath(tmpdir(), "bakery-base-"));
   try {
     const bundle = joinPath(directory, "base.bundle");
-    let mergeBase: string | null = null;
     const supplied = await supply(pinned, bundle).then(
-      (taken) => {
-        if (taken === false) return BASE_NOT_OFFERED;
-        if (taken !== true) mergeBase = taken.mergeBase;
-        return null;
-      },
+      (taken) => taken ? null : BASE_NOT_OFFERED,
       baseRefusalOf,
     );
     if (supplied !== null) return supplied;
@@ -929,20 +1013,11 @@ async function supplyFromServer(
     }
     return await unbundleBase(cwd, bundle, pinned) &&
         await copyHasCommit(cwd, pinned)
-      ? { mergeBase }
+      ? null
       : BASE_BUNDLE_UNUSABLE;
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-}
-
-async function takeBaseFromServer(
-  cwd: string,
-  pinned: string,
-  supply: PinnedBaseSupplier,
-): Promise<string | null> {
-  const taken = await supplyFromServer(cwd, pinned, supply);
-  return typeof taken === "string" ? taken : null;
 }
 
 async function copyHasCommit(cwd: string, sha: string): Promise<boolean> {
@@ -1127,6 +1202,7 @@ export async function startFreshFromPinnedBase(
   attemptId: string,
   failurePrefix: string,
   supplyBase?: PinnedBaseSupplier,
+  continuedRun: ContinuedRunOptions = {},
 ): Promise<ExecutionOutcome | null> {
   const runId = recordValue(input, "bakeryRunId");
   const ownedRun = typeof runId === "string" && RUN_ID_PATTERN.test(runId)
@@ -1179,25 +1255,21 @@ export async function startFreshFromPinnedBase(
       /^[0-9a-f]{40}$/.test(continueFrom)
     ? continueFrom
     : null;
-  const continuedTaken = continued === null ||
+  const continuedMissing = continued === null ||
       await copyHasCommit(cwd, continued)
     ? null
     : supplyBase === undefined
     ? "this worker cannot ask the server for it"
-    : await supplyFromServer(cwd, continued, supplyBase);
-  if (continued !== null && typeof continuedTaken === "string") {
+    : await takeBaseFromServer(cwd, continued, supplyBase);
+  if (continued !== null && continuedMissing !== null) {
     return startFreshFault(
       failurePrefix,
       "PULL_REQUEST_HEAD_MISSING",
       `The machine's copy at ${cwd} does not have the pull request's head ${
         continued.slice(0, 12)
-      }, and the server did not supply it (${continuedTaken}). On that machine run "git -C ${cwd} fetch origin ${continued}", then retry the run.`,
+      }, and the server did not supply it (${continuedMissing}). On that machine run "git -C ${cwd} fetch origin ${continued}", then retry the run.`,
     );
   }
-  const suppliedMergeBase = continuedTaken === null ||
-      typeof continuedTaken === "string"
-    ? null
-    : continuedTaken.mergeBase;
   const parked = ownedRun === null
     ? null
     : await parkedWorkOfRun(cwd, ownedRun, continued ?? pinned);
@@ -1265,8 +1337,8 @@ export async function startFreshFromPinnedBase(
       cwd,
       pinned,
       continued,
-      suppliedMergeBase,
       supplyBase,
+      continuedRun,
     );
     if (!kept) {
       if (ownedRun !== null && claim !== null) {
@@ -1301,13 +1373,13 @@ type ContinuedMerge =
   | { readonly merged: true }
   | {
     readonly merged: false;
-    readonly reason: string;
+    readonly reason: BaseNotMerged["reason"];
     readonly exitCode: number | null;
     readonly detail: string;
   };
 
 function continuedMergeSkipped(
-  reason: string,
+  reason: BaseNotMerged["reason"],
   exitCode: number | null,
   detail: string,
 ): ContinuedMerge {
@@ -1347,30 +1419,16 @@ async function mergeWithLocalHistory(
   );
 }
 
-async function mergeBaseFromServer(
-  cwd: string,
-  continued: string,
-  supplied: string | null,
-  supplyBase: PinnedBaseSupplier | undefined,
-): Promise<string | null> {
-  if (supplied !== null || supplyBase === undefined) return supplied;
-  const taken = await supplyFromServer(cwd, continued, supplyBase);
-  return typeof taken === "string" ? null : taken.mergeBase;
-}
-
 async function mergeWithServerMergeBase(
   cwd: string,
   pinned: string,
   continued: string,
-  supplied: string | null,
   supplyBase: PinnedBaseSupplier | undefined,
+  readMergeBase: MergeBaseSupplier | undefined,
 ): Promise<ContinuedMerge> {
-  const mergeBase = await mergeBaseFromServer(
-    cwd,
-    continued,
-    supplied,
-    supplyBase,
-  );
+  const mergeBase = readMergeBase === undefined
+    ? null
+    : await readMergeBase(continued).catch(() => null);
   if (mergeBase === null) {
     return continuedMergeSkipped(
       "merge_base_unknown",
@@ -1393,6 +1451,16 @@ async function mergeWithServerMergeBase(
     continued,
     pinned,
   ]);
+  if (tree.code !== 0 && tree.code !== 1) {
+    const version = await runHarnessGit(cwd, ["version"]);
+    if (version.code === 0 && !mergeTreeTakesMergeBase(gitLine(version))) {
+      return continuedMergeSkipped(
+        "git_too_old",
+        tree.code,
+        gitLine(version),
+      );
+    }
+  }
   if (tree.code !== 0) {
     return continuedMergeSkipped(
       tree.code === 1 ? "conflict" : "error",
@@ -1430,8 +1498,8 @@ async function bringContinuedBranchUpToDate(
   cwd: string,
   pinned: string,
   continued: string,
-  suppliedMergeBase: string | null,
   supplyBase: PinnedBaseSupplier | undefined,
+  continuedRun: ContinuedRunOptions,
 ): Promise<boolean> {
   if (await isAncestor(cwd, pinned, continued)) return true;
   const sharedHistory = await runHarnessGit(cwd, [
@@ -1445,10 +1513,15 @@ async function bringContinuedBranchUpToDate(
       cwd,
       pinned,
       continued,
-      suppliedMergeBase,
       supplyBase,
+      continuedRun.readMergeBase,
     );
   if (outcome.merged) return true;
+  continuedRun.onBaseNotMerged?.({
+    reason: outcome.reason,
+    baseSha: pinned,
+    detail: outcome.detail,
+  });
   console.warn(JSON.stringify({
     event: "harness.continued_merge_skipped",
     reason: outcome.reason,
