@@ -65,6 +65,12 @@ import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
 import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
 import { runContinuedPullRequest } from "./continued-pull-request.ts";
 import { withVerificationTicksForHead } from "./continued-pull-request-body.ts";
+import {
+  classifyReread,
+  type PullRequestChange,
+  pullRequestChanges,
+  type PullRequestReread,
+} from "./pull-request-reread.ts";
 
 type RegistrationInput = z.output<
   typeof contractSchemas.PullRequestRegistrationCreate
@@ -299,26 +305,6 @@ function sameAuthority(
     expected.displayName === current.displayName;
 }
 
-function samePullRequest(
-  expected: GitHubPullRequest,
-  current: GitHubPullRequest,
-): boolean {
-  return expected.number === current.number &&
-    expected.state === current.state &&
-    expected.merged === current.merged &&
-    expected.headSha === current.headSha &&
-    expected.baseSha === current.baseSha &&
-    expected.mergedSha === current.mergedSha &&
-    expected.updatedAt === current.updatedAt &&
-    expected.url === current.url &&
-    expected.openedAt === current.openedAt &&
-    expected.closedAt === current.closedAt &&
-    expected.mergedAt === current.mergedAt &&
-    expected.additions === current.additions &&
-    expected.deletions === current.deletions &&
-    expected.changedFiles === current.changedFiles;
-}
-
 function providerFailure(error: unknown): StandardError {
   if (error instanceof GitHubReadFailure) {
     if (error.kind === "rate_limited") {
@@ -542,7 +528,7 @@ async function rewriteContinuedDescription(
     credentials,
     update.number,
     signal,
-    { edited: false, pushedHead },
+    { pushedHead },
   );
   const previous = await readPullRequestBody(
     dependencies,
@@ -593,83 +579,27 @@ async function rewriteContinuedDescription(
 }
 
 const OWN_EDIT_SETTLE_ATTEMPTS = 3;
-const OWN_WRITE_SETTLE_ATTEMPTS = 5;
-const OWN_EDIT_SETTLE_DELAY_MS = 1_000;
+const SETTLE_ATTEMPTS = 5;
+const SETTLE_READ_DELAY_MS = 1_000;
 
-type OwnWrites = Readonly<{ edited: boolean; pushedHead: string | null }>;
+type OwnWrites = Readonly<{ pushedHead: string | null }>;
 
-const NO_OWN_WRITES: OwnWrites = { edited: false, pushedHead: null };
-
-function hasOwnWrites(own: OwnWrites): boolean {
-  return own.edited || own.pushedHead !== null;
-}
-
-function sameOutsideFacts(
-  initial: GitHubPullRequest,
-  confirmed: GitHubPullRequest,
-): boolean {
-  return sameFixedFacts(initial, confirmed) &&
-    Date.parse(confirmed.updatedAt) >= Date.parse(initial.updatedAt);
-}
-
-function sameFixedFacts(
-  initial: GitHubPullRequest,
-  confirmed: GitHubPullRequest,
-): boolean {
-  return initial.number === confirmed.number &&
-    initial.state === confirmed.state &&
-    initial.merged === confirmed.merged &&
-    initial.baseSha === confirmed.baseSha &&
-    initial.mergedSha === confirmed.mergedSha &&
-    initial.url === confirmed.url &&
-    initial.openedAt === confirmed.openedAt &&
-    initial.closedAt === confirmed.closedAt &&
-    initial.mergedAt === confirmed.mergedAt;
-}
-
-function sameDiff(
-  initial: GitHubPullRequest,
-  confirmed: GitHubPullRequest,
-): boolean {
-  return initial.headSha === confirmed.headSha &&
-    initial.additions === confirmed.additions &&
-    initial.deletions === confirmed.deletions &&
-    initial.changedFiles === confirmed.changedFiles;
-}
-
-type OwnWriteLag = "none" | "pushed-head" | "edit";
+const NO_OWN_WRITES: OwnWrites = { pushedHead: null };
 
 function sameHead(left: string, right: string): boolean {
   return left.toLowerCase() === right.toLowerCase();
 }
 
-function settlingFromOwnWrites(
-  initial: GitHubPullRequest,
-  confirmed: GitHubPullRequest,
-  own: OwnWrites,
-): OwnWriteLag {
-  if (
-    own.pushedHead !== null &&
-    olderCopyAfterOurPush(initial, confirmed, own.pushedHead)
-  ) {
-    return "pushed-head";
-  }
-  if (!sameOutsideFacts(initial, confirmed)) return "none";
-  if (own.pushedHead !== null && sameHead(confirmed.headSha, own.pushedHead)) {
-    return "pushed-head";
-  }
-  return own.edited && sameDiff(initial, confirmed) ? "edit" : "none";
-}
-
-function olderCopyAfterOurPush(
-  initial: GitHubPullRequest,
-  confirmed: GitHubPullRequest,
-  pushedHead: string,
-): boolean {
-  return sameHead(initial.headSha, pushedHead) &&
-    !sameHead(confirmed.headSha, pushedHead) &&
-    sameFixedFacts(initial, confirmed) &&
-    Date.parse(confirmed.updatedAt) <= Date.parse(initial.updatedAt);
+function changedDuringRegistration(
+  changes: readonly PullRequestChange[],
+): StandardError {
+  return new StandardError({
+    code: "STATE_CONFLICT",
+    params: {
+      reason: "provider_pull_request_changed_during_registration",
+      changes,
+    },
+  });
 }
 
 function settleDelay(signal: AbortSignal): Promise<void> {
@@ -677,7 +607,7 @@ function settleDelay(signal: AbortSignal): Promise<void> {
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", abort);
       resolve();
-    }, OWN_EDIT_SETTLE_DELAY_MS);
+    }, SETTLE_READ_DELAY_MS);
     const abort = () => {
       clearTimeout(timer);
       reject(signal.reason);
@@ -695,7 +625,6 @@ async function readPullRequest(
   signal: AbortSignal,
   own: OwnWrites = NO_OWN_WRITES,
 ): Promise<PreparedRegistration> {
-  const attempts = hasOwnWrites(own) ? OWN_WRITE_SETTLE_ATTEMPTS : 1;
   let mustEndAtPushedHead = false;
   for (let attempt = 1;; attempt++) {
     const read = await readPullRequestOnce(
@@ -708,19 +637,25 @@ async function readPullRequest(
       own,
     );
     if (read.kind === "read") {
+      const settledHead = read.prepared.pullRequest.headSha;
       if (
         mustEndAtPushedHead && own.pushedHead !== null &&
-        !sameHead(read.prepared.pullRequest.headSha, own.pushedHead)
+        !sameHead(settledHead, own.pushedHead)
       ) {
-        throw stateConflict(
-          "provider_pull_request_changed_during_registration",
-        );
+        throw changedDuringRegistration([{
+          field: "headSha",
+          before: own.pushedHead,
+          after: settledHead,
+        }]);
       }
       return read.prepared;
     }
-    if (read.ownWriteLag === "pushed-head") mustEndAtPushedHead = true;
-    if (read.ownWriteLag === "none" || attempt >= attempts) {
-      throw stateConflict("provider_pull_request_changed_during_registration");
+    if (read.reread.kind === "changed") {
+      throw changedDuringRegistration(read.reread.changes);
+    }
+    if (read.reread.towardPushedHead) mustEndAtPushedHead = true;
+    if (attempt >= SETTLE_ATTEMPTS) {
+      throw changedDuringRegistration(read.changes);
     }
     await settleDelay(signal);
   }
@@ -736,7 +671,11 @@ async function readPullRequestOnce(
   own: OwnWrites,
 ): Promise<
   | { kind: "read"; prepared: PreparedRegistration }
-  | { kind: "changed"; ownWriteLag: OwnWriteLag }
+  | {
+    kind: "changed";
+    reread: Exclude<PullRequestReread, { kind: "same" }>;
+    changes: readonly PullRequestChange[];
+  }
 > {
   const tokenAuthority = tokenAuthorityOf(authority, generation, credentials);
   const pullToken = await mintReadToken(
@@ -880,11 +819,19 @@ async function readPullRequestOnce(
     signal.throwIfAborted();
     throw providerFailure(error);
   }
-  if ("kind" in confirmed) return { kind: "changed", ownWriteLag: "none" };
-  if (!samePullRequest(initial, confirmed)) {
+  if ("kind" in confirmed) {
+    throw stateConflict(
+      confirmed.kind === "moved"
+        ? "provider_repository_moved"
+        : "provider_pull_request_gone_during_registration",
+    );
+  }
+  const reread = classifyReread(initial, confirmed, own.pushedHead);
+  if (reread.kind !== "same") {
     return {
       kind: "changed",
-      ownWriteLag: settlingFromOwnWrites(initial, confirmed, own),
+      reread,
+      changes: pullRequestChanges(initial, confirmed),
     };
   }
   return {
@@ -1328,7 +1275,7 @@ export async function openPullRequestForRun(
     read.credentials,
     number,
     signal,
-    { edited: rewritten !== null, pushedHead: open.headSha ?? null },
+    { pushedHead: open.headSha ?? null },
   );
   return await withPgTransaction(
     database,
