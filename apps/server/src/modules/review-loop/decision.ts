@@ -34,13 +34,12 @@ import {
  * time since the first review on the database clock, and the run's budget.
  */
 
-/** The id the repository profile gives its dependency install command. */
-export const INSTALL_CHECK_ID = "install";
-
 /** A check run's own facts, which the verdict does not carry. */
 export type DecisionCheckFact = {
   readonly checkRunId: string;
   readonly checkId: string;
+  /** True when the pinned profile's command for this check is a dependency install. */
+  readonly installsDependencies?: boolean;
   readonly result: CheckResult;
   readonly reason: CheckReason;
   readonly exitCode: number | null;
@@ -449,10 +448,11 @@ export function decideDelivery(
   if (blocking.length === 0 && blockingFingerprints.length === 0) {
     return result("clean", failedChecks);
   }
-  // Row 4a. A failed dependency install leaves every later check running on a
-  // tree the change did not break, so a repair could not fix it: stop instead
-  // of starting a fix round that would change nothing.
-  if (failedChecks.some(({ checkId }) => checkId === INSTALL_CHECK_ID)) {
+  if (
+    failedChecks.some(({ checkRunId }) =>
+      facts.get(checkRunId)?.installsDependencies === true
+    )
+  ) {
     return result("checks_unavailable", failedChecks);
   }
   // Row 5.

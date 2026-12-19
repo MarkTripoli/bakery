@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { MCP_TOOL_CALL_FAILURES } from "../../apps/server/src/modules/mcp/tool-transport.ts";
 import { TOOL_CALL_FAILURES } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
@@ -22,7 +22,10 @@ import {
   stuckTurnOf,
   unexplainedFailureKey,
 } from "../../apps/web/src/pages/task-timeline.ts";
-import { harnessFault } from "../../apps/worker/src/harness-common.ts";
+import {
+  harnessFault,
+  repairNoChangesDetail,
+} from "../../apps/worker/src/harness-common.ts";
 import { readFile } from "node:fs/promises";
 
 const t = ((key: string) => key) as any;
@@ -795,6 +798,46 @@ test("an ended run says why, else what to do first, before its Start a new run b
     endedRunLine(t, { status: "failed", seatLimitStop: false }, [], true),
     { kind: "none" },
   );
+});
+
+test("a no-change fix round shows the agent's message and the failing lines on the run page (#2049)", () => {
+  const outcome = harnessFault(
+    "CLAUDE_HARNESS_NO_CHANGES",
+    repairNoChangesDetail(
+      {
+        revision: "a".repeat(40),
+        findings: [],
+        failedChecks: [{
+          checkRunId: "run-1",
+          checkId: "typecheck",
+          result: "failed",
+          reason: "exit_nonzero",
+          exitCode: 2,
+          argv: null,
+          output: "src/a.ts(3,1): error TS2304: Cannot find name 'x'.",
+        }],
+      },
+      "node_modules is missing, so I changed nothing.",
+    )!,
+    422,
+    false,
+  );
+  if (outcome.status !== "failed") throw new Error("expected a fault");
+  const failed = step("f", {
+    stepKey: "fix",
+    status: "failed",
+    error: { code: outcome.fault.code, detail: outcome.fault.detail },
+  });
+  const line = endedRunLine(
+    t,
+    { status: "failed", seatLimitStop: false },
+    [failed],
+    true,
+  );
+  assertEquals(line.kind, "reason");
+  const text = (line as { text: string }).text;
+  assert(text.includes("node_modules is missing"));
+  assert(text.includes("error TS2304"));
 });
 
 test("no ended run tells the person to ask the agent for a new run (#442)", async () => {

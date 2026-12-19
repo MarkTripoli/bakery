@@ -5,6 +5,7 @@ import {
   isCheckReason,
   isCheckResult,
 } from "@bakery/contracts/check-evidence";
+import { isDependencyInstall } from "@bakery/contracts/dependency-install";
 import { StandardError } from "@bakery/contracts/http";
 import { candidateHeadSha } from "@bakery/persistence/repository-admission";
 import { laterPhasesRemain, loopSnapshotOf } from "./plan-run-view.ts";
@@ -211,6 +212,10 @@ export async function evaluateReviewedChecks(
     new Map(rows.map((row) => [row.id, row.head_sha])),
     pins.headSha,
   );
+  const installCheckIds = new Set(
+    pins.commands.filter(({ argv }) => isDependencyInstall(argv))
+      .map(({ checkId }) => checkId),
+  );
   const facts = rows.map((row): DecisionCheckFact => {
     if (!isCheckResult(row.result) || !isCheckReason(row.reason)) {
       throw new Error("DELIVERY_READ_CHECK_RUN_INVALID");
@@ -218,6 +223,7 @@ export async function evaluateReviewedChecks(
     return {
       checkRunId: row.id,
       checkId: row.check_id,
+      installsDependencies: installCheckIds.has(row.check_id),
       result: row.result as CheckResult,
       reason: row.reason as CheckReason,
       exitCode: row.exit_code,

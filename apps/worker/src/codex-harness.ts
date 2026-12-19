@@ -586,6 +586,7 @@ async function executeCodexHarness(
       ...refreshedSecrets,
     ];
     restore.secrets = patchSecrets;
+    const answer = repair === undefined ? "" : await lastMessage(answerPath);
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -601,7 +602,11 @@ async function executeCodexHarness(
       digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CODEX_HARNESS",
       requireChanges: repairMustChangeFiles(repair),
-      noChangesDetail: repairNoChangesDetail(repair),
+      noChangesDetail: repairNoChangesDetail(
+        repair,
+        answer,
+        patchSecrets,
+      ),
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
@@ -622,7 +627,7 @@ async function executeCodexHarness(
           : { events: baseNotMergedEvents(baseMerge.skipped()) }),
         ...repairDisputeResult(
           repair,
-          repair === undefined ? "" : await lastMessage(answerPath),
+          answer,
           patchSecrets,
         ),
       },

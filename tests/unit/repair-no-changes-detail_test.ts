@@ -1,6 +1,7 @@
 import { test } from "node:test";
-import { assert } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
+  firstFailingCheckLines,
   type RepairRequest,
   repairNoChangesDetail,
 } from "../../apps/worker/src/harness-common.ts";
@@ -33,6 +34,43 @@ test("a no-change repair names the agent message and the failing lines", () => {
 
 test("a no-change repair says so when the agent gave no message", () => {
   assert(repairNoChangesDetail(repair, "")!.includes("last message was empty"));
+});
+
+test("a summary line does not crowd out the real error lines", () => {
+  const noisy: RepairRequest = {
+    ...repair,
+    failedChecks: [{
+      ...repair.failedChecks[0]!,
+      output: [
+        "1 failed",
+        "Found 2 errors.",
+        "src/a.ts(3,1): error TS2304: Cannot find name 'x'.",
+        "src/b.ts(4,2): error TS2322: Type 'a' is not assignable.",
+      ].join("\n"),
+    }],
+  };
+  const lines = firstFailingCheckLines(noisy.failedChecks[0]!.output);
+  assertEquals(lines.length, 2);
+  assert(lines[0]!.includes("TS2304"));
+  assert(lines[1]!.includes("TS2322"));
+});
+
+test("a secret is redacted from the agent message and the check lines", () => {
+  const secret = "sk-live-0123456789abcdef";
+  const leaky: RepairRequest = {
+    ...repair,
+    failedChecks: [{
+      ...repair.failedChecks[0]!,
+      output: `src/a.ts(3,1): error TS2304: token ${secret} leaked`,
+    }],
+  };
+  const detail = repairNoChangesDetail(
+    leaky,
+    `I saw ${secret} in the environment and stopped.`,
+    [secret],
+  )!;
+  assert(!detail.includes(secret));
+  assertEquals(detail.split("[redacted]").length - 1, 2);
 });
 
 test("a repair without failed checks has no no-change detail", () => {

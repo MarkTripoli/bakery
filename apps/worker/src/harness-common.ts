@@ -2630,23 +2630,33 @@ export function repairMustChangeFiles(
 const NO_CHANGE_MESSAGE_MAX_CHARS = 600;
 const NO_CHANGE_CHECK_LINES = 6;
 const NO_CHANGE_LINE_MAX_CHARS = 200;
-const CHECK_ERROR_LINE = /\berror\b|\bTS\d{4}\b|\bfailed\b|ERR_/i;
+const CHECK_ERROR_LINE = /\berror\b|\bTS\d{4}\b|ERR_/i;
+const CHECK_SUMMARY_LINE =
+  /^\W*(?:(?:found\s+)?\d+\s+(?:failed|errors?|failures?)\b|failed\b)/i;
 
-/** The first lines of a failed check's output that show why it failed. */
+function redactSecrets(text: string, secrets: readonly string[]): string {
+  let redacted = text;
+  for (const needle of secretNeedleVariants(secrets)) {
+    if (needle.length >= 8) {
+      redacted = redacted.replaceAll(needle, "[redacted]");
+    }
+  }
+  return redacted;
+}
+
 export function firstFailingCheckLines(
   output: string | undefined,
   secrets: readonly string[] = [],
 ): string[] {
   if (output === undefined) return [];
-  let text = output;
-  for (const needle of secretNeedleVariants(secrets)) {
-    if (needle.length >= 8) text = text.replaceAll(needle, "[redacted]");
-  }
+  const text = redactSecrets(output, secrets);
   const lines = text.split("\n").map((line) =>
     line.replace(/\p{Cc}/gu, " ").trim().slice(0, NO_CHANGE_LINE_MAX_CHARS)
       .toWellFormed()
   ).filter((line) => line !== "" && !/^\[(stdout|stderr)\]$/.test(line));
-  const failing = lines.filter((line) => CHECK_ERROR_LINE.test(line));
+  const failing = lines.filter((line) =>
+    CHECK_ERROR_LINE.test(line) && !CHECK_SUMMARY_LINE.test(line)
+  );
   return (failing.length > 0 ? failing : lines).slice(0, NO_CHANGE_CHECK_LINES);
 }
 
@@ -2662,11 +2672,10 @@ export function repairNoChangesDetail(
   const parts = [
     `The repair changed no file, so the failed check(s) ${checks} would fail again exactly as before. The run stops here instead of rerunning them.`,
   ];
-  let message = agentMessage;
-  for (const needle of secretNeedleVariants(secrets)) {
-    if (needle.length >= 8) message = message.replaceAll(needle, "[redacted]");
-  }
-  message = message.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim()
+  const message = redactSecrets(agentMessage, secrets).replace(
+    /\p{Cc}/gu,
+    " ",
+  ).replace(/\s+/g, " ").trim()
     .slice(0, NO_CHANGE_MESSAGE_MAX_CHARS).toWellFormed().trim();
   parts.push(
     message === ""
