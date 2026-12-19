@@ -254,14 +254,7 @@ function EditableStartWorkflow(
                   error={problem}
                   htmlFor={id}
                   key={input.name}
-                  label={input.required
-                    ? translate(
-                      "library.editor.startWorkflow.inputs.required",
-                      {
-                        name: input.name,
-                      },
-                    )
-                    : input.name}
+                  label={input.name}
                   required={input.required}
                 >
                   <Input

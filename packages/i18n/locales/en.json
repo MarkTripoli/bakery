@@ -8328,7 +8328,6 @@
   "library.editor.startWorkflow.loadFailed": "Workflows could not be loaded.",
   "library.editor.startWorkflow.retry": "Try again",
   "library.editor.startWorkflow.inputs.heading": "Inputs",
-  "library.editor.startWorkflow.inputs.required": "{name} (required)",
   "library.editor.startWorkflow.inputs.none": "This workflow takes no inputs.",
   "library.editor.startWorkflow.read.workflow": "Starts: {name}",
   "library.editor.startWorkflow.read.input": "{name}: {value}",
