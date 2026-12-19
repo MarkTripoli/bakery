@@ -13,7 +13,11 @@ import {
 } from "./attempt-worktree.ts";
 import { CHECK_REVISION_PATTERN } from "../../../packages/contracts/src/check-evidence.ts";
 import type { ExecutionOutcome } from "./executor.ts";
-import { harnessFault } from "./harness-common.ts";
+import {
+  harnessFault,
+  type PinnedBaseSupplier,
+  supplyMissingCommit,
+} from "./harness-common.ts";
 import { provenCanceledOutcome } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
@@ -25,6 +29,7 @@ export const FREEFORM_CHECKOUT_SCOPE: AttemptScope = Object.freeze({
 export type FreeformCheckoutHost = Readonly<{
   repository: () => Promise<string>;
   stateDir: string | undefined;
+  supplyRevision?: PinnedBaseSupplier;
 }>;
 
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]{1,128}$/;
@@ -76,13 +81,22 @@ async function inCheckout(
   );
   let added = false;
   try {
+    const missing = await supplyMissingCommit(
+      attempt.repository,
+      revision,
+      host.supplyRevision,
+    );
     const worktree = await addWorktree(attempt, layout, revision, signal);
     added = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
     if (worktree.state === "unavailable") {
       return fault(
         "FREEFORM_CHECKOUT_REVISION_UNAVAILABLE",
-        "The commit to read could not be checked out of the harness repository; no model started.",
+        missing === null
+          ? "The commit to read could not be checked out of the harness repository; no model started."
+          : `This machine does not have commit ${
+            revision.slice(0, 12)
+          } and the server did not supply it (${missing}); no model started.`,
         422,
         false,
       );

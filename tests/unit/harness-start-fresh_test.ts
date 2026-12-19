@@ -7,6 +7,7 @@ import {
   claimCopyForRun,
   markRunSettled,
   releaseRunClaim,
+  REPLACED_REFS_KEPT,
   startFreshFromPinnedBase,
 } from "../../apps/worker/src/harness-common.ts";
 import {
@@ -83,6 +84,37 @@ test("starting fresh resets the copy to the pinned commit and keeps the earlier 
       ]),
       earlier,
     );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("starting fresh keeps only the newest replaced refs and always the one it just wrote", async () => {
+  const repo = await prepareScratchRepository("start-fresh-prune-");
+  try {
+    for (let index = 0; index < REPLACED_REFS_KEPT + 5; index += 1) {
+      await gitText(repo.dir, [
+        "update-ref",
+        `refs/bakery/replaced/older-${index}`,
+        repo.baseSha,
+      ]);
+    }
+    await commitEarlierChange(repo.dir, repo.notesPath);
+    await gitText(repo.dir, ["reset", "--hard", repo.baseSha]);
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      inputWith(repo.baseSha),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(outcome, null);
+    const kept = (await gitText(repo.dir, [
+      "for-each-ref",
+      "--format=%(refname)",
+      "refs/bakery/replaced/",
+    ])).split("\n").filter((ref) => ref !== "");
+    assertEquals(kept.length, REPLACED_REFS_KEPT);
+    assertEquals(kept.includes(`refs/bakery/replaced/${ATTEMPT}`), true);
   } finally {
     await rm(repo.dir, { recursive: true });
   }

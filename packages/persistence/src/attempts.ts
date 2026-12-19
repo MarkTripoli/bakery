@@ -10,6 +10,7 @@ import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
 import {
   admitRepositoryExecutionJob,
   DOCUMENT_REFUSAL_DISPATCH_KEY,
+  DOCUMENT_REFUSALS_DISPATCH_KEY,
   withoutRecordedSuffix,
 } from "./repository-admission.ts";
 import { hostMeetsJobRequirements } from "./job-platform.ts";
@@ -864,26 +865,65 @@ export async function reclaimExpiredAttempts(
 
 export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
   "CHECK_REVISION_UNAVAILABLE",
+  "ARTIFACT_PUBLISH_UNAVAILABLE",
+  "CLAUDE_HARNESS_REPAIR_REVISION_UNAVAILABLE",
+  "CODEX_HARNESS_REPAIR_REVISION_UNAVAILABLE",
+  "PI_HARNESS_REPAIR_REVISION_UNAVAILABLE",
 ]);
 export const PLACEMENT_RETRY_LIMIT = 3;
+export const DOCUMENT_REFUSED_FAULT_CODE = "FREEFORM_DOCUMENT_REFUSED";
+export const DOCUMENT_REPAIR_LIMIT = 2;
 
 export function isPlacementFault(code: unknown): boolean {
   return typeof code === "string" && PLACEMENT_FAULT_CODES.includes(code);
 }
 
-async function placementRetriesSpent(
+export function isDocumentRefusal(code: unknown): boolean {
+  return code === DOCUMENT_REFUSED_FAULT_CODE;
+}
+
+async function failedAttemptsWithFault(
   transaction: PgTransactionClient,
   organizationId: string,
   jobId: string,
+  codes: readonly string[],
 ): Promise<number> {
   const spent = await transaction.query<{ spent: string }>(
     `select count(*)::text as spent
        from bakery.job_attempts
       where organization_id = $1 and job_id = $2 and status = 'failed'
         and result->'fault'->>'code' = any($3::text[])`,
-    [organizationId, jobId, PLACEMENT_FAULT_CODES],
+    [organizationId, jobId, codes],
   );
   return Number(spent.rows[0]?.spent ?? "0");
+}
+
+async function extraAttemptAllowed(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    jobId: string;
+    placementFault?: boolean;
+    documentRefusal?: boolean;
+  },
+): Promise<boolean> {
+  if (options.placementFault === true) {
+    return await failedAttemptsWithFault(
+      transaction,
+      options.organizationId,
+      options.jobId,
+      PLACEMENT_FAULT_CODES,
+    ) <= PLACEMENT_RETRY_LIMIT;
+  }
+  if (options.documentRefusal === true) {
+    return await failedAttemptsWithFault(
+      transaction,
+      options.organizationId,
+      options.jobId,
+      [DOCUMENT_REFUSED_FAULT_CODE],
+    ) <= DOCUMENT_REPAIR_LIMIT;
+  }
+  return false;
 }
 
 /**
@@ -907,6 +947,7 @@ export async function requeueRetryableAttemptFailure(
     fence: string;
     metadata: RequestMetadata;
     placementFault?: boolean;
+    documentRefusal?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
@@ -941,15 +982,9 @@ export async function requeueRetryableAttemptFailure(
   );
   if (!budget || budget.live !== 0) return false;
   const extraAttempt = budget.terminal >= row.maxAttempts;
-  if (
-    extraAttempt &&
-    (options.placementFault !== true ||
-      await placementRetriesSpent(
-          transaction,
-          options.organizationId,
-          options.jobId,
-        ) > PLACEMENT_RETRY_LIMIT)
-  ) return false;
+  if (extraAttempt && !await extraAttemptAllowed(transaction, options)) {
+    return false;
+  }
   const context = await loadWorkflowLifecycleContext(
     transaction,
     options.organizationId,
@@ -994,8 +1029,34 @@ export async function requeueRetryableAttemptFailure(
   return true;
 }
 
+const SINGLE_REFUSAL_LEAD =
+  "Your last answer was refused and not saved. Write the whole document again and fix this: ";
+
 export function documentRefusalPrompt(refusal: string): string {
-  return `Your last answer was refused and not saved. Write the whole document again and fix this: ${refusal}`;
+  return `${SINGLE_REFUSAL_LEAD}${refusal}`;
+}
+
+export function documentRefusalsPrompt(refusals: readonly string[]): string {
+  if (refusals.length === 1) return documentRefusalPrompt(refusals[0]);
+  return [
+    "Your earlier answers were refused and not saved. Write the whole document again and fix every one of these, not only the last:",
+    ...refusals.map((refusal) => `- ${refusal}`),
+  ].join("\n");
+}
+
+function earlierRefusals(
+  dispatch: Record<string, unknown> | null,
+): readonly string[] {
+  const listed = dispatch?.[DOCUMENT_REFUSALS_DISPATCH_KEY];
+  if (Array.isArray(listed)) {
+    return listed.filter((refusal): refusal is string =>
+      typeof refusal === "string"
+    );
+  }
+  const note = dispatch?.[DOCUMENT_REFUSAL_DISPATCH_KEY];
+  return typeof note === "string" && note.startsWith(SINGLE_REFUSAL_LEAD)
+    ? [note.slice(SINGLE_REFUSAL_LEAD.length)]
+    : [];
 }
 
 export async function carryDocumentRefusalIntoRetry(
@@ -1027,17 +1088,25 @@ export async function carryDocumentRefusalIntoRetry(
     input,
     row.dispatch?.[DOCUMENT_REFUSAL_DISPATCH_KEY],
   ) as { prompt: string };
-  const note = documentRefusalPrompt(options.refusal);
+  const refusals = [
+    ...earlierRefusals(row.dispatch).filter((refusal) =>
+      refusal !== options.refusal
+    ),
+    options.refusal,
+  ];
+  const note = documentRefusalsPrompt(refusals);
   await transaction.query(
     `update bakery.run_steps
         set dispatch = coalesce(dispatch, '{}'::jsonb) ||
-              jsonb_build_object($3::text, $4::text)
+              jsonb_build_object($3::text, $4::text, $5::text, $6::jsonb)
       where organization_id = $1 and id = $2`,
     [
       options.organizationId,
       row.runStepId,
       DOCUMENT_REFUSAL_DISPATCH_KEY,
       note,
+      DOCUMENT_REFUSALS_DISPATCH_KEY,
+      JSON.stringify(refusals),
     ],
   );
   await transaction.query(
@@ -1047,6 +1116,56 @@ export async function carryDocumentRefusalIntoRetry(
     [options.organizationId, options.jobId, `${base.prompt}\n\n${note}`],
   );
   return true;
+}
+
+export type RetiredStepRefusal = Readonly<{
+  note: string;
+  refusals: readonly string[];
+}>;
+
+export async function refusalOfRetiredStep(
+  transaction: Pick<PgTransactionClient, "query">,
+  options: { organizationId: string; runId: string; runStepId: string },
+): Promise<RetiredStepRefusal | undefined> {
+  const retired = await transaction.query<
+    {
+      code: unknown;
+      detail: unknown;
+      dispatch?: Record<string, unknown> | null;
+      currentIteration: unknown;
+    }
+  >(
+    `select retired.error->>'code' as code, retired.error->>'detail' as detail,
+            retired.dispatch as dispatch,
+            current.iteration as "currentIteration"
+       from bakery.run_steps current
+       join bakery.run_steps retired
+         on retired.organization_id = current.organization_id
+        and retired.run_id = current.run_id
+        and retired.step_key = current.step_key
+        and retired.iteration < 0
+      where current.organization_id = $1 and current.run_id = $2
+        and current.id = $3 and current.iteration = 0
+      order by retired.iteration asc
+      limit 1`,
+    [options.organizationId, options.runId, options.runStepId],
+  );
+  const last = retired.rows[0];
+  if (
+    last?.currentIteration !== 0 ||
+    last.code !== "FREEFORM_DOCUMENT_REFUSED" ||
+    typeof last.detail !== "string" || last.detail.trim() === ""
+  ) {
+    return undefined;
+  }
+  const detail = last.detail;
+  const refusals = [
+    ...earlierRefusals(last.dispatch ?? null).filter((refusal) =>
+      refusal !== detail
+    ),
+    detail,
+  ];
+  return { note: documentRefusalsPrompt(refusals), refusals };
 }
 
 export const DOCUMENT_REFUSED_AUDIT_OPERATION = "workers.document_refused";
