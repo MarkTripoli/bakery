@@ -4,11 +4,16 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const MODULES = join(ROOT, "apps", "server", "src", "modules");
-const WRITERS = [
-  join(MODULES, "integrations", "pull-requests.ts"),
-  join(MODULES, "integrations", "pull-request-lifecycle.ts"),
-];
+const SERVER_SRC = join(ROOT, "apps", "server", "src");
+const MODULES = join(SERVER_SRC, "modules");
+const KNOWN_UPDATE_STATEMENTS = 4;
+
+async function serverSources(): Promise<string[]> {
+  const entries = await readdir(SERVER_SRC, { recursive: true });
+  return entries
+    .filter((entry) => entry.endsWith(".ts"))
+    .map((entry) => join(SERVER_SRC, entry));
+}
 
 async function migrationTexts(): Promise<string[]> {
   const texts: string[] = [];
@@ -31,14 +36,16 @@ function grantedUpdateColumns(sql: string): string[] {
   );
 }
 
-function assignedColumns(source: string): string[] {
+function updateAssignments(source: string): string[] {
   const updates = source.matchAll(
     /update\s+bakery\.pull_requests\s+set\s+([\s\S]*?)\s+where\s/gi,
   );
-  return [...updates].flatMap((update) =>
-    [...(update[1] ?? "").matchAll(/(?:^|,)\s*([a-z_]+)\s*=(?!=)/g)].map(
-      (assignment) => assignment[1] ?? "",
-    )
+  return [...updates].map((update) => update[1] ?? "");
+}
+
+function assignedColumns(assignments: string): string[] {
+  return [...assignments.matchAll(/(?:^|,)\s*([a-z_]+)\s*=(?!=)/g)].map(
+    (assignment) => assignment[1] ?? "",
   );
 }
 
@@ -46,12 +53,12 @@ test("every column a pull request write sets is granted to the application role"
   const granted = new Set(
     (await migrationTexts()).flatMap(grantedUpdateColumns),
   );
-  const assigned = new Set<string>();
-  for (const writer of WRITERS) {
-    for (const column of assignedColumns(await readFile(writer, "utf8"))) {
-      assigned.add(column);
-    }
+  const statements: string[] = [];
+  for (const path of await serverSources()) {
+    statements.push(...updateAssignments(await readFile(path, "utf8")));
   }
+  const assigned = new Set(statements.flatMap(assignedColumns));
+  assertEquals(statements.length >= KNOWN_UPDATE_STATEMENTS, true);
   assertEquals(assigned.has("run_id"), true);
   assertEquals(
     [...assigned].filter((column) => !granted.has(column)).sort(),
