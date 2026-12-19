@@ -870,24 +870,59 @@ export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
   "PI_HARNESS_REPAIR_REVISION_UNAVAILABLE",
 ]);
 export const PLACEMENT_RETRY_LIMIT = 3;
+export const DOCUMENT_REFUSED_FAULT_CODE = "FREEFORM_DOCUMENT_REFUSED";
+export const DOCUMENT_REPAIR_LIMIT = 2;
 
 export function isPlacementFault(code: unknown): boolean {
   return typeof code === "string" && PLACEMENT_FAULT_CODES.includes(code);
 }
 
-async function placementRetriesSpent(
+export function isDocumentRefusal(code: unknown): boolean {
+  return code === DOCUMENT_REFUSED_FAULT_CODE;
+}
+
+async function failedAttemptsWithFault(
   transaction: PgTransactionClient,
   organizationId: string,
   jobId: string,
+  codes: readonly string[],
 ): Promise<number> {
   const spent = await transaction.query<{ spent: string }>(
     `select count(*)::text as spent
        from bakery.job_attempts
       where organization_id = $1 and job_id = $2 and status = 'failed'
         and result->'fault'->>'code' = any($3::text[])`,
-    [organizationId, jobId, PLACEMENT_FAULT_CODES],
+    [organizationId, jobId, codes],
   );
   return Number(spent.rows[0]?.spent ?? "0");
+}
+
+async function extraAttemptAllowed(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    jobId: string;
+    placementFault?: boolean;
+    documentRefusal?: boolean;
+  },
+): Promise<boolean> {
+  if (options.placementFault === true) {
+    return await failedAttemptsWithFault(
+      transaction,
+      options.organizationId,
+      options.jobId,
+      PLACEMENT_FAULT_CODES,
+    ) <= PLACEMENT_RETRY_LIMIT;
+  }
+  if (options.documentRefusal === true) {
+    return await failedAttemptsWithFault(
+      transaction,
+      options.organizationId,
+      options.jobId,
+      [DOCUMENT_REFUSED_FAULT_CODE],
+    ) <= DOCUMENT_REPAIR_LIMIT;
+  }
+  return false;
 }
 
 /**
@@ -911,6 +946,7 @@ export async function requeueRetryableAttemptFailure(
     fence: string;
     metadata: RequestMetadata;
     placementFault?: boolean;
+    documentRefusal?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
@@ -945,15 +981,9 @@ export async function requeueRetryableAttemptFailure(
   );
   if (!budget || budget.live !== 0) return false;
   const extraAttempt = budget.terminal >= row.maxAttempts;
-  if (
-    extraAttempt &&
-    (options.placementFault !== true ||
-      await placementRetriesSpent(
-          transaction,
-          options.organizationId,
-          options.jobId,
-        ) > PLACEMENT_RETRY_LIMIT)
-  ) return false;
+  if (extraAttempt && !await extraAttemptAllowed(transaction, options)) {
+    return false;
+  }
   const context = await loadWorkflowLifecycleContext(
     transaction,
     options.organizationId,
