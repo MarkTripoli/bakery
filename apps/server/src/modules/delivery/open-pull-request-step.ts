@@ -116,9 +116,7 @@ async function runOpen(
     if (structured.kind === "invalid") {
       return failed(
         "PULL_REQUEST_DESCRIPTION_REFUSED",
-        structured.reason === "description_breaks_repository_rules"
-          ? `${structured.reason}: ${structured.message}`
-          : structured.reason,
+        `${structured.reason}: ${structured.message}`,
       );
     }
     const mismatch = descriptionMismatch(structured, parsed.data.headSha);

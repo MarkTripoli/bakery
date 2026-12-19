@@ -462,7 +462,7 @@ export async function freeformOutcome(options: {
         "FREEFORM_DOCUMENT_REFUSED",
         `The answer does not fit the document kind this step has to write, so it was not saved. ${error.kindRefusal}`,
         422,
-        false,
+        true,
       );
     }
     return harnessFault(

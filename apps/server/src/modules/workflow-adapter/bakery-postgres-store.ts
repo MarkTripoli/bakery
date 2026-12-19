@@ -31,6 +31,9 @@ import {
 } from "@bakery/contracts/workflow-compiler";
 import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
 import {
+  BUILT_IN_ARTIFACT_KINDS,
+  pullRequestDescriptionRulesOf,
+  type PullRequestDescriptionRules,
   pullRequestHeadContext,
   pullRequestRepositoryContext,
 } from "@bakery/contracts/artifact-kinds";
@@ -260,9 +263,11 @@ function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
 function pullRequestDescriptionDispatch(
   snapshot: unknown,
   stepKey: string,
-): boolean {
-  return dispatchedOutputKind(snapshot, stepKey) ===
-    DELIVER_OUTPUT_KINDS.pr_description;
+): PullRequestDescriptionRules | undefined {
+  const kind = dispatchedOutputKind(snapshot, stepKey);
+  return kind === undefined
+    ? undefined
+    : pullRequestDescriptionRulesOf(BUILT_IN_ARTIFACT_KINDS.get(kind));
 }
 
 export type VerificationEvidenceReader = (
@@ -330,14 +335,14 @@ async function withPullRequestDescriptionContext(
     action: string;
     repositoryId: string | null;
     runStepId: string;
-    describes: boolean;
+    describes: PullRequestDescriptionRules | undefined;
     value: JsonRecord;
     readEvidence: VerificationEvidenceReader | undefined;
   },
 ): Promise<JsonRecord> {
-  const { value } = options;
+  const { value, describes } = options;
   if (
-    !options.describes || options.action !== "agent.freeform" ||
+    describes === undefined || options.action !== "agent.freeform" ||
     options.repositoryId === null || typeof value.prompt !== "string"
   ) return value;
   const repository = (await transaction.query<{ owner: string; name: string }>(
@@ -362,9 +367,15 @@ async function withPullRequestDescriptionContext(
     });
   const context = [
     ...(repository === undefined ? [] : [
-      pullRequestRepositoryContext(repository.owner, repository.name),
+      pullRequestRepositoryContext(
+        repository.owner,
+        repository.name,
+        describes,
+      ),
     ]),
-    ...(revision === undefined ? [] : [pullRequestHeadContext(revision)]),
+    ...(revision === undefined || describes.evidence !== true
+      ? []
+      : [pullRequestHeadContext(revision)]),
     ...(evidence === undefined ? [] : [evidence.prompt]),
   ].join("\n\n");
   if (context === "") return value;
@@ -3408,8 +3419,9 @@ export function createBakeryPostgresWorkflowRepository(options: {
           runStepId: row.runStepId,
           action,
           repositoryId: row.runRepositoryId,
-          describes: planDispatch !== null &&
-            pullRequestDescriptionDispatch(row.runSnapshot, row.stepKey),
+          describes: planDispatch === null
+            ? undefined
+            : pullRequestDescriptionDispatch(row.runSnapshot, row.stepKey),
           value: evidenced,
           readEvidence: options.verificationEvidence,
         });

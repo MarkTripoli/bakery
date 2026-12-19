@@ -125,7 +125,7 @@ test("the Deliver verification step is found by its output kind", async () => {
   );
   assertEquals(
     stepOutputKind(result.document, "pr_description"),
-    "bakery-pr-description",
+    "bakery-pr-description-repository-rules",
   );
 });
 
