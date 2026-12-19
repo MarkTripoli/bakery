@@ -828,6 +828,15 @@ async function executeCheck(
     );
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
+    if (worktree.state === "unavailable") {
+      return harnessFault(
+        "CHECK_REVISION_UNAVAILABLE",
+        "This machine does not have the commit to check; no process started. Another attempt can run on a machine that has it.",
+        409,
+        true,
+        CHECK_FAULT_TITLE,
+      );
+    }
     const cache = await prepareCheckCache(options.stateDir, {
       repositoryId: profile.data.repositoryId,
       revision,
@@ -855,13 +864,7 @@ async function executeCheck(
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
-      if (worktree.state === "unavailable") {
-        // Precedence, mirrored by the server's report check (check-report.ts):
-        // an unreachable revision belongs to the whole attempt, so it is the
-        // reason of every command, one with two bound rules included. The
-        // ruleKey stays the plan's (null for an ambiguous binding).
-        observed = notRun("revision_unavailable");
-      } else if (planned.unavailable !== null) {
+      if (planned.unavailable !== null) {
         observed = notRun(planned.unavailable);
       } else if (remainingMs() <= 0) {
         // The attempt budget is spent: nothing more may start.

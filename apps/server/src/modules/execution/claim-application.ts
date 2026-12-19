@@ -427,6 +427,7 @@ export async function executeClaim(
           fence,
           leaseToken,
           claimCapabilities: requestedCapabilities,
+          claimActions: supportedActions,
           metadata,
         },
       );

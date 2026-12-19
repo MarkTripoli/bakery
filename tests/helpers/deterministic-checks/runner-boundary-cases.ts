@@ -585,15 +585,12 @@ export function registerRunnerBoundaryCases(): void {
   );
 
   test(
-    "a checkout past its own bound is unavailable/revision_unavailable and runs nothing",
+    "a checkout past its own bound fails the attempt retryably and runs nothing",
     async () => {
       const scratch = await committedScratch();
       const ran = join(scratch.markers, "ran");
       const run = await runCheckExecutor({
         scratch,
-        // The checkout has its own deadline: the git deadline stays generous. A
-        // bound of zero has already passed, so the checkout is cut off whatever
-        // git does; a 1 ms bound raced real git and lost under load.
         limits: { checkoutMs: 0 },
         commands: [
           { id: "one", argv: sh(`echo ran >> '${ran}'`) },
@@ -601,18 +598,8 @@ export function registerRunnerBoundaryCases(): void {
         ],
       });
       try {
-        const result = completedResult(run.outcome);
-        assertEquals(
-          result.observations.map(({ result, reason }) =>
-            `${result}/${reason}`
-          ),
-          [
-            "unavailable/revision_unavailable",
-            "unavailable/revision_unavailable",
-          ],
-        );
+        assertEquals(faultCode(run.outcome), "CHECK_REVISION_UNAVAILABLE");
         assertFalse(await exists(ran), "a command ran without a checkout");
-        assertEquals(result.allRequired, false);
         await assertCleanedUp(run);
       } finally {
         await disposeRun(run);
