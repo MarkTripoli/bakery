@@ -1613,9 +1613,9 @@ export function TaskRunSection(
             {restartOffer}
           </div>
         )}
-      {endReasonText === null ? null : (
-        <p data-placement="end-reason" className={LINE}>{endReasonText}</p>
-      )}
+      {endReasonText === null
+        ? null
+        : <p data-placement="end-reason" className={LINE}>{endReasonText}</p>}
       {phase === undefined ? null : (
         <p className={LINE}>
           {t("tasks.run.phase", {
