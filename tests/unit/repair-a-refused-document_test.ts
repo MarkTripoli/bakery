@@ -79,7 +79,7 @@ test("a refused description is sent back to the writer even when its one attempt
   assertEquals(job.updates[0]?.[3], 1);
 });
 
-test("the writer gets ${DOCUMENT_REPAIR_LIMIT} repairs, then the step fails", async () => {
+test(`the writer gets ${DOCUMENT_REPAIR_LIMIT} repairs, then the step fails`, async () => {
   const lastRepair = prDescriptionJob({
     failedAttempts: DOCUMENT_REPAIR_LIMIT,
     refusedAttempts: DOCUMENT_REPAIR_LIMIT,
