@@ -439,6 +439,7 @@ export type DeliveryInput = Readonly<{
   phase?: DeliveryPhase;
   paused: boolean;
   runEnded?: RunEnding | null;
+  signInExpired?: boolean;
 }>;
 
 export type RunEnding =
@@ -586,6 +587,7 @@ export type NowCard =
       phase?: DeliveryPhase;
       /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
       merged: boolean;
+      signInExpired?: boolean;
     }
   >
   | Readonly<{
@@ -1379,6 +1381,31 @@ export function offersMoreTries(
     phase !== "notStopped" && phase !== "forbidden";
 }
 
+export type StepFaultFacts = Readonly<{
+  status: string;
+  iteration: number;
+  faultCode: string | null;
+}>;
+
+export const expiredSignInStep = <Step extends StepFaultFacts>(
+  steps: readonly Step[],
+): Step | undefined => {
+  const lastFailed = steps.filter((step) =>
+    step.iteration >= 0 && step.status === "failed"
+  ).at(-1);
+  return lastFailed?.faultCode === "login_expired" ? lastFailed : undefined;
+};
+
+export const stoppedOnExpiredSignIn = (
+  steps: readonly StepFaultFacts[],
+): boolean => expiredSignInStep(steps) !== undefined;
+
+export type SignInRetry = Readonly<{
+  busy: boolean;
+  refused: boolean;
+  onRetry: () => void;
+}>;
+
 export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
   !!stop && stop.allowed < stop.max;
 
@@ -1479,6 +1506,11 @@ function nowCard(
         ...namedFinding(latestDecision, blocking[0]?.body),
         ...(input.phase ? { phase: input.phase } : {}),
         merged,
+        ...(input.signInExpired === true &&
+            (latestDecision.reason === "reviewer_unavailable" ||
+              latestDecision.reason === "review_failed")
+          ? { signInExpired: true }
+          : {}),
       };
     }
   }

@@ -11,7 +11,10 @@ import {
 import { ensureChildFolder } from "../../../apps/server/src/modules/knowledge/storage-tree.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { WORKFLOW_PROJECTION_OPERATION } from "../../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
-import { PLAN_DELIVERY_STOPPED_CODE } from "../../../apps/server/src/modules/delivery/plan-host.ts";
+import {
+  PLAN_DELIVERY_STOPPED_CODE,
+  PLAN_REPAIR_FAILED_CODE,
+} from "../../../apps/server/src/modules/delivery/plan-host.ts";
 import { finding, fingerprintOf } from "./fixtures.ts";
 import { allowMoreRepairTries } from "../../../apps/server/src/modules/delivery/repair-allowance.ts";
 import { readRepairTries } from "../../../apps/server/src/modules/delivery/repair-tries.ts";
@@ -19,6 +22,7 @@ import {
   HEADS,
   loopTest,
   type LoopWorld,
+  planHalt,
   withReviewedRun,
 } from "./loop-world.ts";
 import { apiCall, expectJson } from "../fixed-coding-preset.ts";
@@ -388,6 +392,23 @@ function registerFailedRepairCases(): void {
         }, { plan: { repairs: 2, phases } }),
     );
   }
+  loopTest(
+    "a failed repair step that Try again retired no longer ends the plan run as a failed repair",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([blocker()]));
+        await world.failStep("repair", 1);
+        assertEquals(await planHalt(world), PLAN_REPAIR_FAILED_CODE);
+        await world.fixture.pgDatabase.query(
+          `update bakery.run_steps set iteration = -1
+            where organization_id = $1 and run_id = $2
+              and status in ('failed', 'timed_out')`,
+          [world.fixture.organizationId, world.runId],
+        );
+        assertNotEquals(await planHalt(world), PLAN_REPAIR_FAILED_CODE);
+      }, { plan: { repairs: 2 } }),
+  );
 }
 
 type RunFolderEntry = {

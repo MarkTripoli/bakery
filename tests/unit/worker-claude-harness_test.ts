@@ -768,11 +768,6 @@ test("Other Claude failures keep their code (#425)", async () => {
         QUOTA_FAILED_RESULT,
       ]],
       ["api_retry only", [QUOTA_INIT, retry, QUOTA_FAILED_RESULT]],
-      ["authentication_failed", [
-        QUOTA_INIT,
-        assistant("authentication_failed"),
-        QUOTA_FAILED_RESULT,
-      ]],
       ["quota plus malformed line", [
         QUOTA_INIT,
         assistant("rate_limit"),
@@ -801,6 +796,21 @@ test("Other Claude failures keep their code (#425)", async () => {
     assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO", label);
     assertEquals(fault.retryable, false, label);
   }
+});
+
+test("Claude reports an authentication_failed stream as login_expired (#1962)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-login-expired-",
+    [
+      QUOTA_INIT,
+      `{"type":"assistant","message":{"role":"assistant","content":[]},"error":"authentication_failed","session_id":"${SESSION_ID}"}`,
+      QUOTA_FAILED_RESULT,
+    ].join("\n"),
+    1,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "login_expired");
+  assertEquals(fault.retryable, false);
 });
 
 test("Claude quota while timed out keeps the timeout code (#425)", async () => {

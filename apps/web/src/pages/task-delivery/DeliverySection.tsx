@@ -35,6 +35,7 @@ import {
   namesNextStep,
   offersMoreTries,
   type RunEnding,
+  type SignInRetry,
 } from "./model.ts";
 import { checkHostsPendingOf } from "./check-hosts-pending.ts";
 import type { FinishedOffer } from "./run-after-finish.ts";
@@ -136,6 +137,8 @@ export function DeliverySection(
     phase,
     runEnded,
     runId,
+    signInExpired = false,
+    signInRetry = null,
     taskId,
     finished = null,
   }: Readonly<{
@@ -147,6 +150,8 @@ export function DeliverySection(
     phase?: RunResponse["currentPhase"];
     paused: boolean;
     runEnded: RunEnding | null;
+    signInExpired?: boolean;
+    signInRetry?: SignInRetry | null;
     finished?: FinishedOffer | null;
     offline: boolean;
     onTellBakery: () => void;
@@ -312,6 +317,7 @@ export function DeliverySection(
       phase,
       paused,
       runEnded,
+      signInExpired,
     })
     : null;
   const blockedChecks = model?.now.kind === "checksFailed"
@@ -484,6 +490,7 @@ export function DeliverySection(
         }
       }}
       onTellBakery={onTellBakery}
+      signInRetry={signInExpired ? signInRetry : null}
       finished={finished}
       checkHosts={checkHosts}
       state={state}

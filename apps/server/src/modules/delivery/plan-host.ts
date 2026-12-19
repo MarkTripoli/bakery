@@ -12,6 +12,10 @@ import {
   planDeliveryFrom,
 } from "./plan-run-view.ts";
 import { readRunRecord } from "./run-decisions.ts";
+import {
+  REVIEW_STOP_OPERATION,
+  VERDICT_STOP_OPERATION,
+} from "./finalize-review.ts";
 import { reviewRepairLoopMembership } from "../review-loop/limits.ts";
 import type { PlanHostFacts } from "../workflow-adapter/bakery-postgres-store.ts";
 import { planRuntimeFromSnapshot } from "../workflow-adapter/plan-state.ts";
@@ -49,6 +53,35 @@ async function loadLimitExtras(
   return extras;
 }
 
+const REVIEW_STOP_OPERATIONS = [
+  REVIEW_STOP_OPERATION,
+  VERDICT_STOP_OPERATION,
+] as const;
+
+async function stopAnsweredByRetry(
+  transaction: PgTransactionClient,
+  run: { readonly organizationId: string; readonly runId: string },
+  decisionId: string,
+): Promise<boolean> {
+  const answered = await transaction.query<{ answered: boolean }>(
+    `select exists (
+       select 1
+         from bakery.audit_events stop
+         join bakery.run_steps step
+           on step.organization_id = stop.organization_id
+          and step.id::text = stop.details ->> 'runStepId'
+        where stop.organization_id = $1
+          and stop.operation = any($4::text[])
+          and stop.details ->> 'runId' = $2::text
+          and stop.details ->> 'decisionId' = $3::text
+          and step.run_id = $2::uuid
+          and step.iteration < 0
+     ) as answered`,
+    [run.organizationId, run.runId, decisionId, REVIEW_STOP_OPERATIONS],
+  );
+  return answered.rows[0]?.answered === true;
+}
+
 async function repairRoundFailed(
   transaction: PgTransactionClient,
   run: {
@@ -73,6 +106,7 @@ async function repairRoundFailed(
   const failed = await transaction.query<{ step_key: string }>(
     `select step_key from bakery.run_steps
       where organization_id = $1 and run_id = $2
+        and iteration >= 0
         and status in ('failed', 'timed_out')`,
     [organizationId, runId],
   );
@@ -104,7 +138,11 @@ export async function readPlanHost(
     organizationId,
     runId,
   });
-  const stopped = latest?.decision === "stop";
+  const answered = latest !== null && latest.decision === "stop" &&
+    (latest.reason === "reviewer_unavailable" ||
+      latest.reason === "review_failed") &&
+    await stopAnsweredByRetry(transaction, run, latest.id);
+  const stopped = latest?.decision === "stop" && !answered;
   if (stopped && latest.reason === "repair_cycles_exhausted") {
     return { halt: PLAN_DELIVERY_STOPPED_CODE };
   }

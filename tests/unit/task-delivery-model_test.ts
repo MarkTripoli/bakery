@@ -16,7 +16,9 @@ import {
   findingTitle,
   type ListedApproval,
   namesNextStep,
+  expiredSignInStep,
   type NowCard,
+  stoppedOnExpiredSignIn,
 } from "../../apps/web/src/pages/task-delivery/model.ts";
 
 const OLD = "4be19c2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -330,6 +332,87 @@ test("each stop reason gives a stopped card with what the sentence needs", () =>
     findingTitle: "Refund amount is not validated.",
     merged: false,
   });
+});
+
+test("a review failure after an expired sign-in is a stopped card that says so", () => {
+  const stopped = (reason: string, signInExpired: boolean) =>
+    deliveryModel(input({
+      decisions: [
+        decision({ ordinal: 0, decision: "stop", reason }),
+      ],
+      signInExpired,
+    })).now;
+  for (const reason of ["reviewer_unavailable", "review_failed"]) {
+    assertEquals(
+      (stopped(reason, true) as { signInExpired?: boolean }).signInExpired,
+      true,
+      reason,
+    );
+    assertEquals(
+      (stopped(reason, false) as { signInExpired?: boolean }).signInExpired,
+      undefined,
+      reason,
+    );
+  }
+  assertEquals(
+    (stopped("checks_unavailable", true) as { signInExpired?: boolean })
+      .signInExpired,
+    undefined,
+  );
+});
+
+test("the expired sign-in is read only from the step the run stopped on", () => {
+  const step = (
+    status: string,
+    faultCode: string | null,
+    iteration = 0,
+  ) => ({ status, faultCode, iteration });
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("completed", null),
+      step("failed", "login_expired"),
+    ]),
+    true,
+  );
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("failed", "login_expired"),
+      step("failed", "REVIEWER_UNAVAILABLE"),
+    ]),
+    false,
+  );
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("failed", "login_expired", -1),
+      step("failed", "REVIEWER_UNAVAILABLE"),
+    ]),
+    false,
+  );
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("failed", "REVIEWER_UNAVAILABLE"),
+      step("failed", "login_expired", -1),
+    ]),
+    false,
+  );
+  assertEquals(stoppedOnExpiredSignIn([step("completed", null)]), false);
+});
+
+test("the step to try again after an expired sign-in is the one the run stopped on", () => {
+  const steps = [
+    { id: "a", status: "completed", faultCode: null, iteration: 0 },
+    { id: "b", status: "failed", faultCode: "login_expired", iteration: 0 },
+  ];
+  assertEquals(expiredSignInStep(steps)?.id, "b");
+  assertEquals(
+    expiredSignInStep([...steps, {
+      id: "c",
+      status: "failed",
+      faultCode: "STEP_FAILED",
+      iteration: 0,
+    }]),
+    undefined,
+  );
 });
 
 test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {

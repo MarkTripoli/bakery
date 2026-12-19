@@ -44,6 +44,7 @@ import {
   type MergeView,
   moreTriesRoom,
   type NowCard,
+  type SignInRetry,
 } from "./model.ts";
 import type { DecisionPhase } from "./use-approval-decision.ts";
 import type { GoBackPhase } from "./use-go-back.ts";
@@ -104,6 +105,7 @@ export type DeliverySectionViewProps = Readonly<{
   triesOffer: TriesOffer | null;
   onTriesOffer: (offer: TriesOffer | null) => void;
   checkHosts: CheckHostsOffer;
+  signInRetry?: SignInRetry | null;
   finished?: FinishedOffer | null;
 }>;
 
@@ -436,7 +438,11 @@ function stoppedCopy(
     case "review_failed":
       return tell(
         t("tasks.delivery.now.stopped.review.title"),
-        t("tasks.delivery.now.stopped.review.body"),
+        t(
+          now.signInExpired === true
+            ? "tasks.delivery.now.stopped.review.signInExpired"
+            : "tasks.delivery.now.stopped.review.body",
+        ),
       );
     case "policy_missing":
       return {
@@ -544,6 +550,7 @@ export function DeliverySectionView(
     checkHosts,
     state,
     taskId,
+    signInRetry = null,
     finished = null,
   }: DeliverySectionViewProps,
 ) {
@@ -613,6 +620,7 @@ export function DeliverySectionView(
           onMerge={onMerge}
           onOpenRules={onOpenRules}
           onRetryApprovals={onRetryApprovals}
+          signInRetry={signInRetry}
           onTellBakery={onTellBakery}
           checkHosts={checkHosts}
           finished={finished}
@@ -672,8 +680,10 @@ function ReadyView(
     checkHosts,
     trace,
     taskId,
+    signInRetry,
     finished,
   }: Readonly<{
+    signInRetry: SignInRetry | null;
     finished: FinishedOffer | null;
     checkHosts: CheckHostsOffer;
     taskId: string;
@@ -1051,6 +1061,21 @@ function ReadyView(
       {t("tasks.delivery.now.tell")}
     </DeliveryButton>
   );
+  const retriesSignIn = signInRetry !== null && copyAction === "tell" &&
+    model.now.kind === "stopped" && model.now.signInExpired === true;
+  const signInRetryButton = signInRetry === null ? null : (
+    <DeliveryButton
+      busy={signInRetry.busy}
+      data-sign-in-retry=""
+      disabled={offline || signInRetry.busy}
+      emphasis="default"
+      key="signInRetry"
+      onClick={signInRetry.onRetry}
+      wide={phone}
+    >
+      {t(signInRetry.busy ? "tasks.run.retry.busy" : "tasks.run.retry.action")}
+    </DeliveryButton>
+  );
   const chooseNextLink = (
     <DeliveryRouterLink
       key="chooseNext"
@@ -1151,6 +1176,8 @@ function ReadyView(
     : null;
   const phoneActions = !phone
     ? null
+    : retriesSignIn
+    ? [tellOutlineButton, signInRetryButton]
     : copyAction === "finished"
     ? [finishedChanges, finishedStart]
     : copyAction === "allowHosts"
@@ -1187,6 +1214,8 @@ function ReadyView(
     : null;
   const action = phone
     ? (phoneActions === null ? otherButton : <>{phoneActions}</>)
+    : retriesSignIn
+    ? <>{signInRetryButton}{tellOutlineButton}</>
     : copyAction === "finished"
     ? <>{finishedStart}{finishedChanges}</>
     : copyAction === "allowHosts"
@@ -1319,26 +1348,34 @@ function ReadyView(
               ? <ReferenceText known={known} text={copy.body} />
               : copy.body}
             busy={working}
-            extra={blockedOutput.length === 0 ? null : (
-              <Collapsible>
-                <CollapsibleTrigger className="text-sm font-medium text-link underline-offset-4 hover:underline pointer-coarse:min-h-11">
-                  {t("tasks.checks.blockedHost.output" as never)}
-                </CollapsibleTrigger>
-                <CollapsibleContent className="flex flex-col gap-1 pt-2">
-                  {blockedOutput.map((output) => (
-                    <a
-                      className="inline-flex items-center gap-1 text-sm text-link underline-offset-4 hover:underline"
-                      key={output.versionId}
-                      href={`/files/versions/${output.versionId}`}
-                      {...IN_NEW_TAB}
-                    >
-                      {output.name}
-                      <OpensInNewTab />
-                    </a>
-                  ))}
-                </CollapsibleContent>
-              </Collapsible>
-            )}
+            extra={retriesSignIn && signInRetry?.refused === true
+              ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {t("tasks.run.retry.refused")}
+                </p>
+              )
+              : blockedOutput.length === 0
+              ? null
+              : (
+                <Collapsible>
+                  <CollapsibleTrigger className="text-sm font-medium text-link underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                    {t("tasks.checks.blockedHost.output" as never)}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="flex flex-col gap-1 pt-2">
+                    {blockedOutput.map((output) => (
+                      <a
+                        className="inline-flex items-center gap-1 text-sm text-link underline-offset-4 hover:underline"
+                        key={output.versionId}
+                        href={`/files/versions/${output.versionId}`}
+                        {...IN_NEW_TAB}
+                      >
+                        {output.name}
+                        <OpensInNewTab />
+                      </a>
+                    ))}
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
             note={offline
               ? `${t("tasks.delivery.offline")}${
                 lastUpdated === null

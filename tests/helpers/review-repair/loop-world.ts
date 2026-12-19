@@ -7,7 +7,10 @@ import {
 import { readPlanHost } from "../../../apps/server/src/modules/delivery/plan-host.ts";
 import { readVerificationBrief } from "../../../apps/server/src/modules/delivery/verification-evidence.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
-import type { PgDatabase } from "../../../apps/server/src/platform/database.ts";
+import {
+  type PgDatabase,
+  withPgTransaction,
+} from "../../../apps/server/src/platform/database.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -1025,6 +1028,24 @@ export async function openLoopWorld(
  * `implement` and the seed `check` (every command passing unless `seed` says
  * otherwise), and releases the engine owner afterwards.
  */
+export async function planHalt(world: LoopWorld): Promise<string | undefined> {
+  const snapshot = (await world.fixture.pgDatabase.query<{ snapshot: unknown }>(
+    `select snapshot from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [world.fixture.organizationId, world.runId],
+  )).rows[0]?.snapshot;
+  const facts = await withPgTransaction(
+    world.fixture.pgDatabase,
+    (transaction) =>
+      readPlanHost(transaction, {
+        organizationId: world.fixture.organizationId,
+        runId: world.runId,
+        runSnapshot: snapshot,
+      }),
+  );
+  return facts.halt;
+}
+
 export async function withReviewedRun<T>(
   work: (world: LoopWorld, seeded: SeededChecks) => Promise<T>,
   options: {
