@@ -240,7 +240,9 @@ test("when time runs out after the full suite the skipped pass is logged and the
     commands: [{
       id: "test",
       argv: [
-        ...sh(`if [ "$#" -eq 0 ]; then echo suite ran; : > '${marker}'; else echo "changed $*"; fi`),
+        ...sh(
+          `if [ "$#" -eq 0 ]; then echo suite ran; : > '${marker}'; else echo "changed $*"; fi`,
+        ),
         "tests/unit/",
       ],
     }],

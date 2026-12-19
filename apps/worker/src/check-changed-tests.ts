@@ -10,9 +10,11 @@ export type ChangedTestLane = {
 
 const TEST_FILE = /(?:_test|\.test|\.spec)\.(?:ts|tsx|mts|js|mjs)$/;
 
-const DIRECTORY_TOKEN = /^[A-Za-z0-9_@+][A-Za-z0-9_@+.-]*(?:\/[A-Za-z0-9_@+.-]+)+\/?$/;
+const DIRECTORY_TOKEN =
+  /^[A-Za-z0-9_@+][A-Za-z0-9_@+.-]*(?:\/[A-Za-z0-9_@+.-]+)+\/?$/;
 
-const RUNNER_SCRIPT = /(?:^|\/)[A-Za-z0-9_.-]*test[A-Za-z0-9_.-]*\.(?:ts|mts|js|mjs)$/;
+const RUNNER_SCRIPT =
+  /(?:^|\/)[A-Za-z0-9_.-]*test[A-Za-z0-9_.-]*\.(?:ts|mts|js|mjs)$/;
 
 const SUITE_WORD = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
@@ -28,7 +30,9 @@ function lanePrefixes(tokens: readonly string[]): string[] {
       found.add(token.endsWith("/") ? token : `${token}/`);
     }
     const next = tokens[index + 1];
-    if (RUNNER_SCRIPT.test(token) && next !== undefined && SUITE_WORD.test(next)) {
+    if (
+      RUNNER_SCRIPT.test(token) && next !== undefined && SUITE_WORD.test(next)
+    ) {
       found.add(`tests/${next}/`);
     }
   });
@@ -55,7 +59,9 @@ export async function changedTestLane(
   worktree: string,
 ): Promise<ChangedTestLane | undefined> {
   const call = pnpmScriptCall(argv);
-  const body = call === null ? undefined : await scriptBody(worktree, call.script);
+  const body = call === null
+    ? undefined
+    : await scriptBody(worktree, call.script);
   const tokens = [
     ...argv,
     ...(body === undefined ? [] : body.split(/\s+/)),
