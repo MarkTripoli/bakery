@@ -6,6 +6,7 @@ import {
 } from "../assert.ts";
 import { join } from "node:path";
 import { workerActionOutputSchema } from "../../../packages/contracts/src/contracts.ts";
+import { VERIFICATION_SLOT } from "../../../packages/contracts/src/review-evidence.ts";
 import { createClaudeHarnessExecutor } from "../../../apps/worker/src/claude-harness.ts";
 import { createCodexHarnessExecutor } from "../../../apps/worker/src/codex-harness.ts";
 import { createPiHarnessExecutor } from "../../../apps/worker/src/pi-harness.ts";
@@ -1027,6 +1028,58 @@ export function registerWorkerRepairCases(): void {
       }
     },
   );
+  repairTest(
+    "a repair with only a verification document is accepted and its prompt names the document, and one with nothing to fix is refused",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const empty = repairAssignment(
+          profile,
+          inputFor(repository, { findings: [], failedChecks: [] }),
+        );
+        const refused = readRepairInput(empty, { prefix: "TEST_HARNESS" });
+        assert("status" in refused, "an empty repair was accepted");
+        const pinned = {
+          ...empty,
+          contextInputs: [{
+            entryKind: "file",
+            slot: VERIFICATION_SLOT,
+            path: "verification/verification.md",
+            digest: "b".repeat(64),
+            sizeBytes: 10,
+            mediaType: "text/markdown",
+            kind: "bakery-verification",
+          }],
+        } as unknown as JobAssignment;
+        const request = readRepairInput(pinned, { prefix: "TEST_HARNESS" });
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        assertEquals(request.verification, true);
+        assertStringIncludes(
+          buildRepairPrompt(request),
+          "The verification document in the context inputs",
+        );
+        assertStringIncludes(
+          buildRepairPrompt(request),
+          "This is a verification round",
+        );
+        const plain = readRepairInput(
+          repairAssignment(profile, inputFor(repository)),
+          { prefix: "TEST_HARNESS" },
+        );
+        if ("status" in plain) throw new Error("NOT_A_REQUEST");
+        assertEquals(plain.verification, undefined);
+        assertFalse(
+          buildRepairPrompt(plain).includes(
+            "The verification document in the context inputs",
+          ) || buildRepairPrompt(plain).includes("verification round"),
+        );
+      } finally {
+        await disposeRepository(repository);
+      }
+    },
+  );
+
   repairTest(
     "the repair prompt shows each failed check's command and the end of its pinned output",
     async () => {

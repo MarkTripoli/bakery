@@ -51,7 +51,10 @@ import {
   secretNeedleVariants,
 } from "./native-output.ts";
 import { MAX_ARTIFACT_BYTES } from "../../../packages/contracts/src/catalog-literals.ts";
-import { REVIEW_FINDING_DETAIL_MAX_LENGTH } from "../../../packages/contracts/src/review-evidence.ts";
+import {
+  REVIEW_FINDING_DETAIL_MAX_LENGTH,
+  VERIFICATION_SLOT,
+} from "../../../packages/contracts/src/review-evidence.ts";
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
@@ -2470,6 +2473,7 @@ export type RepairRequest = {
   readonly revision: string;
   readonly findings: readonly RepairFinding[];
   readonly failedChecks: readonly RepairFailedCheck[];
+  readonly verification?: true;
 };
 
 /** Fault naming of one adapter: `<prefix>_INPUT_INVALID` and its title. */
@@ -2518,7 +2522,13 @@ export function readRepairInput(
     findings: RepairFinding[];
     failedChecks: Omit<RepairFailedCheck, "argv">[];
   };
-  if (input.findings.length === 0 && input.failedChecks.length === 0) {
+  const verification = (assignment.contextInputs ?? []).some((pin) =>
+    pin.slot === VERIFICATION_SLOT
+  );
+  if (
+    input.findings.length === 0 && input.failedChecks.length === 0 &&
+    !verification
+  ) {
     return invalid(
       "The repair input names neither a blocking finding nor a failed check; there is nothing to repair.",
     );
@@ -2537,6 +2547,7 @@ export function readRepairInput(
       ...check,
       argv: commands.get(check.checkId) ?? null,
     })),
+    ...(verification ? { verification: true as const } : {}),
   };
 }
 
@@ -2568,8 +2579,15 @@ export function buildRepairPrompt(request: RepairRequest): string {
   return [
     `Repair candidate revision ${request.revision} inside the current repository working tree.`,
     "The working tree is clean at exactly that revision.",
-    "Edit files in place so that every blocking review finding and every failed check in the data block is fixed. Make the smallest change that fixes them and leave unrelated files alone.",
+    request.verification
+      ? "Edit files in place so that every gap the verification document names is fixed. Make the smallest change that fixes them and leave unrelated files alone."
+      : "Edit files in place so that every blocking review finding and every failed check in the data block is fixed. Make the smallest change that fixes them and leave unrelated files alone.",
     "Each failed check names the exact command Bakery reruns and, when it was captured, the end of that command's output. Run the command yourself to reproduce the failure and again to confirm your fix. A failed check is fixed only by changing files: when the check still fails after your change, keep working on it.",
+    ...(request.verification
+      ? [
+        "This is a verification round, not a review round. The verification document in the context inputs lists what the final check found missing. Fix every gap it names, such as an acceptance criterion with no test.",
+      ]
+      : []),
     "Do not commit, push, publish, or contact external services other than the model provider itself. Bakery commits your change, reruns the listed checks and starts a fresh independent review.",
     "When a fix moves or renames a file, for example a migration numbered below the latest one, the old path must not exist afterwards: a copy at the new path that leaves the old file behind raises the same finding again. Create the file at its new path, then end your final answer with one line for each moved file, written exactly as: moved <old path> -> <new path>. Paths may contain spaces. Bakery removes the old path when a blocking finding names it, and refuses the repair when the old path still exists, with or without such a line.",
     "If a blocking finding is not a real problem, change nothing for it. Instead end your final answer with one line for each such finding, written exactly as: disputed <id>: <your evidence in one sentence>. Every finding without such a line is taken as fixed.",
