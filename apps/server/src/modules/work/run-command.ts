@@ -90,8 +90,9 @@ import {
   resolveExecutableBinding,
 } from "../projects/binding.ts";
 import type {
-  BaseRefresh,
-  BaseRefreshOutcome,
+  RepositoryScope,
+  RunStartBase,
+  RunStartBaseResult,
 } from "../projects/base-refresh.ts";
 import { readProjectScopeProfile } from "../projects/scope-profiles.ts";
 import {
@@ -670,11 +671,13 @@ export function runCreateAuditDetails(
   status: RunStatus,
   reason: string | null,
   movedPin: MovedPin | null,
+  runBase: RunBaseNote | null = null,
 ): Record<string, unknown> {
   return {
     status,
     reason,
     ...(movedPin === null ? {} : { repositoryProfileMovedFrom: movedPin }),
+    ...(runBase === null ? {} : { startedOnPinnedBase: runBase }),
   };
 }
 
@@ -698,6 +701,7 @@ async function appendRunFacts(
     status: RunStatus;
     reason: string | null;
     movedPin: MovedPin | null;
+    runBase: RunBaseNote | null;
     /** The agent session that made the call (O50), or null. */
     agentSessionId: string | null;
     requestId: string;
@@ -716,7 +720,12 @@ async function appendRunFacts(
       options.requestId,
       options.traceId,
       JSON.stringify(
-        runCreateAuditDetails(options.status, options.reason, options.movedPin),
+        runCreateAuditDetails(
+          options.status,
+          options.reason,
+          options.movedPin,
+          options.runBase,
+        ),
       ),
       options.agentSessionId,
     ],
@@ -1263,26 +1272,37 @@ async function resolveRunPlacement(
   };
 }
 
-export async function refreshBaseForRun(
-  baseRefresh: BaseRefresh,
-  scope: { organizationId: string; repositoryId: string },
-): Promise<BaseRefreshOutcome> {
-  const outcome = await baseRefresh(scope);
-  if (outcome === "head_unknown" || outcome === "check_refused") {
-    throw new StandardError({
-      code: "DEPENDENCY_UNAVAILABLE",
-      params: { reason: "base_refresh_failed", outcome },
-    });
-  }
-  return outcome;
+export type RunBaseNote = "head_unreadable" | "check_pending";
+
+export function runBaseNote(result: RunStartBaseResult): RunBaseNote | null {
+  if (result.outcome === "head_unknown") return "head_unreadable";
+  if (result.check === "timed_out") return "check_pending";
+  return null;
 }
 
-export type AfterCommit = () => Promise<void>;
+export async function refreshBaseForRun(
+  runStartBase: RunStartBase,
+  scope: RepositoryScope,
+  signal: AbortSignal,
+): Promise<RunStartBaseResult> {
+  const result = await runStartBase(scope, signal);
+  if (result.outcome === "check_refused") {
+    throw new StandardError({
+      code: "DEPENDENCY_UNAVAILABLE",
+      params: { reason: "base_refresh_failed", outcome: result.outcome },
+    });
+  }
+  return result;
+}
+
+export type RunPrepared = { runBase?: RunBaseNote };
+
+export type AfterCommit = () => Promise<RunPrepared | undefined>;
 
 export async function prepareRunBaseRefresh(
   context: ActionContext,
   input: RunCreateInput,
-  baseRefresh: BaseRefresh,
+  runStartBase: RunStartBase,
 ): Promise<AfterCommit | undefined> {
   if (input.executionMode !== "repository") return undefined;
   const { transaction, organizationId } = requireWorkTransaction(context);
@@ -1297,9 +1317,22 @@ export async function prepareRunBaseRefresh(
   );
   const repositoryId = taskScope.repository_id;
   if (repositoryId === null) return undefined;
+  const signal = context.signal;
   return async () => {
-    await refreshBaseForRun(baseRefresh, { organizationId, repositoryId });
+    const note = runBaseNote(
+      await refreshBaseForRun(
+        runStartBase,
+        { organizationId, repositoryId },
+        signal,
+      ),
+    );
+    return note === null ? undefined : { runBase: note };
   };
+}
+
+function preparedRunBase(context: ActionContext): RunBaseNote | null {
+  const runBase = (context.prepared as RunPrepared | undefined)?.runBase;
+  return runBase ?? null;
 }
 
 export async function createRunCommand(
@@ -1942,6 +1975,7 @@ export async function createRunCommand(
     status,
     reason,
     movedPin: movedTaskPin(pinBeforeAdmission, task),
+    runBase: preparedRunBase(context),
     agentSessionId: await auditAgentSessionId(
       transaction,
       context,

@@ -3,10 +3,12 @@ import { rm, writeFile } from "node:fs/promises";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
-  type BaseRefresh,
   type BaseRefreshOutcome,
-  createBaseRefresh,
+  createRunStartBase,
+  type RunStartBase,
+  type RunStartBaseResult,
   type Transact,
+  waitForBaseCheck,
 } from "../../apps/server/src/modules/projects/base-refresh.ts";
 import { runStartBaseRefresh } from "../../apps/server/src/app.ts";
 import { createTaskActionRegistry } from "../../apps/server/src/task-actions.ts";
@@ -20,6 +22,7 @@ import {
   refreshBaseForRun,
   type ResolveBinding,
   repinTaskToCurrentBase,
+  runCreateAuditDetails,
 } from "../../apps/server/src/modules/work/run-command.ts";
 import { startFreshFromPinnedBase } from "../../apps/worker/src/harness-common.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
@@ -69,8 +72,10 @@ function readingHead(head: string) {
   };
 }
 
-test("a run whose base head cannot be read in time fails to start with a clear error", async () => {
-  const refresh = createBaseRefresh({
+const live = () => new AbortController().signal;
+
+test("a run whose base head cannot be read in time starts on the pinned base and says so", async () => {
+  const refresh = createRunStartBase({
     transact: transactAnswering(observedAnswers(() => observed)),
     headTimeoutMs: 20,
     connected: {
@@ -82,17 +87,14 @@ test("a run whose base head cannot be read in time fails to start with a clear e
         }),
     },
   });
-  const error = await assertRejects(
-    () => refreshBaseForRun(refresh, scope),
-    StandardError,
-  );
-  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
-  assertEquals(error.params?.reason, "base_refresh_failed");
-  assertEquals(error.params?.outcome, "head_unknown");
+  assertEquals(await refreshBaseForRun(refresh, scope, live()), {
+    outcome: "head_unknown",
+    check: null,
+  });
 });
 
 test("a run whose base refresh is refused fails to start instead of using the old base", async () => {
-  const refresh = createBaseRefresh({
+  const refresh = createRunStartBase({
     transact: transactAnswering(observedAnswers(() => observed)),
     connected: readingHead(moved),
     startCheck: () =>
@@ -104,7 +106,7 @@ test("a run whose base refresh is refused fails to start instead of using the ol
       ),
   });
   const error = await assertRejects(
-    () => refreshBaseForRun(refresh, scope),
+    () => refreshBaseForRun(refresh, scope, live()),
     StandardError,
   );
   assertEquals(error.params?.reason, "base_refresh_failed");
@@ -117,7 +119,7 @@ test("after main moved, the refresh lands a new base and the run resolves to it 
   let recorded = observed;
   const profiles = new Map([[observed, "profile-1"], [moved, "profile-2"]]);
   const updates: unknown[][] = [];
-  const refresh = createBaseRefresh({
+  const refresh = createRunStartBase({
     transact: transactAnswering(observedAnswers(() => recorded)),
     connected: readingHead(moved),
     startCheck: () => {
@@ -125,7 +127,10 @@ test("after main moved, the refresh lands a new base and the run resolves to it 
       return Promise.resolve("onboarding-1");
     },
   });
-  assertEquals(await refreshBaseForRun(refresh, scope), "check_started");
+  assertEquals(await refreshBaseForRun(refresh, scope, live()), {
+    outcome: "check_started",
+    check: "settled",
+  });
   const resolveBinding: ResolveBinding = () =>
     Promise.resolve(
       {
@@ -165,11 +170,14 @@ test("after main moved, the refresh lands a new base and the run resolves to it 
 });
 
 test("a base that is still current lets the run start without a new check", async () => {
-  const refresh = createBaseRefresh({
+  const refresh = createRunStartBase({
     transact: transactAnswering(observedAnswers(() => observed)),
     connected: readingHead(observed),
   });
-  assertEquals(await refreshBaseForRun(refresh, scope), "current");
+  assertEquals(await refreshBaseForRun(refresh, scope, live()), {
+    outcome: "current",
+    check: null,
+  });
 });
 
 test("the build workspace is created from the recorded baseSha after main moved", async () => {
@@ -201,7 +209,11 @@ const taskId = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
 const profileId = "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a";
 const principalId = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
 
-function runStartHarness(outcome: BaseRefreshOutcome) {
+function runStartHarness(
+  outcome: BaseRefreshOutcome,
+  runStartBase?: RunStartBase,
+  createRun: (context: ActionContext) => string = () => "create run",
+) {
   const events: string[] = [];
   const transaction = {
     query: (sql: string) => {
@@ -233,15 +245,17 @@ function runStartHarness(outcome: BaseRefreshOutcome) {
       }
     },
   };
-  const baseRefresh: BaseRefresh = (refreshed) => {
+  const fixedBase: RunStartBase = (refreshed) => {
     events.push(`refresh ${refreshed.repositoryId}`);
-    return Promise.resolve(outcome);
+    return Promise.resolve({ outcome, check: null });
   };
-  const handlers = createWorkTaskHandlers("s".repeat(32), { baseRefresh });
+  const handlers = createWorkTaskHandlers("s".repeat(32), {
+    runStartBase: runStartBase ?? fixedBase,
+  });
   const registry = createTaskActionRegistry({
     ...handlers,
-    runsCreate: () => {
-      events.push("create run");
+    runsCreate: (context: ActionContext) => {
+      events.push(createRun(context));
       return Promise.resolve({ id: "run-1" } as never);
     },
   } as never, { authorityRunner });
@@ -306,10 +320,104 @@ test("the app's run-start base refresh reads the repository through the app data
     },
   };
   const refresh = runStartBaseRefresh(database as never, {} as never);
-  assertEquals(await refresh(scope), "not_connected");
+  assertEquals(await refresh(scope, live()), {
+    outcome: "not_connected",
+    check: null,
+  });
   assertEquals(connections, 1);
   assertEquals(
     statements.some((sql) => sql.includes("integration_connections")),
     true,
   );
+});
+
+function checkFinishingAfter(polls: number, onSettled: () => void) {
+  let remaining = polls;
+  let inPrepare = true;
+  return (sql: string): unknown[] => {
+    if (sql.includes("integration_connections")) return [connectedRow];
+    if (sql.includes("o.base_sha")) return [{ base_sha: observed }];
+    if (!sql.includes("repository_onboardings")) return [];
+    if (inPrepare) {
+      inPrepare = false;
+      return [];
+    }
+    if (remaining > 0) {
+      remaining -= 1;
+      return [{ id: "onboarding-1" }];
+    }
+    onSettled();
+    return [];
+  };
+}
+
+test("after main moved, the run waits for the readiness check and starts on the new head", async () => {
+  let recorded = observed;
+  const runStartBase = createRunStartBase({
+    transact: transactAnswering(checkFinishingAfter(2, () => {
+      recorded = moved;
+    })),
+    connected: readingHead(moved),
+    startCheck: () => Promise.resolve("onboarding-1"),
+    pollMs: 1,
+  });
+  const harness = runStartHarness(
+    "check_started",
+    runStartBase,
+    () => `create run on ${recorded}`,
+  );
+  await harness.execute().catch(() => undefined);
+  assertEquals(harness.events.at(-2), `create run on ${moved}`);
+});
+
+test("a readiness check still running after the wait starts the run on the pinned base and records why", async () => {
+  let prepared: unknown;
+  const runStartBase = createRunStartBase({
+    transact: transactAnswering(checkFinishingAfter(1_000_000, () => {})),
+    connected: readingHead(moved),
+    startCheck: () => Promise.resolve("onboarding-1"),
+    waitMs: 5,
+    pollMs: 1,
+  });
+  const harness = runStartHarness("check_started", runStartBase, (context) => {
+    prepared = context.prepared;
+    return "create run";
+  });
+  await harness.execute().catch(() => undefined);
+  assertEquals(prepared, { runBase: "check_pending" });
+  assertEquals(
+    runCreateAuditDetails("queued", null, null, "check_pending"),
+    { status: "queued", reason: null, startedOnPinnedBase: "check_pending" },
+  );
+});
+
+test("waiting for the readiness check stops when the request is aborted", async () => {
+  const controller = new AbortController();
+  const waiting = waitForBaseCheck(
+    transactAnswering(() => [{ id: "onboarding-1" }]),
+    scope,
+    { signal: controller.signal, waitMs: 60_000, pollMs: 60_000 },
+  );
+  controller.abort(new Error("request ended"));
+  const error = await assertRejects(() => waiting, Error);
+  assertEquals(error.message, "request ended");
+});
+
+test("each readiness poll is its own short transaction", async () => {
+  let transactions = 0;
+  let polls = 3;
+  const transact: Transact = (work) => {
+    transactions += 1;
+    return work({
+      query: () =>
+        Promise.resolve({ rows: polls-- > 0 ? [{ id: "onboarding-1" }] : [] }),
+    } as unknown as PgTransactionClient);
+  };
+  const result: RunStartBaseResult["check"] = await waitForBaseCheck(
+    transact,
+    scope,
+    { signal: live(), pollMs: 1 },
+  );
+  assertEquals(result, "settled");
+  assertEquals(transactions, 4);
 });

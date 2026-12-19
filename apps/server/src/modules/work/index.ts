@@ -25,7 +25,7 @@ import type { AgentSpawnConfig, BudgetRuntimeConfig } from "@bakery/config";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { createReferenceSearchHandler } from "./reference-search.ts";
 import type { TrackerReaders } from "./reference-reader.ts";
-import type { BaseRefresh } from "../projects/base-refresh.ts";
+import type { RunStartBase } from "../projects/base-refresh.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 import {
   readTaskPreview,
@@ -51,7 +51,7 @@ export function createWorkTaskHandlers(
     storageLocalRoot?: string;
     blobStore?: OrganizationBlobStore;
     trackerReaders?: TrackerReaders;
-    baseRefresh?: BaseRefresh;
+    runStartBase?: RunStartBase;
   } = {},
 ) {
   return {
@@ -82,7 +82,7 @@ export function createWorkTaskHandlers(
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
-    ...runsCreatePrepare(options.baseRefresh),
+    ...runsCreatePrepare(options.runStartBase),
     previewGet: readTaskPreview,
     previewStart: startTaskPreview,
     previewStop: stopTaskPreview,
@@ -99,12 +99,12 @@ export function createWorkTaskHandlers(
   };
 }
 
-function runsCreatePrepare(baseRefresh: BaseRefresh | undefined) {
-  if (baseRefresh === undefined) return {};
+function runsCreatePrepare(runStartBase: RunStartBase | undefined) {
+  if (runStartBase === undefined) return {};
   return {
     runsCreatePrepare: (
       context: Parameters<typeof prepareRunBaseRefresh>[0],
       input: Parameters<typeof prepareRunBaseRefresh>[1],
-    ) => prepareRunBaseRefresh(context, input, baseRefresh),
+    ) => prepareRunBaseRefresh(context, input, runStartBase),
   };
 }

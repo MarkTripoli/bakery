@@ -203,6 +203,75 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
 
 export type BaseRefresh = ReturnType<typeof createBaseRefresh>;
 
+export const RUN_START_BASE_WAIT_MS = 25_000;
+export const RUN_START_BASE_POLL_MS = 500;
+
+export type BaseCheckWait = "settled" | "timed_out";
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+export async function waitForBaseCheck(
+  transact: Transact,
+  scope: RepositoryScope,
+  options: { signal: AbortSignal; waitMs?: number; pollMs?: number },
+): Promise<BaseCheckWait> {
+  const deadline = Date.now() + (options.waitMs ?? RUN_START_BASE_WAIT_MS);
+  const pollMs = options.pollMs ?? RUN_START_BASE_POLL_MS;
+  for (;;) {
+    options.signal.throwIfAborted();
+    const running = await transact((transaction) =>
+      checkInFlight(transaction, scope.organizationId, scope.repositoryId)
+    );
+    if (!running) return "settled";
+    const left = deadline - Date.now();
+    if (left <= 0) return "timed_out";
+    await pause(Math.min(pollMs, left), options.signal);
+  }
+}
+
+export type RunStartBaseResult = {
+  outcome: BaseRefreshOutcome;
+  check: BaseCheckWait | null;
+};
+
+export type RunStartBase = (
+  scope: RepositoryScope,
+  signal: AbortSignal,
+) => Promise<RunStartBaseResult>;
+
+const AWAITED_CHECK: ReadonlySet<BaseRefreshOutcome> = new Set([
+  "check_started",
+  "check_running",
+]);
+
+export function createRunStartBase(
+  dependencies: BaseRefreshDependencies & { waitMs?: number; pollMs?: number },
+): RunStartBase {
+  const refresh = createBaseRefresh(dependencies);
+  return async (scope, signal) => {
+    const outcome = await refresh(scope);
+    if (!AWAITED_CHECK.has(outcome)) return { outcome, check: null };
+    const check = await waitForBaseCheck(dependencies.transact, scope, {
+      signal,
+      waitMs: dependencies.waitMs,
+      pollMs: dependencies.pollMs,
+    });
+    return { outcome, check };
+  };
+}
+
 export type BaseRefreshWatcher = Readonly<{
   tick(): Promise<void>;
   start(): void;

@@ -238,8 +238,8 @@ export async function openObservedRepository(
       },
       profileHeaders: { "If-Match": '"1"' },
     });
-    const check = async () => {
-      await harness.onboard(created.repositoryId);
+    const startCheck = () => harness.onboard(created.repositoryId);
+    const finishCheck = async () => {
       const assignment = await readInspectionAssignment(await harness.claim());
       await harness.start(assignment);
       const receipt = await receiveInspectionSource(harness, assignment);
@@ -254,6 +254,10 @@ export async function openObservedRepository(
       assertEquals(snapshot.active_profile_id, profileId);
       return { profileId, profileDigest: assignment.input.profile.digest };
     };
+    const check = async () => {
+      await startCheck();
+      return await finishCheck();
+    };
     const first = await check();
     const repository = {
       organizationId: fixture.organizationId,
@@ -262,7 +266,13 @@ export async function openObservedRepository(
       ...first,
       agentVersionId: bindings["harness.implement"] ?? null,
     } satisfies PresetRepository;
-    return { repository, recheck: check, close: () => harness.close() };
+    return {
+      repository,
+      startCheck,
+      finishCheck,
+      advance: () => harness.advanceRepository(created.repositoryId),
+      close: () => harness.close(),
+    };
   } catch (error) {
     await harness.close();
     throw error;

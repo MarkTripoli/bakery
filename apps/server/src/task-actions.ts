@@ -138,7 +138,9 @@ export type TaskActionHandlers = {
   runsCreatePrepare?: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.RunCreate>,
-  ) => Promise<(() => Promise<void>) | undefined>;
+  ) => Promise<
+    (() => Promise<Readonly<Record<string, unknown>> | undefined>) | undefined
+  >;
   runsList: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.CursorQuery>,

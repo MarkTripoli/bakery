@@ -5,7 +5,11 @@ import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { resolveOrganizationActor } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
-import type { BaseRefresh } from "../../apps/server/src/modules/projects/base-refresh.ts";
+import {
+  type RunStartBase,
+  transactOn,
+  waitForBaseCheck,
+} from "../../apps/server/src/modules/projects/base-refresh.ts";
 import {
   createRunCommand,
   prepareRunBaseRefresh,
@@ -77,7 +81,7 @@ async function actingAs(
   } as ActionContext;
 }
 
-test("a run started after the base refresh records the refreshed check's baseSha, not the task's old pin", () =>
+test("a run started after main moved waits for the readiness check and records the new head as its baseSha", () =>
   withWorkerFixture(async (fixture) => {
     const bindings = await fundedAgents(fixture, "refreshed-base");
     const observed = await openObservedRepository(fixture, bindings);
@@ -89,11 +93,19 @@ test("a run started after the base refresh records the refreshed check's baseSha
         before.observation_id,
         (await latestCheck(fixture, repo.profileId)).id,
       );
+      const movedHead = await observed.advance();
+      assert(movedHead !== before.base_revision);
 
-      let refreshedProfile: string | undefined;
-      const baseRefresh: BaseRefresh = async () => {
-        refreshedProfile = (await observed.recheck()).profileId;
-        return "check_started";
+      let finishing: Promise<{ profileId: string }> | undefined;
+      const runStartBase: RunStartBase = async (scope, signal) => {
+        await observed.startCheck();
+        finishing = observed.finishCheck();
+        const check = await waitForBaseCheck(
+          transactOn(fixture.pgDatabase),
+          scope,
+          { signal, pollMs: 50 },
+        );
+        return { outcome: "check_started", check };
       };
       const input = contractSchemas.RunCreate.parse(presetRunBody(repo));
       const afterCommit = await withPgTransaction(
@@ -102,15 +114,15 @@ test("a run started after the base refresh records the refreshed check's baseSha
           await prepareRunBaseRefresh(
             await actingAs(fixture, task.id, transaction),
             input,
-            baseRefresh,
+            runStartBase,
           ),
       );
-      assertEquals(refreshedProfile, undefined);
+      assertEquals(finishing, undefined);
       assert(afterCommit !== undefined);
-      await afterCommit();
-      assert(refreshedProfile !== undefined);
-      const refreshed = await latestCheck(fixture, refreshedProfile);
-      assert(refreshed.id !== before.observation_id);
+      assertEquals(await afterCommit(), undefined);
+      assert(finishing !== undefined);
+      const refreshed = await latestCheck(fixture, (await finishing).profileId);
+      assertEquals(refreshed.base_sha, movedHead);
 
       const run = await withPgTransaction(
         fixture.pgDatabase,
@@ -120,10 +132,10 @@ test("a run started after the base refresh records the refreshed check's baseSha
             input,
           ),
       );
-      assertEquals(run.baseSha, refreshed.base_sha);
+      assertEquals(run.baseSha, movedHead);
       assertEquals(await runPins(fixture, run.id), {
         observation_id: refreshed.id,
-        base_revision: refreshed.base_sha,
+        base_revision: movedHead,
       });
     } finally {
       await observed.close();

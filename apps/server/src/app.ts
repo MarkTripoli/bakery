@@ -88,8 +88,8 @@ import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-aut
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
 import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
 import {
-  type BaseRefresh,
-  createBaseRefresh,
+  createRunStartBase,
+  type RunStartBase,
   transactOn,
 } from "./modules/projects/base-refresh.ts";
 import { createEvaluationRoutes } from "./modules/evaluations/routes.ts";
@@ -275,8 +275,8 @@ registerNotificationProjection();
 export function runStartBaseRefresh(
   database: PgDatabase,
   broker: InstallationTokenBroker,
-): BaseRefresh {
-  return createBaseRefresh({
+): RunStartBase {
+  return createRunStartBase({
     transact: transactOn(database),
     connected: githubConnectedRepositories(broker),
   });
@@ -627,7 +627,7 @@ export function createApp(options: {
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {
         trackerReaders,
-        baseRefresh: runStartBaseRefresh(
+        runStartBase: runStartBaseRefresh(
           options.pgDatabase,
           installationTokenBroker,
         ),
