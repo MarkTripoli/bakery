@@ -826,10 +826,13 @@ export function registerWorkerRepairCases(): void {
       try {
         const profile = await reviewProfile({ baseSha: repository.baseSha });
         const request = readRepairInput(
-          repairAssignment(profile, inputFor(repository, {
+          repairAssignment(
+            profile,
+            inputFor(repository, {
               findings: [finding({ fingerprint: fingerprintOf(1) })],
               failedChecks: [],
-            })),
+            }),
+          ),
           { prefix: "TEST_HARNESS" },
         );
         if ("status" in request) throw new Error("NOT_A_REQUEST");

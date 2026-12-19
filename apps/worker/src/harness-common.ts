@@ -9,6 +9,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   rename,
   rm,
   writeFile,
@@ -2376,12 +2377,25 @@ function worktreePath(root: string, path: string): string | undefined {
   return full;
 }
 
+async function parentInsideRoot(
+  realRoot: string,
+  full: string,
+): Promise<boolean> {
+  const parent = await realpath(dirname(full)).catch(() => undefined);
+  if (parent === undefined) return false;
+  const inside = relativePath(realRoot, parent);
+  return inside === "" ||
+    (!inside.startsWith("..") && !isAbsolute(inside));
+}
+
 export async function applyRepairMoves(
   repository: string,
   answer: string,
   naming: RepairFaultNaming,
 ): Promise<ExecutionOutcome | undefined> {
   const root = resolvePath(repository);
+  const realRoot = await realpath(root).catch(() => undefined);
+  if (realRoot === undefined) return undefined;
   const stale: string[] = [];
   for (const line of answer.split("\n")) {
     const match = MOVE_LINE.exec(line.replace(/\r$/, ""));
@@ -2389,10 +2403,21 @@ export async function applyRepairMoves(
     const from = worktreePath(root, match[1]!);
     const to = worktreePath(root, match[2]!);
     if (from === undefined || to === undefined || from === to) continue;
+    if (
+      !await parentInsideRoot(realRoot, from) ||
+      !await parentInsideRoot(realRoot, to)
+    ) continue;
     const target = await lstat(to).catch(() => undefined);
     if (target === undefined || !target.isFile()) continue;
     const old = await lstat(from).catch(() => undefined);
     if (old === undefined) continue;
+    const tracked = await runHarnessGit(root, [
+      "ls-files",
+      "--error-unmatch",
+      "--",
+      `:(literal)${relativePath(root, from)}`,
+    ]);
+    if (tracked.code !== 0) continue;
     if (old.isDirectory()) {
       stale.push(match[1]!);
       continue;
@@ -2405,7 +2430,9 @@ export async function applyRepairMoves(
   if (stale.length === 0) return undefined;
   return harnessFault(
     `${naming.prefix}_REPAIR_OLD_FILE_REMAINS`,
-    `The repair moved ${stale.join(", ")} but the old file still exists, so the same finding would come back. The run stops here.`,
+    `The repair moved ${
+      stale.join(", ")
+    } but the old file still exists, so the same finding would come back. The run stops here.`,
     500,
     false,
     naming.title,
