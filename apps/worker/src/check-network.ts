@@ -20,7 +20,11 @@ import {
   newGatewayToken,
   registerWithGateway,
 } from "./egress-gateway.ts";
-import { type EgressEndpoint, serveOuterRelay } from "./egress.ts";
+import {
+  closeOuterRelay,
+  type EgressEndpoint,
+  serveOuterRelay,
+} from "./egress.ts";
 
 export const CHECK_CACHE_DIRECTORY = "check-caches";
 export const CHECK_RELAY_DIRECTORY = "check-relays";
@@ -29,7 +33,7 @@ export const CHECK_CACHE_MAX_ENTRIES = 2_000_000;
 export const CHECK_CACHE_MAX_REVISIONS = 4;
 export const CHECK_CACHE_MIN_REVISION_AGE_MS = 6 * 60 * 60 * 1000;
 export const GATEWAY_NONCE_ENVIRONMENT_NAME = "BAKERY_WORKER_GATEWAY_NONCE";
-export const CHECK_RELAY_IDLE_MS = 300_000;
+export const CHECK_RELAY_IDLE_MS = 60_000;
 
 export function takeGatewayNonce(
   environment: Record<string, string | undefined> = process.env,
@@ -423,7 +427,7 @@ export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
         },
         async close() {
           if (relay === undefined) return;
-          relay.server.close();
+          closeOuterRelay(relay.server);
           await rm(relay.directory, { recursive: true, force: true });
         },
       };
