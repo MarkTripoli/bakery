@@ -136,6 +136,7 @@ export function DeliverySection(
     phase,
     runEnded,
     runId,
+    signInExpired = false,
     taskId,
     finished = null,
   }: Readonly<{
@@ -147,6 +148,7 @@ export function DeliverySection(
     phase?: RunResponse["currentPhase"];
     paused: boolean;
     runEnded: RunEnding | null;
+    signInExpired?: boolean;
     finished?: FinishedOffer | null;
     offline: boolean;
     onTellBakery: () => void;
@@ -312,6 +314,7 @@ export function DeliverySection(
       phase,
       paused,
       runEnded,
+      signInExpired,
     })
     : null;
   const blockedChecks = model?.now.kind === "checksFailed"

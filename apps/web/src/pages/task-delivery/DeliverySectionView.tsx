@@ -436,7 +436,11 @@ function stoppedCopy(
     case "review_failed":
       return tell(
         t("tasks.delivery.now.stopped.review.title"),
-        t("tasks.delivery.now.stopped.review.body"),
+        t(
+          now.signInExpired === true
+            ? "tasks.delivery.now.stopped.review.signInExpired"
+            : "tasks.delivery.now.stopped.review.body",
+        ),
       );
     case "policy_missing":
       return {

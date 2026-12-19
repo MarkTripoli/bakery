@@ -332,6 +332,33 @@ test("each stop reason gives a stopped card with what the sentence needs", () =>
   });
 });
 
+test("a review failure after an expired sign-in is a stopped card that says so", () => {
+  const stopped = (reason: string, signInExpired: boolean) =>
+    deliveryModel(input({
+      decisions: [
+        decision({ ordinal: 0, decision: "stop", reason }),
+      ],
+      signInExpired,
+    })).now;
+  for (const reason of ["reviewer_unavailable", "review_failed"]) {
+    assertEquals(
+      (stopped(reason, true) as { signInExpired?: boolean }).signInExpired,
+      true,
+      reason,
+    );
+    assertEquals(
+      (stopped(reason, false) as { signInExpired?: boolean }).signInExpired,
+      undefined,
+      reason,
+    );
+  }
+  assertEquals(
+    (stopped("checks_unavailable", true) as { signInExpired?: boolean })
+      .signInExpired,
+    undefined,
+  );
+});
+
 test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {
   const model = deliveryModel(input({
     decisions: [
