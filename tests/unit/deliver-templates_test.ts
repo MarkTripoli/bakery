@@ -28,7 +28,12 @@ import {
   type ActionDispatch,
   nextStepWithLoopBounds,
 } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
-import { completed, type Dispatch, drive, REPO_ID } from "../helpers/workflow-interpreter.ts";
+import {
+  completed,
+  type Dispatch,
+  drive,
+  REPO_ID,
+} from "../helpers/workflow-interpreter.ts";
 
 const compile = async (document: unknown) => {
   const { result } = await compileWorkflowDocumentDetailed(document, {
@@ -537,7 +542,9 @@ async function runDeliver(statuses: readonly string[]) {
             },
           });
         }
-        if (dispatch.id === "verification" || dispatch.id === "verify_the_fix") {
+        if (
+          dispatch.id === "verification" || dispatch.id === "verify_the_fix"
+        ) {
           const status = queue.shift() ?? "approve";
           return completed({
             outputs: {
@@ -642,7 +649,8 @@ test("a run whose verification still asks for changes at the cap stops with the 
   });
   assertEquals(keyIn(trace, "open_pull_request"), []);
   const last = dispatched.find((step) =>
-    step.key === `verification_fix@${FIX_LOOP_ALLOWED_TRIES}.fix_the_verification_findings`
+    step.key ===
+      `verification_fix@${FIX_LOOP_ALLOWED_TRIES}.fix_the_verification_findings`
   ) as ActionDispatch;
   assertEquals(
     (last.inputs!.find((input) => input.slot === "verification")!.value as {

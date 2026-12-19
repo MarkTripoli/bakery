@@ -657,7 +657,10 @@ function verificationFix(planStep: string): Json {
           name: "Fix the verification findings",
           uses: "harness.repair",
           inputs: stepInputs([
-            [VERIFICATION_SLOT, `$repeat.currentCandidate.${VERIFICATION_SLOT}`],
+            [
+              VERIFICATION_SLOT,
+              `$repeat.currentCandidate.${VERIFICATION_SLOT}`,
+            ],
             RUN_DECISIONS,
           ]),
           outputs: stepOutput("fix_report"),
