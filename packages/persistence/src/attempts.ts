@@ -1049,6 +1049,35 @@ export async function carryDocumentRefusalIntoRetry(
   return true;
 }
 
+export async function refusalOfRetiredStep(
+  transaction: Pick<PgTransactionClient, "query">,
+  options: { organizationId: string; runId: string; runStepId: string },
+): Promise<string | undefined> {
+  const retired = await transaction.query<
+    { code: unknown; detail: unknown; currentIteration: unknown }
+  >(
+    `select retired.error->>'code' as code, retired.error->>'detail' as detail,
+            current.iteration as "currentIteration"
+       from bakery.run_steps current
+       join bakery.run_steps retired
+         on retired.organization_id = current.organization_id
+        and retired.run_id = current.run_id
+        and retired.step_key = current.step_key
+        and retired.iteration < 0
+      where current.organization_id = $1 and current.run_id = $2
+        and current.id = $3 and current.iteration = 0
+      order by retired.iteration asc
+      limit 1`,
+    [options.organizationId, options.runId, options.runStepId],
+  );
+  const last = retired.rows[0];
+  return last?.currentIteration === 0 &&
+      last.code === "FREEFORM_DOCUMENT_REFUSED" &&
+      typeof last.detail === "string" && last.detail.trim() !== ""
+    ? documentRefusalPrompt(last.detail)
+    : undefined;
+}
+
 export const DOCUMENT_REFUSED_AUDIT_OPERATION = "workers.document_refused";
 
 export async function recordedDocumentRefusal(

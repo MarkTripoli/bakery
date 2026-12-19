@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   carryDocumentRefusalIntoRetry,
   documentRefusalPrompt,
+  refusalOfRetiredStep,
 } from "../../packages/persistence/src/attempts.ts";
 import { withoutRecordedPromptSuffixes } from "../../packages/persistence/src/repository-admission.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
@@ -116,4 +117,78 @@ test("a job without a prompt is left alone", async () => {
     false,
   );
   assertEquals(store.writes.length, 0);
+});
+
+function retiredStepStore(
+  rows: readonly {
+    code: unknown;
+    detail: unknown;
+    currentIteration?: unknown;
+  }[],
+) {
+  const params: unknown[][] = [];
+  const transaction = {
+    query(_sql: string, values: readonly unknown[] = []) {
+      params.push([...values]);
+      return Promise.resolve({ rows, rowCount: rows.length });
+    },
+  } as unknown as PgTransactionClient;
+  return { transaction, params };
+}
+
+const STEP = { organizationId: "org", runId: "run", runStepId: "step" };
+
+test("a step retried from the run page after a refusal reads that refusal", async () => {
+  const store = retiredStepStore([
+    { code: "FREEFORM_DOCUMENT_REFUSED", detail: REFUSAL, currentIteration: 0 },
+  ]);
+  assertEquals(
+    await refusalOfRetiredStep(store.transaction, STEP),
+    documentRefusalPrompt(REFUSAL),
+  );
+  assertEquals(store.params, [["org", "run", "step"]]);
+});
+
+test("a step whose last retired try failed another way, or never retried, gets no refusal", async () => {
+  for (
+    const rows of [
+      [],
+      [{ code: "HARNESS_TIMEOUT", detail: "took too long" }],
+      [{ code: "FREEFORM_DOCUMENT_REFUSED", detail: " " }],
+    ]
+  ) {
+    assertEquals(
+      await refusalOfRetiredStep(retiredStepStore(rows).transaction, STEP),
+      undefined,
+    );
+  }
+});
+
+test("admission strips a carried step refusal after the description context", () => {
+  const note = documentRefusalPrompt(REFUSAL);
+  assertEquals(
+    withoutRecordedPromptSuffixes(
+      { prompt: `${BASE}\n\n${CONTEXT}\n\n${note}` },
+      { pullRequestDescriptionContext: CONTEXT, documentRefusal: note },
+    ),
+    { prompt: BASE },
+  );
+});
+
+test("only the first dispatch after a retry reads the retired refusal, not a later iteration of the same step", async () => {
+  for (const currentIteration of [1, 3, null]) {
+    assertEquals(
+      await refusalOfRetiredStep(
+        retiredStepStore([
+          {
+            code: "FREEFORM_DOCUMENT_REFUSED",
+            detail: REFUSAL,
+            currentIteration,
+          },
+        ]).transaction,
+        STEP,
+      ),
+      undefined,
+    );
+  }
 });

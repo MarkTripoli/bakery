@@ -160,6 +160,25 @@ export function parseDescription(body: string) {
   };
 }
 
+const WALKTHROUGH_VALUE = /^(?:not requested|https:\/\/\S+)$/i;
+const QUOTED_STRAY_TEXT_MAX_CHARACTERS = 120;
+
+function walkthroughErrors(walkthrough: string): string[] {
+  const [value = "", ...after] = walkthrough.trim().split("\n");
+  const stray = after.map((line) => line.trim()).filter((line) => line !== "")
+    .join(" ");
+  if (WALKTHROUGH_VALUE.test(value.trim()) && stray === "") return [];
+  if (!WALKTHROUGH_VALUE.test(value.trim()) || stray === "") {
+    return ["Walkthrough must be a URL or explicitly say not requested."];
+  }
+  const quoted = stray.length > QUOTED_STRAY_TEXT_MAX_CHARACTERS
+    ? `${stray.slice(0, QUOTED_STRAY_TEXT_MAX_CHARACTERS)}…`
+    : stray;
+  return [
+    `Walkthrough must be a URL or explicitly say not requested, but it also took the text under the Ticket line: "${quoted}". Put nothing between the "Ticket: … | Walkthrough: …" line and "## Purpose"; move that text into Purpose, with any "Closes #<issue>" line at its end.`,
+  ];
+}
+
 function unfinished(text: string, literal = false): boolean {
   const plain = (literal ? text : text.replace(/<[^>]*>/g, ""))
     .replace(/[*_`]/g, "").trim();
@@ -326,10 +345,7 @@ export function validateDescription(kind: Kind, body: string): string[] {
     if (unfinished(sections.get("task") ?? "")) {
       errors.push("Task must identify the work item or task record.");
     }
-    const walkthrough = sections.get("walkthrough") ?? "";
-    if (!/^(?:not requested|https:\/\/\S+)$/i.test(walkthrough.trim())) {
-      errors.push("Walkthrough must be a URL or explicitly say not requested.");
-    }
+    errors.push(...walkthroughErrors(sections.get("walkthrough") ?? ""));
     if (!relatedIssue(body)) {
       errors.push("Ticket must name one owning work item as #number.");
     }

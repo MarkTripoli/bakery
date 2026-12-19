@@ -8,6 +8,7 @@ import {
   admitRepositoryExecutionJob,
   type AdmittedRepositoryProfile,
   assertSecretIdentityRepositoryAdmission,
+  DOCUMENT_REFUSAL_DISPATCH_KEY,
   executionJobInputFitsTransport,
   loadExecutableRepositoryProfile,
   planDispatchFromRow,
@@ -50,6 +51,7 @@ import {
   type PgTransactionClient,
   projectionOutputOf,
   agentBillingMissingUnderSpendLimits,
+  refusalOfRetiredStep,
   withPgTransaction,
   workflowActionCapabilities,
 } from "@bakery/persistence";
@@ -378,16 +380,33 @@ async function withPullRequestDescriptionContext(
       : [pullRequestHeadContext(revision)]),
     ...(evidence === undefined ? [] : [evidence.prompt]),
   ].join("\n\n");
-  if (context === "") return value;
+  const refusal = await refusalOfRetiredStep(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    runStepId: options.runStepId,
+  });
+  const recorded = {
+    ...(context === "" ? {} : { pullRequestDescriptionContext: context }),
+    ...(refusal === undefined
+      ? {}
+      : { [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal }),
+  };
+  if (Object.keys(recorded).length === 0) return value;
   await transaction.query(
     `update bakery.run_steps
-        set dispatch = dispatch || jsonb_build_object(
-              'pullRequestDescriptionContext', $4::text
-            )
+        set dispatch = dispatch || $4::jsonb
       where organization_id = $1 and run_id = $2 and id = $3`,
-    [options.organizationId, options.runId, options.runStepId, context],
+    [
+      options.organizationId,
+      options.runId,
+      options.runStepId,
+      JSON.stringify(recorded),
+    ],
   );
-  return { ...value, prompt: `${value.prompt}\n\n${context}` };
+  const prompt = [value.prompt, context, refusal ?? ""]
+    .filter((part) => part !== "")
+    .join("\n\n");
+  return { ...value, prompt };
 }
 
 function eventPayload(data: unknown): JsonRecord {
