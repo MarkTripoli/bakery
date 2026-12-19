@@ -5,4 +5,4 @@ update bakery.questions as q
    and q.subject_type = 'run_step'
    and q.run_id is null
    and run.organization_id = q.organization_id
-   and run.id::text = regexp_replace(q.subject_id, '^run_step:', '');
+   and run.id = q.subject_id;

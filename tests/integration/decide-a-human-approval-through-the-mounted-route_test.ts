@@ -95,47 +95,68 @@ test("AC6: the owner decides a step approval through the real route", async () =
   }
 });
 
-test("a step approval carries the run id in runId", async () => {
+async function listedRunId(
+  fixture: Awaited<ReturnType<typeof openApprovalFixture>>,
+  taskId: string,
+  approvalId: string,
+) {
+  const response = await fixture.call(
+    await fixture.as(fixture.fx.admin),
+    "GET",
+    `/v1/approvals?taskId=${taskId}&limit=100`,
+  );
+  assertEquals(response.status, 200);
+  const body = await response.json() as {
+    items: { id: string; status: string; runId: string | null }[];
+  };
+  const listed = body.items.find((item) => item.id === approvalId);
+  assert(listed, "the approval is listed");
+  return listed;
+}
+
+test("a listed open step approval carries the run id in runId", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
-    const decided = await fixture.decide(
-      { id: asked.approvalId, version: 1 },
-      "approve",
-      { identity: await fixture.as(fixture.fx.admin) },
+    const approval = await listedRunId(
+      fixture,
+      asked.task.taskId,
+      asked.approvalId,
     );
-    assertEquals(decided.status, 200);
-    const body = await decided.json();
-    assertEquals(body.runId, asked.runId);
+    assertEquals(approval.status, "open");
+    assertEquals(approval.runId, asked.runId);
   } finally {
     await fixture.close();
   }
 });
 
-test("an older step approval without a run id is filled in by the backfill", async () => {
+test("an older listed step approval without a run id is filled in by the backfill", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
     await fixture.fx.owner`
       update bakery.questions set run_id = null
        where id = ${asked.approvalId}`;
+    const before = await listedRunId(
+      fixture,
+      asked.task.taskId,
+      asked.approvalId,
+    );
+    assertEquals(before.runId, null);
     const backfill = readFileSync(
       new URL(
-        "../../apps/server/src/modules/work/migrations/bakery/0458_backfill_run_step_approval_run_id.sql",
+        "../../apps/server/src/modules/work/migrations/bakery/0463_backfill_run_step_approval_run_id.sql",
         import.meta.url,
       ),
       "utf8",
     );
     await fixture.fx.owner.unsafe(backfill);
-    const row = await fixture.fx.owner<{ run_id: string | null }[]>`
-      select run_id from bakery.questions where id = ${asked.approvalId}`;
-    assertEquals(row[0].run_id, asked.runId);
-    const decided = await fixture.decide(
-      { id: asked.approvalId, version: 1 },
-      "approve",
-      { identity: await fixture.as(fixture.fx.admin) },
+    const after = await listedRunId(
+      fixture,
+      asked.task.taskId,
+      asked.approvalId,
     );
-    assertEquals((await decided.json()).runId, asked.runId);
+    assertEquals(after.runId, asked.runId);
   } finally {
     await fixture.close();
   }
