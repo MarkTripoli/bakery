@@ -582,6 +582,33 @@ async function rewriteContinuedDescription(
   return body;
 }
 
+const OWN_EDIT_SETTLE_ATTEMPTS = 3;
+const OWN_EDIT_SETTLE_DELAY_MS = 1_000;
+
+function onlyUpdatedAtMovedForward(
+  initial: GitHubPullRequest,
+  confirmed: GitHubPullRequest,
+): boolean {
+  return samePullRequest(
+    { ...initial, updatedAt: confirmed.updatedAt },
+    confirmed,
+  ) && Date.parse(confirmed.updatedAt) > Date.parse(initial.updatedAt);
+}
+
+function settleDelay(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, OWN_EDIT_SETTLE_DELAY_MS);
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
+
 async function readPullRequest(
   dependencies: ReconcileDependencies,
   authority: RegistrationAuthority,
@@ -589,7 +616,37 @@ async function readPullRequest(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
   signal: AbortSignal,
+  afterOwnEdit = false,
 ): Promise<PreparedRegistration> {
+  const attempts = afterOwnEdit ? OWN_EDIT_SETTLE_ATTEMPTS : 1;
+  for (let attempt = 1;; attempt++) {
+    const read = await readPullRequestOnce(
+      dependencies,
+      authority,
+      generation,
+      credentials,
+      number,
+      signal,
+    );
+    if (read.kind === "read") return read.prepared;
+    if (!read.ownEditLag || attempt >= attempts) {
+      throw stateConflict("provider_pull_request_changed_during_registration");
+    }
+    await settleDelay(signal);
+  }
+}
+
+async function readPullRequestOnce(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  number: number,
+  signal: AbortSignal,
+): Promise<
+  | { kind: "read"; prepared: PreparedRegistration }
+  | { kind: "changed"; ownEditLag: boolean }
+> {
   const tokenAuthority = tokenAuthorityOf(authority, generation, credentials);
   const pullToken = await mintReadToken(
     dependencies,
@@ -732,15 +789,22 @@ async function readPullRequest(
     signal.throwIfAborted();
     throw providerFailure(error);
   }
-  if ("kind" in confirmed || !samePullRequest(initial, confirmed)) {
-    throw stateConflict("provider_pull_request_changed_during_registration");
+  if ("kind" in confirmed) return { kind: "changed", ownEditLag: false };
+  if (!samePullRequest(initial, confirmed)) {
+    return {
+      kind: "changed",
+      ownEditLag: onlyUpdatedAtMovedForward(initial, confirmed),
+    };
   }
   return {
-    authority,
-    pullRequest: confirmed,
-    observedStartedAt,
-    checkFacts,
-    lineCount,
+    kind: "read",
+    prepared: {
+      authority,
+      pullRequest: confirmed,
+      observedStartedAt,
+      checkFacts,
+      lineCount,
+    },
   };
 }
 
@@ -1169,6 +1233,7 @@ export async function openPullRequestForRun(
     read.credentials,
     number,
     signal,
+    sentBody !== null,
   );
   return await withPgTransaction(
     database,

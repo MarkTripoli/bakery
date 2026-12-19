@@ -705,6 +705,25 @@ test("a continued run rewrites the open pull request's description for its new h
       JSON.stringify(refused),
     );
     assertEquals(fixture.github.updatedPullRequests().length, 1);
+    fixture.github.serveReadsAfterPullRequestUpdate([
+      (pull, beforeUpdate) => ({ ...pull, updatedAt: beforeUpdate.updatedAt }),
+    ]);
+    const lagged = await step(runId, "lagged-read-round", fresh);
+    assertEquals(lagged.kind, "completed", JSON.stringify(lagged));
+    fixture.github.serveReadsAfterPullRequestUpdate([
+      (pull) => pull,
+      (pull) => ({ ...pull, headSha: "f".repeat(40) }),
+    ]);
+    const moved = await step(runId, "moved-head-round", fresh);
+    fixture.github.serveReadsAfterPullRequestUpdate([]);
+    assertEquals(moved.kind, "failed", JSON.stringify(moved));
+    assertEquals(
+      JSON.stringify(moved).includes(
+        "provider_pull_request_changed_during_registration",
+      ),
+      true,
+      JSON.stringify(moved),
+    );
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

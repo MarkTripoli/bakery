@@ -475,6 +475,13 @@ export function createFakeGitHubApp(
   }[] = [];
   let openedBodyTransform: ((body: string) => string) | null = null;
   let pullRequestUpdateRefusal: 403 | 422 | null = null;
+  let readsAfterUpdate: ((
+    pull: FakePullRequest,
+    beforeUpdate: FakePullRequest,
+  ) => FakePullRequest)[] = [];
+  let lastUpdate:
+    | { number: number; before: FakePullRequest; reads: number }
+    | null = null;
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -2138,11 +2145,19 @@ export function createFakeGitHubApp(
             ...(wanted.title === undefined ? {} : { title: wanted.title }),
             body: wanted.body,
           });
+          lastUpdate = { number, before: { ...pull }, reads: 0 };
+          pull.updatedAt = fakeTimestamp(
+            Math.max(Date.now(), Date.parse(pull.updatedAt) + 1_000),
+          );
           return Response.json(pullRequestWire(installation, repository, pull));
         }
-        return pull === undefined
-          ? notFound()
-          : Response.json(pullRequestWire(installation, repository, pull));
+        if (pull === undefined) return notFound();
+        const served = lastUpdate?.number === number
+          ? readsAfterUpdate[lastUpdate.reads++]?.(pull, lastUpdate.before)
+          : undefined;
+        return Response.json(
+          pullRequestWire(installation, repository, served ?? pull),
+        );
       }
       case "pull-files": {
         if (number === null || !reads.pullRequests.has(number)) {
@@ -2413,6 +2428,14 @@ export function createFakeGitHubApp(
     seedPullRequest,
     openedPullRequests: () => [...openedPullRequests],
     updatedPullRequests: () => [...updatedPullRequests],
+    serveReadsAfterPullRequestUpdate: (
+      transforms: ((
+        pull: FakePullRequest,
+        beforeUpdate: FakePullRequest,
+      ) => FakePullRequest)[],
+    ) => {
+      readsAfterUpdate = transforms;
+    },
     refusePullRequestUpdates: (status: 403 | 422 | null) => {
       pullRequestUpdateRefusal = status;
     },
