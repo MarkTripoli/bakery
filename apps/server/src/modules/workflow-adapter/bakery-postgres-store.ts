@@ -1523,9 +1523,12 @@ async function findNextPlanKeys(
     return undefined;
   }
   if (answer.kind === "halted") {
-    const haltDetails = answer.key === undefined || answer.key === null
-      ? { stepOutcome: answer.outcome }
-      : { stepKey: answer.key, stepOutcome: answer.outcome };
+    const haltDetails: Record<string, string> = {
+      stepOutcome: answer.outcome,
+    };
+    if (answer.key !== undefined && answer.key !== null) {
+      haltDetails.stepKey = answer.key;
+    }
     if (answer.outcome === "needs_human") {
       await finishPlanRunIn(transaction, context, answer.outcome, activeOwner);
       return undefined;
