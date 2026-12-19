@@ -3889,15 +3889,26 @@ async function offerDeliverAndFixedPresets(page: Page) {
     }));
 }
 
-async function openStartRunAfterDeliverRun(page: Page) {
+async function openStartRunAfterDeliverRun(
+  page: Page,
+  scenario: Scenario = CHECKING,
+) {
   await mockRun(page, { status: "completed", presetId: "deliver-oneshot" });
-  await mockDelivery(page, CHECKING);
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({ json: { ...task, repositoryProfileId: uuid(7) } }),
+  );
+  await mockDelivery(page, scenario);
   await stubSidePanel(page);
   await offerDeliverAndFixedPresets(page);
   await page.goto(`/tasks/${id}`);
-  await page.getByTestId("delivery-now").getByRole("button", {
-    name: "Start a new run",
-  }).click();
+  const startNew = scenario.pullRequests === undefined
+    ? page.getByTestId("delivery-now").getByRole("button", {
+      name: "Start a new run",
+    })
+    : page.locator('[data-start="new"]');
+  await startNew.click();
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
   await expect(workflow).toHaveValue("deliver-oneshot");
   await expect(workflow.locator("option:checked")).toHaveText(
@@ -3910,6 +3921,13 @@ test("Start a run preselects the workflow the last run used", async ({ page }) =
   await openStartRunAfterDeliverRun(page);
 });
 
+test("Start a run preselects Deliver after a Deliver run that opened a pull request", async ({ page }) => {
+  await openStartRunAfterDeliverRun(page, {
+    ...CHECKING,
+    pullRequests: [pullRequestRow(482)],
+  });
+});
+
 async function openStartRunWithoutRun(page: Page) {
   await mockRun(page);
   await stubSidePanel(page);
@@ -3919,7 +3937,10 @@ async function openStartRunWithoutRun(page: Page) {
   );
   await page.route(
     `**/v1/tasks/${id}`,
-    (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
+    (route) =>
+      route.fulfill({
+        json: { ...task, currentRunId: null, repositoryProfileId: uuid(7) },
+      }),
   );
   await offerDeliverAndFixedPresets(page);
   await page.goto(`/tasks/${id}`);
