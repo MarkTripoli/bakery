@@ -115,7 +115,6 @@ export type Options = {
   skills?: { items: unknown[] } | "fail";
   /** The skills the picker may offer (the skills list read): the skills, or "fail". Empty by default. */
   catalog?: unknown[] | "fail" | "forbidden" | "hold";
-  /** The evaluation runs, newest first, or "fail" / "forbidden" / "hold" for a read that cannot be answered. */
   evaluations?: unknown[] | "fail" | "forbidden" | "hold";
   editorLoad?: "hold" | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */

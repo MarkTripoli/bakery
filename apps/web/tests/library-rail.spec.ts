@@ -4,6 +4,7 @@ import {
   libraryFixture,
   type Options,
 } from "./helpers/library-fixture.ts";
+import { reportOf, SCORERS } from "./helpers/evaluations-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 
 registerPageHealth(test);
@@ -34,28 +35,8 @@ const evaluationRun = (
   version: number,
   passed: number,
   over: Record<string, unknown> = {},
-) => ({
-  id: uuid(9000 + n),
-  datasetId: uuid(9900),
-  datasetName: "Support questions",
-  caseCount: 10,
-  datasetDigest: "sha256:aaaa",
-  candidate: { kind: "workflowVersion", id: uuid(9901), version },
-  candidateDefinition: {
-    definitionId: uuid(9901),
-    name: "Reviewed coding",
-    catalogKey: null,
-  },
-  baseline: null,
-  baselineDefinition: null,
-  scorers: [],
-  repetitions: 1,
-  minPassRate: 0.8,
-  pinDigest: "b".repeat(64),
-  state: "completed",
-  requiredCount: 10,
-  measuredCount: 10,
-  counts: {
+) => {
+  const counts = {
     passed,
     failed: 10 - passed,
     error: 0,
@@ -63,28 +44,52 @@ const evaluationRun = (
     canceled: 0,
     skipped: 0,
     missing: 0,
-  },
-  gate: { decision: "met", rule: "at least 80%", blockers: [] },
-  hiddenCount: 0,
-  canceledAt: null,
-  canceledBy: null,
-  runId: null,
-  completedAt: "2026-11-20T12:02:30.000Z",
-  createdAt: "2026-11-20T12:00:00.000Z",
-  updatedAt: "2026-11-20T12:02:30.000Z",
-  version: 2,
-  optionalReport: null,
-  budget: {
-    limitUsd: null,
-    settledUsd: "1.50",
-    estimatedUsd: "0",
-    unknownCount: 0,
-    status: "none",
-    blocksNewAttempts: false,
-    oldestUnknownAt: null,
-  },
-  ...over,
-});
+  };
+  return {
+    id: uuid(9000 + n),
+    datasetId: uuid(9900),
+    datasetName: "Support questions",
+    caseCount: 10,
+    datasetDigest: "sha256:aaaa",
+    candidate: { kind: "workflowVersion", id: uuid(9901), version },
+    candidateDefinition: {
+      definitionId: uuid(9901),
+      name: "Reviewed coding",
+      catalogKey: null,
+    },
+    baseline: null,
+    baselineDefinition: null,
+    scorers: SCORERS,
+    repetitions: 1,
+    minPassRate: 0.8,
+    pinDigest: "b".repeat(64),
+    state: "completed",
+    requiredCount: 10,
+    measuredCount: 10,
+    counts,
+    report: reportOf(counts, 10),
+    gate: { decision: "met", rule: "at least 80%", blockers: [] },
+    hiddenCount: 0,
+    canceledAt: null,
+    canceledBy: null,
+    runId: null,
+    completedAt: "2026-11-20T12:02:30.000Z",
+    createdAt: "2026-11-20T12:00:00.000Z",
+    updatedAt: "2026-11-20T12:02:30.000Z",
+    version: 2,
+    optionalReport: null,
+    budget: {
+      limitUsd: null,
+      settledUsd: "1.50",
+      estimatedUsd: "0",
+      unknownCount: 0,
+      status: "none",
+      blocksNewAttempts: false,
+      oldestUnknownAt: null,
+    },
+    ...over,
+  };
+};
 
 const OLDER = evaluationRun(1, 3, 6, {
   createdAt: "2026-11-19T12:00:00.000Z",

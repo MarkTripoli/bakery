@@ -75,7 +75,7 @@ const CASES = [
 const slugOf = (scorerId: string) =>
   SCORERS.find((scorer) => scorer.scorerId === scorerId)?.slug ?? scorerId;
 
-const SCORERS = [
+export const SCORERS = [
   {
     scorerId: IDS.scorerExact,
     slug: "exact-answer",
@@ -104,7 +104,7 @@ const NO_BUDGET = {
 };
 
 /** The corpus report the server derives from a run's state counts (an attempt is not counted for a result never run). */
-const reportOf = (
+export const reportOf = (
   counts: Record<string, number>,
   total: number,
   over: Record<string, unknown> = {},
