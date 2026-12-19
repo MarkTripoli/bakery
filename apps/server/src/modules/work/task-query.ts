@@ -50,6 +50,8 @@ function taskBinding(
   };
 }
 
+const SHORT_TASK_ID = /^[0-9a-f]{8}$/i;
+
 export function createTaskQueryHandlers(secret: string) {
   return {
     async list(context: ActionContext, input: unknown) {
@@ -97,7 +99,9 @@ export function createTaskQueryHandlers(secret: string) {
         );
       }
       if (query.creator === "me") add("created_by = ?::uuid", principalId);
-      if (query.search !== undefined) {
+      if (query.search !== undefined && SHORT_TASK_ID.test(query.search)) {
+        add("id::text like ? || '%'", query.search.toLowerCase());
+      } else if (query.search !== undefined) {
         const searchPattern = escapeIlikePattern(query.search);
         values.push(searchPattern);
         const matches = (column: string) =>
