@@ -91,6 +91,7 @@ export {
   reclaimExpiredAttempts,
   carryDocumentRefusalIntoRetry,
   DOCUMENT_REFUSED_AUDIT_OPERATION,
+  refusalOfRetiredStep,
   recordedDocumentRefusal,
   isPlacementFault,
   requeueRetryableAttemptFailure,
