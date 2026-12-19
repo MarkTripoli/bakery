@@ -34,6 +34,7 @@ import {
   type Dispatch,
   drive,
   REPO_ID,
+  type Script,
 } from "../helpers/workflow-interpreter.ts";
 
 const compile = async (document: unknown) => {
@@ -448,7 +449,7 @@ async function runDeliver(statuses: readonly string[]) {
     facts,
   });
   let repairs = 0;
-  const script = (step: Dispatch) => {
+  const script: Script = (step: Dispatch) => {
     const dispatch = step as ActionDispatch;
     switch (dispatch.action) {
       case "task.brief":
@@ -499,10 +500,12 @@ async function runDeliver(statuses: readonly string[]) {
         });
       case "delivery.push_run_branch":
         return completed({ branch: "run-branch" });
-      case "workflow.stop":
-        return dispatch.input.outcome === "done"
-          ? completed(dispatch.input)
-          : { status: "needs_human" };
+      case "workflow.stop": {
+        const input = dispatch.input;
+        const done = input !== null && typeof input === "object" &&
+          !Array.isArray(input) && input["outcome"] === "done";
+        return done ? completed(input) : { status: "needs_human" };
+      }
       default:
         return completed(dispatch.input);
     }
@@ -544,6 +547,9 @@ test("a run whose verification asks for changes repairs on the same run and then
     (slot.value as { versionId: string }).versionId,
     "verification-changes-version",
   );
+  const given = repair.input as Record<string, unknown>;
+  assertEquals(given.findings, []);
+  assertEquals(given.failedChecks, []);
   assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
   assert(trace.includes("pr_description"));
   assert(trace.includes("open_pull_request"));

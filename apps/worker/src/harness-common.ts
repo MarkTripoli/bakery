@@ -2572,7 +2572,7 @@ export function buildRepairPrompt(request: RepairRequest): string {
     `Repair candidate revision ${request.revision} inside the current repository working tree.`,
     "The working tree is clean at exactly that revision.",
     request.verification
-      ? "Edit files in place so that every gap the verification document names is fixed, and so that any blocking finding or failed check in the data block is fixed too. Make the smallest change that fixes them and leave unrelated files alone."
+      ? "Edit files in place so that every gap the verification document names is fixed. Make the smallest change that fixes them and leave unrelated files alone."
       : "Edit files in place so that every blocking review finding and every failed check in the data block is fixed. Make the smallest change that fixes them and leave unrelated files alone.",
     "Each failed check names the exact command Bakery reruns and, when it was captured, the end of that command's output. Run the command yourself to reproduce the failure and again to confirm your fix. A failed check is fixed only by changing files: when the check still fails after your change, keep working on it.",
     ...(request.verification
