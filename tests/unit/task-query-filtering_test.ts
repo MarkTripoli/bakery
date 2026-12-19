@@ -102,6 +102,28 @@ test("task list applies bounded filters and preserves tenant keyset pagination",
   ]);
 });
 
+test("task list resolves an 8-hex search as a lowercase id prefix inside the organization", async () => {
+  const queries: CapturedQuery[] = [];
+  const handlers = createTaskQueryHandlers("task-short-id-secret");
+  await handlers.list(fixtureContext(queries), { search: "E15C8607" });
+
+  const query = queries[0];
+  assert(query.sql.includes("organization_id = $1"));
+  assert(query.sql.includes("id::text like $2 || '%'"));
+  assert(!query.sql.includes("title ilike"));
+  assertEquals(query.values.slice(0, 2), [organizationId, "e15c8607"]);
+});
+
+test("task list keeps text search for terms that are not a short id", async () => {
+  const queries: CapturedQuery[] = [];
+  const handlers = createTaskQueryHandlers("task-text-search-secret");
+  await handlers.list(fixtureContext(queries), { search: "e15c860" });
+
+  const query = queries[0];
+  assert(query.sql.includes("title ilike '%' || $2 || '%'"));
+  assert(!query.sql.includes("id::text like"));
+});
+
 test("task list escapes ILIKE wildcards and the escape character", async () => {
   const queries: CapturedQuery[] = [];
   const handlers = createTaskQueryHandlers("task-literal-search-secret");
