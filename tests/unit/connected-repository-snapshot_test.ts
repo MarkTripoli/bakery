@@ -198,3 +198,37 @@ test("a base bundle whose fetch fails logs the fetch stage with git's stderr and
   assertEquals(String(warning?.stderrTail).includes("127.0.0.1"), true);
   assertEquals(JSON.stringify(warning).includes(token), false);
 });
+
+test("a base bundle fetch that runs past its deadline logs the fetch stage and answers dependency unavailable", async () => {
+  const warnings: Record<string, unknown>[] = [];
+  const original = console.warn;
+  console.warn = (line: unknown) => {
+    warnings.push(JSON.parse(String(line)));
+  };
+  try {
+    const error = await assertRejects(
+      () =>
+        fetchConnectedBaseBundle(
+          { row, token: "ghs_slowfetch" },
+          {
+            readToken: null,
+            gitOrigin: "http://127.0.0.1:1",
+            baseFetchDeadlineMs: 1,
+          },
+          "c".repeat(40),
+          new AbortController().signal,
+        ),
+      StandardError,
+    );
+    assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  } finally {
+    console.warn = original;
+  }
+  assertEquals(warnings.length, 1);
+  assertEquals(warnings[0]?.event, "connected_source_stage_failed");
+  assertEquals(warnings[0]?.stage, "fetch");
+  assertEquals(
+    warnings[0]?.stderrTail,
+    "stopped: git ran past its 1 ms deadline",
+  );
+});
