@@ -65,7 +65,7 @@ function observedAnswers(base: () => string) {
 
 function readingHead(head: string) {
   return {
-    readToken: () => Promise.resolve("token"),
+    prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
     gitOrigin: "http://127.0.0.1:1",
     listBranches: () =>
       Promise.resolve([{ name: "main", committedAt: null, headSha: head }]),
@@ -79,7 +79,7 @@ test("a run whose base head cannot be read in time starts on the pinned base and
     transact: transactAnswering(observedAnswers(() => observed)),
     headTimeoutMs: 20,
     connected: {
-      readToken: () => Promise.resolve("token"),
+      prepareToken: () => Promise.resolve(() => Promise.resolve("token")),
       gitOrigin: "http://127.0.0.1:1",
       listBranches: (_repository, _search, signal) =>
         new Promise((_resolve, reject) => {
