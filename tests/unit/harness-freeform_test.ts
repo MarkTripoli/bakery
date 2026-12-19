@@ -244,7 +244,7 @@ test("only a document kind's refusal reads as a refused document", async () => {
     await finish("Answer", { refusal: unprocessable(reason) }),
   );
   assertEquals(refused.code, "FREEFORM_DOCUMENT_REFUSED");
-  assertEquals(refused.retryable, false);
+  assertEquals(refused.retryable, true);
   assertStringIncludes(refused.detail, reason);
 });
 

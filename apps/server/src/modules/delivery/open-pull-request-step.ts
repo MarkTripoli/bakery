@@ -114,7 +114,10 @@ async function runOpen(
     }
     const structured = structuredPullRequestDescription(description.text);
     if (structured.kind === "invalid") {
-      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", structured.reason);
+      return failed(
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        `${structured.reason}: ${structured.message}`,
+      );
     }
     const mismatch = descriptionMismatch(structured, parsed.data.headSha);
     if (mismatch !== null) {

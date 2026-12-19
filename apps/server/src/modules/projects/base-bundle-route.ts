@@ -24,6 +24,8 @@ import {
 
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 export const BASE_SHA_HEADER = "X-Bakery-Base-Sha";
+export const MERGE_BASE_HEADER = "X-Bakery-Merge-Base";
+export const MERGE_BASE_ONLY_HEADER = "X-Bakery-Merge-Base-Only";
 const BASE_BUNDLE_DEADLINE_MS = 150_000;
 
 const PinnedBaseSchema = z.object({
@@ -64,7 +66,11 @@ export async function authorizeBaseBundle(
   proof: LeaseProof,
   connected: ConnectedRepositoryDependencies,
   signal: AbortSignal,
-): Promise<{ source: ConnectedSource; baseSha: string }> {
+  requested: string | null = null,
+  mergeBaseOnly = false,
+): Promise<
+  { source: ConnectedSource; baseSha: string; mergeBase: string | null }
+> {
   const { attempt } = await claimAttempt({
     transaction,
     identity,
@@ -88,11 +94,64 @@ export async function authorizeBaseBundle(
     throw new StandardError({ code: "CANCEL_REQUESTED" });
   }
   const pinned = pinnedBase(row.input);
-  const source = await readConnectedSource(transaction, connected, {
-    organizationId: attempt.organization_id,
-    repositoryId: pinned.repositoryId,
-  }, signal);
-  return { source, baseSha: pinned.baseSha };
+  const continued = continuedHead(row.input);
+  const readSource = () =>
+    readConnectedSource(transaction, connected, {
+      organizationId: attempt.organization_id,
+      repositoryId: pinned.repositoryId,
+    }, signal);
+  if (
+    !mergeBaseOnly && (requested === null || requested === pinned.baseSha)
+  ) {
+    return {
+      source: await readSource(),
+      baseSha: pinned.baseSha,
+      mergeBase: null,
+    };
+  }
+  if (continued === null) return unavailable("base_not_pinned");
+  if (mergeBaseOnly && requested !== continued) {
+    return unavailable("base_not_pinned");
+  }
+  const source = await readSource();
+  if (!mergeBaseOnly && requested === continued) {
+    return { source, baseSha: continued, mergeBase: null };
+  }
+  const mergeBase = await mergeBaseOf(
+    connected,
+    source,
+    { base: pinned.baseSha, head: continued },
+    signal,
+  );
+  if (mergeBaseOnly) return { source, baseSha: continued, mergeBase };
+  if (mergeBase !== null && requested === mergeBase) {
+    return { source, baseSha: mergeBase, mergeBase };
+  }
+  return unavailable("base_not_pinned");
+}
+
+function continuedHead(input: unknown): string | null {
+  const continueFrom = input !== null && typeof input === "object" &&
+      !Array.isArray(input)
+    ? (input as Record<string, unknown>).continueFrom
+    : undefined;
+  return typeof continueFrom === "string" && /^[0-9a-f]{40}$/.test(continueFrom)
+    ? continueFrom
+    : null;
+}
+
+async function mergeBaseOf(
+  connected: ConnectedRepositoryDependencies,
+  source: ConnectedSource,
+  commits: { base: string; head: string },
+  signal: AbortSignal,
+): Promise<string | null> {
+  if (connected.readMergeBase === undefined) return null;
+  return await connected.readMergeBase(
+    { token: source.token, owner: source.row.owner, name: source.row.name },
+    commits,
+    signal,
+  ).catch(() => null);
 }
 
 export async function repositoryBaseBundleRoute(
@@ -102,6 +161,8 @@ export async function repositoryBaseBundleRoute(
   const attemptId = readAttemptId(context);
   if (new URL(context.req.url).search !== "") malformed();
   const proof = leaseProof(context.req.raw.headers);
+  const mergeBaseOnly =
+    context.req.raw.headers.get(MERGE_BASE_ONLY_HEADER) === "true";
   const connected = options.connectedRepositories;
   if (connected === undefined) {
     reportStageFailure(
@@ -121,8 +182,23 @@ export async function repositoryBaseBundleRoute(
         proof,
         connected,
         signal,
+        context.req.raw.headers.get(BASE_SHA_HEADER),
+        mergeBaseOnly,
       ),
   );
+  if (mergeBaseOnly) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        [BASE_SHA_HEADER]: read.baseSha,
+        ...(read.mergeBase === null
+          ? {}
+          : { [MERGE_BASE_HEADER]: read.mergeBase }),
+      },
+    });
+  }
   const bundle = await fetchConnectedBaseBundle(
     read.source,
     connected,

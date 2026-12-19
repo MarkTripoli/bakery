@@ -11,6 +11,7 @@ import {
   SYNTHETIC_CLAUDE_CREDENTIALS,
 } from "../helpers/harness-auth.ts";
 import {
+  claudeConfigDirectory,
   createClaudeHarnessExecutor,
   selectClaudeResumeSession,
 } from "../../apps/worker/src/claude-harness.ts";
@@ -35,7 +36,17 @@ import {
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
-import { mkdir, writeFile, chmod, readFile, readdir } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 const SESSION_ID = "00000000-0000-4000-8000-000000000001";
@@ -253,6 +264,48 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertEquals(outcome.status, "completed");
 });
 
+test("Claude completes after a 9 MiB output line", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-9mib-line-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+printf '%s' '{"type":"user","session_id":"${SESSION_ID}","content":"'
+head -c 9437184 /dev/zero | tr '\\0' x
+printf '%s\\n' '"}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+});
+
+test("a non-zero exit after a line past the bound names the limit", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-over-exit-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+head -c 70000000 /dev/zero | tr '\\0' a; printf '\\n'
+exit 1`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const fault = outcome.fault as Record<string, unknown>;
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  const detail = String(fault.detail);
+  assert(
+    detail.includes("a line over the 67108864 byte (64 MiB) stream line limit"),
+    detail,
+  );
+});
+
 for (
   const [name, tail, expected] of [
     [
@@ -262,8 +315,8 @@ for (
     ],
     [
       "a line past the bound is named",
-      `head -c 9000000 /dev/zero | tr '\\0' a; printf '\\n'`,
-      "a line over 8388608 bytes",
+      `head -c 70000000 /dev/zero | tr '\\0' a; printf '\\n'`,
+      "a line over the 67108864 byte (64 MiB) stream line limit",
     ],
   ]
 ) {
@@ -1643,5 +1696,41 @@ test("Claude accepts no output from a step that changed its pinned inputs", asyn
       "CLAUDE_HARNESS_CONTEXT_CHANGED",
     );
     assertEquals(publications.count, 0);
+  }
+});
+
+test("a second Claude attempt keeps the running attempt's credentials and work folder", async () => {
+  const stateDir = await mkdtemp(join(tmpdir(), "bakery-claude-sweep-"));
+  try {
+    await mkdir(join(stateDir, "claude-harness", "earlier-process"), {
+      recursive: true,
+    });
+    const first = await claudeConfigDirectory(
+      { stateDir },
+      { ...localAssignment(), attemptId: "attempt-one" },
+    );
+    const credentials = join(first.path, ".credentials.json");
+    const work = join(first.root, "work");
+    await writeFile(credentials, SYNTHETIC_CLAUDE_CREDENTIALS);
+    await mkdir(work);
+    await writeFile(join(work, "notes.txt"), "in progress\n");
+    await claudeConfigDirectory(
+      { stateDir },
+      { ...localAssignment(), attemptId: "attempt-two" },
+    );
+    assertEquals(
+      await readFile(credentials, "utf8"),
+      SYNTHETIC_CLAUDE_CREDENTIALS,
+    );
+    assertEquals(
+      await readFile(join(work, "notes.txt"), "utf8"),
+      "in progress\n",
+    );
+    assertEquals(
+      (await readdir(join(stateDir, "claude-harness"))).sort(),
+      ["attempt-one", "attempt-two"],
+    );
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
   }
 });

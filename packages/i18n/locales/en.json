@@ -1106,6 +1106,7 @@
   "tasks.run.fresh.actionDefault": "Start fresh from the default branch",
   "tasks.run.fresh.reason": "The machine's copy still has the change from the last run, so a new run builds on top of it.",
   "tasks.run.startNew": "Start a new run",
+  "tasks.run.updatesPullRequest": "This run updates PR {number}.",
   "tasks.run.line.seatCapped": "Raise the seat's limit, then start a new run.",
   "tasks.run.line.stepFailed": "This step failed. Bakery couldn't tell why. Open the step to see its last output.",
   "tasks.run.finished.pullRequestsUnread": "Bakery couldn't check whether this run opened a pull request.",

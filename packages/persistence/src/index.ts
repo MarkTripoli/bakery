@@ -89,6 +89,12 @@ export {
   rebindLiveClaimAttempt,
   RECLAIM_COORDINATOR_BATCH_SIZE,
   reclaimExpiredAttempts,
+  carryDocumentRefusalIntoRetry,
+  DOCUMENT_REFUSED_AUDIT_OPERATION,
+  refusalOfRetiredStep,
+  recordedDocumentRefusal,
+  isDocumentRefusal,
+  isPlacementFault,
   requeueRetryableAttemptFailure,
 } from "./attempts.ts";
 export {

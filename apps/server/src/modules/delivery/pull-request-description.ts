@@ -69,7 +69,7 @@ export function descriptionMismatch(
   structured: Extract<StructuredPullRequestDescription, { kind: "valid" }>,
   headSha: string | undefined,
 ): string | null {
-  return headSha === undefined ||
+  return headSha === undefined || structured.evidenceSha === undefined ||
       headSha.toLowerCase().startsWith(structured.evidenceSha)
     ? null
     : "description_evidence_not_for_head";

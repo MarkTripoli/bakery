@@ -190,6 +190,22 @@ export function claudeReadDenials(directory: string): string[] {
   );
 }
 
+const attemptRootSweeps = new Map<string, Promise<void>>();
+
+export function sweepAttemptRootOnce(
+  root: string,
+  sweep: () => Promise<void>,
+): Promise<void> {
+  const started = attemptRootSweeps.get(root);
+  if (started) return started;
+  const pending = sweep().catch((error: unknown) => {
+    attemptRootSweeps.delete(root);
+    throw error;
+  });
+  attemptRootSweeps.set(root, pending);
+  return pending;
+}
+
 export function harnessCheckoutKey(repository: string): string {
   try {
     return realpathSync(repository);
@@ -796,6 +812,97 @@ export type BaseBundleReader = (
   destination: string,
 ) => Promise<boolean>;
 
+export type MergeBaseSupplier = (continued: string) => Promise<string | null>;
+
+export type MergeBaseReader = (
+  assignment: JobAssignment,
+  continued: string,
+) => Promise<string | null>;
+
+export function mergeBaseSupplierFor(
+  reader: MergeBaseReader | undefined,
+  assignment: JobAssignment,
+): MergeBaseSupplier | undefined {
+  return reader === undefined
+    ? undefined
+    : (continued) => reader(assignment, continued);
+}
+
+export type BaseNotMerged = {
+  readonly reason:
+    | "conflict"
+    | "error"
+    | "merge_base_unknown"
+    | "merge_base_missing"
+    | "git_too_old";
+  readonly baseSha: string;
+  readonly detail: string;
+};
+
+export type ContinuedRunOptions = {
+  readonly readMergeBase?: MergeBaseSupplier;
+  readonly onBaseNotMerged?: (skipped: BaseNotMerged) => void;
+};
+
+const BASE_NOT_MERGED_WHY: Record<BaseNotMerged["reason"], string> = {
+  conflict: "the pull request's change conflicts with it",
+  error: "git could not merge it",
+  merge_base_unknown:
+    "the machine's copy has no shared history with it and the server named no merge base",
+  merge_base_missing: "the server could not supply the merge base",
+  git_too_old:
+    "git on this machine is older than 2.40, so it cannot merge on a shallow copy; update git there",
+};
+
+export function baseNotMergedNote(skipped: BaseNotMerged): string {
+  return `Bakery did not merge the base branch (${
+    skipped.baseSha.slice(0, 12)
+  }) into this pull request before the step started, because ${
+    BASE_NOT_MERGED_WHY[skipped.reason]
+  }. The work builds on the pull request's own head, so the pull request may still be behind the base branch. Say so in the pull request description.`;
+}
+
+export function withBaseNotMergedNote(
+  prompt: string,
+  skipped: BaseNotMerged | null,
+): string {
+  return skipped === null
+    ? prompt
+    : `${prompt}\n\n${baseNotMergedNote(skipped)}`;
+}
+
+export function baseNotMergedEvents(
+  skipped: BaseNotMerged | null,
+): { type: string; [field: string]: string }[] {
+  return skipped === null ? [] : [{
+    type: "base_not_merged",
+    reason: skipped.reason,
+    baseSha: skipped.baseSha,
+    detail: skipped.detail,
+    note: baseNotMergedNote(skipped),
+  }];
+}
+
+export function watchBaseMerge(): {
+  readonly onBaseNotMerged: (skipped: BaseNotMerged) => void;
+  readonly skipped: () => BaseNotMerged | null;
+} {
+  let seen: BaseNotMerged | null = null;
+  return {
+    onBaseNotMerged: (skipped) => {
+      seen = skipped;
+    },
+    skipped: () => seen,
+  };
+}
+
+export function mergeTreeTakesMergeBase(versionOutput: string): boolean {
+  const version = /git version (\d+)\.(\d+)/.exec(versionOutput);
+  if (version === null) return true;
+  const major = Number(version[1]);
+  return major > 2 || (major === 2 && Number(version[2]) >= 40);
+}
+
 export function baseSupplierFor(
   reader: BaseBundleReader | undefined,
   assignment: JobAssignment,
@@ -1021,10 +1128,7 @@ export async function claimCopyForRun(
     ) return null;
   }
   const claim = await runHarnessGit(cwd, [
-    "-c",
-    "user.name=Bakery",
-    "-c",
-    "user.email=bakery@localhost",
+    ...BAKERY_COMMITTER,
     "commit-tree",
     `${pinned}^{tree}`,
     "-p",
@@ -1095,6 +1199,7 @@ export async function startFreshFromPinnedBase(
   attemptId: string,
   failurePrefix: string,
   supplyBase?: PinnedBaseSupplier,
+  continuedRun: ContinuedRunOptions = {},
 ): Promise<ExecutionOutcome | null> {
   const runId = recordValue(input, "bakeryRunId");
   const ownedRun = typeof runId === "string" && RUN_ID_PATTERN.test(runId)
@@ -1142,10 +1247,30 @@ export async function startFreshFromPinnedBase(
       }, and the server did not supply it (${missing}). On that machine run "git -C ${cwd} fetch origin ${pinned}", then retry the run.`,
     );
   }
+  const continueFrom = recordValue(input, "continueFrom");
+  const continued = typeof continueFrom === "string" &&
+      /^[0-9a-f]{40}$/.test(continueFrom)
+    ? continueFrom
+    : null;
+  const continuedMissing = continued === null ||
+      await copyHasCommit(cwd, continued)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, continued, supplyBase);
+  if (continued !== null && continuedMissing !== null) {
+    return startFreshFault(
+      failurePrefix,
+      "PULL_REQUEST_HEAD_MISSING",
+      `The machine's copy at ${cwd} does not have the pull request's head ${
+        continued.slice(0, 12)
+      }, and the server did not supply it (${continuedMissing}). On that machine run "git -C ${cwd} fetch origin ${continued}", then retry the run.`,
+    );
+  }
   const parked = ownedRun === null
     ? null
-    : await parkedWorkOfRun(cwd, ownedRun, pinned);
-  const target = parked ?? pinned;
+    : await parkedWorkOfRun(cwd, ownedRun, continued ?? pinned);
+  const target = parked ?? continued ?? pinned;
   const head = await runHarnessGit(cwd, ["rev-parse", "--verify", "HEAD"]);
   if (head.code === 0) {
     const replaced = await runHarnessGit(cwd, [
@@ -1160,6 +1285,7 @@ export async function startFreshFromPinnedBase(
         "The earlier change could not be kept under refs/bakery/replaced, so the machine's copy was left as it is.",
       );
     }
+    await pruneReplacedRefs(cwd, `refs/bakery/replaced/${attemptId}`);
   }
   const claim = ownedRun === null
     ? null
@@ -1203,7 +1329,226 @@ export async function startFreshFromPinnedBase(
       parked,
     ]);
   }
+  if (parked === null && continued !== null) {
+    const kept = await bringContinuedBranchUpToDate(
+      cwd,
+      pinned,
+      continued,
+      supplyBase,
+      continuedRun,
+    );
+    if (!kept) {
+      if (ownedRun !== null && claim !== null) {
+        await releaseRunClaim(cwd, ownedRun, claim);
+      }
+      return startFreshFault(
+        failurePrefix,
+        "MERGE_NOT_UNDONE",
+        `Bakery could not merge the base branch into the pull request and could not put the machine's copy back on the pull request's head ${
+          continued.slice(0, 12)
+        }, so the run did not start.`,
+      );
+    }
+  }
   return null;
+}
+
+const BAKERY_COMMITTER_EMAIL = "bakery@localhost";
+
+const BAKERY_COMMITTER = [
+  "-c",
+  "user.name=Bakery",
+  "-c",
+  `user.email=${BAKERY_COMMITTER_EMAIL}`,
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "commit.gpgsign=false",
+] as const;
+
+const CONTINUED_MERGE_MESSAGE = "Merge the base branch into the pull request";
+
+export const CONTINUED_MERGE_REF = "refs/bakery/continued-merge";
+
+async function recordContinuedMerge(cwd: string): Promise<void> {
+  const head = await runHarnessGit(cwd, ["rev-parse", "HEAD"]);
+  if (head.code !== 0) return;
+  await runHarnessGit(cwd, ["update-ref", CONTINUED_MERGE_REF, gitLine(head)]);
+}
+
+type ContinuedMerge =
+  | { readonly merged: true }
+  | {
+    readonly merged: false;
+    readonly reason: BaseNotMerged["reason"];
+    readonly exitCode: number | null;
+    readonly detail: string;
+  };
+
+function continuedMergeSkipped(
+  reason: BaseNotMerged["reason"],
+  exitCode: number | null,
+  detail: string,
+): ContinuedMerge {
+  return { merged: false, reason, exitCode, detail };
+}
+
+async function mergeWithLocalHistory(
+  cwd: string,
+  pinned: string,
+): Promise<ContinuedMerge> {
+  const merged = await runHarnessGit(cwd, [
+    ...BAKERY_COMMITTER,
+    "merge",
+    "--no-ff",
+    "--no-edit",
+    "-m",
+    CONTINUED_MERGE_MESSAGE,
+    pinned,
+  ]);
+  if (merged.code === 0) return { merged: true };
+  const conflicted = await runHarnessGit(cwd, ["ls-files", "--unmerged"]);
+  const detail = boundedNativeDiagnostic(merged.stderr);
+  const aborted = await runHarnessGit(cwd, ["merge", "--abort"]);
+  if (aborted.code !== 0) {
+    console.warn(JSON.stringify({
+      event: "harness.continued_merge_abort_failed",
+      exitCode: aborted.code,
+      detail: boundedNativeDiagnostic(aborted.stderr),
+    }));
+  }
+  return continuedMergeSkipped(
+    conflicted.code === 0 && conflicted.stdout.length > 0
+      ? "conflict"
+      : "error",
+    merged.code,
+    detail,
+  );
+}
+
+async function mergeWithServerMergeBase(
+  cwd: string,
+  pinned: string,
+  continued: string,
+  supplyBase: PinnedBaseSupplier | undefined,
+  readMergeBase: MergeBaseSupplier | undefined,
+): Promise<ContinuedMerge> {
+  const mergeBase = readMergeBase === undefined
+    ? null
+    : await readMergeBase(continued).catch(() => null);
+  if (mergeBase === null) {
+    return continuedMergeSkipped(
+      "merge_base_unknown",
+      null,
+      "the copy has no shared history and the server named no merge base",
+    );
+  }
+  const missing = await copyHasCommit(cwd, mergeBase)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, mergeBase, supplyBase);
+  if (missing !== null) {
+    return continuedMergeSkipped("merge_base_missing", null, missing);
+  }
+  const tree = await runHarnessGit(cwd, [
+    "merge-tree",
+    "--write-tree",
+    `--merge-base=${mergeBase}`,
+    continued,
+    pinned,
+  ]);
+  if (tree.code !== 0 && tree.code !== 1) {
+    const version = await runHarnessGit(cwd, ["version"]);
+    if (version.code === 0 && !mergeTreeTakesMergeBase(gitLine(version))) {
+      return continuedMergeSkipped(
+        "git_too_old",
+        tree.code,
+        gitLine(version),
+      );
+    }
+  }
+  if (tree.code !== 0) {
+    return continuedMergeSkipped(
+      tree.code === 1 ? "conflict" : "error",
+      tree.code,
+      boundedNativeDiagnostic(tree.stderr),
+    );
+  }
+  const commit = await runHarnessGit(cwd, [
+    ...BAKERY_COMMITTER,
+    "commit-tree",
+    gitLine(tree).split("\n")[0]!,
+    "-p",
+    continued,
+    "-p",
+    pinned,
+    "-m",
+    CONTINUED_MERGE_MESSAGE,
+  ]);
+  if (commit.code !== 0) {
+    return continuedMergeSkipped(
+      "error",
+      commit.code,
+      boundedNativeDiagnostic(commit.stderr),
+    );
+  }
+  const moved = await runHarnessGit(cwd, ["reset", "--hard", gitLine(commit)]);
+  return moved.code === 0 ? { merged: true } : continuedMergeSkipped(
+    "error",
+    moved.code,
+    boundedNativeDiagnostic(moved.stderr),
+  );
+}
+
+async function bringContinuedBranchUpToDate(
+  cwd: string,
+  pinned: string,
+  continued: string,
+  supplyBase: PinnedBaseSupplier | undefined,
+  continuedRun: ContinuedRunOptions,
+): Promise<boolean> {
+  await runHarnessGit(cwd, ["update-ref", "-d", CONTINUED_MERGE_REF]);
+  if (await isAncestor(cwd, pinned, continued)) return true;
+  const sharedHistory = await runHarnessGit(cwd, [
+    "merge-base",
+    pinned,
+    continued,
+  ]);
+  const outcome = sharedHistory.code === 0
+    ? await mergeWithLocalHistory(cwd, pinned)
+    : await mergeWithServerMergeBase(
+      cwd,
+      pinned,
+      continued,
+      supplyBase,
+      continuedRun.readMergeBase,
+    );
+  if (outcome.merged) {
+    await recordContinuedMerge(cwd);
+    return true;
+  }
+  continuedRun.onBaseNotMerged?.({
+    reason: outcome.reason,
+    baseSha: pinned,
+    detail: outcome.detail,
+  });
+  console.warn(JSON.stringify({
+    event: "harness.continued_merge_skipped",
+    reason: outcome.reason,
+    exitCode: outcome.exitCode,
+    detail: outcome.detail,
+  }));
+  const reset = await runHarnessGit(cwd, ["reset", "--hard", continued]);
+  if (reset.code !== 0) {
+    console.error(JSON.stringify({
+      event: "harness.continued_merge_reset_failed",
+      exitCode: reset.code,
+      detail: boundedNativeDiagnostic(reset.stderr),
+    }));
+    return false;
+  }
+  return true;
 }
 
 /** Repository and base revision a started harness run must be restored to. */
@@ -1987,6 +2332,24 @@ export function harnessBundleFits(
   return Number.isSafeInteger(size) && size >= 0 && size <= limit;
 }
 
+async function bundleExclusions(
+  repository: string,
+  baseSha: string,
+): Promise<readonly string[]> {
+  if (await refValue(repository, CONTINUED_MERGE_REF) !== baseSha) {
+    return [baseSha];
+  }
+  const shown = await runHarnessGit(repository, [
+    "show",
+    "-s",
+    "--format=%P",
+    baseSha,
+  ]);
+  if (shown.code !== 0) return [baseSha];
+  const parents = gitLine(shown).split(" ").filter(Boolean);
+  return parents.length > 1 ? parents : [baseSha];
+}
+
 async function renderHarnessBundle(
   repository: string,
   baseSha: string,
@@ -2004,7 +2367,15 @@ async function renderHarnessBundle(
     try {
       await requireHarnessGit(
         repository,
-        ["bundle", "create", file, HARNESS_BUNDLE_REF, `^${baseSha}`],
+        [
+          "bundle",
+          "create",
+          file,
+          HARNESS_BUNDLE_REF,
+          ...(await bundleExclusions(repository, baseSha)).map((sha) =>
+            `^${sha}`
+          ),
+        ],
         prefix,
       );
     } finally {
@@ -2270,23 +2641,89 @@ export function repairCommitMessage(revision: string): string {
   return `fix: repair ${revision}`;
 }
 
-/**
- * Refuses a repair whose clean worktree is not at the revision it was asked
- * to repair: patching another commit would report a candidate nobody checked.
- * Non-retryable, because waiting cannot move the worktree. Returns null when
- * `head` equals `revision`.
- */
-export function repairRevisionMismatch(
+export const REPLACED_REFS_KEPT = 20;
+
+export async function pruneReplacedRefs(
+  cwd: string,
+  justKept: string,
+  keep: number = REPLACED_REFS_KEPT,
+): Promise<void> {
+  const listed = await runHarnessGit(cwd, [
+    "for-each-ref",
+    "--sort=-creatordate",
+    "--format=%(refname)",
+    "refs/bakery/replaced/",
+  ]);
+  if (listed.code !== 0) return;
+  const stale = gitLine(listed).split("\n")
+    .filter((ref) => ref !== "" && ref !== justKept)
+    .slice(keep - 1);
+  for (const ref of stale) {
+    await runHarnessGit(cwd, ["update-ref", "-d", ref]);
+  }
+}
+
+export type RepairRevisionRestore =
+  | { readonly restored: string }
+  | { readonly fault: ExecutionOutcome };
+
+function repairRevisionUnavailable(
   naming: RepairFaultNaming,
   revision: string,
+  reason: string,
+): { fault: ExecutionOutcome } {
+  return {
+    fault: harnessFault(
+      `${naming.prefix}_REPAIR_REVISION_UNAVAILABLE`,
+      `This machine's copy could not be put on commit ${
+        revision.slice(0, 12)
+      } that the repair was asked to fix (${reason}); nothing was executed, so the repair can run on a machine that has it.`,
+      409,
+      true,
+      naming.title,
+    ),
+  };
+}
+
+export async function restoreRepairRevision(
+  naming: RepairFaultNaming,
+  cwd: string,
+  revision: string,
   head: string,
-): ExecutionOutcome | null {
-  if (head === revision) return null;
-  return harnessFault(
-    `${naming.prefix}_REVISION_MISMATCH`,
-    "The harness repository is not at the revision the repair was asked to fix; nothing was executed.",
-    409,
-    false,
-    naming.title,
-  );
+  attemptId: string,
+  supplyBase?: PinnedBaseSupplier,
+): Promise<RepairRevisionRestore> {
+  if (head === revision) return { restored: head };
+  const missing = await copyHasCommit(cwd, revision)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, revision, supplyBase);
+  if (missing !== null) {
+    return repairRevisionUnavailable(naming, revision, missing);
+  }
+  const kept = await runHarnessGit(cwd, [
+    "update-ref",
+    `refs/bakery/replaced/${attemptId}-repair`,
+    head,
+  ]);
+  if (kept.code !== 0) {
+    return repairRevisionUnavailable(
+      naming,
+      revision,
+      "the earlier commit could not be kept under refs/bakery/replaced",
+    );
+  }
+  await pruneReplacedRefs(cwd, `refs/bakery/replaced/${attemptId}-repair`);
+  for (const args of [["reset", "--hard", revision], ["clean", "-fd"]]) {
+    const step = await runHarnessGit(cwd, args);
+    if (step.code !== 0) {
+      return repairRevisionUnavailable(
+        naming,
+        revision,
+        `git ${args[0]} failed: ${boundedNativeDiagnostic(step.stderr)}`,
+      );
+    }
+  }
+  return { restored: revision };
 }

@@ -89,13 +89,19 @@ import {
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
-  repairRevisionMismatch,
+  restoreRepairRevision,
   requireCleanHarnessWorktree,
+  baseNotMergedEvents,
   baseSupplierFor,
   type BaseBundleReader,
+  mergeBaseSupplierFor,
+  type MergeBaseReader,
+  watchBaseMerge,
+  withBaseNotMergedNote,
   startFreshFromPinnedBase,
   sha256Hex,
   spawnHarnessProcess,
+  sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
@@ -199,6 +205,7 @@ export type PiHarnessOptions = {
     assignment: JobAssignment,
   ) => string | Promise<string>;
   readonly readBaseBundle?: BaseBundleReader;
+  readonly readMergeBase?: MergeBaseReader;
   readonly timeLimitMs?: number;
   readonly piExecutable?: string;
   /** Model pattern passed as --model; pi folds the effort into the pattern suffix. */
@@ -546,8 +553,9 @@ function boundedResultEvent(event: PiHarnessEvent): PiHarnessEvent {
 function boundedResultEvents(
   fixedResult: JsonObject,
   events: readonly PiHarnessEvent[],
+  leading: readonly PiHarnessEvent[] = [],
 ): PiHarnessEvent[] {
-  const selected: PiHarnessEvent[] = [];
+  const selected: PiHarnessEvent[] = [...leading];
   for (const event of events) {
     const candidate = {
       ...fixedResult,
@@ -1529,7 +1537,11 @@ async function piAttemptDirectory(
     if (!safeStateSegment(assignment.attemptId)) {
       throw new Error("PI_HARNESS_ATTEMPT_ID_INVALID");
     }
-    await sweepPiAttemptDirectories(options.stateDir);
+    const stateDir = options.stateDir;
+    await sweepAttemptRootOnce(
+      resolve(stateDir, "pi-harness"),
+      () => sweepPiAttemptDirectories(stateDir),
+    );
     const root = join(options.stateDir, "pi-harness", assignment.attemptId);
     const agentDir = join(root, "agent");
     const sessionDir = join(root, "session");
@@ -1837,24 +1849,32 @@ async function executePiHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "PI_HARNESS");
   if (dirty) return dirty;
+  const baseMerge = watchBaseMerge();
   const fresh = await startFreshFromPinnedBase(
     worktree,
     assignment.input,
     assignment.attemptId,
     "PI_HARNESS",
     baseSupplierFor(options.readBaseBundle, assignment),
+    {
+      readMergeBase: mergeBaseSupplierFor(options.readMergeBase, assignment),
+      onBaseNotMerged: baseMerge.onBaseNotMerged,
+    },
   );
   if (fresh) return fresh;
-  const baseSha = await harnessHeadRevision(worktree, "PI_HARNESS");
-  if (repair !== undefined) {
-    // Before the restore target is recorded: nothing was changed to restore.
-    const mismatch = repairRevisionMismatch(
+  const startHead = await harnessHeadRevision(worktree, "PI_HARNESS");
+  const repairStart = repair === undefined
+    ? { restored: startHead }
+    : await restoreRepairRevision(
       PI_FAULT_NAMING,
+      worktree,
       repair.revision,
-      baseSha,
+      startHead,
+      assignment.attemptId,
+      baseSupplierFor(options.readBaseBundle, assignment),
     );
-    if (mismatch) return mismatch;
-  }
+  if ("fault" in repairStart) return repairStart.fault;
+  const baseSha = repairStart.restored;
   restore.secrets = [
     assignment.leaseToken,
     ...(assignment.sessionCredential === undefined
@@ -1868,15 +1888,18 @@ async function executePiHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-  const prompt = repair !== undefined
-    ? buildRepairPrompt(
-      await withFailedCheckOutput(
-        repair,
-        assignment,
-        options.readAttemptContext,
-      ),
-    )
-    : withStepNotes(implementPrompt(planArtifact, input), input);
+  const prompt = withBaseNotMergedNote(
+    repair !== undefined
+      ? buildRepairPrompt(
+        await withFailedCheckOutput(
+          repair,
+          assignment,
+          options.readAttemptContext,
+        ),
+      )
+      : withStepNotes(implementPrompt(planArtifact, input), input),
+    baseMerge.skipped(),
+  );
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
@@ -2200,6 +2223,7 @@ async function executePiHarness(
     resultBase.events = boundedResultEvents(
       resultBase,
       rpc.parser.state.events,
+      baseNotMergedEvents(baseMerge.skipped()),
     );
     return {
       status: "completed",

@@ -8,6 +8,8 @@ import {
   admitRepositoryExecutionJob,
   type AdmittedRepositoryProfile,
   assertSecretIdentityRepositoryAdmission,
+  DOCUMENT_REFUSAL_DISPATCH_KEY,
+  DOCUMENT_REFUSALS_DISPATCH_KEY,
   executionJobInputFitsTransport,
   loadExecutableRepositoryProfile,
   planDispatchFromRow,
@@ -31,6 +33,9 @@ import {
 } from "@bakery/contracts/workflow-compiler";
 import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
 import {
+  BUILT_IN_ARTIFACT_KINDS,
+  pullRequestDescriptionRulesOf,
+  type PullRequestDescriptionRules,
   pullRequestHeadContext,
   pullRequestRepositoryContext,
 } from "@bakery/contracts/artifact-kinds";
@@ -47,6 +52,7 @@ import {
   type PgTransactionClient,
   projectionOutputOf,
   agentBillingMissingUnderSpendLimits,
+  refusalOfRetiredStep,
   withPgTransaction,
   workflowActionCapabilities,
 } from "@bakery/persistence";
@@ -144,6 +150,7 @@ import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
 import { withRunIdentity } from "./run-identity.ts";
+import { continuedPullRequestOf } from "@bakery/contracts/continued-pull-request";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
@@ -224,6 +231,13 @@ function jsonRecord(value: unknown): JsonRecord | undefined {
     : undefined;
 }
 
+function continueFromOf(snapshot: unknown): { continueFrom?: string } {
+  const continued = continuedPullRequestOf(
+    jsonRecord(snapshot)?.continuesPullRequest ?? null,
+  );
+  return continued === null ? {} : { continueFrom: continued.headSha };
+}
+
 function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
   const document = jsonRecord(jsonRecord(snapshot)?.runtime)?.document;
   return document !== undefined &&
@@ -252,9 +266,11 @@ function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
 function pullRequestDescriptionDispatch(
   snapshot: unknown,
   stepKey: string,
-): boolean {
-  return dispatchedOutputKind(snapshot, stepKey) ===
-    DELIVER_OUTPUT_KINDS.pr_description;
+): PullRequestDescriptionRules | undefined {
+  const kind = dispatchedOutputKind(snapshot, stepKey);
+  return kind === undefined
+    ? undefined
+    : pullRequestDescriptionRulesOf(BUILT_IN_ARTIFACT_KINDS.get(kind));
 }
 
 export type VerificationEvidenceReader = (
@@ -265,7 +281,9 @@ export type VerificationEvidenceReader = (
     revision: string;
     tools: readonly string[];
   }>,
-) => Promise<Readonly<{ prompt: string; gaps: readonly string[] }>>;
+) => Promise<
+  Readonly<{ prompt: string; description: string; gaps: readonly string[] }>
+>;
 
 async function withVerificationEvidence(
   transaction: PgTransactionClient,
@@ -321,14 +339,15 @@ async function withPullRequestDescriptionContext(
     runId: string;
     action: string;
     repositoryId: string | null;
-    describes: boolean;
+    runStepId: string;
+    describes: PullRequestDescriptionRules | undefined;
     value: JsonRecord;
     readEvidence: VerificationEvidenceReader | undefined;
   },
 ): Promise<JsonRecord> {
-  const { value } = options;
+  const { value, describes } = options;
   if (
-    !options.describes || options.action !== "agent.freeform" ||
+    describes === undefined || options.action !== "agent.freeform" ||
     options.repositoryId === null || typeof value.prompt !== "string"
   ) return value;
   const repository = (await transaction.query<{ owner: string; name: string }>(
@@ -351,19 +370,47 @@ async function withPullRequestDescriptionContext(
         )
         : [],
     });
-  return {
-    ...value,
-    prompt: [
-      value.prompt,
-      ...(repository === undefined ? [] : [
-        pullRequestRepositoryContext(repository.owner, repository.name),
-      ]),
-      ...(revision === undefined ? [] : [
-        pullRequestHeadContext(revision),
-      ]),
-      ...(evidence === undefined ? [] : [evidence.prompt]),
-    ].join("\n\n"),
+  const context = [
+    ...(repository === undefined ? [] : [
+      pullRequestRepositoryContext(
+        repository.owner,
+        repository.name,
+        describes,
+      ),
+    ]),
+    ...(revision === undefined || describes.evidence !== true
+      ? []
+      : [pullRequestHeadContext(revision)]),
+    ...(evidence === undefined ? [] : [evidence.description]),
+  ].join("\n\n");
+  const refusal = await refusalOfRetiredStep(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    runStepId: options.runStepId,
+  });
+  const recorded = {
+    ...(context === "" ? {} : { pullRequestDescriptionContext: context }),
+    ...(refusal === undefined ? {} : {
+      [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal.note,
+      [DOCUMENT_REFUSALS_DISPATCH_KEY]: refusal.refusals,
+    }),
   };
+  if (Object.keys(recorded).length === 0) return value;
+  await transaction.query(
+    `update bakery.run_steps
+        set dispatch = dispatch || $4::jsonb
+      where organization_id = $1 and run_id = $2 and id = $3`,
+    [
+      options.organizationId,
+      options.runId,
+      options.runStepId,
+      JSON.stringify(recorded),
+    ],
+  );
+  const prompt = [value.prompt, context, refusal?.note ?? ""]
+    .filter((part) => part !== "")
+    .join("\n\n");
+  return { ...value, prompt };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -3392,10 +3439,12 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const value = await withPullRequestDescriptionContext(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
+          runStepId: row.runStepId,
           action,
           repositoryId: row.runRepositoryId,
-          describes: planDispatch !== null &&
-            pullRequestDescriptionDispatch(row.runSnapshot, row.stepKey),
+          describes: planDispatch === null
+            ? undefined
+            : pullRequestDescriptionDispatch(row.runSnapshot, row.stepKey),
           value: evidenced,
           readEvidence: options.verificationEvidence,
         });
@@ -3417,6 +3466,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const jobInput = withRunIdentity(notedInput, {
           action,
           startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,
+          ...continueFromOf(row.runSnapshot),
           repository: profileContext.success,
           runId: row.runId,
         });

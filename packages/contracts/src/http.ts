@@ -39,7 +39,7 @@ export { SKILL_FILE_STORAGE_UNCONFIGURED };
 
 export { FAULTS };
 const ISSUE_PATH_MAX = 200;
-const ISSUE_MESSAGE_MAX = 200;
+const ISSUE_MESSAGE_MAX = 500;
 const ISSUE_CODE_MAX = 64;
 const ISSUE_COUNT_MAX = 20;
 // Codes whose params may carry bounded `issues`. A STATE_CONFLICT lists the
@@ -185,6 +185,16 @@ export function requireCommandMetadata(
   }
   return candidate.commandMetadata;
 }
+export function fitOnWord(text: string, maximum: number): string {
+  if (text.length <= maximum) return text;
+  const room = text.slice(0, maximum - 1);
+  const space = room.search(/\s\S*$/);
+  const kept = space > maximum / 2 ? room.slice(0, space) : room;
+  const last = kept.charCodeAt(kept.length - 1);
+  const whole = last >= 0xd800 && last <= 0xdbff ? kept.slice(0, -1) : kept;
+  return `${whole.trimEnd()}…`;
+}
+
 function sanitizeIssues(value: unknown): readonly unknown[] | undefined {
   if (!Array.isArray(value)) return undefined;
   return value.slice(0, ISSUE_COUNT_MAX).map((issue) => {
@@ -203,7 +213,7 @@ function sanitizeIssues(value: unknown): readonly unknown[] | undefined {
     return {
       ...(path ? { path } : {}),
       message: typeof item.message === "string"
-        ? item.message.slice(0, ISSUE_MESSAGE_MAX)
+        ? fitOnWord(item.message, ISSUE_MESSAGE_MAX)
         : "Invalid value",
       code: typeof item.code === "string"
         ? item.code.slice(0, ISSUE_CODE_MAX)

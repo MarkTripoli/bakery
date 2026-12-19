@@ -92,6 +92,7 @@ const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "repositoryProfile",
   "stepNotes",
   "startFresh",
+  "continueFrom",
   "bakeryRunId",
 ];
 
@@ -110,6 +111,21 @@ function startFreshMatchesRun(
   return snapshot.startFresh === true && action === "harness.implement"
     ? input.startFresh === true
     : !Object.hasOwn(input, "startFresh");
+}
+
+function continueFromMatchesRun(
+  input: Record<string, unknown>,
+  snapshot: { continuesPullRequest?: unknown },
+  action: string,
+): boolean {
+  const continued = snapshot.continuesPullRequest;
+  const headSha = continued !== null && typeof continued === "object" &&
+      !Array.isArray(continued)
+    ? (continued as Record<string, unknown>).headSha
+    : undefined;
+  return typeof headSha === "string" && action === "harness.implement"
+    ? input.continueFrom === headSha
+    : !Object.hasOwn(input, "continueFrom");
 }
 
 /**
@@ -1844,21 +1860,41 @@ async function wasContinuedTo(
   return continued.rows.length > 0;
 }
 
-function withoutRecordedVerificationEvidence(
+export const DOCUMENT_REFUSAL_DISPATCH_KEY = "documentRefusal";
+export const DOCUMENT_REFUSALS_DISPATCH_KEY = "documentRefusals";
+
+const RECORDED_PROMPT_SUFFIXES = [
+  DOCUMENT_REFUSAL_DISPATCH_KEY,
+  "pullRequestDescriptionContext",
+  "verificationEvidence",
+] as const;
+
+export function withoutRecordedSuffix(
   jobInput: object,
-  stepDispatch: unknown,
+  recorded: unknown,
 ): object {
-  const evidence = stepDispatch !== null && typeof stepDispatch === "object"
-    ? (stepDispatch as { verificationEvidence?: unknown }).verificationEvidence
-    : undefined;
   const { prompt } = jobInput as { prompt?: unknown };
-  if (typeof evidence !== "string" || typeof prompt !== "string") {
+  if (typeof recorded !== "string" || typeof prompt !== "string") {
     return jobInput;
   }
-  const suffix = `\n\n${evidence}`;
+  const suffix = `\n\n${recorded}`;
   return prompt.endsWith(suffix)
     ? { ...jobInput, prompt: prompt.slice(0, -suffix.length) }
     : jobInput;
+}
+
+export function withoutRecordedPromptSuffixes(
+  jobInput: object,
+  stepDispatch: unknown,
+): object {
+  if (stepDispatch === null || typeof stepDispatch !== "object") {
+    return jobInput;
+  }
+  const recorded = stepDispatch as Record<string, unknown>;
+  return RECORDED_PROMPT_SUFFIXES.reduce(
+    (input, key) => withoutRecordedSuffix(input, recorded[key]),
+    jobInput,
+  );
 }
 
 async function jobInputMatchesFrozen(
@@ -1873,7 +1909,7 @@ async function jobInputMatchesFrozen(
 ): Promise<boolean> {
   const matches = (jobInput: object) =>
     storedInputMatches(input.step, jobInput, ADMISSION_ADDED_ROOT_KEYS);
-  const jobInput = withoutRecordedVerificationEvidence(
+  const jobInput = withoutRecordedPromptSuffixes(
     input.jobInput,
     input.step.stepDispatch,
   );
@@ -1917,6 +1953,7 @@ export async function admitRepositoryExecutionJob(
       repositoryProfile?: unknown;
       stepAgents?: unknown;
       startFresh?: unknown;
+      continuesPullRequest?: unknown;
     };
     step_key: string;
     step_dispatch: unknown;
@@ -2016,6 +2053,11 @@ export async function admitRepositoryExecutionJob(
         input as Record<string, unknown>,
       ) ||
       !startFreshMatchesRun(
+        input as Record<string, unknown>,
+        row.snapshot,
+        row.action,
+      ) ||
+      !continueFromMatchesRun(
         input as Record<string, unknown>,
         row.snapshot,
         row.action,
