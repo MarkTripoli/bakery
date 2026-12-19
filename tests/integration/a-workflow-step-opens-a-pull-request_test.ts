@@ -424,8 +424,43 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
         broker: fixture.broker,
       },
     });
-    const body =
-      "## What changed\n\nThe retry now waits.\n\n- one\n- two\n\n## Evidence @ abcdef1\n\nAll checks passed.\n";
+    const body = [
+      "Ticket: [#60](https://github.com/MarkTripoli/bakery/issues/60) | Task: [#60](https://github.com/MarkTripoli/bakery/issues/60) | Walkthrough: not requested",
+      "",
+      "## Purpose",
+      "",
+      "The retry now waits.",
+      "",
+      "## Risk",
+      "",
+      "Level: Low",
+      "",
+      "- A retry starts later; revert the commit to roll back.",
+      "",
+      "## Special things to note",
+      "",
+      "- None.",
+      "",
+      "## Change outline",
+      "",
+      "No structural change: the retry reads one more delay from its input.",
+      "",
+      "## Decisions",
+      "",
+      "- None.",
+      "",
+      "## Evidence @ abcdef1",
+      "",
+      "- tests/unit/retry_test.ts proves the retry waits.",
+      "",
+      "## Verification",
+      "",
+      "- [ ] Backend verified (reviewer): contracts and errors behave as described.",
+      "- [ ] UI verified (design-ux): no visible change.",
+      "- [ ] Implementation clean (reviewer): follows existing patterns.",
+      "- [ ] Tests cover the change (qa): new behavior has tests.",
+      "",
+    ].join("\n");
     const text = `Title: fix(retry): wait before retrying\n\n${body}`;
     const description = await seedMarkdown(fixture, seed, runId, {
       name: "pr-description",
@@ -507,6 +542,27 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
       text: "Here is the description:\n\n```markdown\n" + body + "```\n",
       mediaType: "text/markdown",
     });
+    const routine = await seedMarkdown(fixture, seed, runId, {
+      name: "pr-routine",
+      text: text.replace(
+        "- tests/unit/retry_test.ts proves the retry waits.",
+        "- pnpm fmt, pnpm lint and pnpm typecheck pass.",
+      ),
+      mediaType: "text/markdown",
+    });
+    const routineRefusal = refusal(
+      await attempt("desc-routine", { description: routine }),
+    );
+    assertEquals(routineRefusal.slice(0, 2), [
+      "failed",
+      "PULL_REQUEST_DESCRIPTION_REFUSED",
+    ]);
+    assertEquals(
+      String(routineRefusal[2]).includes(
+        "Evidence: drop routine checks (fmt, lint, typecheck)",
+      ),
+      true,
+    );
     assertEquals(
       refusal(await attempt("desc-chatter", { description: chatter })),
       [
