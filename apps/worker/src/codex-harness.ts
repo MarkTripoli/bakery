@@ -90,9 +90,9 @@ import {
   type BaseBundleReader,
   startFreshFromPinnedBase,
   runBoundedHarness,
+  sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
-  sweepAttemptRootOnce,
 } from "./harness-common.ts";
 import {
   CHECKPOINT_EVERY_MS,

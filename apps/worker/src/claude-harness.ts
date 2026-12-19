@@ -76,9 +76,9 @@ import {
   type BaseBundleReader,
   startFreshFromPinnedBase,
   runBoundedHarness,
+  sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
-  sweepAttemptRootOnce,
 } from "./harness-common.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {

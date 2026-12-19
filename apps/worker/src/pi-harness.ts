@@ -96,9 +96,9 @@ import {
   startFreshFromPinnedBase,
   sha256Hex,
   spawnHarnessProcess,
+  sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
-  sweepAttemptRootOnce,
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type {
