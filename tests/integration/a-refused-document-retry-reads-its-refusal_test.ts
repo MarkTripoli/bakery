@@ -8,7 +8,10 @@ import {
 } from "../helpers/fixed-coding-preset.ts";
 import { type WorkerFixture } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
-import { documentRefusalPrompt } from "../../packages/persistence/src/attempts.ts";
+import {
+  DOCUMENT_REPAIR_LIMIT,
+  documentRefusalPrompt,
+} from "../../packages/persistence/src/attempts.ts";
 
 const KIND_REFUSAL =
   'The document kind "draft" refused it under its maxLength rule.';
@@ -131,4 +134,91 @@ test("a refused document's retry carries the server's refusal through real admis
     assertEquals(third.assignment.jobId, jobId);
     const done = await answer(third, "A short note.");
     assert(done.status === "completed", JSON.stringify(done));
+  }, { env: presetBudgetEnv }));
+
+async function stepAfterJob(fixture: WorkerFixture, jobId: string) {
+  return (await fixture.pgDatabase.query<{
+    jobStatus: string;
+    stepStatus: string;
+    error: unknown;
+  }>(
+    `select job.status as "jobStatus", step.status as "stepStatus", step.error
+       from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+      where job.id = $1`,
+    [jobId],
+  )).rows[0];
+}
+
+test("a refused description with its one attempt spent is repaired, and the run goes on when the repair is accepted", () =>
+  withWorkerFixture(async (fixture) => {
+    await expectJson(await publishShortNoteKind(fixture), 201);
+    const first = await contentDraftStep(fixture);
+    const jobId = first.assignment.jobId;
+    await fixture.pgDatabase.query(
+      "update bakery.jobs set max_attempts = 1 where id = $1",
+      [jobId],
+    );
+    const frozenPrompt = (first.assignment.input as { prompt: string }).prompt;
+
+    const refused = await answer(
+      first,
+      "A note far longer than twenty characters.",
+    );
+    assert(refused.status === "failed", JSON.stringify(refused));
+    await first.complete(refused);
+
+    const queued = await queuedJob(fixture, jobId);
+    assertEquals(queued.status, "queued");
+    assert(queued.prompt.startsWith(frozenPrompt), queued.prompt);
+    assert(queued.prompt.includes(KIND_REFUSAL), queued.prompt);
+
+    const repair = await first.claim("agent.freeform");
+    assertEquals(repair.assignment.jobId, jobId);
+    const done = await answer(repair, "A short note.");
+    assert(done.status === "completed", JSON.stringify(done));
+    await repair.complete(done);
+    assertEquals((await stepAfterJob(fixture, jobId)).jobStatus, "completed");
+  }, { env: presetBudgetEnv }));
+
+test(`after ${DOCUMENT_REPAIR_LIMIT} refused repairs the step fails with the last refusal as its error`, () =>
+  withWorkerFixture(async (fixture) => {
+    await expectJson(await publishShortNoteKind(fixture), 201);
+    const first = await contentDraftStep(fixture);
+    const jobId = first.assignment.jobId;
+    await fixture.pgDatabase.query(
+      "update bakery.jobs set max_attempts = 1 where id = $1",
+      [jobId],
+    );
+
+    const lastAnswer =
+      `Refused note number ${DOCUMENT_REPAIR_LIMIT} runs long.`;
+    let step = first;
+    for (let attempt = 0; attempt <= DOCUMENT_REPAIR_LIMIT; attempt++) {
+      const refused = await answer(
+        step,
+        `Refused note number ${attempt} runs long.`,
+      );
+      assert(refused.status === "failed", JSON.stringify(refused));
+      await step.complete(refused);
+      if (attempt < DOCUMENT_REPAIR_LIMIT) {
+        assertEquals((await queuedJob(fixture, jobId)).status, "queued");
+        step = { ...first, ...await first.claim("agent.freeform") };
+        assertEquals(step.assignment.jobId, jobId);
+      }
+    }
+
+    await first.engine.findNext(first.runId, first.owner);
+    const failed = await stepAfterJob(fixture, jobId);
+    assertEquals(failed.jobStatus, "failed", JSON.stringify(failed));
+    assertEquals(failed.stepStatus, "failed", JSON.stringify(failed));
+    const error = failed.error as { code: string; detail: string };
+    assertEquals(error.code, "FREEFORM_DOCUMENT_REFUSED");
+    assert(error.detail.includes(KIND_REFUSAL), error.detail);
+    assert(
+      error.detail.endsWith(`the document has ${lastAnswer.length}.`),
+      error.detail,
+    );
   }, { env: presetBudgetEnv }));
