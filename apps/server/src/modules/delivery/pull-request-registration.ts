@@ -608,6 +608,14 @@ function sameOutsideFacts(
   initial: GitHubPullRequest,
   confirmed: GitHubPullRequest,
 ): boolean {
+  return sameFixedFacts(initial, confirmed) &&
+    Date.parse(confirmed.updatedAt) >= Date.parse(initial.updatedAt);
+}
+
+function sameFixedFacts(
+  initial: GitHubPullRequest,
+  confirmed: GitHubPullRequest,
+): boolean {
   return initial.number === confirmed.number &&
     initial.state === confirmed.state &&
     initial.merged === confirmed.merged &&
@@ -616,8 +624,7 @@ function sameOutsideFacts(
     initial.url === confirmed.url &&
     initial.openedAt === confirmed.openedAt &&
     initial.closedAt === confirmed.closedAt &&
-    initial.mergedAt === confirmed.mergedAt &&
-    Date.parse(confirmed.updatedAt) >= Date.parse(initial.updatedAt);
+    initial.mergedAt === confirmed.mergedAt;
 }
 
 function sameDiff(
@@ -630,16 +637,39 @@ function sameDiff(
     initial.changedFiles === confirmed.changedFiles;
 }
 
+type OwnWriteLag = "none" | "pushed-head" | "edit";
+
+function sameHead(left: string, right: string): boolean {
+  return left.toLowerCase() === right.toLowerCase();
+}
+
 function settlingFromOwnWrites(
   initial: GitHubPullRequest,
   confirmed: GitHubPullRequest,
   own: OwnWrites,
-): boolean {
-  if (!sameOutsideFacts(initial, confirmed)) return false;
-  if (own.pushedHead !== null && confirmed.headSha === own.pushedHead) {
-    return true;
+): OwnWriteLag {
+  if (
+    own.pushedHead !== null &&
+    olderCopyAfterOurPush(initial, confirmed, own.pushedHead)
+  ) {
+    return "pushed-head";
   }
-  return own.edited && sameDiff(initial, confirmed);
+  if (!sameOutsideFacts(initial, confirmed)) return "none";
+  if (own.pushedHead !== null && sameHead(confirmed.headSha, own.pushedHead)) {
+    return "pushed-head";
+  }
+  return own.edited && sameDiff(initial, confirmed) ? "edit" : "none";
+}
+
+function olderCopyAfterOurPush(
+  initial: GitHubPullRequest,
+  confirmed: GitHubPullRequest,
+  pushedHead: string,
+): boolean {
+  return sameHead(initial.headSha, pushedHead) &&
+    !sameHead(confirmed.headSha, pushedHead) &&
+    sameFixedFacts(initial, confirmed) &&
+    Date.parse(confirmed.updatedAt) <= Date.parse(initial.updatedAt);
 }
 
 function settleDelay(signal: AbortSignal): Promise<void> {
@@ -666,6 +696,7 @@ async function readPullRequest(
   own: OwnWrites = NO_OWN_WRITES,
 ): Promise<PreparedRegistration> {
   const attempts = hasOwnWrites(own) ? OWN_WRITE_SETTLE_ATTEMPTS : 1;
+  let mustEndAtPushedHead = false;
   for (let attempt = 1;; attempt++) {
     const read = await readPullRequestOnce(
       dependencies,
@@ -676,8 +707,19 @@ async function readPullRequest(
       signal,
       own,
     );
-    if (read.kind === "read") return read.prepared;
-    if (!read.ownWriteLag || attempt >= attempts) {
+    if (read.kind === "read") {
+      if (
+        mustEndAtPushedHead && own.pushedHead !== null &&
+        !sameHead(read.prepared.pullRequest.headSha, own.pushedHead)
+      ) {
+        throw stateConflict(
+          "provider_pull_request_changed_during_registration",
+        );
+      }
+      return read.prepared;
+    }
+    if (read.ownWriteLag === "pushed-head") mustEndAtPushedHead = true;
+    if (read.ownWriteLag === "none" || attempt >= attempts) {
       throw stateConflict("provider_pull_request_changed_during_registration");
     }
     await settleDelay(signal);
@@ -694,7 +736,7 @@ async function readPullRequestOnce(
   own: OwnWrites,
 ): Promise<
   | { kind: "read"; prepared: PreparedRegistration }
-  | { kind: "changed"; ownWriteLag: boolean }
+  | { kind: "changed"; ownWriteLag: OwnWriteLag }
 > {
   const tokenAuthority = tokenAuthorityOf(authority, generation, credentials);
   const pullToken = await mintReadToken(
@@ -838,7 +880,7 @@ async function readPullRequestOnce(
     signal.throwIfAborted();
     throw providerFailure(error);
   }
-  if ("kind" in confirmed) return { kind: "changed", ownWriteLag: false };
+  if ("kind" in confirmed) return { kind: "changed", ownWriteLag: "none" };
   if (!samePullRequest(initial, confirmed)) {
     return {
       kind: "changed",
