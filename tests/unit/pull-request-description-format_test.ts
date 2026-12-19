@@ -348,3 +348,60 @@ test("a body that breaks the Walkthrough rule fails, and the repository validato
     true,
   );
 });
+
+test("a Closes line under the Ticket line is refused with what to move, and moving it passes", () => {
+  const ticket = BODY.split("\n", 1)[0]!;
+  const reading = structuredPullRequestDescription(
+    document(
+      "fix: x",
+      BODY.replace(ticket, `${ticket}\n\nCloses #60`).replace(
+        "\nCloses #60\n\n## Risk",
+        "\n## Risk",
+      ),
+    ),
+    STRICT,
+  );
+  assertEquals(reading.kind, "invalid");
+  const message = reading.kind === "invalid" ? reading.message : "";
+  assertEquals(
+    message.includes(
+      'it also took the text under the Ticket line: "Closes #60"',
+    ),
+    true,
+  );
+  assertEquals(message.includes("move that text into Purpose"), true);
+  assertEquals(reason(document("fix: x"), STRICT), "valid");
+});
+
+test("a Walkthrough value that is not a URL or not requested keeps the plain message", () => {
+  const reading = structuredPullRequestDescription(
+    document(
+      "fix: x",
+      BODY.replace("Walkthrough: not requested", "Walkthrough: later"),
+    ),
+    STRICT,
+  );
+  assertEquals(
+    reading.kind === "invalid" &&
+      reading.message.includes(
+        "Walkthrough must be a URL or explicitly say not requested.",
+      ) &&
+      !reading.message.includes("it also took"),
+    true,
+  );
+});
+
+test("the strict rules tell the writer the Ticket line stands alone and Closes ends Purpose", () => {
+  assertEquals(
+    PULL_REQUEST_REPOSITORY_RULES.includes(
+      'standing alone, so the next text is the "## Purpose" heading',
+    ),
+    true,
+  );
+  assertEquals(
+    PULL_REQUEST_REPOSITORY_RULES.includes(
+      'Put "Closes #<issue>" at the end of Purpose',
+    ),
+    true,
+  );
+});

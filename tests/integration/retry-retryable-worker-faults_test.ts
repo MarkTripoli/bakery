@@ -331,6 +331,38 @@ test("a missing-commit fault stops being retried after three extra attempts (#20
     assertEquals((await lifecycle(fixture, job)).maxAttempts, 4);
   }));
 
+test("an artifact publish fault on the only attempt is retried with one more attempt (#2032)", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "retry-fault-artifact-publish",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      { maxAttempts: 1 },
+    );
+    const assignment = await claimAssignment(fixture, worker);
+    assertEquals(
+      (await failAttempt(
+        fixture,
+        worker,
+        assignment,
+        true,
+        "ARTIFACT_PUBLISH_UNAVAILABLE",
+      )).status,
+      200,
+    );
+    assertEquals(await lifecycle(fixture, job), {
+      jobStatus: "queued",
+      runStatus: "running",
+      stepStatus: "running",
+      taskStatus: "queued",
+      maxAttempts: 2,
+    });
+    assertEquals((await claimAssignment(fixture, worker)).jobId, job.jobId);
+  }));
+
 test("a retryable fault after a cancel request is not requeued", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {

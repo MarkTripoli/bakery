@@ -11,8 +11,9 @@ export const EGRESS_GATEWAY_KEY =
 
 export const GATEWAY_DIAL_TIMEOUT_MS = 10_000;
 export const GATEWAY_REPLY_TIMEOUT_MS = 10_000;
-export const GATEWAY_IDLE_MS = 300_000;
+export const GATEWAY_IDLE_MS = 60_000;
 export const GATEWAY_MAX_OPEN = 64;
+export const GATEWAY_BUSY_REPLY = "busy";
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const MAX_COMMAND_BYTES = 400;
@@ -249,8 +250,15 @@ export function serveGatewayClient(
       client.end("ok\n");
       return;
     }
-    if (!secretsMatch(state.token, request.token) || state.open >= maxOpen) {
+    if (!secretsMatch(state.token, request.token)) {
       client.destroy();
+      return;
+    }
+    if (state.open >= maxOpen) {
+      console.warn(
+        `egress gateway: refused a connection to ${request.host}:${request.port} because ${state.open} of ${maxOpen} connections are open`,
+      );
+      client.end(`${GATEWAY_BUSY_REPLY}\n`);
       return;
     }
     state.open += 1;
@@ -338,8 +346,9 @@ export function dialThroughGateway(
         if (buffered.length > MAX_REPLY_BYTES) fail("GATEWAY_REFUSED");
         return;
       }
-      if (buffered.subarray(0, end).toString("utf8") !== "ok") {
-        fail("GATEWAY_REFUSED");
+      const reply = buffered.subarray(0, end).toString("utf8");
+      if (reply !== "ok") {
+        fail(reply === GATEWAY_BUSY_REPLY ? "GATEWAY_BUSY" : "GATEWAY_REFUSED");
         return;
       }
       clearTimeout(timer);

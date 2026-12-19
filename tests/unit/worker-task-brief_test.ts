@@ -12,9 +12,11 @@ import {
   type PublishArtifact,
   publishFailureOutcome,
   renderTaskBrief,
+  retryingPublish,
   taskBriefArtifactName,
 } from "../../apps/worker/src/task-brief.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
+import { isPlacementFault } from "../../packages/persistence/src/attempts.ts";
 
 const profile = {
   id: crypto.randomUUID(),
@@ -272,9 +274,8 @@ test("publish failures map to canceled, a retryable fault, or propagate", () => 
   assertEquals(transient.status, "failed");
   assert(transient.status === "failed");
   const fault = transient.fault as { retryable: boolean; code: string };
-  // The engine never re-admits the step, so the fault must not claim it will.
-  assertEquals(fault.retryable, false);
-  assertEquals(fault.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(fault.retryable, true);
+  assertEquals(fault.code, "ARTIFACT_PUBLISH_UNAVAILABLE");
   for (const code of ["LEASE_EXPIRED", "LEASE_FENCED"]) {
     const lease = new WorkerRequestError(code, 409, true);
     try {
@@ -298,6 +299,115 @@ test("publish failures map to canceled, a retryable fault, or propagate", () => 
   } catch (error) {
     assertEquals(error, fatal);
   }
+});
+
+const ref = { sha256: "f".repeat(64) } as Awaited<ReturnType<PublishArtifact>>;
+const publishRequest = {
+  idempotencyKey: "check:job:1:lint",
+  artifactType: "check",
+  mediaType: "application/json",
+  name: "check.json",
+  bytes: new Uint8Array([1]),
+} as Parameters<PublishArtifact>[0];
+const fastRetry = { attempts: 3, backoffMs: [5, 10] };
+
+function scriptedPublish(failures: readonly unknown[]) {
+  const calls: number[] = [];
+  const publish: PublishArtifact = () => {
+    calls.push(calls.length);
+    const failure = failures[calls.length - 1];
+    return failure === undefined
+      ? Promise.resolve(ref)
+      : Promise.reject(failure);
+  };
+  return { calls, publish };
+}
+
+test("an artifact upload that stalls twice is retried and the step gets the artifact (#2032)", async () => {
+  const unavailable = new WorkerRequestError("WORKER_HTTP_503", 503, true);
+  const { calls, publish } = scriptedPublish([unavailable, unavailable]);
+  const waits: number[] = [];
+  const result = await retryingPublish(publish, fastRetry, (ms) => {
+    waits.push(ms);
+    return Promise.resolve();
+  })(publishRequest, new AbortController().signal);
+  assertEquals(result, ref);
+  assertEquals(calls.length, 3);
+  assertEquals(waits, [5, 10]);
+});
+
+test("a lease loss, a refusal or a cancel stops the upload retry at once (#2032)", async () => {
+  for (
+    const failure of [
+      new WorkerRequestError("LEASE_EXPIRED", 409, true),
+      new WorkerRequestError("WORKER_HTTP_409", 409, false),
+    ]
+  ) {
+    const { calls, publish } = scriptedPublish([failure]);
+    await assertRejects(() =>
+      retryingPublish(publish, fastRetry, () => Promise.resolve())(
+        publishRequest,
+        new AbortController().signal,
+      )
+    );
+    assertEquals(calls.length, 1);
+  }
+  const unavailable = new WorkerRequestError("WORKER_HTTP_503", 503, true);
+  const { calls, publish } = scriptedPublish([unavailable, unavailable]);
+  await assertRejects(() =>
+    retryingPublish(publish, fastRetry, () => Promise.resolve())(
+      publishRequest,
+      AbortSignal.abort(),
+    )
+  );
+  assertEquals(calls.length, 1);
+});
+
+test("an upload that keeps failing ends as a retryable dependency fault (#2032)", async () => {
+  const unavailable = new WorkerRequestError(
+    "WORKER_NETWORK_ERROR",
+    null,
+    true,
+  );
+  const { calls, publish } = scriptedPublish([
+    unavailable,
+    unavailable,
+    unavailable,
+  ]);
+  let thrown: unknown;
+  try {
+    await retryingPublish(publish, fastRetry, () => Promise.resolve())(
+      publishRequest,
+      new AbortController().signal,
+    );
+  } catch (error) {
+    thrown = error;
+  }
+  assertEquals(calls.length, 3);
+  const outcome = publishFailureOutcome(thrown, new AbortController().signal);
+  assert(outcome.status === "failed");
+  const fault = outcome.fault as { retryable: boolean; code: string };
+  assertEquals(fault.code, "ARTIFACT_PUBLISH_UNAVAILABLE");
+  assertEquals(fault.retryable, true);
+});
+
+test("a cancel during the upload backoff stops before another try (#2032)", async () => {
+  const unavailable = new WorkerRequestError("WORKER_HTTP_503", 503, true);
+  const { calls, publish } = scriptedPublish([unavailable, unavailable]);
+  const controller = new AbortController();
+  await assertRejects(() =>
+    retryingPublish(publish, fastRetry, () => {
+      controller.abort();
+      return Promise.resolve();
+    })(publishRequest, controller.signal)
+  );
+  assertEquals(calls.length, 1);
+});
+
+test("only the artifact publish fault joins the placement retry, not every dependency fault (#2032)", () => {
+  assert(isPlacementFault("ARTIFACT_PUBLISH_UNAVAILABLE"));
+  assert(isPlacementFault("CHECK_REVISION_UNAVAILABLE"));
+  assert(!isPlacementFault("DEPENDENCY_UNAVAILABLE"));
 });
 
 test("brief artifact names are unique per job and fence", () => {

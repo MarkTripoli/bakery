@@ -734,7 +734,7 @@ function tail(planStep: string, afterSignoff: string): Json[] {
     writer(
       "pr_description",
       ["verification_result"],
-      `Write the pull request for this change. ${PULL_REQUEST_TITLE_LINE_RULE} Fill in the repository's own pull request template if it has one (look in .github and the repository's authoring guide): what the change does and why, how it was checked (from the verification), and what the reviewer should look at first. Link only to the repository named below, never to a placeholder such as OWNER/REPOSITORY. When the brief names an issue, add a line "Closes #<number>" for it. ${PULL_REQUEST_EVIDENCE_RULE} Start with the answer in plain words and keep it short.`,
+      `Write the pull request for this change. ${PULL_REQUEST_TITLE_LINE_RULE} Fill in the repository's own pull request template if it has one (look in .github and the repository's authoring guide): what the change does and why, how it was checked (from the verification), and what the reviewer should look at first. Link only to the repository named below, never to a placeholder such as OWNER/REPOSITORY. The answer in plain words comes first in the prose: when the template has a Purpose section it is Purpose's first sentence, and nothing but the template's own first line comes before the Purpose heading; without a template it is the first sentence of the description. When the brief names an issue, end Purpose (or, without a template, that opening paragraph) with a line "Closes #<number>". ${PULL_REQUEST_EVIDENCE_RULE} Keep it short.`,
       [
         ["brief", BRIEF_REF],
         ["plan", artifactOf(planStep)],

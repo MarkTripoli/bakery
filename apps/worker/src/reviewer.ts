@@ -382,10 +382,37 @@ function gitReadFault(
   );
 }
 
+export function reviewDiffRange(
+  baseSha: string,
+  revision: string,
+  hasMergeBase: boolean,
+): string {
+  return hasMergeBase ? `${baseSha}...${revision}` : `${baseSha}..${revision}`;
+}
+
+export async function resolveReviewDiffRange(
+  worktree: string,
+  baseSha: string,
+  revision: string,
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<string | "aborted"> {
+  const found = await boundedGit(
+    worktree,
+    ["merge-base", baseSha, revision],
+    256,
+    timeoutMs,
+    signal,
+  );
+  if (found === "aborted") return found;
+  return reviewDiffRange(baseSha, revision, found.code === 0);
+}
+
 /**
  * Prompt of one review. The untrusted candidate text sits behind a boundary
  * with a fresh random id, so the diff cannot forge a closing marker.
  */
+
 export function reviewPrompt(input: {
   readonly revision: string;
   readonly baseSha: string;
@@ -648,7 +675,14 @@ async function executeReview(
       );
     }
 
-    const range = `${pins.baseSha}..${revision}`;
+    const range = await resolveReviewDiffRange(
+      layout.worktree,
+      pins.baseSha,
+      revision,
+      limits.statMs,
+      signal,
+    );
+    if (range === "aborted") return provenCanceledOutcome();
     const stat = await boundedGit(
       layout.worktree,
       [

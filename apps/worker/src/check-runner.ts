@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import {
   isNotFound,
   isPermissionDenied,
@@ -52,12 +53,25 @@ import {
   readCheckHosts,
 } from "./check-hosts.ts";
 import {
+  abortableDelay,
+  CHECK_INSTALL_NETWORK_CONCURRENCY,
+  CHECK_INSTALL_RETRY,
+  type InstallRetry,
+  installBackoffMs,
+  findNetworkFetchFailure,
+  isDependencyInstall,
+} from "./check-install-retry.ts";
+import {
   type CheckLaunch,
   type CheckNetwork,
   type CheckNetworkSession,
   CheckNetworkUnavailableError,
   prepareCheckCache,
 } from "./check-network.ts";
+import {
+  linkPackageManagerShims,
+  pathWithToolBin,
+} from "./check-package-manager.ts";
 import {
   checkoutScriptPresence,
   isGonePnpmScript,
@@ -189,6 +203,8 @@ export type CheckExecutorOptions = {
   ) => Promise<AttemptContextSlice>;
   readonly killGroup?: (pid: number, signal: GroupSignal) => void;
   readonly checkNetwork?: CheckNetwork;
+  readonly installRetry?: InstallRetry;
+  readonly nodePath?: string;
 };
 
 type FixedPolicy = NonNullable<
@@ -306,6 +322,51 @@ function checkFault(
   status = 422,
 ): ExecutionOutcome {
   return harnessFault(code, detail, status, false, CHECK_FAULT_TITLE);
+}
+
+function networkFetchFailure(
+  run: CommandRun,
+  allowed: readonly string[],
+): string | undefined {
+  if (
+    run.kind !== "finished" || run.breach !== null || run.signal !== null ||
+    run.code === 0
+  ) return undefined;
+  const decoder = new TextDecoder();
+  const decoded = [run.stdout, run.stderr].map((tail) =>
+    decoder.decode(tail.bytes())
+  ).join("\n");
+  return extractBlockedHosts(decoded, allowed).length > 0
+    ? undefined
+    : findNetworkFetchFailure(decoded);
+}
+
+async function markInstallRetry(
+  output: NativeOutputSink | undefined,
+  attempt: number,
+  attempts: number,
+  failure: string,
+): Promise<void> {
+  await output?.write(
+    "stderr",
+    new TextEncoder().encode(
+      `\n[bakery] dependency install attempt ${attempt} of ${attempts}, after a network error: ${failure}\n`,
+    ),
+  );
+}
+
+function installNetworkFault(
+  checkId: string,
+  tries: number,
+  failure: string,
+): ExecutionOutcome {
+  return harnessFault(
+    "CHECK_DEPENDENCY_FETCH_FAILED",
+    `The ${checkId} check could not download dependencies after ${tries} tries because of a network error (${failure}). Nothing is wrong with the code; another attempt can run.`,
+    503,
+    true,
+    CHECK_FAULT_TITLE,
+  );
 }
 
 function safeSegment(value: string | undefined): value is string {
@@ -842,10 +903,18 @@ async function executeCheck(
       revision,
       baseSha,
     });
+    const shimDirectory = join(layout.root, "bin");
+    const nodePath = options.nodePath ?? process.execPath;
+    const toolPath = pathWithToolBin(
+      await linkPackageManagerShims(shimDirectory, nodePath),
+      process.env.PATH,
+    );
     const environment = {
       HOME: layout.home,
       TMPDIR: layout.tmp,
+      ...(toolPath === undefined ? {} : { PATH: toolPath }),
       ...cache.environment,
+      npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
     };
     if (
       Object.values(environment).some((value) =>
@@ -919,23 +988,50 @@ async function executeCheck(
                   [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
                 }
                 : {};
-            const run = await runCommand({
-              argv,
-              cwd: layout.worktree,
-              launch: session?.launch,
-              environment: { ...environment, ...ruleEnvironment },
-              deadlineMs: Math.min(
-                options.commandTimeLimitMs,
-                Math.max(1, Math.floor(remainingMs())),
-              ),
-              outputLimitBytes: limits.outputBytes,
-              tailBytes: limits.evidenceStreamBytes,
-              drainMs: limits.pumpDrainMs,
-              signal,
-              output,
-              groupKillExecutable: options.groupKillExecutable,
-              killGroup: options.killGroup,
-            });
+            const runOnce = async () => {
+              await linkPackageManagerShims(shimDirectory, nodePath);
+              return await runCommand({
+                argv,
+                cwd: layout.worktree,
+                launch: session?.launch,
+                environment: { ...environment, ...ruleEnvironment },
+                deadlineMs: Math.min(
+                  options.commandTimeLimitMs,
+                  Math.max(1, Math.floor(remainingMs())),
+                ),
+                outputLimitBytes: limits.outputBytes,
+                tailBytes: limits.evidenceStreamBytes,
+                drainMs: limits.pumpDrainMs,
+                signal,
+                output,
+                groupKillExecutable: options.groupKillExecutable,
+                killGroup: options.killGroup,
+              });
+            };
+            const installing = isDependencyInstall(argv);
+            const retry = options.installRetry ?? CHECK_INSTALL_RETRY;
+            let run = await runOnce();
+            for (let failedTries = 1; installing; failedTries += 1) {
+              const failure = networkFetchFailure(run, hosts);
+              if (failure === undefined) break;
+              const backoff = installBackoffMs(retry, failedTries);
+              if (failedTries >= retry.attempts || backoff >= remainingMs()) {
+                return installNetworkFault(
+                  planned.checkId,
+                  failedTries,
+                  failure,
+                );
+              }
+              await abortableDelay(backoff, signal);
+              if (signal.aborted) return provenCanceledOutcome();
+              await markInstallRetry(
+                output,
+                failedTries + 1,
+                retry.attempts,
+                failure,
+              );
+              run = await runOnce();
+            }
             if (run.kind === "aborted") {
               return harnessCanceledOutcome(run.teardown);
             }
