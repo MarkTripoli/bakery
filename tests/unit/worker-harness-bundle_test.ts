@@ -234,3 +234,84 @@ test("an empty commit does not count as a change", async () => {
     await rm(repo.dir, { recursive: true });
   }
 });
+
+test("a continued run's bundle carries the worker's merge and needs only the PR head and the base, so a shallow copy takes it", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-");
+  const clone = await makeTempDir({ prefix: "harness-bundle-clone-" });
+  const agent = ["-c", "user.email=agent@bakery.local", "-c", "user.name=A"];
+  try {
+    await gitText(repo.dir, ["checkout", "-q", "-b", "pr"]);
+    await writeFile(`${repo.dir}/pr.txt`, "pull request work");
+    await gitText(repo.dir, ["add", "-A"]);
+    await gitText(repo.dir, [...agent, "commit", "-q", "-m", "pr work"]);
+    const prHead = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    await gitText(repo.dir, ["checkout", "-q", "main"]);
+    await writeFile(`${repo.dir}/main.txt`, "newer main work");
+    await gitText(repo.dir, ["add", "-A"]);
+    await gitText(repo.dir, [...agent, "commit", "-q", "-m", "main work"]);
+    const pinned = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    await gitText(repo.dir, ["checkout", "-q", "--detach", prHead]);
+    await gitText(repo.dir, [
+      "-c",
+      "user.name=Bakery",
+      "-c",
+      "user.email=bakery@localhost",
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      "Merge the base branch into the pull request",
+      pinned,
+    ]);
+    const merge = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    await writeFile(`${repo.dir}/fix.txt`, "the run's fix");
+    const { result, published } = await publishFrom(repo.dir, merge);
+    assert("headSha" in result);
+    const bundle = published.find((item) =>
+      item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+    );
+    assert(bundle !== undefined);
+
+    const file = `${clone}/run.bundle`;
+    await writeFile(file, bundle.bytes);
+    await gitText(clone, ["init", "-q", "-b", "main", "repo"]);
+    const target = `${clone}/repo`;
+    await gitText(target, [
+      "fetch",
+      "-q",
+      "--depth=1",
+      `file://${repo.dir}`,
+      "refs/heads/pr:refs/remotes/origin/pr",
+      "refs/heads/main:refs/remotes/origin/main",
+    ]);
+    await gitText(target, [
+      "fetch",
+      "-q",
+      file,
+      "refs/bakery/candidate:refs/heads/run",
+    ]);
+    assertEquals(
+      await gitText(target, ["rev-parse", "refs/heads/run"]),
+      result.headSha,
+    );
+    assertEquals(
+      await gitText(target, ["rev-parse", "refs/heads/run^"]),
+      merge,
+    );
+    assertEquals(
+      await gitText(target, ["rev-list", "--parents", "-n", "1", merge]),
+      `${merge} ${prHead} ${pinned}`,
+    );
+    assertEquals(
+      await gitText(target, ["show", "refs/heads/run:fix.txt"]),
+      "the run's fix",
+    );
+    assertEquals(
+      await gitText(target, ["show", "refs/heads/run:main.txt"]),
+      "newer main work",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(clone, { recursive: true });
+  }
+});

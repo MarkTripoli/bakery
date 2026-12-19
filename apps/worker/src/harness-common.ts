@@ -1356,11 +1356,13 @@ export async function startFreshFromPinnedBase(
   return null;
 }
 
+const BAKERY_COMMITTER_EMAIL = "bakery@localhost";
+
 const BAKERY_COMMITTER = [
   "-c",
   "user.name=Bakery",
   "-c",
-  "user.email=bakery@localhost",
+  `user.email=${BAKERY_COMMITTER_EMAIL}`,
   "-c",
   "core.hooksPath=/dev/null",
   "-c",
@@ -2321,6 +2323,23 @@ export function harnessBundleFits(
   return Number.isSafeInteger(size) && size >= 0 && size <= limit;
 }
 
+async function bundleExclusions(
+  repository: string,
+  baseSha: string,
+): Promise<readonly string[]> {
+  const shown = await runHarnessGit(repository, [
+    "show",
+    "-s",
+    "--format=%ce %P",
+    baseSha,
+  ]);
+  if (shown.code !== 0) return [baseSha];
+  const [committer, ...parents] = gitLine(shown).split(" ").filter(Boolean);
+  return committer === BAKERY_COMMITTER_EMAIL && parents.length > 1
+    ? parents
+    : [baseSha];
+}
+
 async function renderHarnessBundle(
   repository: string,
   baseSha: string,
@@ -2338,7 +2357,15 @@ async function renderHarnessBundle(
     try {
       await requireHarnessGit(
         repository,
-        ["bundle", "create", file, HARNESS_BUNDLE_REF, `^${baseSha}`],
+        [
+          "bundle",
+          "create",
+          file,
+          HARNESS_BUNDLE_REF,
+          ...(await bundleExclusions(repository, baseSha)).map((sha) =>
+            `^${sha}`
+          ),
+        ],
         prefix,
       );
     } finally {
