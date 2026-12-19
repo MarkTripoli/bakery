@@ -632,9 +632,7 @@ export function TaskConversation(
   });
   const failedStep = content
     ? undefined
-    : (contentSteps.data?.items ?? []).find((step) =>
-      step.status === "failed"
-    );
+    : (contentSteps.data?.items ?? []).find((step) => step.status === "failed");
   const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
