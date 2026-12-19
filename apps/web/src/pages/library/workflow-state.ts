@@ -138,14 +138,16 @@ export const PICKER_STEPS: readonly string[] = [
   "delivery.merge",
   "human.approval",
   "people.tag",
+  "workflow.start",
 ];
 
-export type StepFamily = "agents" | "checks" | "people";
+export type StepFamily = "agents" | "checks" | "people" | "logic";
 
 export const STEP_FAMILIES: readonly StepFamily[] = [
   "agents",
   "checks",
   "people",
+  "logic",
 ];
 
 export const ACTION_FAMILY: Readonly<Record<string, StepFamily>> = {
@@ -167,6 +169,7 @@ export const ACTION_FAMILY: Readonly<Record<string, StepFamily>> = {
   "workflow.stop": "checks",
   "human.approval": "people",
   "people.tag": "people",
+  "workflow.start": "logic",
 };
 
 export const SUGGESTED_STEPS: readonly string[] = [
@@ -210,6 +213,7 @@ export const ACTION_TITLES: Readonly<Record<string, MessageKey>> = {
   "agent.freeform": "library.workflow.action.agentFreeform",
   "human.approval": "library.workflow.action.humanApproval",
   "people.tag": "library.workflow.action.peopleTag",
+  "workflow.start": "library.workflow.action.workflowStart",
   "workflow.stop": "library.workflow.action.workflowStop",
   "quality.check": "library.workflow.action.qualityCheck",
   "delivery.merge": "library.workflow.action.deliveryMerge",
@@ -238,6 +242,7 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "artifact.publish": "file",
   "human.approval": "person",
   "people.tag": "bell",
+  "workflow.start": "integration",
   "workflow.stop": "close",
   "tool.call": "integration",
 };
@@ -254,6 +259,7 @@ export const ACTION_LINES: Readonly<Record<string, string>> = {
   "agent.freeform": "library.workflow.actionLine.agentFreeform",
   "human.approval": "library.workflow.actionLine.humanApproval",
   "people.tag": "library.workflow.actionLine.peopleTag",
+  "workflow.start": "library.workflow.actionLine.workflowStart",
   "workflow.stop": "library.workflow.actionLine.workflowStop",
   "quality.check": "library.workflow.actionLine.qualityCheck",
   "delivery.merge": "library.workflow.actionLine.deliveryMerge",

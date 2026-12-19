@@ -45,6 +45,7 @@ import {
   repositoriesListQueryOptions,
   workflowPresetsQueryOptions,
   taskQueryOptions,
+  tasksListQueryOptions,
 } from "../api/query.ts";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import type { ArtifactResponse, TaskResponse } from "../api/client.ts";
@@ -168,7 +169,7 @@ export function TasksPage(
       />
     )
     : (
-      <Detail
+      <ResolvedDetail
         key={`${scope.sessionGeneration}:${scope.organizationId}:${taskId}`}
         id={taskId}
         landing={landing}
@@ -178,6 +179,26 @@ export function TasksPage(
         questionDefaults={questionDefaults}
       />
     );
+}
+
+const SHORT_TASK_ID = /^[0-9a-f]{8}$/i;
+
+function ResolvedDetail(props: ComponentProps<typeof Detail>) {
+  const scope = useProtectedScope();
+  const api = useBakeryApi();
+  const short = SHORT_TASK_ID.test(props.id);
+  const prefix = props.id.toLowerCase();
+  const lookup = useQuery({
+    ...tasksListQueryOptions(api, scope, { search: prefix }),
+    enabled: short && scope.organizationId !== null,
+  });
+  if (short && lookup.isPending && scope.organizationId !== null) {
+    return <Skeleton className="m-6 h-24" />;
+  }
+  const match = short
+    ? lookup.data?.items.find((task) => task.id.startsWith(prefix))
+    : undefined;
+  return <Detail {...props} id={match?.id ?? props.id} />;
 }
 
 function useOnline() {

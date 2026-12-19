@@ -140,6 +140,9 @@ nodeTest(
         wildcardDecoy: crypto.randomUUID(),
         completed: crypto.randomUUID(),
         otherTenant: crypto.randomUUID(),
+        shortIdOwn: `c0ffee42${crypto.randomUUID().slice(8)}`,
+        shortIdOtherTenant: `c0ffee42${crypto.randomUUID().slice(8)}`,
+        shortIdOnlyOtherTenant: `deadbe07${crypto.randomUUID().slice(8)}`,
       };
       const insertTask = async (input: {
         id: string;
@@ -267,6 +270,31 @@ nodeTest(
         createdAt: timestamp,
       });
 
+      await insertTask({
+        id: taskIds.shortIdOwn,
+        organizationId,
+        applicationId,
+        repositoryId: null,
+        title: "short id own task",
+        description: "ordinary",
+        status: "draft",
+        createdAt: timestamp,
+      });
+      for (
+        const id of [taskIds.shortIdOtherTenant, taskIds.shortIdOnlyOtherTenant]
+      ) {
+        await insertTask({
+          id,
+          organizationId: otherOrganizationId,
+          applicationId: otherApplicationId,
+          repositoryId: null,
+          title: "short id hidden tenant",
+          description: "ordinary",
+          status: "draft",
+          createdAt: timestamp,
+        });
+      }
+
       const signIn = await fixture.auth.handler(authRequest(
         "/api/auth/sign-in/email",
         { email, password },
@@ -347,6 +375,16 @@ nodeTest(
         assertEquals(result.items.map(({ id }) => id), [
           taskIds.literalSpecial,
         ]);
+      });
+
+      await test.test("short id search matches a mixed-case prefix only inside the tenant", async () => {
+        const result = await page("?search=C0fFeE42");
+        assertEquals(result.items.map(({ id }) => id), [taskIds.shortIdOwn]);
+      });
+
+      await test.test("short id search never returns another organization's task", async () => {
+        const result = await page("?search=DEADBE07");
+        assertEquals(result.items, []);
       });
 
       await test.test("filtered cursor pages preserve identity and reject filter changes", async () => {

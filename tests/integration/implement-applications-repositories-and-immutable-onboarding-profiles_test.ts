@@ -7064,7 +7064,7 @@ test("a connected repository the size of Bakery finishes its readiness check and
       fixture.legacyJob,
       {
         connected: {
-          readToken: () => Promise.resolve(token),
+          prepareToken: () => Promise.resolve(() => Promise.resolve(token)),
           gitOrigin: served.origin,
         },
       },
@@ -7148,9 +7148,9 @@ test("a repository connected through GitHub runs the readiness check on its defa
       fixture.legacyJob,
       {
         connected: {
-          readToken: (_transaction, repository) => {
+          prepareToken: (_transaction, repository) => {
             tokenRequests.push(repository.providerRepoId);
-            return Promise.resolve(token);
+            return Promise.resolve(() => Promise.resolve(token));
           },
           gitOrigin: served.origin,
         },
@@ -7251,7 +7251,8 @@ test("a repository's branches are listed with its default branch first, then the
       fixture.legacyJob,
       {
         connected: {
-          readToken: () => Promise.resolve("ghs_branch_list_token"),
+          prepareToken: () =>
+            Promise.resolve(() => Promise.resolve("ghs_branch_list_token")),
           gitOrigin: "http://127.0.0.1:1",
           listBranches: (_repository, search) => {
             searches.push(search);
@@ -7377,7 +7378,7 @@ test("a start branch is inspected on its own, kept off the active profile and pi
       fixture.legacyJob,
       {
         connected: {
-          readToken: () => Promise.resolve(token),
+          prepareToken: () => Promise.resolve(() => Promise.resolve(token)),
           gitOrigin: served.origin,
         },
       },

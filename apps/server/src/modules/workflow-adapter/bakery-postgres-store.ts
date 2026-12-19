@@ -8,6 +8,8 @@ import {
   admitRepositoryExecutionJob,
   type AdmittedRepositoryProfile,
   assertSecretIdentityRepositoryAdmission,
+  DOCUMENT_REFUSAL_DISPATCH_KEY,
+  DOCUMENT_REFUSALS_DISPATCH_KEY,
   executionJobInputFitsTransport,
   loadExecutableRepositoryProfile,
   planDispatchFromRow,
@@ -50,6 +52,7 @@ import {
   type PgTransactionClient,
   projectionOutputOf,
   agentBillingMissingUnderSpendLimits,
+  refusalOfRetiredStep,
   withPgTransaction,
   workflowActionCapabilities,
 } from "@bakery/persistence";
@@ -278,7 +281,9 @@ export type VerificationEvidenceReader = (
     revision: string;
     tools: readonly string[];
   }>,
-) => Promise<Readonly<{ prompt: string; gaps: readonly string[] }>>;
+) => Promise<
+  Readonly<{ prompt: string; description: string; gaps: readonly string[] }>
+>;
 
 async function withVerificationEvidence(
   transaction: PgTransactionClient,
@@ -376,18 +381,36 @@ async function withPullRequestDescriptionContext(
     ...(revision === undefined || describes.evidence !== true
       ? []
       : [pullRequestHeadContext(revision)]),
-    ...(evidence === undefined ? [] : [evidence.prompt]),
+    ...(evidence === undefined ? [] : [evidence.description]),
   ].join("\n\n");
-  if (context === "") return value;
+  const refusal = await refusalOfRetiredStep(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    runStepId: options.runStepId,
+  });
+  const recorded = {
+    ...(context === "" ? {} : { pullRequestDescriptionContext: context }),
+    ...(refusal === undefined ? {} : {
+      [DOCUMENT_REFUSAL_DISPATCH_KEY]: refusal.note,
+      [DOCUMENT_REFUSALS_DISPATCH_KEY]: refusal.refusals,
+    }),
+  };
+  if (Object.keys(recorded).length === 0) return value;
   await transaction.query(
     `update bakery.run_steps
-        set dispatch = dispatch || jsonb_build_object(
-              'pullRequestDescriptionContext', $4::text
-            )
+        set dispatch = dispatch || $4::jsonb
       where organization_id = $1 and run_id = $2 and id = $3`,
-    [options.organizationId, options.runId, options.runStepId, context],
+    [
+      options.organizationId,
+      options.runId,
+      options.runStepId,
+      JSON.stringify(recorded),
+    ],
   );
-  return { ...value, prompt: `${value.prompt}\n\n${context}` };
+  const prompt = [value.prompt, context, refusal?.note ?? ""]
+    .filter((part) => part !== "")
+    .join("\n\n");
+  return { ...value, prompt };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -1170,6 +1193,10 @@ async function loadRunEndContext(
 
 export const PLAN_LIMIT_REACHED_CODE = "limit_reached";
 
+export const PLAN_HALTED_CODE = "step_halted";
+
+export const PLAN_FAILED_UNNAMED_CODE = "run_failed";
+
 /**
  * Ends a plan run as failed for a reason that belongs to no step (the plan
  * cannot be read, or asks for something this engine does not run yet). The run
@@ -1216,7 +1243,8 @@ async function finishPlanRunIn(
     owner,
     "WORKFLOW_PLAN_PROJECTION_CONFLICT",
   );
-  if (code === undefined) return;
+  const reason = outcome === "failed" ? code ?? PLAN_FAILED_UNNAMED_CODE : code;
+  if (reason === undefined) return;
   await appendAudit(transaction, {
     organizationId: context.organizationId,
     principalId: context.requestedBy,
@@ -1226,7 +1254,7 @@ async function finishPlanRunIn(
     requestId: `plan-run:${context.runId}`,
     traceId: originalTraceId(context),
     outcome: "failed",
-    details: { code, ...details },
+    details: { code: reason, ...details },
   });
 }
 
@@ -1485,13 +1513,18 @@ async function findNextPlanKeys(
     return undefined;
   }
   if (answer.kind === "halted") {
-    await finishPlanRunIn(
+    if (answer.outcome === "canceled" || answer.outcome === "needs_human") {
+      await finishPlanRunIn(transaction, context, answer.outcome, activeOwner);
+      return undefined;
+    }
+    await endPlanRunFailed(
       transaction,
       context,
-      answer.outcome === "canceled" || answer.outcome === "needs_human"
-        ? answer.outcome
-        : "failed",
       activeOwner,
+      PLAN_HALTED_CODE,
+      answer.key === undefined || answer.key === null
+        ? { stepOutcome: answer.outcome }
+        : { stepKey: answer.key, stepOutcome: answer.outcome },
     );
     return undefined;
   }

@@ -444,6 +444,76 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
     }
   }));
 
+test("a line added to the brief after a run started reaches the next build step's decisions (#2015)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "briefedit");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    const database = fixture.pgDatabase;
+    const engine = createBakeryPostgresWorkflowRepository({
+      database: fixture.runtimePgDatabase,
+      maxAttempts: 1,
+      budgetPolicy: presetBudgetPolicy,
+      planHost: readPlanHost,
+    });
+    const task = await createPresetTask(fixture, fixture, repository, {
+      title: `brief edit ${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const run = await expectJson<{ id: string }>(
+      await startPresetRun(fixture, fixture, task, repository, {
+        extra: { presetId: "deliver-oneshot", gates: "none" },
+      }),
+      201,
+    );
+    const plan = await claimAt(fixture, run.id, "plan");
+    const published = await answer(plan, ONE_PHASE_PLAN);
+    assert(published.status === "completed", JSON.stringify(published));
+    await plan.complete(published);
+    const added = "- [ ] Log each retry with its attempt number.";
+    await database.query(
+      `update bakery.tasks
+          set description = description || E'\\n' || $2, updated_at = now()
+        where id = $1`,
+      [task.id, added],
+    );
+    try {
+      const next = await engine.findNext(run.id, plan.owner);
+      assertEquals(next?.stepKey, "phases@1.build_the_phase");
+      await engine.admit(next!, plan.owner);
+      const pinned = (await database.query<{ file: string }>(
+        `select convert_from(version.content, 'UTF8') as file
+           from bakery.run_steps step
+           join bakery.jobs job on job.run_step_id = step.id
+           cross join jsonb_array_elements(job.context_inputs) pin
+           join bakery.artifacts artifact
+             on artifact.organization_id = step.organization_id
+            and artifact.name = 'decisions-' || step.run_id || '.json'
+           join bakery.artifact_versions version
+             on version.artifact_id = artifact.id
+            and version.sha256 = pin ->> 'digest'
+          where step.run_id = $1 and step.step_key = 'phases@1.build_the_phase'
+            and pin ->> 'slot' = 'decisions'`,
+        [run.id],
+      )).rows.map((row) =>
+        (JSON.parse(row.file) as {
+          decisions: { kind: string; addedLines?: string[] }[];
+        }).decisions.filter((decision) => decision.kind === "brief_edit")
+          .map((decision) => decision.addedLines)
+      );
+      assertEquals(pinned, [[[added]]]);
+      await database.query(
+        `update bakery.jobs set status = 'completed'
+          where run_step_id in
+            (select id from bakery.run_steps where run_id = $1)`,
+        [run.id],
+      );
+    } finally {
+      await engine.releaseEngineOwner(plan.owner);
+    }
+  }));
+
 test("a task starts with no workflow chosen, and no server path assigns one: built-ins are optional (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "optional");

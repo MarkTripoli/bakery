@@ -1861,6 +1861,7 @@ async function wasContinuedTo(
 }
 
 export const DOCUMENT_REFUSAL_DISPATCH_KEY = "documentRefusal";
+export const DOCUMENT_REFUSALS_DISPATCH_KEY = "documentRefusals";
 
 const RECORDED_PROMPT_SUFFIXES = [
   DOCUMENT_REFUSAL_DISPATCH_KEY,
