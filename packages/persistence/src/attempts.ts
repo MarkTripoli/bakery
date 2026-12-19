@@ -862,6 +862,30 @@ export async function reclaimExpiredAttempts(
   }
 }
 
+export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
+  "CHECK_REVISION_UNAVAILABLE",
+]);
+export const PLACEMENT_RETRY_LIMIT = 3;
+
+export function isPlacementFault(code: unknown): boolean {
+  return typeof code === "string" && PLACEMENT_FAULT_CODES.includes(code);
+}
+
+async function placementRetriesSpent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  jobId: string,
+): Promise<number> {
+  const spent = await transaction.query<{ spent: string }>(
+    `select count(*)::text as spent
+       from bakery.job_attempts
+      where organization_id = $1 and job_id = $2 and status = 'failed'
+        and result->'fault'->>'code' = any($3::text[])`,
+    [organizationId, jobId, PLACEMENT_FAULT_CODES],
+  );
+  return Number(spent.rows[0]?.spent ?? "0");
+}
+
 /**
  * Requeues a workflow job whose attempt just failed with a retryable fault.
  *
@@ -882,6 +906,7 @@ export async function requeueRetryableAttemptFailure(
     attemptId: string;
     fence: string;
     metadata: RequestMetadata;
+    placementFault?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
@@ -914,9 +939,17 @@ export async function requeueRetryableAttemptFailure(
     options.organizationId,
     options.jobId,
   );
-  if (!budget || budget.live !== 0 || budget.terminal >= row.maxAttempts) {
-    return false;
-  }
+  if (!budget || budget.live !== 0) return false;
+  const extraAttempt = budget.terminal >= row.maxAttempts;
+  if (
+    extraAttempt &&
+    (options.placementFault !== true ||
+      await placementRetriesSpent(
+          transaction,
+          options.organizationId,
+          options.jobId,
+        ) > PLACEMENT_RETRY_LIMIT)
+  ) return false;
   const context = await loadWorkflowLifecycleContext(
     transaction,
     options.organizationId,
@@ -925,11 +958,20 @@ export async function requeueRetryableAttemptFailure(
   const update = await transaction.query<{ version: number }>(
     `update bakery.jobs
         set status = 'queued', current_fence = current_fence + 1,
+            max_attempts = max_attempts + $4::integer,
+            available_at = case when $5::boolean then clock_timestamp()
+                                else available_at end,
             updated_at = current_timestamp, version = version + 1
       where organization_id = $1 and id = $2
         and status in ('leased', 'running') and current_fence = $3
       returning version`,
-    [options.organizationId, options.jobId, options.fence],
+    [
+      options.organizationId,
+      options.jobId,
+      options.fence,
+      extraAttempt ? 1 : 0,
+      options.placementFault === true,
+    ],
   );
   const version = update.rows[0]?.version;
   if (version === undefined) return false;
