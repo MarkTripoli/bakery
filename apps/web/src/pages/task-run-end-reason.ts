@@ -1,7 +1,6 @@
-type Translate = (
-  key: string,
-  values?: Record<string, string | number>,
-) => string;
+import type { Translator } from "@bakery/i18n";
+
+type Translate = Translator;
 
 export type EndReasonRead = Readonly<{
   code: string;
