@@ -71,7 +71,7 @@ export const PULL_REQUEST_EVIDENCE_RULE =
 export const PULL_REQUEST_REPOSITORY_RULES =
   `Follow the repository's description template: a first line "Ticket: [#<issue>](<issue link>) | Task: [#<issue>](<issue link>) | Walkthrough: not requested" (or a walkthrough URL), then the sections ${
     fields.pr.slice(3).map((name) => `"## ${name}"`).join(", ")
-  } in that order. Purpose and Change outline prose at most 40 words each; Risk starts "Level: Low", "Level: Medium" or "Level: High" then one to three bullets of at most 25 words; Special things to note has one to four bullets of at most 25 words, or "- None."; Change outline holds one to three fenced views or a line "No structural change: <reason>"; Decisions has one to three bullets of at most 30 words, or "- None."; Evidence lists at most eight items with at most 60 words of prose and never names routine checks such as fmt, lint, typecheck or tsc; Verification keeps the template's four unticked lines. At most four images and 300 words of prose in all.`;
+  } in that order. Purpose and Change outline prose at most 40 words each; Risk starts "Level: Low", "Level: Medium" or "Level: High" then one to three bullets of at most 25 words; Special things to note has one to four bullets of at most 25 words, or "- None."; Change outline holds one to three fenced views or a line "No structural change: <reason>"; Decisions has one to three bullets of at most 30 words, or "- None."; Evidence lists at most eight items with at most 60 words of prose and never names routine checks such as fmt, lint, typecheck or tsc; Verification keeps the template's four unticked lines. At most four images and 300 words of prose in all. The Walkthrough value must be a URL or the words "not requested", nothing else.`;
 
 function evidenceShaOf(lines: readonly string[]): string | undefined {
   const headings = lines.flatMap((line) => {
@@ -156,7 +156,7 @@ export function structuredPullRequestDescription(
       "description_breaks_repository_rules",
       `The pull request description breaks the repository's description rules: ${
         errors.join(" ")
-      } ${PULL_REQUEST_REPOSITORY_RULES}`,
+      }`,
     );
   }
   return { kind: "valid", title, body, evidenceSha };

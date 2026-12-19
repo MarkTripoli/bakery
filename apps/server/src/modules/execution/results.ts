@@ -62,6 +62,8 @@ import {
 } from "@bakery/persistence";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import {
+  carryDocumentRefusalIntoRetry,
+  recordedDocumentRefusal,
   forceCloseOutputBinding,
   loadFinalizationGrant,
   recordFinalizationFailure,
@@ -612,6 +614,39 @@ export async function resultRoute(
             fence: resultInput.fence,
             metadata,
           });
+        const refusal =
+          retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"
+            ? await recordedDocumentRefusal(transaction, {
+              organizationId: attempt.organization_id,
+              attemptId: attempt.id,
+            }) ??
+              (typeof faultPayload.detail === "string"
+                ? faultPayload.detail
+                : undefined)
+            : undefined;
+        if (
+          refusal !== undefined &&
+          await carryDocumentRefusalIntoRetry(transaction, {
+            organizationId: attempt.organization_id,
+            jobId: attempt.job_id,
+            refusal,
+          })
+        ) {
+          await appendAudit(transaction, {
+            organizationId: attempt.organization_id,
+            principalId: identity.host.principal_id,
+            operation: "workers.retry_prompt_rewritten",
+            resourceType: "job",
+            resourceId: attempt.job_id,
+            requestId: metadata.requestId,
+            traceId: metadata.traceId,
+            details: {
+              attemptId: attempt.id,
+              reason: "document_refused",
+              refusal,
+            },
+          });
+        }
         if (retryQueued) {
           await appendAudit(transaction, {
             organizationId: attempt.organization_id,

@@ -81,8 +81,11 @@ test("a fault longer than the published limits is trimmed before the result is s
     .catch(() => undefined);
   assertEquals(sent.length, 1);
   const wire = sent[0] as { fault: { detail: string } };
-  assertEquals(wire.fault.detail.length, PROBLEM_DETAIL_MAX_LENGTH);
+  assert(wire.fault.detail.length <= PROBLEM_DETAIL_MAX_LENGTH);
   assert(wire.fault.detail.endsWith("…"));
+  const kept = wire.fault.detail.slice(0, -1);
+  assert(mismatches.startsWith(kept));
+  assert(/\s/.test(mismatches[kept.length] ?? ""));
   assertEquals(contractSchemas.WorkerResult.safeParse(wire).success, true);
 });
 

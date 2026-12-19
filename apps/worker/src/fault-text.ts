@@ -16,7 +16,10 @@ export function fitText(value: unknown, maxLength: number): unknown {
   let cut = maxLength - ELLIPSIS.length;
   const last = value.charCodeAt(cut - 1);
   if (last >= 0xd800 && last <= 0xdbff) cut -= 1;
-  return value.slice(0, cut) + ELLIPSIS;
+  const room = value.slice(0, cut);
+  const space = room.search(/\s\S*$/);
+  const kept = space > cut / 2 ? room.slice(0, space).trimEnd() : room;
+  return kept + ELLIPSIS;
 }
 
 function fitIssue(issue: unknown): unknown {
