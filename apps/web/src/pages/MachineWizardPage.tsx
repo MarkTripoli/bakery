@@ -496,7 +496,9 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                 <div className="flex flex-col gap-4">
                   <CopyBox
                     code={workerSandboxCommand()}
-                    label={translate("machines.wizard.install.sandbox" as never)}
+                    label={translate(
+                      "machines.wizard.install.sandbox" as never,
+                    )}
                     copyLabel={translate("machines.add.copy.sandbox" as never)}
                     translate={translate}
                   />
