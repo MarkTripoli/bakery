@@ -174,7 +174,7 @@ async function resolveRole(
 export function createProjectsHandlers(
   secret: string,
   connected: ConnectedRepositoryDependencies = {
-    readToken: null,
+    prepareToken: null,
     gitOrigin: "",
   },
 ): ProjectsActionHandlers {

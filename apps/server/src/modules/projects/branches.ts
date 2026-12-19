@@ -35,14 +35,13 @@ export function createListRepositoryBranches(
       input.id,
     );
     const found: ConnectedBranch[] =
-      source && dependencies.readToken && dependencies.listBranches
+      source && dependencies.prepareToken && dependencies.listBranches
         ? await dependencies.listBranches(
           {
-            token: await dependencies.readToken(
+            token: await (await dependencies.prepareToken(
               transaction,
               source,
-              context.signal,
-            ),
+            ))(context.signal),
             owner: source.owner,
             name: source.name,
           },

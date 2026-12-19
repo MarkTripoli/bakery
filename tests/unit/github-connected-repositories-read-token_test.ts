@@ -67,10 +67,13 @@ async function refusal(
   registrationId: string | null,
   answer: (target: TokenTarget) => ReturnType<InstallationTokenBroker["token"]>,
 ) {
-  const readToken = githubConnectedRepositories(broker(answer).value)
-    .readToken!;
+  const prepareToken = githubConnectedRepositories(broker(answer).value)
+    .prepareToken!;
   return await assertRejects(
-    () => readToken(credentialsTransaction(registrationId), row, signal),
+    async () =>
+      await (await prepareToken(credentialsTransaction(registrationId), row))(
+        signal,
+      ),
     StandardError,
   );
 }
@@ -87,11 +90,12 @@ test("a connected repository's read token is minted for that one repository with
   );
   const dependencies = githubConnectedRepositories(fake.value);
   assertEquals(dependencies.gitOrigin, "https://github.com");
-  const token = await dependencies.readToken!(
+  const mint = await dependencies.prepareToken!(
     credentialsTransaction(REGISTRATION_ID),
     row,
-    signal,
   );
+  assertEquals(fake.targets.length, 0);
+  const token = await mint(signal);
   assertEquals(token, "read-token");
   assertEquals(fake.targets.length, 1);
   const [target] = fake.targets;

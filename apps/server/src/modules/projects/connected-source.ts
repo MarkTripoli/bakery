@@ -32,11 +32,12 @@ const FETCH_CONFIG = [
   "protocol.version=2",
 ];
 
+export type ConnectedTokenMint = (signal: AbortSignal) => Promise<string>;
+
 export type ConnectedRepositoryTokenSource = (
   transaction: PgTransactionClient,
   repository: ConnectedRepositoryRow,
-  signal: AbortSignal,
-) => Promise<string>;
+) => Promise<ConnectedTokenMint>;
 
 export type ConnectedBranch = {
   name: string;
@@ -57,7 +58,7 @@ export type ConnectedMergeBaseReader = (
 ) => Promise<string | null>;
 
 export type ConnectedRepositoryDependencies = {
-  readToken: ConnectedRepositoryTokenSource | null;
+  prepareToken: ConnectedRepositoryTokenSource | null;
   gitOrigin: string;
   makeCheckDirectory?: () => Promise<string>;
   listBranches?: ConnectedBranchLister;
@@ -295,24 +296,34 @@ export type ConnectedSource = {
   token: string;
 };
 
-export async function readConnectedSource(
+export type PreparedConnectedSource = {
+  row: ConnectedRepositoryRow;
+  mint: ConnectedTokenMint;
+};
+
+export async function prepareConnectedSource(
   transaction: PgTransactionClient,
   dependencies: ConnectedRepositoryDependencies,
   scope: { organizationId: string; repositoryId: string },
-  signal: AbortSignal,
-): Promise<ConnectedSource> {
+): Promise<PreparedConnectedSource> {
   const row = await loadConnectedRepository(
     transaction,
     scope.organizationId,
     scope.repositoryId,
   );
-  if (dependencies.readToken === null) sourceUnreadable();
-  const token = await dependencies.readToken(transaction, row, signal);
-  return { row, token };
+  if (dependencies.prepareToken === null) sourceUnreadable();
+  return { row, mint: await dependencies.prepareToken(transaction, row) };
+}
+
+export async function openConnectedSource(
+  prepared: PreparedConnectedSource,
+  signal: AbortSignal,
+): Promise<ConnectedSource> {
+  return { row: prepared.row, token: await prepared.mint(signal) };
 }
 
 export async function fetchConnectedRepositorySnapshot(
-  transaction: PgTransactionClient,
+  prepared: PreparedConnectedSource,
   dependencies: ConnectedRepositoryDependencies,
   scope: {
     organizationId: string;
@@ -323,7 +334,7 @@ export async function fetchConnectedRepositorySnapshot(
   branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
   return await fetchConnectedSnapshot(
-    await readConnectedSource(transaction, dependencies, scope, signal),
+    await openConnectedSource(prepared, signal),
     dependencies,
     scope,
     signal,

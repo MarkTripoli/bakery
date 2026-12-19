@@ -25,7 +25,8 @@ import {
 import {
   type ConnectedRepositoryDependencies,
   fetchConnectedSnapshot,
-  readConnectedSource,
+  openConnectedSource,
+  prepareConnectedSource,
 } from "./connected-source.ts";
 import {
   encodedByteLength,
@@ -627,9 +628,10 @@ async function inspectConnectedRepository(
   branch: string | undefined,
   registryFiles: PackageFile[],
 ) {
-  const source = await transact((transaction) =>
-    readConnectedSource(transaction, dependencies, scope, signal)
+  const prepared = await transact((transaction) =>
+    prepareConnectedSource(transaction, dependencies, scope)
   );
+  const source = await openConnectedSource(prepared, signal);
   const snapshot = await fetchConnectedSnapshot(
     source,
     dependencies,

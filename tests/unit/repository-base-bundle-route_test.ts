@@ -8,6 +8,7 @@ import {
   pinnedBase,
   publishedBundleResponse,
   repositoryBaseBundleRoute,
+  resolveBaseBundle,
 } from "../../apps/server/src/modules/projects/base-bundle-route.ts";
 import type {
   ExecutionRouteOptions,
@@ -116,7 +117,7 @@ async function transactionFor(scenario: Scenario) {
 }
 
 const connected: ConnectedRepositoryDependencies = {
-  readToken: () => Promise.resolve("read-token"),
+  prepareToken: () => Promise.resolve(() => Promise.resolve("read-token")),
   gitOrigin: "https://github.com",
 };
 
@@ -128,15 +129,19 @@ async function authorize(
   mergeBaseOnly = false,
 ) {
   const { transaction } = await transactionFor(scenario);
-  return await authorizeBaseBundle(
+  const grant = await authorizeBaseBundle(
     transaction,
     identity,
     ATTEMPT,
     headers,
     dependencies,
-    AbortSignal.timeout(5_000),
     requested,
     mergeBaseOnly,
+  );
+  return await resolveBaseBundle(
+    grant,
+    dependencies,
+    AbortSignal.timeout(5_000),
   );
 }
 
@@ -298,6 +303,42 @@ function comparing(answer: string | null, asked: unknown[]) {
     },
   };
 }
+
+test("the base bundle's database part asks GitHub nothing: the token and merge base come after it", async () => {
+  const github: string[] = [];
+  const recording: ConnectedRepositoryDependencies = {
+    prepareToken: () =>
+      Promise.resolve(() => {
+        github.push("token");
+        return Promise.resolve("read-token");
+      }),
+    gitOrigin: "https://github.com",
+    readMergeBase: () => {
+      github.push("merge-base");
+      return Promise.resolve(FORK);
+    },
+  };
+  const { transaction, queries } = await transactionFor({ job: continuedJob });
+  const grant = await authorizeBaseBundle(
+    transaction,
+    identity,
+    ATTEMPT,
+    lease,
+    recording,
+    HEAD,
+    true,
+  );
+  assertEquals(github, []);
+  const asked = queries.length;
+  const read = await resolveBaseBundle(
+    grant,
+    recording,
+    AbortSignal.timeout(5_000),
+  );
+  assertEquals(github, ["token", "merge-base"]);
+  assertEquals(queries.length, asked);
+  assertEquals(read.mergeBase, FORK);
+});
 
 test("a continued job's pull request head is served without asking GitHub for a merge base", async () => {
   const asked: unknown[] = [];
