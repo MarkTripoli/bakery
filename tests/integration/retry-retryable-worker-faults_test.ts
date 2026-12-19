@@ -363,6 +363,70 @@ test("an artifact publish fault on the only attempt is retried with one more att
     assertEquals((await claimAssignment(fixture, worker)).jobId, job.jobId);
   }));
 
+test("a busy harness fault on the only attempt is retried and the run stays running (#2028)", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "retry-fault-harness-busy",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      { maxAttempts: 1 },
+    );
+    const assignment = await claimAssignment(fixture, worker);
+    assertEquals(
+      (await failAttempt(
+        fixture,
+        worker,
+        assignment,
+        true,
+        "CLAUDE_HARNESS_BUSY",
+      )).status,
+      200,
+    );
+    assertEquals(await lifecycle(fixture, job), {
+      jobStatus: "queued",
+      runStatus: "running",
+      stepStatus: "running",
+      taskStatus: "queued",
+      maxAttempts: 2,
+    });
+    assertEquals((await claimAssignment(fixture, worker)).jobId, job.jobId);
+  }));
+
+test("a busy harness fault that keeps recurring fails the run and names the fault (#2028)", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "retry-fault-harness-busy-limit",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      { maxAttempts: 1 },
+    );
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const assignment = await claimAssignment(fixture, worker);
+      assertEquals(
+        (await failAttempt(
+          fixture,
+          worker,
+          assignment,
+          true,
+          "CLAUDE_HARNESS_BUSY",
+        )).status,
+        200,
+      );
+    }
+    const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    assertEquals(
+      (state.step.error as { code?: string }).code,
+      "CLAUDE_HARNESS_BUSY",
+    );
+    assertEquals((await lifecycle(fixture, job)).runStatus, "failed");
+  }));
+
 test("a retryable fault after a cancel request is not requeued", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
