@@ -16,6 +16,7 @@ import {
   findingTitle,
   type ListedApproval,
   namesNextStep,
+  expiredSignInStep,
   type NowCard,
   stoppedOnExpiredSignIn,
 } from "../../apps/web/src/pages/task-delivery/model.ts";
@@ -395,6 +396,23 @@ test("the expired sign-in is read only from the step the run stopped on", () => 
     false,
   );
   assertEquals(stoppedOnExpiredSignIn([step("completed", null)]), false);
+});
+
+test("the step to try again after an expired sign-in is the one the run stopped on", () => {
+  const steps = [
+    { id: "a", status: "completed", faultCode: null, iteration: 0 },
+    { id: "b", status: "failed", faultCode: "login_expired", iteration: 0 },
+  ];
+  assertEquals(expiredSignInStep(steps)?.id, "b");
+  assertEquals(
+    expiredSignInStep([...steps, {
+      id: "c",
+      status: "failed",
+      faultCode: "STEP_FAILED",
+      iteration: 0,
+    }]),
+    undefined,
+  );
 });
 
 test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {

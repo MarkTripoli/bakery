@@ -1387,11 +1387,24 @@ export type StepFaultFacts = Readonly<{
   faultCode: string | null;
 }>;
 
+export const expiredSignInStep = <Step extends StepFaultFacts>(
+  steps: readonly Step[],
+): Step | undefined => {
+  const lastFailed = steps.filter((step) =>
+    step.iteration >= 0 && step.status === "failed"
+  ).at(-1);
+  return lastFailed?.faultCode === "login_expired" ? lastFailed : undefined;
+};
+
 export const stoppedOnExpiredSignIn = (
   steps: readonly StepFaultFacts[],
-): boolean =>
-  steps.filter((step) => step.iteration >= 0 && step.status === "failed")
-    .at(-1)?.faultCode === "login_expired";
+): boolean => expiredSignInStep(steps) !== undefined;
+
+export type SignInRetry = Readonly<{
+  busy: boolean;
+  refused: boolean;
+  onRetry: () => void;
+}>;
 
 export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
   !!stop && stop.allowed < stop.max;

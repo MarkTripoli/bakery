@@ -5784,6 +5784,7 @@
   "tasks.delivery.settled.reviewInProgress": "Review in progress",
   "tasks.delivery.settled.reviewNotStarted": "Review not started",
   "tasks.delivery.settled.reviewNoneRan": "No review ran",
+  "tasks.delivery.settled.reviewDidNotFinish": "Review did not run to the end",
   "tasks.delivery.settled.acceptedLead": "Review accepted anyway",
   "tasks.delivery.settled.acceptedBy": "by {name} on {date}: “{reason}”",
   "tasks.delivery.settled.acceptedNoName": "on {date}: “{reason}”",

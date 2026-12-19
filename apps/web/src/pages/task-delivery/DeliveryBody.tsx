@@ -434,6 +434,8 @@ function Settled(
   const { checks, review, now } = model;
   const reviewAskedForChanges = now.kind === "stopped" &&
     now.reason === "verifier_requested_changes";
+  const reviewDidNotFinish = now.kind === "stopped" &&
+    (now.reason === "reviewer_unavailable" || now.reason === "review_failed");
   const lines: ReactNode[] = [];
   if (checks.rows.length === 0) {
     lines.push(
@@ -452,7 +454,13 @@ function Settled(
         </p>
       </Line>,
     );
-    if (model.runEnded && review === null) {
+    if (reviewDidNotFinish) {
+      lines.push(
+        <Line done={false} key="review" notRun testId="delivery-settled-review">
+          <p>{t("tasks.delivery.settled.reviewDidNotFinish")}</p>
+        </Line>,
+      );
+    } else if (model.runEnded && review === null) {
       lines.push(
         <Line done={false} key="review" notRun testId="delivery-settled-review">
           <p>{t("tasks.delivery.settled.reviewNoneRan")}</p>
@@ -480,7 +488,13 @@ function Settled(
         </Line>,
       );
     }
-    if (review === null) {
+    if (reviewDidNotFinish) {
+      lines.push(
+        <Line done={false} key="review" notRun testId="delivery-settled-review">
+          <p>{t("tasks.delivery.settled.reviewDidNotFinish")}</p>
+        </Line>,
+      );
+    } else if (review === null) {
       lines.push(
         <Line
           done={false}

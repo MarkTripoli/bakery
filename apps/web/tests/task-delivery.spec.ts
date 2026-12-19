@@ -1163,6 +1163,29 @@ for (const signInExpired of [true, false]) {
             },
           }]),
         }));
+      await page.route(
+        `**/v1/runs/${runId}/steps/*/given*`,
+        (route) =>
+          route.fulfill({
+            json: {
+              stepKey: "review",
+              startedAt: null,
+              ranAnAgent: false,
+              facts: [],
+              factsOmitted: 0,
+              documents: [],
+              folders: [],
+              documentsHidden: 0,
+              documentsGone: 0,
+              documentsUnchecked: 0,
+            },
+          }),
+      );
+      const retries: unknown[] = [];
+      await page.route(`**/v1/runs/${runId}/retries`, async (route) => {
+        retries.push(route.request().postDataJSON());
+        await route.fulfill({ status: 409, json: {} });
+      });
       await mockDelivery(page, {
         ...CLEAN,
         decisions: [
@@ -1170,17 +1193,45 @@ for (const signInExpired of [true, false]) {
           decisionRow(1, "stop", "reviewer_unavailable", NEW),
         ],
       });
-      await page.goto(`/tasks/${id}`);
-      const now = page.getByTestId("delivery-section").getByTestId(
-        "delivery-now",
+      await page.route(
+        "**/v1/organizations/*/effective-access",
+        (route) =>
+          route.fulfill({
+            json: {
+              organizationId:
+                new URL(route.request().url()).pathname.split("/")[3],
+              role: "developer",
+              capabilities: ["run:write", "run:control"],
+            },
+          }),
       );
+      await page.goto(`/tasks/${id}`);
+      const section = page.getByTestId("delivery-section");
+      const now = section.getByTestId("delivery-now");
       const expired =
         "The reviewing agent's sign-in expired. Sign it in again on the machine, then press Try again.";
+      await expect(section.getByTestId("delivery-settled-review"))
+        .toHaveText("Review did not run to the end");
+      await expect(section).not.toContainText("Review found nothing blocking");
+      await expect(page.getByRole("button", { name: "What it was given" }))
+        .toHaveCount(0);
+      const tryAgain = now.getByRole("button", { name: "Try again" });
       if (signInExpired) {
         await expect(now).toContainText(expired);
+        await expect(tryAgain).toBeVisible();
+        await expect(
+          now.getByRole("button", { name: "Tell Bakery what to change" }),
+        )
+          .toBeVisible();
         await still(page, "review-sign-in-expired");
+        await tryAgain.click();
+        await expect.poll(() => retries).toEqual([{ fromStepId: uuid(23) }]);
+        await expect(now.getByRole("alert")).toContainText(
+          "Bakery can't try this step again. Start a new run instead.",
+        );
       } else {
         await expect(now).not.toContainText(expired);
+        await expect(tryAgain).toHaveCount(0);
       }
     },
   );

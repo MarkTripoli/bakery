@@ -125,10 +125,7 @@ import {
 import { childStepTitle, childStopped } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
-import {
-  stoppedAtLimit,
-  stoppedOnExpiredSignIn,
-} from "./task-delivery/model.ts";
+import { expiredSignInStep, stoppedAtLimit } from "./task-delivery/model.ts";
 import { runEnding } from "./task-delivery/run-ending.ts";
 import {
   type FinishedOffer,
@@ -149,6 +146,7 @@ import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { RetryStepButton } from "./task-run-retry/RetryStepButton.tsx";
+import { useRetryStep } from "./task-run-retry/use-retry-step.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
@@ -550,6 +548,35 @@ export function TaskRunSection(
     run.data?.planSignoff === "needed" && workflowPlan.document !== null;
   const repeated = repeatedStepKeys(steps.data?.items ?? []);
   const labels = stepLabels(t, steps.data?.items ?? []);
+  const signInStep = expiredSignInStep(
+    (steps.data?.items ?? []).map((step) => ({
+      id: step.id,
+      stepKey: step.stepKey,
+      status: step.status,
+      iteration: step.iteration,
+      faultCode: stepFaultCode(step.error),
+    })),
+  );
+  const signInRetryMutation = useRetryStep({
+    runId,
+    taskId,
+    stepId: signInStep?.id ?? null,
+    onRetried: () => {
+      if (signInStep === undefined) return;
+      setRetriedStep({
+        stepKey: signInStep.stepKey,
+        name: labels.get(signInStep.id) ?? signInStep.stepKey,
+      });
+    },
+  });
+  const signInRetry = signInStep !== undefined && mayRetrySteps &&
+      run.data?.status === "failed"
+    ? {
+      busy: signInRetryMutation.isPending,
+      refused: signInRetryMutation.isError,
+      onRetry: () => signInRetryMutation.mutate(),
+    }
+    : null;
   const approvalStepName = stepApproval.step
     ? passName(
       t,
@@ -1946,13 +1973,8 @@ export function TaskRunSection(
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
             runEnded={runEnding(run.data, fileCheck)}
-            signInExpired={stoppedOnExpiredSignIn(
-              (steps.data?.items ?? []).map((step) => ({
-                status: step.status,
-                iteration: step.iteration,
-                faultCode: stepFaultCode(step.error),
-              })),
-            )}
+            signInExpired={signInStep !== undefined}
+            signInRetry={signInRetry}
             finished={finishedOffer}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
