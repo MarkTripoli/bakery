@@ -148,6 +148,12 @@ function conflict(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
+function runStepSubjectRunId(
+  row: Pick<ApprovalRow, "subject_type" | "subject_id">,
+) {
+  return row.subject_type === "run_step" ? row.subject_id : null;
+}
+
 export function toApproval(row: ApprovalRow, mayDecide: boolean) {
   const route = approvalRouteOf(
     row.step_key,
@@ -162,7 +168,7 @@ export function toApproval(row: ApprovalRow, mayDecide: boolean) {
     taskId: row.task_id,
     conversationId: row.conversation_id,
     turnId: row.turn_id,
-    runId: row.run_id ?? row.consumed_by_run_id,
+    runId: row.run_id ?? row.consumed_by_run_id ?? runStepSubjectRunId(row),
     prompt: row.prompt,
     status: row.status,
     subjectType: row.subject_type,

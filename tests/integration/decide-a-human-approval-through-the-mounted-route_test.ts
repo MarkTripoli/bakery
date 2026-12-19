@@ -1,5 +1,4 @@
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   decideHumanApproval,
@@ -130,27 +129,13 @@ test("a listed open step approval carries the run id in runId", async () => {
   }
 });
 
-test("an older listed step approval without a run id is filled in by the backfill", async () => {
+test("an older listed step approval without a run id still lists its run", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
     await fixture.fx.owner`
       update bakery.questions set run_id = null
        where id = ${asked.approvalId}`;
-    const before = await listedRunId(
-      fixture,
-      asked.task.taskId,
-      asked.approvalId,
-    );
-    assertEquals(before.runId, null);
-    const backfill = readFileSync(
-      new URL(
-        "../../apps/server/src/modules/work/migrations/bakery/0463_backfill_run_step_approval_run_id.sql",
-        import.meta.url,
-      ),
-      "utf8",
-    );
-    await fixture.fx.owner.unsafe(backfill);
     const after = await listedRunId(
       fixture,
       asked.task.taskId,
