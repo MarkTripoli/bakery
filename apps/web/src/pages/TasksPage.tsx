@@ -187,14 +187,14 @@ function ResolvedDetail(props: ComponentProps<typeof Detail>) {
   const scope = useProtectedScope();
   const api = useBakeryApi();
   const short = SHORT_TASK_ID.test(props.id);
+  const prefix = props.id.toLowerCase();
   const lookup = useQuery({
-    ...tasksListQueryOptions(api, scope, { search: props.id }),
+    ...tasksListQueryOptions(api, scope, { search: prefix }),
     enabled: short && scope.organizationId !== null,
   });
   if (short && lookup.isPending && scope.organizationId !== null) {
     return <Skeleton className="m-6 h-24" />;
   }
-  const prefix = props.id.toLowerCase();
   const match = short
     ? lookup.data?.items.find((task) => task.id.startsWith(prefix))
     : undefined;
