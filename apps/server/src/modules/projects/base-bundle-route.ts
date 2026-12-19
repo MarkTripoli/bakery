@@ -203,6 +203,26 @@ export async function readPublishedRunRevision(
   return result.rows[0] ?? null;
 }
 
+export async function publishedBundleResponse(
+  store: ExecutionRouteOptions["storageBlobStore"],
+  organizationId: string,
+  published: PublishedRunRevision,
+  baseSha: string,
+): Promise<Response> {
+  const bytes = await readStoredVersionBytes(store, organizationId, published)
+    .catch(() => unavailable("base_not_pinned"));
+  return new Response(bytes.slice(), {
+    status: 200,
+    headers: {
+      "Content-Type": BASE_BUNDLE_MEDIA_TYPE,
+      "Content-Length": String(bytes.byteLength),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      [BASE_SHA_HEADER]: baseSha,
+    },
+  });
+}
+
 export async function repositoryBaseBundleRoute(
   context: Context,
   options: ExecutionRouteOptions,
@@ -253,21 +273,12 @@ export async function repositoryBaseBundleRoute(
       }),
   );
   if ("published" in read) {
-    const bytes = await readStoredVersionBytes(
+    return await publishedBundleResponse(
       options.storageBlobStore,
       read.organizationId,
       read.published,
+      read.baseSha,
     );
-    return new Response(bytes.slice(), {
-      status: 200,
-      headers: {
-        "Content-Type": BASE_BUNDLE_MEDIA_TYPE,
-        "Content-Length": String(bytes.byteLength),
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        [BASE_SHA_HEADER]: read.baseSha,
-      },
-    });
   }
   if (mergeBaseOnly) {
     return new Response(null, {
