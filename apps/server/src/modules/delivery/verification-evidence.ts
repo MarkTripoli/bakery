@@ -1,4 +1,13 @@
-import { ROUTINE_CHECK } from "@bakery/contracts/description-policy";
+import {
+  ROUTINE_CHECK_WORDS,
+  routineCheckPattern,
+} from "@bakery/contracts/description-policy";
+
+const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
+  ...ROUTINE_CHECK_WORDS,
+  "install",
+  "format",
+]);
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   evaluateDeliveryCandidate,
@@ -83,7 +92,7 @@ export function pullRequestEvidencePrompt(
   evidence: VerificationEvidence,
 ): string {
   const shown = evidence.checks.filter((check) =>
-    !ROUTINE_CHECK.test(check.checkId)
+    !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
   );
   return [
     `Bakery's evidence for the head commit ${evidence.revision}:`,

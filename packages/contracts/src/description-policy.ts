@@ -219,8 +219,26 @@ function openingWords(text: string): string {
     .slice(0, 8).join(" ");
 }
 
-export const ROUTINE_CHECK =
-  /(?<![\w/.-])(?:install|fmt|format|lint|typecheck|type-check|types|deno check|tsc)(?![\w/.-])/i;
+export const ROUTINE_CHECK_WORDS = [
+  "fmt",
+  "lint",
+  "typecheck",
+  "type-check",
+  "types",
+  "deno check",
+  "tsc",
+] as const;
+
+export function routineCheckPattern(
+  words: readonly string[] = ROUTINE_CHECK_WORDS,
+): RegExp {
+  return new RegExp(
+    `(?<![\\w/.-])(?:${words.join("|")})(?![\\w/.-])`,
+    "i",
+  );
+}
+
+export const ROUTINE_CHECK = routineCheckPattern();
 
 export function wordCount(text: string): number {
   return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’._/-]*/gu) ?? []).length;

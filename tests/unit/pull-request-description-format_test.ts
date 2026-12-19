@@ -460,3 +460,18 @@ test("a refusal names the bullet, the word count and the routine check it found"
     JSON.stringify(errors),
   );
 });
+
+test("evidence prose naming a date format or a worker install is not refused", () => {
+  const errors = validateDescription(
+    "pr",
+    BODY.replace(
+      "| test | proves |",
+      "The date format and the worker install both keep their proof.\n\n| test | proves |",
+    ),
+  );
+  assertEquals(
+    errors.some((error) => error.startsWith("Evidence: drop routine checks")),
+    false,
+    JSON.stringify(errors),
+  );
+});
