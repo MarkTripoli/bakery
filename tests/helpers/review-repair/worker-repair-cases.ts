@@ -776,6 +776,170 @@ export function registerWorkerRepairCases(): void {
     ]);
   };
 
+  const misnumbered = {
+    revision: "0".repeat(40),
+    findings: [
+      finding({
+        fingerprint: fingerprintOf(1),
+        severity: "blocker",
+        path: "migrations/0400_add.sql",
+        detail: "Migration 0400 is numbered below the latest, 0457.",
+      }),
+    ],
+    failedChecks: [],
+  };
+  const oldPathExists = (root: string) =>
+    lstat(join(root, "migrations/0400_add.sql")).then(() => true, () => false);
+
+  repairTest(
+    "a returning blocker with no moved line says the old file still exists",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "select 1;\n");
+        await commitAll(root);
+        await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "Added the renumbered migration.",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertStringIncludes(
+          JSON.stringify(outcome),
+          "TEST_HARNESS_REPAIR_OLD_FILE_REMAINS",
+        );
+        assertStringIncludes(
+          JSON.stringify(outcome),
+          "the old file still exists",
+        );
+        assertEquals(await oldPathExists(root), true);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line for a path with spaces removes the old file",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "my migrations"), { recursive: true });
+        await writeFile(join(root, "my migrations/0400 add.sql"), "x\n");
+        await commitAll(root);
+        await writeFile(join(root, "my migrations/0458 add.sql"), "x\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved my migrations/0400 add.sql -> my migrations/0458 add.sql",
+          { prefix: "TEST_HARNESS" },
+          {
+            ...misnumbered,
+            findings: [
+              finding({
+                severity: "blocker",
+                path: "my migrations/0400 add.sql",
+              }),
+            ],
+          },
+        );
+        assertEquals(outcome, undefined);
+        assertEquals(
+          await lstat(join(root, "my migrations/0400 add.sql")).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line for a path no blocking finding names removes nothing",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "x\n");
+        await writeFile(join(root, "keep.txt"), "x\n");
+        await commitAll(root);
+        await writeFile(join(root, "other.txt"), "x\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved keep.txt -> other.txt",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertEquals(outcome, undefined);
+        assertEquals(
+          await readFile(join(root, "keep.txt"), "utf8"),
+          "x\n",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line that is not acted on reports a fault",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "x\n");
+        await commitAll(root);
+        for (
+          const line of [
+            "moved migrations/0400_add.sql -> migrations/0458_add.sql",
+            "moved migrations/0400_add.sql -> ../outside.sql",
+          ]
+        ) {
+          const outcome = await applyRepairMoves(
+            root,
+            line,
+            { prefix: "TEST_HARNESS" },
+            misnumbered,
+          );
+          assertStringIncludes(
+            JSON.stringify(outcome),
+            "TEST_HARNESS_REPAIR_OLD_FILE_REMAINS",
+          );
+        }
+        assertEquals(await oldPathExists(root), true);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line for an untracked old path reports a fault",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "README.md"), "x\n");
+        await commitAll(root);
+        await writeFile(join(root, "migrations/0400_add.sql"), "x\n");
+        await writeFile(join(root, "migrations/0458_add.sql"), "x\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved migrations/0400_add.sql -> migrations/0458_add.sql",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertStringIncludes(JSON.stringify(outcome), "not a tracked file");
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
   repairTest(
     "a misnumbered migration moved by a fix leaves nothing at the old path",
     async () => {
@@ -789,6 +953,7 @@ export function registerWorkerRepairCases(): void {
           root,
           "Renumbered.\nmoved migrations/0400_add.sql -> migrations/0458_add.sql",
           { prefix: "TEST_HARNESS" },
+          misnumbered,
         );
         assertEquals(stale, undefined);
         assertEquals(
@@ -801,35 +966,6 @@ export function registerWorkerRepairCases(): void {
         assertEquals(
           await readFile(join(root, "migrations/0458_add.sql"), "utf8"),
           "select 1;\n",
-        );
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    },
-  );
-
-  repairTest(
-    "a move that cannot remove the old file says the old file still exists",
-    async () => {
-      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
-      try {
-        await mkdir(join(root, "migrations/0400_add"), { recursive: true });
-        await writeFile(join(root, "migrations/0400_add/keep.sql"), "x\n");
-        await commitAll(root);
-        await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
-        const outcome = await applyRepairMoves(
-          root,
-          "moved migrations/0400_add -> migrations/0458_add.sql",
-          { prefix: "TEST_HARNESS" },
-        );
-        assertEquals(outcome !== undefined, true);
-        assertStringIncludes(
-          JSON.stringify(outcome),
-          "the old file still exists",
-        );
-        assertStringIncludes(
-          JSON.stringify(outcome),
-          "TEST_HARNESS_REPAIR_OLD_FILE_REMAINS",
         );
       } finally {
         await rm(root, { recursive: true, force: true });

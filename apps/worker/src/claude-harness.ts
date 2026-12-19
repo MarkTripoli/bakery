@@ -1899,6 +1899,7 @@ async function executeClaudeHarness(
         worktree,
         claudeFinalText(parser.state),
         { prefix: "CLAUDE_HARNESS" },
+        repair,
       );
       if (stale) return stale;
     }

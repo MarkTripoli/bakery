@@ -592,6 +592,7 @@ async function executeCodexHarness(
         worktree,
         await lastMessage(answerPath),
         { prefix: "CODEX_HARNESS" },
+        repair,
       );
       if (stale) return stale;
     }

@@ -2175,6 +2175,7 @@ async function executePiHarness(
         worktree,
         rpc.parser.state.lastMessageText ?? "",
         { prefix: "PI_HARNESS" },
+        repair,
       );
       if (stale) return stale;
     }
