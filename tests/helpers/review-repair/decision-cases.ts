@@ -67,6 +67,8 @@ const SUBJECTS: Record<string, string> = {
   lint: digest(11),
   format: digest(12),
   build: digest(13),
+  install: digest(14),
+  typecheck: digest(15),
 };
 
 /** What a required check did, as the newest recorded row says it. */
@@ -526,6 +528,34 @@ const repeatedCases: Case[] = [
       decision: "repair",
       reason: "repair_selected",
       failed: ["unit"],
+    },
+  },
+  {
+    name: "a failed install stops the run instead of starting a fix round",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "fail", output: 60 },
+        { id: "typecheck", outcome: "fail", output: 61 },
+      ],
+    },
+    expected: {
+      decision: "stop",
+      reason: "checks_unavailable",
+      failed: ["install", "typecheck"],
+    },
+  },
+  {
+    name: "a failed typecheck with a passing install still repairs",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "pass" },
+        { id: "typecheck", outcome: "fail", output: 61 },
+      ],
+    },
+    expected: {
+      decision: "repair",
+      reason: "repair_selected",
+      failed: ["typecheck"],
     },
   },
   {

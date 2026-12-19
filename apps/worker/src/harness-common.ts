@@ -2627,14 +2627,59 @@ export function repairMustChangeFiles(
   return repair === undefined || repair.failedChecks.length > 0;
 }
 
+const NO_CHANGE_MESSAGE_MAX_CHARS = 600;
+const NO_CHANGE_CHECK_LINES = 6;
+const NO_CHANGE_LINE_MAX_CHARS = 200;
+const CHECK_ERROR_LINE = /\berror\b|\bTS\d{4}\b|\bfailed\b|ERR_/i;
+
+/** The first lines of a failed check's output that show why it failed. */
+export function firstFailingCheckLines(
+  output: string | undefined,
+  secrets: readonly string[] = [],
+): string[] {
+  if (output === undefined) return [];
+  let text = output;
+  for (const needle of secretNeedleVariants(secrets)) {
+    if (needle.length >= 8) text = text.replaceAll(needle, "[redacted]");
+  }
+  const lines = text.split("\n").map((line) =>
+    line.replace(/\p{Cc}/gu, " ").trim().slice(0, NO_CHANGE_LINE_MAX_CHARS)
+      .toWellFormed()
+  ).filter((line) => line !== "" && !/^\[(stdout|stderr)\]$/.test(line));
+  const failing = lines.filter((line) => CHECK_ERROR_LINE.test(line));
+  return (failing.length > 0 ? failing : lines).slice(0, NO_CHANGE_CHECK_LINES);
+}
+
 export function repairNoChangesDetail(
   repair: RepairRequest | undefined,
+  agentMessage = "",
+  secrets: readonly string[] = [],
 ): string | undefined {
   if (repair === undefined || repair.failedChecks.length === 0) {
     return undefined;
   }
   const checks = repair.failedChecks.map(({ checkId }) => checkId).join(", ");
-  return `The repair changed no file, so the failed check(s) ${checks} would fail again exactly as before. The run stops here instead of rerunning them. Read the repair transcript and the check output.`;
+  const parts = [
+    `The repair changed no file, so the failed check(s) ${checks} would fail again exactly as before. The run stops here instead of rerunning them.`,
+  ];
+  let message = agentMessage;
+  for (const needle of secretNeedleVariants(secrets)) {
+    if (needle.length >= 8) message = message.replaceAll(needle, "[redacted]");
+  }
+  message = message.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim()
+    .slice(0, NO_CHANGE_MESSAGE_MAX_CHARS).toWellFormed().trim();
+  parts.push(
+    message === ""
+      ? "The agent's last message was empty, so it gave no reason for changing nothing."
+      : `The agent's last message: ${message}`,
+  );
+  for (const check of repair.failedChecks) {
+    const lines = firstFailingCheckLines(check.output, secrets);
+    if (lines.length > 0) {
+      parts.push(`First failing lines of ${check.checkId}:\n${lines.join("\n")}`);
+    }
+  }
+  return parts.join("\n");
 }
 
 export function repairCommitMessage(revision: string): string {
