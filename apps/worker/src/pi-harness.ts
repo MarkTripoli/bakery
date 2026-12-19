@@ -92,8 +92,13 @@ import {
   repairDisputeResult,
   restoreRepairRevision,
   requireCleanHarnessWorktree,
+  baseNotMergedEvents,
   baseSupplierFor,
   type BaseBundleReader,
+  mergeBaseSupplierFor,
+  type MergeBaseReader,
+  watchBaseMerge,
+  withBaseNotMergedNote,
   startFreshFromPinnedBase,
   sha256Hex,
   spawnHarnessProcess,
@@ -201,6 +206,7 @@ export type PiHarnessOptions = {
     assignment: JobAssignment,
   ) => string | Promise<string>;
   readonly readBaseBundle?: BaseBundleReader;
+  readonly readMergeBase?: MergeBaseReader;
   readonly timeLimitMs?: number;
   readonly piExecutable?: string;
   /** Model pattern passed as --model; pi folds the effort into the pattern suffix. */
@@ -548,8 +554,9 @@ function boundedResultEvent(event: PiHarnessEvent): PiHarnessEvent {
 function boundedResultEvents(
   fixedResult: JsonObject,
   events: readonly PiHarnessEvent[],
+  leading: readonly PiHarnessEvent[] = [],
 ): PiHarnessEvent[] {
-  const selected: PiHarnessEvent[] = [];
+  const selected: PiHarnessEvent[] = [...leading];
   for (const event of events) {
     const candidate = {
       ...fixedResult,
@@ -1843,12 +1850,17 @@ async function executePiHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "PI_HARNESS");
   if (dirty) return dirty;
+  const baseMerge = watchBaseMerge();
   const fresh = await startFreshFromPinnedBase(
     worktree,
     assignment.input,
     assignment.attemptId,
     "PI_HARNESS",
     baseSupplierFor(options.readBaseBundle, assignment),
+    {
+      readMergeBase: mergeBaseSupplierFor(options.readMergeBase, assignment),
+      onBaseNotMerged: baseMerge.onBaseNotMerged,
+    },
   );
   if (fresh) return fresh;
   const startHead = await harnessHeadRevision(worktree, "PI_HARNESS");
@@ -1877,15 +1889,18 @@ async function executePiHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-  const prompt = repair !== undefined
-    ? buildRepairPrompt(
-      await withFailedCheckOutput(
-        repair,
-        assignment,
-        options.readAttemptContext,
-      ),
-    )
-    : withStepNotes(implementPrompt(planArtifact, input), input);
+  const prompt = withBaseNotMergedNote(
+    repair !== undefined
+      ? buildRepairPrompt(
+        await withFailedCheckOutput(
+          repair,
+          assignment,
+          options.readAttemptContext,
+        ),
+      )
+      : withStepNotes(implementPrompt(planArtifact, input), input),
+    baseMerge.skipped(),
+  );
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
@@ -2217,6 +2232,7 @@ async function executePiHarness(
     resultBase.events = boundedResultEvents(
       resultBase,
       rpc.parser.state.events,
+      baseNotMergedEvents(baseMerge.skipped()),
     );
     return {
       status: "completed",

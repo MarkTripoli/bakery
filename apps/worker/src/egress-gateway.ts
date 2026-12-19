@@ -11,7 +11,7 @@ export const EGRESS_GATEWAY_KEY =
 
 export const GATEWAY_DIAL_TIMEOUT_MS = 10_000;
 export const GATEWAY_REPLY_TIMEOUT_MS = 10_000;
-export const GATEWAY_IDLE_MS = 300_000;
+export const GATEWAY_IDLE_MS = 60_000;
 export const GATEWAY_MAX_OPEN = 64;
 export const GATEWAY_BUSY_REPLY = "busy";
 

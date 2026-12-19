@@ -87,8 +87,13 @@ import {
   repairDisputeResult,
   restoreRepairRevision,
   requireCleanHarnessWorktree,
+  baseNotMergedEvents,
   baseSupplierFor,
   type BaseBundleReader,
+  mergeBaseSupplierFor,
+  type MergeBaseReader,
+  watchBaseMerge,
+  withBaseNotMergedNote,
   startFreshFromPinnedBase,
   runBoundedHarness,
   sweepAttemptRootOnce,
@@ -162,6 +167,7 @@ export type CodexHarnessOptions = {
     assignment: JobAssignment,
   ) => string | Promise<string>;
   readonly readBaseBundle?: BaseBundleReader;
+  readonly readMergeBase?: MergeBaseReader;
   /** Explicit wall-clock limit for one bounded run. */
   readonly timeLimitMs?: number;
   /** Pinned `codex` executable; defaults to the operator's PATH. */
@@ -345,12 +351,17 @@ async function executeCodexHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "CODEX_HARNESS");
   if (dirty) return dirty;
+  const baseMerge = watchBaseMerge();
   const fresh = await startFreshFromPinnedBase(
     worktree,
     assignment.input,
     assignment.attemptId,
     "CODEX_HARNESS",
     baseSupplierFor(options.readBaseBundle, assignment),
+    {
+      readMergeBase: mergeBaseSupplierFor(options.readMergeBase, assignment),
+      onBaseNotMerged: baseMerge.onBaseNotMerged,
+    },
   );
   if (fresh) return fresh;
   const startHead = await harnessHeadRevision(worktree, "CODEX_HARNESS");
@@ -380,15 +391,18 @@ async function executeCodexHarness(
     harnessWorktreeGuard(options)?.stateDir,
   );
 
-  const prompt = repair !== undefined
-    ? buildRepairPrompt(
-      await withFailedCheckOutput(
-        repair,
-        assignment,
-        options.readAttemptContext,
-      ),
-    )
-    : withStepNotes(implementPrompt(planArtifact, input), input);
+  const prompt = withBaseNotMergedNote(
+    repair !== undefined
+      ? buildRepairPrompt(
+        await withFailedCheckOutput(
+          repair,
+          assignment,
+          options.readAttemptContext,
+        ),
+      )
+      : withStepNotes(implementPrompt(planArtifact, input), input),
+    baseMerge.skipped(),
+  );
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
@@ -612,6 +626,9 @@ async function executeCodexHarness(
         sessionId: assignment.agentSessionId!,
         codexVersion,
         artifacts: publication.artifacts,
+        ...(baseMerge.skipped() === null
+          ? {}
+          : { events: baseNotMergedEvents(baseMerge.skipped()) }),
         ...repairDisputeResult(
           repair,
           repair === undefined ? "" : await lastMessage(answerPath),
