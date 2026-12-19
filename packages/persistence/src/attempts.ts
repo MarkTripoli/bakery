@@ -868,8 +868,25 @@ export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
   "CLAUDE_HARNESS_REPAIR_REVISION_UNAVAILABLE",
   "CODEX_HARNESS_REPAIR_REVISION_UNAVAILABLE",
   "PI_HARNESS_REPAIR_REVISION_UNAVAILABLE",
+  "CLAUDE_HARNESS_BUSY",
+  "CODEX_HARNESS_BUSY",
+  "PI_HARNESS_BUSY",
 ]);
 export const PLACEMENT_RETRY_LIMIT = 3;
+export const BUSY_FAULT_BACKOFF_SECONDS: readonly number[] = Object.freeze([
+  30,
+  90,
+  180,
+]);
+
+export function isBusyFault(code: unknown): boolean {
+  return typeof code === "string" && code.endsWith("_HARNESS_BUSY");
+}
+
+export function busyFaultBackoffSeconds(spent: number): number {
+  const index = Math.min(Math.max(spent, 1), BUSY_FAULT_BACKOFF_SECONDS.length);
+  return BUSY_FAULT_BACKOFF_SECONDS[index - 1] ?? 0;
+}
 
 export function isPlacementFault(code: unknown): boolean {
   return typeof code === "string" && PLACEMENT_FAULT_CODES.includes(code);
@@ -911,6 +928,7 @@ export async function requeueRetryableAttemptFailure(
     fence: string;
     metadata: RequestMetadata;
     placementFault?: boolean;
+    busyFault?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
@@ -945,15 +963,21 @@ export async function requeueRetryableAttemptFailure(
   );
   if (!budget || budget.live !== 0) return false;
   const extraAttempt = budget.terminal >= row.maxAttempts;
+  const placementSpent = options.placementFault === true
+    ? await placementRetriesSpent(
+      transaction,
+      options.organizationId,
+      options.jobId,
+    )
+    : 0;
   if (
     extraAttempt &&
-    (options.placementFault !== true ||
-      await placementRetriesSpent(
-          transaction,
-          options.organizationId,
-          options.jobId,
-        ) > PLACEMENT_RETRY_LIMIT)
+    (options.placementFault !== true || placementSpent > PLACEMENT_RETRY_LIMIT)
   ) return false;
+  const delaySeconds = options.placementFault === true &&
+      options.busyFault === true
+    ? busyFaultBackoffSeconds(placementSpent)
+    : 0;
   const context = await loadWorkflowLifecycleContext(
     transaction,
     options.organizationId,
@@ -963,7 +987,9 @@ export async function requeueRetryableAttemptFailure(
     `update bakery.jobs
         set status = 'queued', current_fence = current_fence + 1,
             max_attempts = max_attempts + $4::integer,
-            available_at = case when $5::boolean then clock_timestamp()
+            available_at = case when $5::boolean
+                                then clock_timestamp() +
+                                     make_interval(secs => $6::double precision)
                                 else available_at end,
             updated_at = current_timestamp, version = version + 1
       where organization_id = $1 and id = $2
@@ -975,6 +1001,7 @@ export async function requeueRetryableAttemptFailure(
       options.fence,
       extraAttempt ? 1 : 0,
       options.placementFault === true,
+      delaySeconds,
     ],
   );
   const version = update.rows[0]?.version;
