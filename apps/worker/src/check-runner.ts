@@ -71,7 +71,9 @@ import {
   withChangedTests,
 } from "./check-changed-tests.ts";
 import {
+  browserSpecsLaneFailedNotice,
   browserSpecsNotRunNotice,
+  browserSpecsOverLimitNotice,
   type BrowserSpecRunner,
   selectChangedBrowserSpecs,
 } from "./check-browser-specs.ts";
@@ -1130,27 +1132,47 @@ async function executeCheck(
                 };
               }
             }
-            const browserSpecs = lane === undefined || browserSpecsHandled ||
-                typeof changed !== "object" || changed === null
-              ? []
+            const browserSelection = lane === undefined ||
+                browserSpecsHandled || typeof changed !== "object" ||
+                changed === null
+              ? null
               : selectChangedBrowserSpecs(changed);
-            if (browserSpecs.length > 0 && observed.result === "passed") {
-              browserSpecsHandled = true;
-              const browser = options.browserSpecs === undefined
-                ? null
-                : await options.browserSpecs.run({
-                  worktree: layout.worktree,
-                  specs: browserSpecs,
-                  environment,
-                  deadlineMs: Math.max(1, Math.floor(remainingMs())),
-                  signal,
-                });
-              if (browser?.outcome === "aborted") {
-                return provenCanceledOutcome();
-              }
+            const browserSpecs = browserSelection?.run ?? [];
+            if (browserSpecs.length > 0) browserSpecsHandled = true;
+            const browser = browserSpecs.length === 0 ||
+                observed.result !== "passed" ||
+                options.browserSpecs === undefined
+              ? null
+              : await options.browserSpecs.run({
+                worktree: layout.worktree,
+                specs: browserSpecs,
+                environment,
+                launch: session?.launchLoopback,
+                deadlineMs: Math.max(1, Math.floor(remainingMs())),
+                signal,
+              });
+            if (browser?.outcome === "aborted") {
+              return provenCanceledOutcome();
+            }
+            if (browser?.outcome === "teardown_failed") {
+              return checkFault(
+                "CHECK_BROWSER_STACK_TEARDOWN",
+                browser.report.trim(),
+                500,
+              );
+            }
+            if (browserSpecs.length > 0) {
+              const notice = browser !== null
+                ? browser.report
+                : observed.result !== "passed"
+                ? browserSpecsLaneFailedNotice(browserSpecs.length)
+                : browserSpecsNotRunNotice(browserSpecs.length);
               const report = new TextEncoder().encode(
-                browser?.report ??
-                  browserSpecsNotRunNotice(browserSpecs.length),
+                `${notice}${
+                  browserSelection!.skipped > 0
+                    ? browserSpecsOverLimitNotice(browserSelection!.skipped)
+                    : ""
+                }`,
               );
               await output?.write("stdout", report);
               const stdout = observed.stdout ??
@@ -1163,7 +1185,9 @@ async function executeCheck(
                 ...(browser?.outcome === "failed"
                   ? {
                     result: "failed" as const,
-                    reason: "exit_nonzero" as const,
+                    reason: browser.timedOut
+                      ? "deadline" as const
+                      : "exit_nonzero" as const,
                     exitCode: browser.exitCode !== null &&
                         browser.exitCode >= 1 && browser.exitCode <= 255
                       ? browser.exitCode
