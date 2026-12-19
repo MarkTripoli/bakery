@@ -1999,6 +1999,42 @@ test("with no machine connected the task says so above the message box and Start
   expect(state.sent).toHaveLength(0);
 });
 
+test("the typed message is still there after New run and back to the message", async ({ page }) => {
+  await openStartRun(page, { status: "ready", reasons: [] });
+  const field = page.locator("#task-message-field");
+  await expect(field).toBeHidden();
+  await page.getByRole("radio", { name: "Agent", exact: true }).click();
+  await field.fill("Remember the driver note");
+  await page.getByRole("radio", { name: "New run" }).click();
+  await expect(field).toBeHidden();
+  await expect(field).toHaveValue("Remember the driver note");
+  await page.getByRole("radio", { name: "Agent", exact: true }).click();
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue("Remember the driver note");
+});
+
+test("the typed message is still there after the new run starts", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: unknown[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: runFixture("running") });
+  });
+  const field = page.locator("#task-message-field");
+  await page.getByRole("radio", { name: "Agent", exact: true }).click();
+  await field.fill("Keep this note");
+  await page.getByRole("radio", { name: "New run" }).click();
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({ presetId: "fixed-coding" });
+  await expect(field).toHaveValue("Keep this note");
+});
+
 test("Agent sends an agent request", async ({ page }) => {
   const state = await open(page);
   await page.getByLabel("Agent", { exact: true }).check({ force: true });

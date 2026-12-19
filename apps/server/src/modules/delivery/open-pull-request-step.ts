@@ -15,6 +15,10 @@ import {
 import { structuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
+import {
+  describeChanges,
+  type PullRequestChange,
+} from "./pull-request-reread.ts";
 
 export const OPEN_PULL_REQUEST_STEP = "delivery.open_pull_request";
 
@@ -37,6 +41,13 @@ function refusalReason(error: StandardError): string {
   if (typeof params?.reason === "string") return params.reason;
   const issue = params?.issues?.[0]?.code;
   return typeof issue === "string" ? issue : error.code;
+}
+
+function changesOf(error: StandardError): string | null {
+  const changes = (error.params as { changes?: unknown } | undefined)?.changes;
+  return Array.isArray(changes) && changes.length > 0
+    ? describeChanges(changes as PullRequestChange[])
+    : null;
 }
 
 async function runOpen(
@@ -150,6 +161,13 @@ async function runOpen(
     if (!(error instanceof StandardError)) throw error;
     if (RETRYABLE.has(error.code)) return { kind: "pending" };
     const reason = refusalReason(error);
+    const changes = changesOf(error);
+    if (changes !== null) {
+      console.warn(
+        `open_pull_request run ${request.runId}: ${reason}: ${changes}`,
+      );
+      return failed(error.code, `${reason}: ${changes}`);
+    }
     return failed(
       reason === "pull_request_body_mismatch"
         ? "PULL_REQUEST_BODY_MISMATCH"

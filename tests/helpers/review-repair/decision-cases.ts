@@ -15,6 +15,7 @@ import {
   REVIEW_LOOP_LIMITS,
   type ReviewSeverity,
 } from "../../../packages/contracts/src/review-evidence.ts";
+import { isDependencyInstall } from "../../../packages/contracts/src/dependency-install.ts";
 import {
   REPOSITORY_RULE_MODES,
   type RepositoryRuleMode,
@@ -67,6 +68,8 @@ const SUBJECTS: Record<string, string> = {
   lint: digest(11),
   format: digest(12),
   build: digest(13),
+  install: digest(14),
+  typecheck: digest(15),
 };
 
 /** What a required check did, as the newest recorded row says it. */
@@ -113,7 +116,11 @@ type CheckSpec = {
   reason?: CheckReason;
   /** Number of the captured output's digest; null when none was captured. */
   output?: number | null;
+  argv?: string[];
 };
+
+const INSTALL_ARGV = ["corepack", "pnpm", "install", "--frozen-lockfile"];
+const TYPECHECK_ARGV = ["corepack", "pnpm", "typecheck"];
 
 type PriorSpec = {
   ordinal: number;
@@ -198,6 +205,7 @@ function build(scenario: Scenario = {}): Built {
     facts.push({
       checkRunId: row.id,
       checkId: check.id,
+      installsDependencies: isDependencyInstall(check.argv ?? []),
       result: row.result,
       reason: row.reason,
       exitCode: shape.exitCode,
@@ -482,6 +490,28 @@ const cleanCases: Case[] = [
     expected: { decision: "proceed", reason: "clean" },
   },
   {
+    name: "a minor finding alone at the repair cap proceeds",
+    scenario: {
+      findings: [["minor", 1], ["note", 2]],
+      prior: [{ ordinal: 0, fingerprints: [3] }, {
+        ordinal: 1,
+        fingerprints: [4],
+      }],
+    },
+    expected: { decision: "proceed", reason: "clean" },
+  },
+  {
+    name: "a blocking finding at the repair cap stops the run and names it",
+    scenario: {
+      findings: [["minor", 1], ["major", 2]],
+      prior: [{ ordinal: 0, fingerprints: [3] }, {
+        ordinal: 1,
+        fingerprints: [4],
+      }],
+    },
+    expected: stop("repair_cycles_exhausted", { blocking: [2] }),
+  },
+  {
     name: "a clean candidate proceeds even when every limit is spent",
     scenario: {
       prior: [{ ordinal: 0 }, { ordinal: 1 }],
@@ -527,6 +557,72 @@ const repeatedCases: Case[] = [
       reason: "repair_selected",
       failed: ["unit"],
     },
+  },
+  {
+    name: "a failed install stops the run instead of starting a fix round",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "fail", output: 60, argv: INSTALL_ARGV },
+        { id: "typecheck", outcome: "fail", output: 61, argv: TYPECHECK_ARGV },
+      ],
+    },
+    expected: {
+      decision: "stop",
+      reason: "checks_unavailable",
+      failed: ["install", "typecheck"],
+    },
+  },
+  {
+    name: "a failed check is the install check by its argv, whatever its id",
+    scenario: {
+      checks: [
+        { id: "build", outcome: "fail", output: 62, argv: INSTALL_ARGV },
+        { id: "typecheck", outcome: "fail", output: 61, argv: TYPECHECK_ARGV },
+      ],
+    },
+    expected: {
+      decision: "stop",
+      reason: "checks_unavailable",
+      failed: ["build", "typecheck"],
+    },
+  },
+  {
+    name:
+      "a check named install that does not install dependencies still repairs",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "fail", output: 60, argv: TYPECHECK_ARGV },
+      ],
+    },
+    expected: {
+      decision: "repair",
+      reason: "repair_selected",
+      failed: ["install"],
+    },
+  },
+  {
+    name: "a failed typecheck with a passing install still repairs",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "pass", argv: INSTALL_ARGV },
+        { id: "typecheck", outcome: "fail", output: 61, argv: TYPECHECK_ARGV },
+      ],
+    },
+    expected: {
+      decision: "repair",
+      reason: "repair_selected",
+      failed: ["typecheck"],
+    },
+  },
+  {
+    name:
+      "a failed typecheck recorded on another commit does not start a fix round",
+    scenario: {
+      checks: [
+        { id: "typecheck", outcome: "stale", argv: TYPECHECK_ARGV },
+      ],
+    },
+    expected: stop("stale_evidence"),
   },
   {
     name: "a failed check with no captured output never proves a repeat",

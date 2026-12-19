@@ -865,3 +865,57 @@ test("a server refusal names its code and reason in the base-missing fault", asy
     await rm(upstream, { recursive: true });
   }
 });
+
+test("a server that is briefly unavailable is asked again and the reset goes ahead", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-retry-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    let asks = 0;
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      async (sha, destination) => {
+        asks += 1;
+        if (asks === 1) {
+          await writeFile(destination, "partial");
+          throw new WorkerRequestError("DEPENDENCY_UNAVAILABLE", 503, true);
+        }
+        await serverStyleBundle(upstream, sha, destination);
+        return true;
+      },
+    );
+    assertEquals(outcome, null);
+    assertEquals(asks, 2);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), later);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});
+
+test("a refusal the server marks final is not asked again", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-final-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    let asks = 0;
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      () => {
+        asks += 1;
+        return Promise.reject(
+          new WorkerRequestError("STATE_CONFLICT", 409, false),
+        );
+      },
+    );
+    assertEquals(faultCode(outcome), "TEST_HARNESS_START_FRESH_BASE_MISSING");
+    assertEquals(asks, 1);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});

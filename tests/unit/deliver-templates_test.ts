@@ -335,6 +335,37 @@ test("the build step reads the approved plan's document, not only the brief (#42
   }
 });
 
+test("the build and fix steps read the brief, the plan and the run decisions (#2015)", async () => {
+  type Node = { id?: string; uses?: string; inputs?: { name: string }[] };
+  const stepsOf = (value: unknown, found: Node[] = []): Node[] => {
+    if (value === null || typeof value !== "object") return found;
+    const uses = (value as Node).uses;
+    if (uses === "harness.implement" || uses === "harness.repair") {
+      found.push(value as Node);
+    }
+    for (const child of Object.values(value)) stepsOf(child, found);
+    return found;
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    await compile(deliverTemplateDefinition(id));
+    assertEquals(
+      stepsOf(deliverTemplateDefinition(id)).map((step) => [
+        step.id,
+        step.inputs?.map((slot) => slot.name),
+      ]),
+      [
+        ["build_the_phase", ["brief", "plan", "decisions"]],
+        ["fix_the_review_findings", ["brief", "plan", "decisions"]],
+        [
+          "fix_the_verification_findings",
+          ["verification", "brief", "plan", "decisions"],
+        ],
+      ],
+      id,
+    );
+  }
+});
+
 test("each phase review reads the brief and plan, and a rereview also reads the fix report (#429)", async () => {
   type Node = { id?: string; uses?: string; inputs?: { name: string }[] };
   const reviewsOf = (value: unknown, found: Node[] = []): Node[] => {
