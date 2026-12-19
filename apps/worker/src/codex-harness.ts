@@ -21,7 +21,7 @@ import {
 } from "./codex-usage-limit.ts";
 import { addTokens, recordProviderRun } from "./measured-usage.ts";
 import { isNotFound } from "@bakery/config/process";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { LARGE_INPUT_TOOL_NAME, offersLargeInputRead } from "./large-inputs.ts";
 import {
@@ -92,6 +92,7 @@ import {
   runBoundedHarness,
   traceEnvironment,
   withHarnessRestore,
+  sweepAttemptRootOnce,
 } from "./harness-common.ts";
 import {
   CHECKPOINT_EVERY_MS,
@@ -245,7 +246,11 @@ async function codexAttemptDirectory(
     if (!safeStateSegment(assignment.attemptId)) {
       throw new Error("CODEX_HARNESS_ATTEMPT_ID_INVALID");
     }
-    await sweepCodexAttemptDirectories(options.stateDir);
+    const stateDir = options.stateDir;
+    await sweepAttemptRootOnce(
+      resolve(stateDir, "codex-harness"),
+      () => sweepCodexAttemptDirectories(stateDir),
+    );
     root = join(options.stateDir, "codex-harness", assignment.attemptId);
     await mkdir(root, { recursive: true, mode: 0o700 });
   } else {

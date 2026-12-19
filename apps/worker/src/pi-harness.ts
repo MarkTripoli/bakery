@@ -98,6 +98,7 @@ import {
   spawnHarnessProcess,
   traceEnvironment,
   withHarnessRestore,
+  sweepAttemptRootOnce,
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type {
@@ -1529,7 +1530,11 @@ async function piAttemptDirectory(
     if (!safeStateSegment(assignment.attemptId)) {
       throw new Error("PI_HARNESS_ATTEMPT_ID_INVALID");
     }
-    await sweepPiAttemptDirectories(options.stateDir);
+    const stateDir = options.stateDir;
+    await sweepAttemptRootOnce(
+      resolve(stateDir, "pi-harness"),
+      () => sweepPiAttemptDirectories(stateDir),
+    );
     const root = join(options.stateDir, "pi-harness", assignment.attemptId);
     const agentDir = join(root, "agent");
     const sessionDir = join(root, "session");

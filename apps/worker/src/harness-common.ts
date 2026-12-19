@@ -190,6 +190,22 @@ export function claudeReadDenials(directory: string): string[] {
   );
 }
 
+const attemptRootSweeps = new Map<string, Promise<void>>();
+
+export function sweepAttemptRootOnce(
+  root: string,
+  sweep: () => Promise<void>,
+): Promise<void> {
+  const started = attemptRootSweeps.get(root);
+  if (started) return started;
+  const pending = sweep().catch((error: unknown) => {
+    attemptRootSweeps.delete(root);
+    throw error;
+  });
+  attemptRootSweeps.set(root, pending);
+  return pending;
+}
+
 export function harnessCheckoutKey(repository: string): string {
   try {
     return realpathSync(repository);
