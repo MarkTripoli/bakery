@@ -15,7 +15,8 @@ const repair: RepairRequest = {
     reason: "exit_nonzero",
     exitCode: 2,
     argv: null,
-    output: "[stderr]\nChecking 12 files\nsrc/a.ts(3,1): error TS2304: Cannot find name 'x'.",
+    output:
+      "[stderr]\nChecking 12 files\nsrc/a.ts(3,1): error TS2304: Cannot find name 'x'.",
   }],
 };
 

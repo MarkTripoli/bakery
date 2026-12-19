@@ -2676,7 +2676,9 @@ export function repairNoChangesDetail(
   for (const check of repair.failedChecks) {
     const lines = firstFailingCheckLines(check.output, secrets);
     if (lines.length > 0) {
-      parts.push(`First failing lines of ${check.checkId}:\n${lines.join("\n")}`);
+      parts.push(
+        `First failing lines of ${check.checkId}:\n${lines.join("\n")}`,
+      );
     }
   }
   return parts.join("\n");
