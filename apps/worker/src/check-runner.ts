@@ -62,6 +62,14 @@ import {
   isDependencyInstall,
 } from "./check-install-retry.ts";
 import {
+  changedPaths,
+  changedTestLane,
+  changedTestsPreamble,
+  noChangedTestsNotice,
+  selectChangedTests,
+  withChangedTests,
+} from "./check-changed-tests.ts";
+import {
   type CheckLaunch,
   type CheckNetwork,
   type CheckNetworkSession,
@@ -434,6 +442,7 @@ type CommandRun =
 
 type CommandOptions = {
   readonly argv: readonly string[];
+  readonly preamble?: string;
   readonly cwd: string;
   readonly environment: { readonly HOME: string } & Record<string, string>;
   readonly deadlineMs: number;
@@ -522,6 +531,11 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
       terminate();
     }
   };
+  if (options.preamble !== undefined) {
+    const lead = new TextEncoder().encode(options.preamble);
+    stdout.push(lead);
+    await options.output?.write("stdout", lead);
+  }
   const pumps = Promise.allSettled([
     pumpHarnessOutput(
       child.stdout,
@@ -651,6 +665,20 @@ function notRun(reason: CheckReason): Observed {
     signalName: null,
     durationMs: 0,
     stdout: null,
+    stderr: null,
+  };
+}
+
+function passedWithNotice(notice: string): Observed {
+  const stdout = new TailBuffer(CHECK_RUNNER_LIMITS.evidenceStreamBytes);
+  stdout.push(new TextEncoder().encode(notice));
+  return {
+    result: "passed",
+    reason: "verified",
+    exitCode: 0,
+    signalName: null,
+    durationMs: 0,
+    stdout,
     stderr: null,
   };
 }
@@ -933,6 +961,21 @@ async function executeCheck(
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
+      const lane = planned.unavailable === null
+        ? changedTestLane(planned.checkId)
+        : undefined;
+      const changed = lane === undefined ? null : await changedPaths(
+        layout.worktree,
+        baseSha,
+        revision,
+        limits.gitMs,
+        signal,
+      );
+      if (changed === "aborted") return provenCanceledOutcome();
+      const tests = lane === undefined || changed === null ||
+          changed === "unavailable"
+        ? null
+        : selectChangedTests(changed, lane);
       if (planned.unavailable !== null) {
         observed = notRun(planned.unavailable);
       } else if (remainingMs() <= 0) {
@@ -942,8 +985,17 @@ async function executeCheck(
         await isGonePnpmScript(planned.argv!, scriptPresence)
       ) {
         observed = notRun("command_missing");
+      } else if (changed === "unavailable") {
+        observed = notRun("revision_unavailable");
+      } else if (tests !== null && tests.length === 0) {
+        observed = passedWithNotice(noChangedTestsNotice(planned.checkId));
       } else {
-        const argv = planned.argv!;
+        const argv = tests === null
+          ? planned.argv!
+          : withChangedTests(planned.argv!, tests);
+        const preamble = tests === null
+          ? undefined
+          : changedTestsPreamble(tests);
         const left = Math.max(1, Math.floor(remainingMs()));
         let session: CheckNetworkSession | undefined;
         try {
@@ -992,6 +1044,7 @@ async function executeCheck(
               await linkPackageManagerShims(shimDirectory, nodePath);
               return await runCommand({
                 argv,
+                preamble,
                 cwd: layout.worktree,
                 launch: session?.launch,
                 environment: { ...environment, ...ruleEnvironment },
