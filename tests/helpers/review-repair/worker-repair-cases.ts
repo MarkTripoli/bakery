@@ -761,6 +761,21 @@ export function registerWorkerRepairCases(): void {
     },
   );
 
+  const commitAll = async (root: string) => {
+    await gitText(root, ["init", "-q"]);
+    await gitText(root, ["add", "-A"]);
+    await gitText(root, [
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-q",
+      "-m",
+      "base",
+    ]);
+  };
+
   repairTest(
     "a misnumbered migration moved by a fix leaves nothing at the old path",
     async () => {
@@ -768,6 +783,7 @@ export function registerWorkerRepairCases(): void {
       try {
         await mkdir(join(root, "migrations"), { recursive: true });
         await writeFile(join(root, "migrations/0400_add.sql"), "select 1;\n");
+        await commitAll(root);
         await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
         const stale = await applyRepairMoves(
           root,
@@ -798,6 +814,8 @@ export function registerWorkerRepairCases(): void {
       const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
       try {
         await mkdir(join(root, "migrations/0400_add"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add/keep.sql"), "x\n");
+        await commitAll(root);
         await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
         const outcome = await applyRepairMoves(
           root,
