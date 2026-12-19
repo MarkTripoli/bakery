@@ -2,7 +2,6 @@ import { pluginBrokerRelayRoute } from "./plugin-broker-relay.ts";
 import { listMachineModels } from "./machine-models-read.ts";
 import type { RequestEmailSend } from "../work/request-email.ts";
 import type { RequestSlackDependencies } from "../work/request-slack.ts";
-import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { pluginJobFilesRoute } from "./plugin-job-files.ts";
 import { type Context, Hono } from "hono";
 import type { EngineStepRunner } from "../workflow-adapter/engine-steps.ts";
@@ -150,7 +149,6 @@ export type ExecutionRoutesOptions = ExecutionRouteOptions & {
   /** Settles the steps a pack owns (delivery today); absent, they fail with a stable code. */
   engineSteps?: EngineStepRunner;
   storageLocalRoot?: string;
-  storageBlobStore?: OrganizationBlobStore;
   allowPlainLoopbackEmail?: boolean;
   emailSend?: RequestEmailSend;
   requestSlackGate?: Omit<RequestSlackDependencies, "publicBaseUrl">;

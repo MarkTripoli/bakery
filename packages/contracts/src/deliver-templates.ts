@@ -11,6 +11,7 @@ import {
   SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
+  VERIFICATION_SLOT,
 } from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -437,6 +438,7 @@ function reviewed(
   head: string,
   evidence: string,
   documents: readonly (readonly [name: string, ref: string])[],
+  { perPhase = true }: { readonly perPhase?: boolean } = {},
 ): Json {
   return Object.freeze({
     id,
@@ -449,7 +451,7 @@ function reviewed(
       repositoryId: "$input.repositoryId",
       revision: `${head}.headSha`,
       evidence: `${evidence}.checkRunIds`,
-      phase: "$each.phase",
+      ...(perPhase ? { phase: "$each.phase" } : {}),
     }),
   });
 }
@@ -588,12 +590,131 @@ function unbuiltPhaseStop(): Json {
   });
 }
 
+const VERIFY_FIX_STEP = "$step.verification_fix";
+const VERIFY_PROMPT =
+  "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.";
+const VERIFY_BUDGET = { maxTurns: 50, timeout: "60m", maxCostUsd: 6 } as const;
+const REVERIFY_BUDGET = {
+  maxTurns: 30,
+  timeout: "20m",
+  maxCostUsd: 4,
+} as const;
+
+function verifier(
+  id: string,
+  needs: readonly string[],
+  planStep: string,
+  budget: typeof VERIFY_BUDGET | typeof REVERIFY_BUDGET = VERIFY_BUDGET,
+): Json {
+  return writer(
+    id,
+    needs,
+    VERIFY_PROMPT,
+    [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
+    "verification",
+    budget,
+    "reviewer",
+    CANDIDATE_CHECKOUT,
+  );
+}
+
+function verificationCandidate(
+  head: string,
+  status: string,
+  verification: string,
+): Json {
+  return Object.freeze({
+    headSha: head,
+    status,
+    [VERIFICATION_SLOT]: verification,
+  });
+}
+
+function verificationFix(planStep: string): Json {
+  const repaired = `${VERIFY_FIX_STEP}.fix_the_verification_findings`;
+  const reverified = `${VERIFY_FIX_STEP}.verify_the_fix`;
+  const documents = [
+    ["brief", BRIEF_REF],
+    ["plan", artifactOf(planStep)],
+  ] as const;
+  return Object.freeze({
+    id: "verification_fix",
+    name: "Fix the verification findings",
+    needs: Object.freeze(["verification"]),
+    repeat: Object.freeze({
+      max: FIX_LOOP_ALLOWED_TRIES,
+      seed: Object.freeze({
+        currentCandidate: verificationCandidate(
+          "$delivery.headSha",
+          `${artifactOf("verification")}.facts.status`,
+          artifactOf("verification"),
+        ),
+      }),
+      until: '$repeat.currentCandidate.status != "changes"',
+      steps: Object.freeze([
+        Object.freeze({
+          id: "fix_the_verification_findings",
+          name: "Fix the verification findings",
+          uses: "harness.repair",
+          inputs: stepInputs([
+            [
+              VERIFICATION_SLOT,
+              `$repeat.currentCandidate.${VERIFICATION_SLOT}`,
+            ],
+            RUN_DECISIONS,
+          ]),
+          outputs: stepOutput("fix_report"),
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            revision: "$repeat.currentCandidate.headSha",
+            findings: Object.freeze([]),
+            failedChecks: Object.freeze([]),
+          }),
+        }),
+        checked(
+          "check_the_verification_fix",
+          "Check the fix",
+          "fix_the_verification_findings",
+          repaired,
+        ),
+        Object.freeze({
+          ...verifier(
+            "verify_the_fix",
+            ["check_the_verification_fix"],
+            planStep,
+            REVERIFY_BUDGET,
+          ),
+          name: "Verify the fix",
+          description:
+            "Runs the plan's checks again against the fixed change and records what passed and failed.",
+        }),
+        reviewed(
+          "review_the_verification_fix",
+          "Review the fix",
+          "verify_the_fix",
+          repaired,
+          `${VERIFY_FIX_STEP}.check_the_verification_fix`,
+          [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
+          { perPhase: false },
+        ),
+      ]),
+      outputs: Object.freeze({
+        currentCandidate: verificationCandidate(
+          `${repaired}.headSha`,
+          `${reverified}.outputs.verification.facts.status`,
+          `${reverified}.outputs.verification`,
+        ),
+      }),
+    }),
+  });
+}
+
 function unverifiedStop(): Json {
   return Object.freeze({
     id: "verification_result",
-    needs: Object.freeze(["verification"]),
+    needs: Object.freeze(["verification_fix"]),
     branch: Object.freeze({
-      when: '$step.verification.outputs.verification.facts.status == "changes"',
+      when: `${VERIFY_FIX_STEP}.currentCandidate.status == "changes"`,
       then: Object.freeze([
         Object.freeze({
           id: "stop_on_failed_verification",
@@ -626,25 +747,17 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       }),
     }),
     unbuiltPhaseStop(),
-    writer(
-      "verification",
-      ["build_result"],
-      "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.",
-      [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
-      "verification",
-      { maxTurns: 50, timeout: "60m", maxCostUsd: 6 },
-      "reviewer",
-      CANDIDATE_CHECKOUT,
-    ),
+    verifier("verification", ["build_result"], planStep),
+    verificationFix(planStep),
     unverifiedStop(),
     writer(
       "pr_description",
       ["verification_result"],
-      `Write the pull request for this change. ${PULL_REQUEST_TITLE_LINE_RULE} Fill in the repository's own pull request template if it has one (look in .github and the repository's authoring guide): what the change does and why, how it was checked (from the verification), and what the reviewer should look at first. Link only to the repository named below, never to a placeholder such as OWNER/REPOSITORY. When the brief names an issue, add a line "Closes #<number>" for it. ${PULL_REQUEST_EVIDENCE_RULE} Start with the answer in plain words and keep it short.`,
+      `Write the pull request for this change. ${PULL_REQUEST_TITLE_LINE_RULE} Fill in the repository's own pull request template if it has one (look in .github and the repository's authoring guide): what the change does and why, how it was checked (from the verification), and what the reviewer should look at first. Link only to the repository named below, never to a placeholder such as OWNER/REPOSITORY. The answer in plain words comes first in the prose: when the template has a Purpose section it is Purpose's first sentence, and nothing but the template's own first line comes before the Purpose heading; without a template it is the first sentence of the description. When the brief names an issue, end Purpose (or, without a template, that opening paragraph) with a line "Closes #<number>". ${PULL_REQUEST_EVIDENCE_RULE} Keep it short.`,
       [
         ["brief", BRIEF_REF],
         ["plan", artifactOf(planStep)],
-        ["verification", artifactOf("verification")],
+        ["verification", `${VERIFY_FIX_STEP}.currentCandidate.verification`],
       ],
       "pr_description",
       { maxTurns: 30, timeout: "30m", maxCostUsd: 3 },
@@ -677,9 +790,11 @@ function tail(planStep: string, afterSignoff: string): Json[] {
         headSha: "$delivery.headSha",
         evidence: Object.freeze([
           Object.freeze({
-            artifactId: `${artifactOf("verification")}.artifactId`,
-            versionId: `${artifactOf("verification")}.versionId`,
-            sha256: `${artifactOf("verification")}.sha256`,
+            artifactId:
+              `${VERIFY_FIX_STEP}.currentCandidate.verification.artifactId`,
+            versionId:
+              `${VERIFY_FIX_STEP}.currentCandidate.verification.versionId`,
+            sha256: `${VERIFY_FIX_STEP}.currentCandidate.verification.sha256`,
           }),
         ]),
         evidenceFacts: Object.freeze(["status=approve"]),
@@ -704,13 +819,13 @@ export const DELIVER_TEMPLATE_DESCRIPTIONS: Readonly<
   Record<DeliverTemplateId, string>
 > = Object.freeze({
   "deliver-oneshot":
-    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
   "deliver-lean":
-    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
   "deliver-full":
-    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
   "deliver-prd":
-    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
+    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result, fixing verification findings a limited number of times, and open a pull request.",
 });
 
 const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object

@@ -160,6 +160,25 @@ export function parseDescription(body: string) {
   };
 }
 
+const WALKTHROUGH_VALUE = /^(?:not requested|https:\/\/\S+)$/i;
+const QUOTED_STRAY_TEXT_MAX_CHARACTERS = 120;
+
+function walkthroughErrors(walkthrough: string): string[] {
+  const [value = "", ...after] = walkthrough.trim().split("\n");
+  const stray = after.map((line) => line.trim()).filter((line) => line !== "")
+    .join(" ");
+  if (WALKTHROUGH_VALUE.test(value.trim()) && stray === "") return [];
+  if (!WALKTHROUGH_VALUE.test(value.trim()) || stray === "") {
+    return ["Walkthrough must be a URL or explicitly say not requested."];
+  }
+  const quoted = stray.length > QUOTED_STRAY_TEXT_MAX_CHARACTERS
+    ? `${stray.slice(0, QUOTED_STRAY_TEXT_MAX_CHARACTERS)}…`
+    : stray;
+  return [
+    `Walkthrough must be a URL or explicitly say not requested, but it also took the text under the Ticket line: "${quoted}". Put nothing between the "Ticket: … | Walkthrough: …" line and "## Purpose"; move that text into Purpose, with any "Closes #<issue>" line at its end.`,
+  ];
+}
+
 function unfinished(text: string, literal = false): boolean {
   const plain = (literal ? text : text.replace(/<[^>]*>/g, ""))
     .replace(/[*_`]/g, "").trim();
@@ -194,6 +213,32 @@ export function prose(text: string): string {
     .replace(/https?:\/\/\S+/g, "")
     .replace(/<[^>]*>/g, "");
 }
+
+function openingWords(text: string): string {
+  return prose(text).replace(/^\s*[-*]\s+/, "").trim().split(/\s+/)
+    .slice(0, 8).join(" ");
+}
+
+export const ROUTINE_CHECK_WORDS = [
+  "fmt",
+  "lint",
+  "typecheck",
+  "type-check",
+  "types",
+  "deno check",
+  "tsc",
+] as const;
+
+export function routineCheckPattern(
+  words: readonly string[] = ROUTINE_CHECK_WORDS,
+): RegExp {
+  return new RegExp(
+    `(?<![\\w/.-])(?:${words.join("|")})(?![\\w/.-])`,
+    "i",
+  );
+}
+
+export const ROUTINE_CHECK = routineCheckPattern();
 
 export function wordCount(text: string): number {
   return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’._/-]*/gu) ?? []).length;
@@ -326,10 +371,7 @@ export function validateDescription(kind: Kind, body: string): string[] {
     if (unfinished(sections.get("task") ?? "")) {
       errors.push("Task must identify the work item or task record.");
     }
-    const walkthrough = sections.get("walkthrough") ?? "";
-    if (!/^(?:not requested|https:\/\/\S+)$/i.test(walkthrough.trim())) {
-      errors.push("Walkthrough must be a URL or explicitly say not requested.");
-    }
+    errors.push(...walkthroughErrors(sections.get("walkthrough") ?? ""));
     if (!relatedIssue(body)) {
       errors.push("Ticket must name one owning work item as #number.");
     }
@@ -357,15 +399,16 @@ export function validateDescription(kind: Kind, body: string): string[] {
       errors.push("Decisions needs one to three bullets (or - None.).");
     }
     const evidence = sections.get("evidence") ?? "";
-    if (
-      /\b(?:fmt|lint|typecheck|type-check|types|deno check|tsc)\b/i
-        .test(
-          prose(evidence) + " " +
-            evidence.split("\n").filter((l) => /^\s*\|/.test(l)).join(" "),
-        )
-    ) {
+    const routineCheck = ROUTINE_CHECK
+      .exec(
+        prose(evidence) + " " +
+          evidence.split("\n").filter((l) => /^\s*\|/.test(l)).join(" "),
+      );
+    if (routineCheck) {
       errors.push(
-        "Evidence: drop routine checks (fmt, lint, typecheck); CI shows them. Show UI evidence and new tests.",
+        `Evidence: drop routine checks (fmt, lint, typecheck); CI shows them. Show UI evidence and new tests. Found "${
+          routineCheck[0]
+        }".`,
       );
     }
     const items = (evidence.match(/^[-*] .+/gm) ?? []).length +
@@ -436,17 +479,22 @@ export function validateDescription(kind: Kind, body: string): string[] {
     ];
     for (const [name, words, perBullet] of limits) {
       const value = sections.get(name) ?? "";
-      if (words && wordCount(prose(value)) > words) {
-        errors.push(`Too long: ${name} prose must be at most ${words} words.`);
-      }
-      if (
-        perBullet &&
-        bulletsOf(value).some((b) => wordCount(prose(b)) > perBullet)
-      ) {
+      const sectionWords = wordCount(prose(value));
+      if (words && sectionWords > words) {
         errors.push(
-          `Too long: each ${name} bullet must be at most ${perBullet} words.`,
+          `Too long: ${name} prose must be at most ${words} words; it has ${sectionWords}.`,
         );
       }
+      if (!perBullet) continue;
+      bulletsOf(value).forEach((bullet, index) => {
+        const bulletWords = wordCount(prose(bullet));
+        if (bulletWords <= perBullet) return;
+        errors.push(
+          `Too long: each ${name} bullet must be at most ${perBullet} words; bullet ${
+            index + 1
+          } has ${bulletWords}: "${openingWords(bullet)}…".`,
+        );
+      });
     }
     const outlineView = outlineViews(sections.get("change outline") ?? "");
     if (outlineView.lines > 80) {

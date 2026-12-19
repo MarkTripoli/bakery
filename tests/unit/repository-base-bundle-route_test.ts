@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { Hono } from "hono";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
@@ -5,6 +6,7 @@ import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   authorizeBaseBundle,
   pinnedBase,
+  publishedBundleResponse,
   repositoryBaseBundleRoute,
 } from "../../apps/server/src/modules/projects/base-bundle-route.ts";
 import type {
@@ -19,6 +21,7 @@ import {
   leaseProof,
 } from "../../apps/server/src/modules/execution/attempt-claim.ts";
 import { sha256Hex } from "../../apps/server/src/modules/execution/shared.ts";
+import { createGitHubMergeBaseReader } from "../../apps/server/src/modules/integrations/providers/github/merge-base.ts";
 
 const ORG = "0d3c1b9a-8e7f-4a6b-9c5d-4e3f2a1b0c9d";
 const HOST = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -117,15 +120,23 @@ const connected: ConnectedRepositoryDependencies = {
   gitOrigin: "https://github.com",
 };
 
-async function authorize(scenario: Scenario, headers = lease) {
+async function authorize(
+  scenario: Scenario,
+  headers = lease,
+  requested: string | null = null,
+  dependencies: ConnectedRepositoryDependencies = connected,
+  mergeBaseOnly = false,
+) {
   const { transaction } = await transactionFor(scenario);
   return await authorizeBaseBundle(
     transaction,
     identity,
     ATTEMPT,
     headers,
-    connected,
+    dependencies,
     AbortSignal.timeout(5_000),
+    requested,
+    mergeBaseOnly,
   );
 }
 
@@ -261,4 +272,228 @@ test("the repository-base-bundle route takes no query: a caller cannot name anot
     ),
   );
   assertEquals(thrown, "MALFORMED_REQUEST");
+});
+
+const HEAD = "d".repeat(40);
+const FORK = "e".repeat(40);
+
+const continuedJob = {
+  status: "running",
+  cancel_requested_at: null,
+  input: {
+    continueFrom: HEAD,
+    repositoryProfile: { repositoryId: REPOSITORY, baseSha: PINNED },
+  },
+};
+
+function comparing(answer: string | null, asked: unknown[]) {
+  return {
+    ...connected,
+    readMergeBase: (
+      repository: { token: string; owner: string; name: string },
+      commits: { base: string; head: string },
+    ) => {
+      asked.push({ repository, commits });
+      return Promise.resolve(answer);
+    },
+  };
+}
+
+test("a continued job's pull request head is served without asking GitHub for a merge base", async () => {
+  const asked: unknown[] = [];
+  const read = await authorize(
+    { job: continuedJob },
+    lease,
+    HEAD,
+    comparing(FORK, asked),
+  );
+  assertEquals(read.baseSha, HEAD);
+  assertEquals(read.mergeBase, null);
+  assertEquals(asked, []);
+});
+
+test("a merge-base-only request for the pull request head names the merge base GitHub gives", async () => {
+  const asked: unknown[] = [];
+  const read = await authorize(
+    { job: continuedJob },
+    lease,
+    HEAD,
+    comparing(FORK, asked),
+    true,
+  );
+  assertEquals(read.baseSha, HEAD);
+  assertEquals(read.mergeBase, FORK);
+  assertEquals(asked, [{
+    repository: { token: "read-token", owner: "acme", name: "app" },
+    commits: { base: PINNED, head: HEAD },
+  }]);
+});
+
+test("a merge-base-only request must name the pull request head of a continued job", async () => {
+  for (
+    const [scenario, requested] of [
+      [{ job: continuedJob }, PINNED],
+      [{ job: continuedJob }, null],
+      [{}, HEAD],
+    ] as const
+  ) {
+    const asked: unknown[] = [];
+    const error = await assertRejects(
+      () => authorize(scenario, lease, requested, comparing(FORK, asked), true),
+      StandardError,
+    );
+    assertEquals(
+      (error.params as { reason?: string }).reason,
+      "base_not_pinned",
+    );
+    assertEquals(asked, []);
+  }
+});
+
+test("a continued job may take the merge base itself, and nothing else", async () => {
+  const fork = await authorize(
+    { job: continuedJob },
+    lease,
+    FORK,
+    comparing(FORK, []),
+  );
+  assertEquals(fork.baseSha, FORK);
+  const other = await assertRejects(
+    () =>
+      authorize(
+        { job: continuedJob },
+        lease,
+        "f".repeat(40),
+        comparing(FORK, []),
+      ),
+    StandardError,
+  );
+  assertEquals((other.params as { reason?: string }).reason, "base_not_pinned");
+  const notContinued = await assertRejects(
+    () => authorize({}, lease, FORK, comparing(FORK, [])),
+    StandardError,
+  );
+  assertEquals(
+    (notContinued.params as { reason?: string }).reason,
+    "base_not_pinned",
+  );
+});
+
+test("the pinned base is served without asking GitHub for a merge base", async () => {
+  const asked: unknown[] = [];
+  const read = await authorize(
+    { job: continuedJob },
+    lease,
+    PINNED,
+    comparing(FORK, asked),
+  );
+  assertEquals(read, { ...read, baseSha: PINNED, mergeBase: null });
+  assertEquals(asked, []);
+});
+
+test("a merge base GitHub cannot name is answered as none", async () => {
+  const failing = {
+    ...connected,
+    readMergeBase: () => Promise.reject(new Error("rate limited")),
+  };
+  const read = await authorize(
+    { job: continuedJob },
+    lease,
+    HEAD,
+    failing,
+    true,
+  );
+  assertEquals(read.baseSha, HEAD);
+  assertEquals(read.mergeBase, null);
+});
+
+test("GitHub's comparison names the merge base, and a missing comparison names none", async () => {
+  const urls: string[] = [];
+  const answer = (status: number, body: unknown) =>
+    createGitHubMergeBaseReader((input) => {
+      urls.push(String(input));
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+  const repository = { token: "t", owner: "acme", name: "app" };
+  const commits = { base: PINNED, head: HEAD };
+  const signal = AbortSignal.timeout(5_000);
+  assertEquals(
+    await answer(200, { merge_base_commit: { sha: FORK } })(
+      repository,
+      commits,
+      signal,
+    ),
+    FORK,
+  );
+  assertEquals(
+    urls[0],
+    `https://api.github.com/repos/acme/app/compare/${PINNED}...${HEAD}?per_page=1`,
+  );
+  assertEquals(await answer(404, {})(repository, commits, signal), null);
+  assertEquals(
+    await answer(200, { merge_base_commit: { sha: "main" } })(
+      repository,
+      commits,
+      signal,
+    ),
+    null,
+  );
+});
+
+const BUNDLE_BYTES = Buffer.from("run bundle bytes");
+
+function publishedRevision(
+  content: Buffer | null,
+  blobId: string | null = null,
+) {
+  return {
+    content,
+    blob_id: blobId,
+    sha256: createHash("sha256").update(BUNDLE_BYTES).digest("hex"),
+    size_bytes: BUNDLE_BYTES.byteLength,
+    subject_revision: HEAD,
+  };
+}
+
+test("a run's own published bundle is served from its stored bytes", async () => {
+  const response = await publishedBundleResponse(
+    undefined,
+    ORG,
+    publishedRevision(BUNDLE_BYTES),
+    HEAD,
+  );
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("X-Bakery-Base-Sha"), HEAD);
+  assertEquals(
+    response.headers.get("Content-Length"),
+    String(BUNDLE_BYTES.byteLength),
+  );
+  assertEquals(
+    Buffer.from(await response.arrayBuffer()).toString(),
+    BUNDLE_BYTES.toString(),
+  );
+});
+
+test("a published bundle whose bytes cannot be read is refused as unpinned, not failed", async () => {
+  for (
+    const published of [
+      publishedRevision(null),
+      publishedRevision(null, "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c"),
+    ]
+  ) {
+    const error = await assertRejects(
+      () => publishedBundleResponse(undefined, ORG, published, HEAD),
+      StandardError,
+    );
+    assertEquals(error.code, "STATE_CONFLICT");
+    assertEquals(
+      (error.params as { reason?: unknown }).reason,
+      "base_not_pinned",
+    );
+  }
 });
