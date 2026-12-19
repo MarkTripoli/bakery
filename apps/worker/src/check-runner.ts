@@ -65,6 +65,7 @@ import {
   changedPaths,
   changedTestLane,
   changedTestsReport,
+  changedTestsSkippedNotice,
   changedTestsUnavailableNotice,
   selectChangedTests,
   withChangedTests,
@@ -947,8 +948,8 @@ async function executeCheck(
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
-      const lane = planned.unavailable === null
-        ? changedTestLane(planned.checkId)
+      const lane = planned.unavailable === null && planned.argv !== null
+        ? await changedTestLane(planned.argv, layout.worktree)
         : undefined;
       const changed = lane === undefined ? null : await changedPaths(
         layout.worktree,
@@ -1086,6 +1087,17 @@ async function executeCheck(
             observed = run.kind === "finished"
               ? withBlockedHosts(observedFrom(run), hosts)
               : notRun("tool_missing");
+            if (
+              extraArgv !== null && run.kind === "finished" &&
+              observed.result === "passed" && remainingMs() <= 0
+            ) {
+              await output?.write(
+                "stderr",
+                new TextEncoder().encode(
+                  changedTestsSkippedNotice(selection!.run.length),
+                ),
+              );
+            }
             if (
               extraArgv !== null && run.kind === "finished" &&
               observed.result === "passed" && remainingMs() > 0

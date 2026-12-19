@@ -1,22 +1,74 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { git } from "./attempt-worktree.ts";
+import { pnpmScriptCall } from "./check-script-presence.ts";
 
 export type ChangedTestLane = {
-  readonly checkId: string;
+  readonly prefixes: readonly string[];
   readonly owns: (path: string) => boolean;
 };
 
 const TEST_FILE = /(?:_test|\.test|\.spec)\.(?:ts|tsx|mts|js|mjs)$/;
 
-export const CHANGED_TEST_LANES: readonly ChangedTestLane[] = Object.freeze([
-  Object.freeze({
-    checkId: "test",
-    owns: (path: string) =>
-      path.startsWith("tests/unit/") &&
-      /(?:_test|\.test)\.(?:ts|tsx|mts|js|mjs)$/.test(path),
-  }),
-]);
+const DIRECTORY_TOKEN = /^[A-Za-z0-9_@+][A-Za-z0-9_@+.-]*(?:\/[A-Za-z0-9_@+.-]+)+\/?$/;
+
+const RUNNER_SCRIPT = /(?:^|\/)[A-Za-z0-9_.-]*test[A-Za-z0-9_.-]*\.(?:ts|mts|js|mjs)$/;
+
+const SUITE_WORD = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 export const CHANGED_TEST_FILE_LIMIT = 200;
+
+function lanePrefixes(tokens: readonly string[]): string[] {
+  const found = new Set<string>();
+  tokens.forEach((token, index) => {
+    if (
+      DIRECTORY_TOKEN.test(token) && !token.split("/").includes("..") &&
+      !/\.[A-Za-z0-9]+$/.test(token.replace(/\/$/, "").split("/").pop()!)
+    ) {
+      found.add(token.endsWith("/") ? token : `${token}/`);
+    }
+    const next = tokens[index + 1];
+    if (RUNNER_SCRIPT.test(token) && next !== undefined && SUITE_WORD.test(next)) {
+      found.add(`tests/${next}/`);
+    }
+  });
+  return [...found];
+}
+
+async function scriptBody(
+  worktree: string,
+  script: string,
+): Promise<string | undefined> {
+  try {
+    const parsed = JSON.parse(
+      await readFile(resolve(worktree, "package.json"), "utf8"),
+    ) as { scripts?: Record<string, unknown> } | null;
+    const body = parsed?.scripts?.[script];
+    return typeof body === "string" ? body : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function changedTestLane(
+  argv: readonly string[],
+  worktree: string,
+): Promise<ChangedTestLane | undefined> {
+  const call = pnpmScriptCall(argv);
+  const body = call === null ? undefined : await scriptBody(worktree, call.script);
+  const tokens = [
+    ...argv,
+    ...(body === undefined ? [] : body.split(/\s+/)),
+  ];
+  const prefixes = lanePrefixes(tokens);
+  if (prefixes.length === 0) return undefined;
+  return {
+    prefixes,
+    owns: (path) =>
+      TEST_FILE.test(path) &&
+      prefixes.some((prefix) => path.startsWith(prefix)),
+  };
+}
 
 const SAFE_PATH = /^[A-Za-z0-9_@+][A-Za-z0-9._@+/-]*$/;
 
@@ -26,10 +78,6 @@ export type ChangedTestSelection = {
   readonly unsafe: number;
   readonly overflow: number;
 };
-
-export function changedTestLane(checkId: string): ChangedTestLane | undefined {
-  return CHANGED_TEST_LANES.find((lane) => lane.checkId === checkId);
-}
 
 export function selectChangedTests(
   paths: readonly string[],
@@ -119,6 +167,12 @@ export function changedTestsReport(
     );
   }
   return lines.length === 0 ? undefined : `${lines.join("\n")}\n`;
+}
+
+export function changedTestsSkippedNotice(count: number): string {
+  return `\n[bakery] the changed-test pass was skipped for ${count} changed test file${
+    count === 1 ? "" : "s"
+  } because the attempt time ran out after the full suite.\n`;
 }
 
 export function changedTestsUnavailableNotice(): string {

@@ -1,3 +1,7 @@
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -14,12 +18,10 @@ import {
   sh,
 } from "../helpers/deterministic-checks/runner-fixture.ts";
 
-const RUNNER = [
-  ...sh(
-    'if [ "$#" -eq 0 ]; then echo "suite ran"; fi; for file in "$@"; do if grep -q FAIL "$file"; then echo "not ok $file"; exit 1; fi; echo "ok $file"; done',
-  ),
-  "sh",
-];
+const RUNNER_SCRIPT =
+  'if [ "$#" -eq 0 ]; then echo "suite ran"; fi; for file in "$@"; do if grep -q FAIL "$file"; then echo "not ok $file"; exit 1; fi; echo "ok $file"; done';
+
+const RUNNER = [...sh(RUNNER_SCRIPT), "tests/unit/"];
 
 test("a change that adds a failing unit test fails the check and names that test", async () => {
   const scratch = await committedScratch({
@@ -114,7 +116,7 @@ test("tests outside the command's lane are not passed to it and are reported", a
         ...sh(
           'for file in "$@"; do case "$file" in tests/unit/*) echo "ok $file";; *) echo "rejected $file" >&2; exit 2;; esac; done',
         ),
-        "sh",
+        "tests/unit/",
       ],
     }],
   });
@@ -150,8 +152,120 @@ test("when the changed files cannot be listed the normal suite still runs", asyn
   }
 });
 
-test("only safe unit test paths are selected and the rest is reported", () => {
-  const unit = changedTestLane("test")!;
+test("the lane comes from the profile command, whatever its check id and path", async () => {
+  const scratch = await committedScratch({
+    "src/specs/a_test.ts": "FAIL\n",
+    "src/specs/b_test.ts": "PASS\n",
+    "tests/unit/c_test.ts": "FAIL\n",
+  });
+  const run = await runCheckExecutor({
+    scratch,
+    commands: [{
+      id: "specs",
+      argv: [...sh(RUNNER_SCRIPT), "src/specs/"],
+    }],
+  });
+  try {
+    assertEquals(completedResult(run.outcome).allRequired, false);
+    const evidence = evidenceOf(run.publications, "specs");
+    assertEquals(evidence.result, "failed");
+    assert(evidence.stdout.includes("running 2 changed test files"));
+    assert(evidence.stdout.includes("not ok src/specs/a_test.ts"));
+    assert(!evidence.stdout.includes("tests/unit/c_test.ts: "));
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a command with no test directory runs the suite and no changed-test pass", async () => {
+  const scratch = await committedScratch({ "tests/unit/a_test.ts": "FAIL\n" });
+  const run = await runCheckExecutor({
+    scratch,
+    commands: [{ id: "test", argv: [...sh(RUNNER_SCRIPT), "sh"] }],
+  });
+  try {
+    assertEquals(completedResult(run.outcome).allRequired, true);
+    const evidence = evidenceOf(run.publications, "test");
+    assert(evidence.stdout.includes("suite ran"));
+    assert(!evidence.stdout.includes("changed test file"));
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a pnpm script lane is read from the checkout's package.json", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lane-"));
+  try {
+    await writeFile(
+      join(dir, "package.json"),
+      JSON.stringify({
+        scripts: {
+          "test:unit": "node scripts/run-tests.ts unit",
+          "test:spec": "node --test src/specs/",
+          lint: "eslint .",
+        },
+      }),
+    );
+    const unit = await changedTestLane(["pnpm", "test:unit"], dir);
+    assertEquals(unit?.prefixes, ["tests/unit/"]);
+    assert(unit!.owns("tests/unit/a_test.ts"));
+    assert(!unit!.owns("tests/integration/a_test.ts"));
+    const spec = await changedTestLane(["pnpm", "run", "test:spec"], dir);
+    assertEquals(spec?.prefixes, ["src/specs/"]);
+    assertEquals(await changedTestLane(["pnpm", "lint"], dir), undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("when time runs out after the full suite the skipped pass is logged and the suite result stands", async (context) => {
+  const scratch = await committedScratch({ "tests/unit/a_test.ts": "PASS\n" });
+  const marker = join(scratch.markers, "suite-done");
+  const realNow = performance.now.bind(performance);
+  context.mock.method(
+    performance,
+    "now",
+    () => realNow() + (existsSync(marker) ? 5 * 60 * 60 * 1000 : 0),
+  );
+  const logged: string[] = [];
+  const run = await runCheckExecutor({
+    scratch,
+    output: {
+      write: (_channel, chunk) => {
+        logged.push(new TextDecoder().decode(chunk));
+        return Promise.resolve();
+      },
+      sourceLost: () => Promise.resolve(),
+    },
+    commands: [{
+      id: "test",
+      argv: [
+        ...sh(`if [ "$#" -eq 0 ]; then echo suite ran; : > '${marker}'; else echo "changed $*"; fi`),
+        "tests/unit/",
+      ],
+    }],
+  });
+  try {
+    assertEquals(completedResult(run.outcome).allRequired, true);
+    const evidence = evidenceOf(run.publications, "test");
+    assertEquals(evidence.result, "passed");
+    assert(evidence.stdout.includes("suite ran"));
+    assert(!evidence.stdout.includes("changed tests/unit/a_test.ts"));
+    assert(
+      logged.join("").includes(
+        "changed-test pass was skipped for 1 changed test file",
+      ),
+    );
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("only safe unit test paths are selected and the rest is reported", async () => {
+  const unit = (await changedTestLane(
+    ["node", "scripts/run-tests.ts", "unit"],
+    tmpdir(),
+  ))!;
   const paths = [
     "tests/unit/a_test.ts",
     "tests/unit/a_test.ts",
@@ -178,8 +292,7 @@ test("only safe unit test paths are selected and the rest is reported", () => {
   const capped = selectChangedTests(many, unit);
   assertEquals(capped.run.length, 200);
   assertEquals(capped.overflow, 5);
-  assertEquals(changedTestLane("lint"), undefined);
-  assertEquals(changedTestLane("browser"), undefined);
+  assertEquals(await changedTestLane(["eslint", "."], tmpdir()), undefined);
   assertEquals(withChangedTests(["pnpm", "test:unit"], ["a_test.ts"]), [
     "pnpm",
     "test:unit",
