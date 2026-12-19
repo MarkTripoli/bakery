@@ -217,7 +217,7 @@ function presentation(
 const PLAN_GATE = '$input.gates == "plan"';
 const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.[a-z_]+\.outcome != "completed"$/,
-  /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"( && !\(.*\))?$/,
+  /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"$/,
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
   /^\$step\.verification_fix\.currentCandidate\.status == "changes"$/,

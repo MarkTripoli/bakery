@@ -86,7 +86,7 @@ function reviewLine(review: VerificationReview | null): string {
   const verdict = review.status === "approved"
     ? "approved"
     : "changes requested";
-  return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings, ${review.notedFindings} noted minor findings`;
+  return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings, ${review.notedFindings} non-blocking findings`;
 }
 
 export function pullRequestEvidencePrompt(

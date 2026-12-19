@@ -41,7 +41,7 @@ function passing(revision = HEAD): VerificationEvidence {
   };
 }
 
-test("a minor finding noted at the cap is passed on and does not block verification", () => {
+test("a non-blocking finding is passed on and does not block verification", () => {
   const evidence: VerificationEvidence = {
     ...passing(),
     review: {
@@ -54,7 +54,7 @@ test("a minor finding noted at the cap is passed on and does not block verificat
   assertEquals(verificationEvidenceGaps(evidence), []);
   assert(
     verificationEvidencePrompt(evidence, TOOLS).includes(
-      `Independent review at ${HEAD}: approved, 0 blocking findings, 1 noted minor findings`,
+      `Independent review at ${HEAD}: approved, 0 blocking findings, 1 non-blocking findings`,
     ),
   );
 });
