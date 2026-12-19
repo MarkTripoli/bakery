@@ -11,6 +11,7 @@ import {
   EGRESS_GATEWAY_ADDRESS,
   EGRESS_GATEWAY_KEY,
   EGRESS_GATEWAY_PORT,
+  GATEWAY_IDLE_MS,
   isPublicAddress,
   newGatewayNonce,
   newGatewayToken,
@@ -18,9 +19,11 @@ import {
   registerWithGateway,
 } from "../../apps/worker/src/egress-gateway.ts";
 import {
+  closeOuterRelay,
   parseEgressList,
   serveOuterRelay,
 } from "../../apps/worker/src/egress.ts";
+import { CHECK_RELAY_IDLE_MS } from "../../apps/worker/src/check-network.ts";
 
 const TOKEN = newGatewayToken();
 const OTHER_TOKEN = newGatewayToken();
@@ -596,4 +599,152 @@ test("addresses that are never a public destination are refused, mapped forms in
 
 test("a worker without the relay nonce cannot register", async () => {
   assertEquals(await registerWithGateway(TOKEN, undefined), false);
+});
+
+async function farEnd(
+  serve: (socket: Socket) => void,
+  allowHalfOpen = false,
+): Promise<{ path: string; directory: string; server: Server }> {
+  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const path = join(directory, "f");
+  const server = createServer({ allowHalfOpen }, (socket) => {
+    socket.on("error", () => socket.destroy());
+    serve(socket);
+  });
+  await new Promise<void>((resolve) => server.listen(path, () => resolve()));
+  return { path, directory, server };
+}
+
+async function plainRelay(
+  dial: () => Socket | Promise<Socket>,
+  halfCloseMs?: number,
+): Promise<{ socketPath: string; relay: Server; directory: string }> {
+  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const socketPath = join(directory, "s");
+  const relay = serveOuterRelay(socketPath, parseEgressList("a.example:443"), {
+    dial,
+    halfCloseMs,
+  });
+  await new Promise<void>((resolve) =>
+    relay.once("listening", () => resolve())
+  );
+  return { socketPath, relay, directory };
+}
+
+test("a tunnel whose far side ends closes and frees its gateway slot", async () => {
+  const far = await farEnd((socket) =>
+    socket.once("data", () => socket.end("bye"))
+  );
+  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const socketPath = join(directory, "s");
+  const relay = serveOuterRelay(
+    socketPath,
+    parseEgressList(EGRESS_GATEWAY_KEY),
+    {
+      gatewayNonce: NONCE,
+      gatewayMaxOpen: 2,
+      gatewayDial: () => Promise.resolve(connect(far.path)),
+    },
+  );
+  await new Promise<void>((resolve) =>
+    relay.once("listening", () => resolve())
+  );
+  try {
+    await ask(socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]);
+    const request = [prefix, `connect ${TOKEN} a.example:443\n`, "hi"];
+    for (let round = 0; round < 4; round += 1) {
+      assertEquals(await ask(socketPath, request), "ok\nbye", `${round}`);
+    }
+  } finally {
+    relay.close();
+    far.server.close();
+    rmSync(directory, { recursive: true, force: true });
+    rmSync(far.directory, { recursive: true, force: true });
+  }
+});
+
+test("a tunnel left half closed is torn down after a short grace", async () => {
+  let farClosed = false;
+  const far = await farEnd((socket) => {
+    socket.on("close", () => farClosed = true);
+    socket.end("bye");
+  });
+  const relay = await plainRelay(
+    () => connect({ path: far.path, allowHalfOpen: true }),
+    80,
+  );
+  const client = new Socket({ allowHalfOpen: true });
+  try {
+    const view = collect(client);
+    client.on("error", () => client.destroy());
+    client.connect(relay.socketPath, () => client.write("a.example:443\n"));
+    let ended = false;
+    client.on("end", () => ended = true);
+    await pause(40);
+    assertEquals(view.text(), "bye");
+    assertEquals(farClosed, false);
+    await pause(300);
+    assertEquals(farClosed, true);
+    assertEquals(ended, true);
+  } finally {
+    client.destroy();
+    relay.relay.close();
+    far.server.close();
+    rmSync(relay.directory, { recursive: true, force: true });
+    rmSync(far.directory, { recursive: true, force: true });
+  }
+});
+
+test("an upstream that connects after its client left is closed at once", async () => {
+  const far = await farEnd(() => {}, true);
+  let upstream: Socket | undefined;
+  const relay = await plainRelay(
+    () =>
+      new Promise<Socket>((resolve) =>
+        setTimeout(() => {
+          upstream = connect(far.path);
+          resolve(upstream);
+        }, 80)
+      ),
+  );
+  try {
+    const client = openRaw(relay.socketPath, "a.example:443\n");
+    await pause(30);
+    client.destroy();
+    await pause(150);
+    assertEquals(upstream?.destroyed, true);
+  } finally {
+    relay.relay.close();
+    far.server.close();
+    rmSync(relay.directory, { recursive: true, force: true });
+    rmSync(far.directory, { recursive: true, force: true });
+  }
+});
+
+test("closing a relay closes the tunnels it still holds", async () => {
+  const far = await farEnd(() => {});
+  let upstream: Socket | undefined;
+  const relay = await plainRelay(() => {
+    upstream = connect(far.path);
+    return upstream;
+  });
+  try {
+    const client = openRaw(relay.socketPath, "a.example:443\n");
+    const view = collect(client);
+    await pause(60);
+    assertEquals(view.closed(), false);
+    closeOuterRelay(relay.relay);
+    await pause(60);
+    assertEquals(view.closed(), true);
+    assertEquals(upstream?.destroyed, true);
+  } finally {
+    far.server.close();
+    rmSync(relay.directory, { recursive: true, force: true });
+    rmSync(far.directory, { recursive: true, force: true });
+  }
+});
+
+test("a quiet tunnel is cut within a minute", () => {
+  assertEquals(GATEWAY_IDLE_MS <= 60_000, true);
+  assertEquals(CHECK_RELAY_IDLE_MS <= 60_000, true);
 });
