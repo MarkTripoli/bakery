@@ -321,6 +321,7 @@ async function withPullRequestDescriptionContext(
     runId: string;
     action: string;
     repositoryId: string | null;
+    runStepId: string;
     describes: boolean;
     value: JsonRecord;
     readEvidence: VerificationEvidenceReader | undefined;
@@ -351,19 +352,23 @@ async function withPullRequestDescriptionContext(
         )
         : [],
     });
-  return {
-    ...value,
-    prompt: [
-      value.prompt,
-      ...(repository === undefined ? [] : [
-        pullRequestRepositoryContext(repository.owner, repository.name),
-      ]),
-      ...(revision === undefined ? [] : [
-        pullRequestHeadContext(revision),
-      ]),
-      ...(evidence === undefined ? [] : [evidence.prompt]),
-    ].join("\n\n"),
-  };
+  const context = [
+    ...(repository === undefined ? [] : [
+      pullRequestRepositoryContext(repository.owner, repository.name),
+    ]),
+    ...(revision === undefined ? [] : [pullRequestHeadContext(revision)]),
+    ...(evidence === undefined ? [] : [evidence.prompt]),
+  ].join("\n\n");
+  if (context === "") return value;
+  await transaction.query(
+    `update bakery.run_steps
+        set dispatch = dispatch || jsonb_build_object(
+              'pullRequestDescriptionContext', $4::text
+            )
+      where organization_id = $1 and run_id = $2 and id = $3`,
+    [options.organizationId, options.runId, options.runStepId, context],
+  );
+  return { ...value, prompt: `${value.prompt}\n\n${context}` };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -3392,6 +3397,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const value = await withPullRequestDescriptionContext(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
+          runStepId: row.runStepId,
           action,
           repositoryId: row.runRepositoryId,
           describes: planDispatch !== null &&

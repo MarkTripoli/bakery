@@ -396,6 +396,7 @@ export async function openLoopWorld(
       readonly phases?: boolean;
       readonly documents?: boolean;
       readonly verification?: boolean;
+      readonly description?: boolean;
       readonly ruling?: boolean;
       readonly limits?: {
         readonly wallClock?: string;
@@ -413,7 +414,8 @@ export async function openLoopWorld(
     "harness.implement": await agent("i"),
     "harness.repair": await agent("r"),
     "review.independent": await agent("v"),
-    ...(options.plan?.verification === true
+    ...(options.plan?.verification === true ||
+        options.plan?.description === true
       ? { "agent.freeform": await agent("f") }
       : {}),
   };
@@ -431,6 +433,7 @@ export async function openLoopWorld(
         phases: options.plan?.phases,
         documents: options.plan?.documents,
         verification: options.plan?.verification,
+        description: options.plan?.description,
         ruling: options.plan?.ruling,
         limits: options.plan?.limits,
       }),
@@ -1033,6 +1036,7 @@ export async function withReviewedRun<T>(
       readonly phases?: boolean;
       readonly documents?: boolean;
       readonly verification?: boolean;
+      readonly description?: boolean;
       readonly ruling?: boolean;
       readonly limits?: { wallClock?: string; maxCostUsd?: number };
     };
