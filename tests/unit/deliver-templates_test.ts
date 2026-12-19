@@ -26,6 +26,7 @@ import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/wo
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
   type ActionDispatch,
+  type JsonValue,
   nextStepWithLoopBounds,
 } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
 import {
@@ -433,88 +434,6 @@ test("every Deliver template pushes its run branch and opens the pull request af
   }
 });
 
-type LoopStep = {
-  id: string;
-  needs: string[];
-  uses?: string;
-  inputs: { name: string; from: string }[];
-  outputs: { name: string; kind: string }[];
-  branch: { then: { with: unknown }[] };
-  repeat: {
-    max: number;
-    until: string;
-    seed: { currentCandidate: { status: string } };
-    outputs: { currentCandidate: { status: string } };
-    steps: LoopStep[];
-  };
-};
-
-test("a changes verdict from verification starts a fix round, a passing round reaches the pull request, and the cap stops the run with the last findings (#2007)", async () => {
-  for (const id of DELIVER_TEMPLATE_IDS) {
-    await compile(deliverTemplateDefinition(id));
-    const steps = deliverTemplateDefinition(id).steps as unknown as LoopStep[];
-    const fix = steps.find((step) => step.id === "verification_fix")!;
-    const repair = fix.repeat.steps[0];
-    assertEquals(repair.uses, "harness.repair", id);
-    assertEquals(
-      repair.inputs[0],
-      { name: "verification", from: "$repeat.currentCandidate.verification" },
-      id,
-    );
-    assertEquals(
-      fix.repeat.seed.currentCandidate.status,
-      "$step.verification.outputs.verification.facts.status",
-      id,
-    );
-    assertEquals(
-      fix.repeat.until,
-      '$repeat.currentCandidate.status != "changes"',
-      id,
-    );
-    assertEquals(
-      fix.repeat.steps.map((step) => step.id),
-      [
-        "fix_the_verification_findings",
-        "check_the_verification_fix",
-        "verify_the_fix",
-        "review_the_verification_fix",
-      ],
-      id,
-    );
-    const reverify = fix.repeat.steps.find((step) =>
-      step.id === "verify_the_fix"
-    )!;
-    assertEquals(reverify.outputs, [
-      { name: "verification", kind: "bakery-verification" },
-    ], id);
-    assertEquals(
-      fix.repeat.outputs.currentCandidate.status,
-      "$step.verification_fix.verify_the_fix.outputs.verification.facts.status",
-      id,
-    );
-
-    const describe = steps.find((step) => step.id === "pr_description")!;
-    assertEquals(describe.needs, ["verification_result"], id);
-    assertEquals(
-      describe.inputs[2],
-      {
-        name: "verification",
-        from: "$step.verification_fix.currentCandidate.verification",
-      },
-      id,
-    );
-
-    const cap = steps.find((step) => step.id === "verification_result")!;
-    assertEquals(cap.needs, ["verification_fix"], id);
-    assertEquals(fix.repeat.max, FIX_LOOP_ALLOWED_TRIES, id);
-    assert(fix.repeat.max <= FIX_LOOP_MAX_TRIES, id);
-    assertEquals(cap.branch.then[0].with, {
-      outcome: "needs_human",
-      reason: UNVERIFIED_STOP_SENTENCE,
-    }, id);
-  }
-});
-
 async function runDeliver(statuses: readonly string[]) {
   const { result } = await compileWorkflowDocumentDetailed(
     deliverTemplateDefinition("deliver-oneshot"),
@@ -522,7 +441,7 @@ async function runDeliver(statuses: readonly string[]) {
   );
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
   const queue = [...statuses];
-  const document = (id: string, facts: Record<string, unknown> = {}) => ({
+  const document = (id: string, facts: Record<string, JsonValue> = {}) => ({
     artifactId: `${id}-artifact`,
     versionId: `${id}-version`,
     sha256: "a".repeat(64),
@@ -580,6 +499,10 @@ async function runDeliver(statuses: readonly string[]) {
         });
       case "delivery.push_run_branch":
         return completed({ branch: "run-branch" });
+      case "workflow.stop":
+        return dispatch.input.outcome === "done"
+          ? completed(dispatch.input)
+          : { status: "needs_human" };
       default:
         return completed(dispatch.input);
     }

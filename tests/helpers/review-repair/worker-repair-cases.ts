@@ -811,6 +811,10 @@ export function registerWorkerRepairCases(): void {
           buildRepairPrompt(request),
           "The verification document in the context inputs",
         );
+        assertStringIncludes(
+          buildRepairPrompt(request),
+          "This is a verification round",
+        );
         const plain = readRepairInput(
           repairAssignment(profile, inputFor(repository)),
           { prefix: "TEST_HARNESS" },
@@ -820,7 +824,7 @@ export function registerWorkerRepairCases(): void {
         assertFalse(
           buildRepairPrompt(plain).includes(
             "The verification document in the context inputs",
-          ),
+          ) || buildRepairPrompt(plain).includes("verification round"),
         );
       } finally {
         await disposeRepository(repository);
