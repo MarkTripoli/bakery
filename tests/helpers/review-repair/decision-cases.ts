@@ -482,6 +482,28 @@ const cleanCases: Case[] = [
     expected: { decision: "proceed", reason: "clean" },
   },
   {
+    name: "a minor finding alone at the repair cap proceeds",
+    scenario: {
+      findings: [["minor", 1], ["note", 2]],
+      prior: [{ ordinal: 0, fingerprints: [3] }, {
+        ordinal: 1,
+        fingerprints: [4],
+      }],
+    },
+    expected: { decision: "proceed", reason: "clean" },
+  },
+  {
+    name: "a blocking finding at the repair cap stops the run and names it",
+    scenario: {
+      findings: [["minor", 1], ["major", 2]],
+      prior: [{ ordinal: 0, fingerprints: [3] }, {
+        ordinal: 1,
+        fingerprints: [4],
+      }],
+    },
+    expected: stop("repair_cycles_exhausted", { blocking: [2] }),
+  },
+  {
     name: "a clean candidate proceeds even when every limit is spent",
     scenario: {
       prior: [{ ordinal: 0 }, { ordinal: 1 }],

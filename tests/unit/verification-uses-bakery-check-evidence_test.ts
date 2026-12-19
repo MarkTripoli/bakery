@@ -32,9 +32,32 @@ function passing(revision = HEAD): VerificationEvidence {
       exitCode: 0,
       blocking: false,
     })),
-    review: { headSha: HEAD, status: "approved", blockingFindings: 0 },
+    review: {
+      headSha: HEAD,
+      status: "approved",
+      blockingFindings: 0,
+      notedFindings: 0,
+    },
   };
 }
+
+test("a non-blocking finding is passed on and does not block verification", () => {
+  const evidence: VerificationEvidence = {
+    ...passing(),
+    review: {
+      headSha: HEAD,
+      status: "approved",
+      blockingFindings: 0,
+      notedFindings: 1,
+    },
+  };
+  assertEquals(verificationEvidenceGaps(evidence), []);
+  assert(
+    verificationEvidencePrompt(evidence, TOOLS).includes(
+      `Independent review at ${HEAD}: approved, 0 blocking findings, 1 non-blocking findings`,
+    ),
+  );
+});
 
 test("passing Bakery checks and an approved review at the same head let verification pass without running them", () => {
   const evidence = passing();
@@ -109,6 +132,7 @@ test("no recorded checks or a review asking for changes is not met", () => {
         headSha: HEAD,
         status: "changes_requested",
         blockingFindings: 2,
+        notedFindings: 0,
       },
     }).length > 0,
   );
@@ -176,7 +200,12 @@ test("a server overrule stops the run naming each saved gap", () => {
         ? { ...check, status: "failed", reason: "failed", exitCode: 1 }
         : check
     ),
-    review: { headSha: HEAD, status: "changes_requested", blockingFindings: 1 },
+    review: {
+      headSha: HEAD,
+      status: "changes_requested",
+      blockingFindings: 1,
+      notedFindings: 0,
+    },
   });
   assertEquals(
     overruledVerificationReason(gaps),
