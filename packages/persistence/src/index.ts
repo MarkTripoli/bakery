@@ -93,6 +93,7 @@ export {
   DOCUMENT_REFUSED_AUDIT_OPERATION,
   refusalOfRetiredStep,
   recordedDocumentRefusal,
+  isBusyFault,
   isDocumentRefusal,
   isPlacementFault,
   requeueRetryableAttemptFailure,
