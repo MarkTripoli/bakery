@@ -35,6 +35,10 @@ import {
 import { probeAndroidEmulator } from "./android-emulator.ts";
 import { issueLoopbackGrants, netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
+import {
+  BROWSER_STACK_ENVIRONMENT_NAME,
+  createBrowserSpecRunner,
+} from "./check-browser-specs.ts";
 import { createPreviewExecutor } from "./preview-job.ts";
 import {
   createCheckNetwork,
@@ -499,6 +503,10 @@ export async function main(
           gatewayNonce,
           bwrap: config.checkBwrap,
         }),
+        browserSpecs:
+          optionalEnvironmentValue(BROWSER_STACK_ENVIRONMENT_NAME) === "1"
+            ? createBrowserSpecRunner({ stateDir: config.stateDir })
+            : undefined,
         // The check executor seeds the attempt's context from the assignment's
         // pins. Without this the executor refuses every assignment that pins
         // inputs, so the reader is not an optimisation: it is the only way a

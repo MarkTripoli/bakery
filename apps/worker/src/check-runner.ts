@@ -71,6 +71,11 @@ import {
   withChangedTests,
 } from "./check-changed-tests.ts";
 import {
+  browserSpecsNotRunNotice,
+  type BrowserSpecRunner,
+  selectChangedBrowserSpecs,
+} from "./check-browser-specs.ts";
+import {
   type CheckLaunch,
   type CheckNetwork,
   type CheckNetworkSession,
@@ -214,6 +219,7 @@ export type CheckExecutorOptions = {
   readonly checkNetwork?: CheckNetwork;
   readonly installRetry?: InstallRetry;
   readonly nodePath?: string;
+  readonly browserSpecs?: BrowserSpecRunner;
 };
 
 type FixedPolicy = NonNullable<
@@ -945,6 +951,7 @@ async function executeCheck(
 
     const scriptPresence = await checkoutScriptPresence(layout.worktree);
     const observations: CheckObservation[] = [];
+    let browserSpecsHandled = false;
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
@@ -1122,6 +1129,48 @@ async function executeCheck(
                   durationMs: observed.durationMs + extraObserved.durationMs,
                 };
               }
+            }
+            const browserSpecs = lane === undefined || browserSpecsHandled ||
+                typeof changed !== "object" || changed === null
+              ? []
+              : selectChangedBrowserSpecs(changed);
+            if (browserSpecs.length > 0 && observed.result === "passed") {
+              browserSpecsHandled = true;
+              const browser = options.browserSpecs === undefined
+                ? null
+                : await options.browserSpecs.run({
+                  worktree: layout.worktree,
+                  specs: browserSpecs,
+                  environment,
+                  deadlineMs: Math.max(1, Math.floor(remainingMs())),
+                  signal,
+                });
+              if (browser?.outcome === "aborted") {
+                return provenCanceledOutcome();
+              }
+              const report = new TextEncoder().encode(
+                browser?.report ??
+                  browserSpecsNotRunNotice(browserSpecs.length),
+              );
+              await output?.write("stdout", report);
+              const stdout = observed.stdout ??
+                new TailBuffer(limits.evidenceStreamBytes);
+              stdout.push(report);
+              observed = {
+                ...observed,
+                stdout,
+                durationMs: observed.durationMs + (browser?.durationMs ?? 0),
+                ...(browser?.outcome === "failed"
+                  ? {
+                    result: "failed" as const,
+                    reason: "exit_nonzero" as const,
+                    exitCode: browser.exitCode !== null &&
+                        browser.exitCode >= 1 && browser.exitCode <= 255
+                      ? browser.exitCode
+                      : null,
+                  }
+                  : {}),
+              };
             }
           }
         } finally {
