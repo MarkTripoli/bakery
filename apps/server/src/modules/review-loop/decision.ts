@@ -38,7 +38,7 @@ import {
 export type DecisionCheckFact = {
   readonly checkRunId: string;
   readonly checkId: string;
-  readonly installsDependencies?: boolean;
+  readonly installsDependencies: boolean;
   readonly result: CheckResult;
   readonly reason: CheckReason;
   readonly exitCode: number | null;
