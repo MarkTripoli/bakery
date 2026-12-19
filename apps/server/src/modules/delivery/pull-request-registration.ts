@@ -502,19 +502,27 @@ async function assertBodyReadBack(
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
-  expected: string,
+  expected: { body: string; replaced: string | null },
   signal: AbortSignal,
 ): Promise<void> {
-  const body = await readPullRequestBody(
-    dependencies,
-    authority,
-    generation,
-    credentials,
-    number,
-    signal,
-  );
-  if (comparableBody(body) !== comparableBody(expected)) {
-    throw stateConflict("pull_request_body_mismatch");
+  for (let attempt = 1;; attempt++) {
+    const body = comparableBody(
+      await readPullRequestBody(
+        dependencies,
+        authority,
+        generation,
+        credentials,
+        number,
+        signal,
+      ),
+    );
+    if (body === comparableBody(expected.body)) return;
+    const ownEditLag = expected.replaced !== null &&
+      body === comparableBody(expected.replaced);
+    if (!ownEditLag || attempt >= OWN_EDIT_SETTLE_ATTEMPTS) {
+      throw stateConflict("pull_request_body_mismatch");
+    }
+    await settleDelay(signal);
   }
 }
 
@@ -525,7 +533,7 @@ async function rewriteContinuedDescription(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   update: { number: number; title?: string; body: string },
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ sent: string; replaced: string }> {
   const current = await readPullRequest(
     dependencies,
     authority,
@@ -579,7 +587,34 @@ async function rewriteContinuedDescription(
   if (outcome.kind === "refused") {
     throw stateConflict("pull_request_update_refused");
   }
-  return body;
+  return { sent: body, replaced: previous };
+}
+
+const OWN_EDIT_SETTLE_ATTEMPTS = 3;
+const OWN_EDIT_SETTLE_DELAY_MS = 1_000;
+
+function onlyUpdatedAtMovedForward(
+  initial: GitHubPullRequest,
+  confirmed: GitHubPullRequest,
+): boolean {
+  return samePullRequest(
+    { ...initial, updatedAt: confirmed.updatedAt },
+    confirmed,
+  ) && Date.parse(confirmed.updatedAt) > Date.parse(initial.updatedAt);
+}
+
+function settleDelay(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, OWN_EDIT_SETTLE_DELAY_MS);
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+  });
 }
 
 async function readPullRequest(
@@ -589,7 +624,37 @@ async function readPullRequest(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
   signal: AbortSignal,
+  afterOwnEdit = false,
 ): Promise<PreparedRegistration> {
+  const attempts = afterOwnEdit ? OWN_EDIT_SETTLE_ATTEMPTS : 1;
+  for (let attempt = 1;; attempt++) {
+    const read = await readPullRequestOnce(
+      dependencies,
+      authority,
+      generation,
+      credentials,
+      number,
+      signal,
+    );
+    if (read.kind === "read") return read.prepared;
+    if (!read.ownEditLag || attempt >= attempts) {
+      throw stateConflict("provider_pull_request_changed_during_registration");
+    }
+    await settleDelay(signal);
+  }
+}
+
+async function readPullRequestOnce(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  number: number,
+  signal: AbortSignal,
+): Promise<
+  | { kind: "read"; prepared: PreparedRegistration }
+  | { kind: "changed"; ownEditLag: boolean }
+> {
   const tokenAuthority = tokenAuthorityOf(authority, generation, credentials);
   const pullToken = await mintReadToken(
     dependencies,
@@ -732,15 +797,22 @@ async function readPullRequest(
     signal.throwIfAborted();
     throw providerFailure(error);
   }
-  if ("kind" in confirmed || !samePullRequest(initial, confirmed)) {
-    throw stateConflict("provider_pull_request_changed_during_registration");
+  if ("kind" in confirmed) return { kind: "changed", ownEditLag: false };
+  if (!samePullRequest(initial, confirmed)) {
+    return {
+      kind: "changed",
+      ownEditLag: onlyUpdatedAtMovedForward(initial, confirmed),
+    };
   }
   return {
-    authority,
-    pullRequest: confirmed,
-    observedStartedAt,
-    checkFacts,
-    lineCount,
+    kind: "read",
+    prepared: {
+      authority,
+      pullRequest: confirmed,
+      observedStartedAt,
+      checkFacts,
+      lineCount,
+    },
   };
 }
 
@@ -1135,7 +1207,7 @@ export async function openPullRequestForRun(
     signal,
   );
   const updatesContinued = continues && number === read.continued?.number;
-  const sentBody = updatesContinued && open.body !== undefined
+  const rewritten = updatesContinued && open.body !== undefined
     ? await rewriteContinuedDescription(
       dependencies,
       read.authority,
@@ -1149,16 +1221,18 @@ export async function openPullRequestForRun(
       signal,
     )
     : null;
-  if (open.readBack === true && (!updatesContinued || sentBody !== null)) {
+  if (open.readBack === true && (!updatesContinued || rewritten !== null)) {
     await assertBodyReadBack(
       dependencies,
       read.authority,
       generation,
       read.credentials,
       number,
-      sentBody ??
-        open.body ??
-        read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+      {
+        body: rewritten?.sent ?? open.body ??
+          read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+        replaced: rewritten?.replaced ?? null,
+      },
       signal,
     );
   }
@@ -1169,6 +1243,7 @@ export async function openPullRequestForRun(
     read.credentials,
     number,
     signal,
+    rewritten !== null,
   );
   return await withPgTransaction(
     database,
