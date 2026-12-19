@@ -20,6 +20,7 @@ export type VerificationReview = Readonly<{
   headSha: string;
   status: string;
   blockingFindings: number;
+  notedFindings: number;
 }>;
 
 export type VerificationEvidence = Readonly<{
@@ -75,7 +76,7 @@ function reviewLine(review: VerificationReview | null): string {
   const verdict = review.status === "approved"
     ? "approved"
     : "changes requested";
-  return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings`;
+  return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings, ${review.notedFindings} noted minor findings`;
 }
 
 export function verificationEvidencePrompt(
@@ -128,6 +129,7 @@ function reviewOf(cycle: StoredCycle | null): VerificationReview | null {
     headSha: cycle.headSha,
     status: cycle.status,
     blockingFindings: cycle.blockingCount,
+    notedFindings: cycle.findingCount - cycle.blockingCount,
   };
 }
 
