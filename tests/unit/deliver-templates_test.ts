@@ -348,16 +348,18 @@ test("every Deliver template pushes its run branch and opens the pull request af
     const steps = (deliverTemplateDefinition(id) as unknown as {
       steps: Record<string, unknown>[];
     }).steps;
-    return steps.slice(-6);
+    return steps.slice(-7);
   };
   for (const id of DELIVER_TEMPLATE_IDS) {
-    const [verification, verdict, describe, push, open, done] = tailOf(id);
+    const [verification, fix, verdict, describe, push, open, done] = tailOf(id);
     assertEquals(verification.id, "verification", id);
+    assertEquals(fix.id, "verification_fix", id);
+    assertEquals(fix.needs, ["verification"], id);
     assertEquals(verdict.id, "verification_result", id);
-    assertEquals(verdict.needs, ["verification"], id);
+    assertEquals(verdict.needs, ["verification_fix"], id);
     assertEquals(
       (verdict.branch as { when: string }).when,
-      '$step.verification.outputs.verification.facts.status == "changes"',
+      '$step.verification_fix.currentCandidate.status == "changes"',
       id,
     );
     assertEquals(
@@ -389,9 +391,11 @@ test("every Deliver template pushes its run branch and opens the pull request af
       headBranch: "$step.push_run_branch.branch",
       headSha: "$delivery.headSha",
       evidence: [{
-        artifactId: "$step.verification.outputs.verification.artifactId",
-        versionId: "$step.verification.outputs.verification.versionId",
-        sha256: "$step.verification.outputs.verification.sha256",
+        artifactId:
+          "$step.verification_fix.currentCandidate.verification.artifactId",
+        versionId:
+          "$step.verification_fix.currentCandidate.verification.versionId",
+        sha256: "$step.verification_fix.currentCandidate.verification.sha256",
       }],
       evidenceFacts: ["status=approve"],
       description: {
@@ -408,6 +412,78 @@ test("every Deliver template pushes its run branch and opens the pull request af
       );
     }
     assertEquals(done.needs, ["open_pull_request"], id);
+  }
+});
+
+type LoopStep = {
+  id: string;
+  needs: string[];
+  uses?: string;
+  inputs: { name: string; from: string }[];
+  outputs: { name: string; kind: string }[];
+  branch: { then: { with: unknown }[] };
+  repeat: {
+    max: number;
+    allow: number;
+    until: string;
+    seed: { currentCandidate: { status: string } };
+    outputs: { currentCandidate: { status: string } };
+    steps: LoopStep[];
+  };
+};
+
+test("a changes verdict from verification starts a fix round, a passing round reaches the pull request, and the cap stops the run with the last findings (#2007)", async () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    await compile(deliverTemplateDefinition(id));
+    const steps = deliverTemplateDefinition(id).steps as unknown as LoopStep[];
+    const fix = steps.find((step) => step.id === "verification_fix")!;
+    const repair = fix.repeat.steps[0];
+    assertEquals(repair.uses, "harness.repair", id);
+    assertEquals(
+      repair.inputs[0],
+      { name: "verification", from: "$repeat.currentCandidate.verification" },
+      id,
+    );
+    assertEquals(
+      fix.repeat.seed.currentCandidate.status,
+      "$step.verification.outputs.verification.facts.status",
+      id,
+    );
+    assertEquals(
+      fix.repeat.until,
+      '$repeat.currentCandidate.status != "changes"',
+      id,
+    );
+    const reverify = fix.repeat.steps[fix.repeat.steps.length - 1];
+    assertEquals(reverify.id, "verify_the_fix", id);
+    assertEquals(reverify.outputs, [
+      { name: "verification", kind: "bakery-verification" },
+    ], id);
+    assertEquals(
+      fix.repeat.outputs.currentCandidate.status,
+      "$step.verification_fix.verify_the_fix.outputs.verification.facts.status",
+      id,
+    );
+
+    const describe = steps.find((step) => step.id === "pr_description")!;
+    assertEquals(describe.needs, ["verification_result"], id);
+    assertEquals(
+      describe.inputs[2],
+      {
+        name: "verification",
+        from: "$step.verification_fix.currentCandidate.verification",
+      },
+      id,
+    );
+
+    const cap = steps.find((step) => step.id === "verification_result")!;
+    assertEquals(cap.needs, ["verification_fix"], id);
+    assertEquals(fix.repeat.max, FIX_LOOP_MAX_TRIES, id);
+    assertEquals(fix.repeat.allow, FIX_LOOP_ALLOWED_TRIES, id);
+    assertEquals(cap.branch.then[0].with, {
+      outcome: "needs_human",
+      reason: UNVERIFIED_STOP_SENTENCE,
+    }, id);
   }
 });
 
@@ -453,6 +529,7 @@ const SHARED_STEP_IDS = [
   "phases",
   "build_result",
   "verification",
+  "verification_fix",
   "verification_result",
   "push_run_branch",
   "open_pull_request",
@@ -578,6 +655,7 @@ test("each variant runs one chain of steps, each needing the one before it, and 
       ids.slice(expected.chain.length),
       [
         "verification",
+        "verification_fix",
         "verification_result",
         "pr_description",
         "push_run_branch",

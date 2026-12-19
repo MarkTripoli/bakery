@@ -2127,7 +2127,10 @@ export type RepairRequest = {
   readonly revision: string;
   readonly findings: readonly RepairFinding[];
   readonly failedChecks: readonly RepairFailedCheck[];
+  readonly verification?: true;
 };
+
+const VERIFICATION_SLOT = "verification";
 
 /** Fault naming of one adapter: `<prefix>_INPUT_INVALID` and its title. */
 export type RepairFaultNaming = {
@@ -2175,7 +2178,13 @@ export function readRepairInput(
     findings: RepairFinding[];
     failedChecks: Omit<RepairFailedCheck, "argv">[];
   };
-  if (input.findings.length === 0 && input.failedChecks.length === 0) {
+  const verification = (assignment.contextInputs ?? []).some((pin) =>
+    pin.slot === VERIFICATION_SLOT
+  );
+  if (
+    input.findings.length === 0 && input.failedChecks.length === 0 &&
+    !verification
+  ) {
     return invalid(
       "The repair input names neither a blocking finding nor a failed check; there is nothing to repair.",
     );
@@ -2194,6 +2203,7 @@ export function readRepairInput(
       ...check,
       argv: commands.get(check.checkId) ?? null,
     })),
+    ...(verification ? { verification: true as const } : {}),
   };
 }
 
@@ -2227,6 +2237,11 @@ export function buildRepairPrompt(request: RepairRequest): string {
     "The working tree is clean at exactly that revision.",
     "Edit files in place so that every blocking review finding and every failed check in the data block is fixed. Make the smallest change that fixes them and leave unrelated files alone.",
     "Each failed check names the exact command Bakery reruns and, when it was captured, the end of that command's output. Run the command yourself to reproduce the failure and again to confirm your fix. A failed check is fixed only by changing files: when the check still fails after your change, keep working on it.",
+    ...(request.verification
+      ? [
+        "The verification document in the context inputs lists what the final check found missing. Fix every gap it names, such as an acceptance criterion with no test.",
+      ]
+      : []),
     "Do not commit, push, publish, or contact external services other than the model provider itself. Bakery commits your change, reruns the listed checks and starts a fresh independent review.",
     "If a blocking finding is not a real problem, change nothing for it. Instead end your final answer with one line for each such finding, written exactly as: disputed <id>: <your evidence in one sentence>. Every finding without such a line is taken as fixed.",
     "",

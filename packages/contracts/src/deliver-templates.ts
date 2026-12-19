@@ -437,6 +437,7 @@ function reviewed(
   head: string,
   evidence: string,
   documents: readonly (readonly [name: string, ref: string])[],
+  perPhase = true,
 ): Json {
   return Object.freeze({
     id,
@@ -449,7 +450,7 @@ function reviewed(
       repositoryId: "$input.repositoryId",
       revision: `${head}.headSha`,
       evidence: `${evidence}.checkRunIds`,
-      phase: "$each.phase",
+      ...(perPhase ? { phase: "$each.phase" } : {}),
     }),
   });
 }
@@ -588,12 +589,113 @@ function unbuiltPhaseStop(): Json {
   });
 }
 
+const VERIFY_FIX_STEP = "$step.verification_fix";
+const VERIFY_PROMPT =
+  "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.";
+const VERIFY_BUDGET = { maxTurns: 50, timeout: "60m", maxCostUsd: 6 } as const;
+
+function verifier(
+  id: string,
+  needs: readonly string[],
+  planStep: string,
+): Json {
+  return writer(
+    id,
+    needs,
+    VERIFY_PROMPT,
+    [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
+    "verification",
+    VERIFY_BUDGET,
+    "reviewer",
+    CANDIDATE_CHECKOUT,
+  );
+}
+
+function verificationCandidate(
+  head: string,
+  status: string,
+  verification: string,
+): Json {
+  return Object.freeze({
+    headSha: head,
+    status,
+    verification,
+  });
+}
+
+function verificationFix(planStep: string): Json {
+  const repaired = `${VERIFY_FIX_STEP}.fix_the_verification_findings`;
+  const reverified = `${VERIFY_FIX_STEP}.verify_the_fix`;
+  const documents = [
+    ["brief", BRIEF_REF],
+    ["plan", artifactOf(planStep)],
+  ] as const;
+  return Object.freeze({
+    id: "verification_fix",
+    name: "Fix the verification findings",
+    needs: Object.freeze(["verification"]),
+    repeat: Object.freeze({
+      max: FIX_LOOP_MAX_TRIES,
+      allow: FIX_LOOP_ALLOWED_TRIES,
+      seed: Object.freeze({
+        currentCandidate: verificationCandidate(
+          "$delivery.headSha",
+          `${artifactOf("verification")}.facts.status`,
+          artifactOf("verification"),
+        ),
+      }),
+      until: '$repeat.currentCandidate.status != "changes"',
+      steps: Object.freeze([
+        Object.freeze({
+          id: "fix_the_verification_findings",
+          name: "Fix the verification findings",
+          uses: "harness.repair",
+          inputs: stepInputs([
+            ["verification", "$repeat.currentCandidate.verification"],
+            RUN_DECISIONS,
+          ]),
+          outputs: stepOutput("fix_report"),
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            revision: "$repeat.currentCandidate.headSha",
+            findings: "$delivery.blockingFindings",
+            failedChecks: "$delivery.failedChecks",
+          }),
+        }),
+        checked(
+          "check_the_verification_fix",
+          "Check the fix",
+          "fix_the_verification_findings",
+          repaired,
+        ),
+        reviewed(
+          "review_the_verification_fix",
+          "Review the fix",
+          "check_the_verification_fix",
+          repaired,
+          `${VERIFY_FIX_STEP}.check_the_verification_fix`,
+          [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
+          false,
+        ),
+        verifier("verify_the_fix", ["review_the_verification_fix"], planStep),
+      ]),
+      outputs: Object.freeze({
+        currentCandidate: verificationCandidate(
+          `${repaired}.headSha`,
+          `${reverified}.outputs.verification.facts.status`,
+          `${reverified}.outputs.verification`,
+        ),
+      }),
+    }),
+  });
+}
+
 function unverifiedStop(): Json {
   return Object.freeze({
     id: "verification_result",
-    needs: Object.freeze(["verification"]),
+    needs: Object.freeze(["verification_fix"]),
     branch: Object.freeze({
-      when: '$step.verification.outputs.verification.facts.status == "changes"',
+      when: `${VERIFY_FIX_STEP}.currentCandidate.status == "changes"`,
       then: Object.freeze([
         Object.freeze({
           id: "stop_on_failed_verification",
@@ -626,16 +728,8 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       }),
     }),
     unbuiltPhaseStop(),
-    writer(
-      "verification",
-      ["build_result"],
-      "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.",
-      [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
-      "verification",
-      { maxTurns: 50, timeout: "60m", maxCostUsd: 6 },
-      "reviewer",
-      CANDIDATE_CHECKOUT,
-    ),
+    verifier("verification", ["build_result"], planStep),
+    verificationFix(planStep),
     unverifiedStop(),
     writer(
       "pr_description",
@@ -644,7 +738,7 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       [
         ["brief", BRIEF_REF],
         ["plan", artifactOf(planStep)],
-        ["verification", artifactOf("verification")],
+        ["verification", `${VERIFY_FIX_STEP}.currentCandidate.verification`],
       ],
       "pr_description",
       { maxTurns: 30, timeout: "30m", maxCostUsd: 3 },
@@ -677,9 +771,9 @@ function tail(planStep: string, afterSignoff: string): Json[] {
         headSha: "$delivery.headSha",
         evidence: Object.freeze([
           Object.freeze({
-            artifactId: `${artifactOf("verification")}.artifactId`,
-            versionId: `${artifactOf("verification")}.versionId`,
-            sha256: `${artifactOf("verification")}.sha256`,
+            artifactId: `${VERIFY_FIX_STEP}.currentCandidate.verification.artifactId`,
+            versionId: `${VERIFY_FIX_STEP}.currentCandidate.verification.versionId`,
+            sha256: `${VERIFY_FIX_STEP}.currentCandidate.verification.sha256`,
           }),
         ]),
         evidenceFacts: Object.freeze(["status=approve"]),
