@@ -10,13 +10,17 @@ import {
   REVIEW_STOP_OPERATION,
 } from "../../../apps/server/src/modules/delivery/index.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "../../../apps/server/src/modules/delivery/plan-host.ts";
-import { retryFailedStep } from "../../../apps/server/src/modules/execution/step-retry.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { apiCall, expectJson } from "../fixed-coding-preset.ts";
 import { insertCheckRun } from "../deterministic-checks/run-fixture.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { finding, fingerprintOf } from "./fixtures.ts";
-import { HEADS, type LoopWorld, withReviewedRun } from "./loop-world.ts";
+import {
+  HEADS,
+  type LoopWorld,
+  planHalt,
+  withReviewedRun,
+} from "./loop-world.ts";
 import { loopTest } from "./loop-world.ts";
 
 // Issue #94 (B10.03) Phase 4, integration lane: the review.independent result
@@ -31,6 +35,16 @@ const LIMITS = {
   maxLoopDurationMs: REVIEW_LOOP_LIMITS.maxLoopDurationMs,
   maxFindings: REVIEW_LOOP_LIMITS.maxFindings,
 };
+
+async function runStartRequests(world: LoopWorld): Promise<number> {
+  const rows = await world.fixture.pgDatabase.query<{ count: number }>(
+    `select count(*)::int as count from bakery.outbox
+      where organization_id = $1 and destination = 'inngest'
+        and delivery_key like $2`,
+    [world.fixture.organizationId, `run:${world.runId}:version:%`],
+  );
+  return rows.rows[0]?.count ?? 0;
+}
 
 const stepKeys = (steps: Array<{ step_key: string; iteration: number }>) =>
   steps.map((step) => logicalStepKey(step.step_key, step.iteration));
@@ -893,7 +907,7 @@ function registerReviewerFailureCases(): void {
   );
 
   loopTest(
-    "trying a failed review again puts the run back to running and dispatches a new review without redoing the earlier steps",
+    "Try again on a failed review re-dispatches the review through the retry route without redoing the earlier steps",
     () =>
       withReviewedRun(async (world) => {
         const review = await world.review(0);
@@ -910,26 +924,26 @@ function registerReviewerFailureCases(): void {
         const completed = before.filter((step) => step.status === "completed")
           .map((step) => step.id);
         assert(completed.length > 0);
+        const wakesBefore = await runStartRequests(world);
 
-        await withPgTransaction(
-          world.fixture.pgDatabase,
-          (transaction) =>
-            retryFailedStep(transaction, {
-              organizationId: world.fixture.organizationId,
-              principalId: world.fixture.principalId,
-              runId: world.runId,
-              stepId: failed.id,
-              requestId: "retry-1",
-              traceId: "retry-trace",
-            }),
+        await expectJson(
+          await apiCall(
+            world.fixture,
+            world.fixture,
+            "POST",
+            `/v1/runs/${world.runId}/retries`,
+            { body: { fromStepId: failed.id } },
+          ),
+          201,
         );
-        assertEquals(await world.runStatus(), "running");
-        assertEquals(await world.taskStatus(), "running");
+        assertEquals(await world.runStatus(), "queued");
+        assertEquals(await world.taskStatus(), "queued");
+        assertEquals(await runStartRequests(world), wakesBefore + 1);
 
         await world.resumeEngine();
-        const next = await world.admitNext();
-        assertEquals(next.stepKey, "review");
-        assertNotEquals(next.jobId, null);
+        assertEquals(await world.nextKey(), "review");
+        const again = await world.review(0);
+        assertNotEquals(again.stepId, failed.id);
         assertEquals(await world.runStatus(), "running");
 
         const after = await world.steps();
@@ -938,14 +952,46 @@ function registerReviewerFailureCases(): void {
         );
         assertEquals(current.length, 1);
         assertNotEquals(current[0].id, failed.id);
+        assertEquals(current[0].id, again.stepId);
         assertEquals(
-          after.filter((step) => completed.includes(step.id)).length,
-          completed.length,
+          after.filter((step) => step.status === "completed").map((step) =>
+            step.id
+          ).sort(),
+          [...completed].sort(),
         );
-        assertEquals(
-          after.filter((step) => step.status === "completed").length,
-          completed.length,
+      }),
+  );
+
+  loopTest(
+    "a review stop stays a stop when the step retired is not the review that stopped",
+    () =>
+      withReviewedRun(async (world) => {
+        const review = await world.review(0);
+        const response = await review.fail({
+          code: "REVIEWER_UNAVAILABLE",
+          retryable: false,
+        });
+        assertEquals(response.status, 200, await response.clone().text());
+        const completed = (await world.steps()).find((step) =>
+          step.status === "completed"
+        )!;
+        await world.fixture.pgDatabase.query(
+          `update bakery.run_steps set iteration = -1
+            where organization_id = $1 and id = $2`,
+          [world.fixture.organizationId, completed.id],
         );
+        assertEquals(await planHalt(world), PLAN_DELIVERY_STOPPED_CODE);
+
+        const failed = (await world.steps()).find((step) =>
+          step.step_key === "review" && step.status === "failed" &&
+          step.iteration === 0
+        )!;
+        await world.fixture.pgDatabase.query(
+          `update bakery.run_steps set iteration = -1
+            where organization_id = $1 and id = $2`,
+          [world.fixture.organizationId, failed.id],
+        );
+        assertEquals(await planHalt(world), undefined);
       }),
   );
 

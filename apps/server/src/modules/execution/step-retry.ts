@@ -80,7 +80,6 @@ export async function retryFailedStep(
     requestId: input.requestId,
     traceId: input.traceId,
     reason: "step_retry",
-    resumeAs: "running",
   });
   await appendAudit(transaction, {
     organizationId,

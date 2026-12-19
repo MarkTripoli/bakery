@@ -12,6 +12,10 @@ import {
   planDeliveryFrom,
 } from "./plan-run-view.ts";
 import { readRunRecord } from "./run-decisions.ts";
+import {
+  REVIEW_STOP_OPERATION,
+  VERDICT_STOP_OPERATION,
+} from "./finalize-review.ts";
 import { reviewRepairLoopMembership } from "../review-loop/limits.ts";
 import type { PlanHostFacts } from "../workflow-adapter/bakery-postgres-store.ts";
 import { planRuntimeFromSnapshot } from "../workflow-adapter/plan-state.ts";
@@ -49,6 +53,11 @@ async function loadLimitExtras(
   return extras;
 }
 
+const REVIEW_STOP_OPERATIONS = [
+  REVIEW_STOP_OPERATION,
+  VERDICT_STOP_OPERATION,
+] as const;
+
 async function stopAnsweredByRetry(
   transaction: PgTransactionClient,
   run: { readonly organizationId: string; readonly runId: string },
@@ -57,16 +66,18 @@ async function stopAnsweredByRetry(
   const answered = await transaction.query<{ answered: boolean }>(
     `select exists (
        select 1
-         from bakery.delivery_decisions decision
+         from bakery.audit_events stop
          join bakery.run_steps step
-           on step.organization_id = decision.organization_id
-          and step.run_id = decision.run_id
-        where decision.organization_id = $1 and decision.run_id = $2
-          and decision.id = $3
+           on step.organization_id = stop.organization_id
+          and step.id::text = stop.details ->> 'runStepId'
+        where stop.organization_id = $1
+          and stop.operation = any($4::text[])
+          and stop.details ->> 'runId' = $2::text
+          and stop.details ->> 'decisionId' = $3::text
+          and step.run_id = $2::uuid
           and step.iteration < 0
-          and step.updated_at >= decision.created_at
      ) as answered`,
-    [run.organizationId, run.runId, decisionId],
+    [run.organizationId, run.runId, decisionId, REVIEW_STOP_OPERATIONS],
   );
   return answered.rows[0]?.answered === true;
 }

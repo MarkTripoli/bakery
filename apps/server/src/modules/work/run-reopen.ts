@@ -28,11 +28,9 @@ export async function reopenFailedRun(
     readonly traceId: string;
     /** Stable code of why the run is reopened; goes to the audit log. */
     readonly reason: string;
-    readonly resumeAs?: "queued" | "running";
   },
 ): Promise<void> {
   const { organizationId, runId } = input;
-  const resumed = input.resumeAs ?? "queued";
   const found = await transaction.query<
     {
       task_id: string;
@@ -75,11 +73,11 @@ export async function reopenFailedRun(
   }
   const run = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
-        set status = $3, finished_at = null, updated_at = now(),
+        set status = 'queued', finished_at = null, updated_at = now(),
             version = version + 1
       where organization_id = $1 and id = $2 and status = 'failed'
       returning version`,
-    [organizationId, runId, resumed],
+    [organizationId, runId],
   );
   const runVersion = run.rows[0]?.version;
   if (runVersion === undefined) {
@@ -90,11 +88,11 @@ export async function reopenFailedRun(
   }
   const task = await transaction.query<{ version: number }>(
     `update bakery.tasks
-        set status = $4, updated_at = now(), version = version + 1
+        set status = 'queued', updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2 and current_run_id = $3
         and status = 'failed'
       returning version`,
-    [organizationId, row.task_id, runId, resumed],
+    [organizationId, row.task_id, runId],
   );
   const taskVersion = task.rows[0]?.version;
   if (taskVersion === undefined) {
@@ -114,7 +112,7 @@ export async function reopenFailedRun(
     traceId,
     details: {
       fromStatus: "failed",
-      status: resumed,
+      status: "queued",
       reason: input.reason,
     },
   });

@@ -17,6 +17,7 @@ import {
   type ListedApproval,
   namesNextStep,
   type NowCard,
+  stoppedOnExpiredSignIn,
 } from "../../apps/web/src/pages/task-delivery/model.ts";
 
 const OLD = "4be19c2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -357,6 +358,43 @@ test("a review failure after an expired sign-in is a stopped card that says so",
       .signInExpired,
     undefined,
   );
+});
+
+test("the expired sign-in is read only from the step the run stopped on", () => {
+  const step = (
+    status: string,
+    faultCode: string | null,
+    iteration = 0,
+  ) => ({ status, faultCode, iteration });
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("completed", null),
+      step("failed", "login_expired"),
+    ]),
+    true,
+  );
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("failed", "login_expired"),
+      step("failed", "REVIEWER_UNAVAILABLE"),
+    ]),
+    false,
+  );
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("failed", "login_expired", -1),
+      step("failed", "REVIEWER_UNAVAILABLE"),
+    ]),
+    false,
+  );
+  assertEquals(
+    stoppedOnExpiredSignIn([
+      step("failed", "REVIEWER_UNAVAILABLE"),
+      step("failed", "login_expired", -1),
+    ]),
+    false,
+  );
+  assertEquals(stoppedOnExpiredSignIn([step("completed", null)]), false);
 });
 
 test("a verdict stop is a stopped card that names the review to open, with no findings to accept", () => {

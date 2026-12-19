@@ -125,7 +125,10 @@ import {
 import { childStepTitle, childStopped } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
-import { stoppedAtLimit } from "./task-delivery/model.ts";
+import {
+  stoppedAtLimit,
+  stoppedOnExpiredSignIn,
+} from "./task-delivery/model.ts";
 import { runEnding } from "./task-delivery/run-ending.ts";
 import {
   type FinishedOffer,
@@ -1943,9 +1946,12 @@ export function TaskRunSection(
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
             runEnded={runEnding(run.data, fileCheck)}
-            signInExpired={(steps.data?.items ?? []).some((step) =>
-              step.status === "failed" &&
-              stepFaultCode(step.error) === "login_expired"
+            signInExpired={stoppedOnExpiredSignIn(
+              (steps.data?.items ?? []).map((step) => ({
+                status: step.status,
+                iteration: step.iteration,
+                faultCode: stepFaultCode(step.error),
+              })),
             )}
             finished={finishedOffer}
             offline={connectivity === "offline" ||

@@ -1381,6 +1381,18 @@ export function offersMoreTries(
     phase !== "notStopped" && phase !== "forbidden";
 }
 
+export type StepFaultFacts = Readonly<{
+  status: string;
+  iteration: number;
+  faultCode: string | null;
+}>;
+
+export const stoppedOnExpiredSignIn = (
+  steps: readonly StepFaultFacts[],
+): boolean =>
+  steps.filter((step) => step.iteration >= 0 && step.status === "failed")
+    .at(-1)?.faultCode === "login_expired";
+
 export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
   !!stop && stop.allowed < stop.max;
 
