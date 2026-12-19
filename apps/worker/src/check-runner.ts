@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import {
   isNotFound,
   isPermissionDenied,
@@ -67,6 +68,10 @@ import {
   CheckNetworkUnavailableError,
   prepareCheckCache,
 } from "./check-network.ts";
+import {
+  linkPackageManagerShims,
+  pathWithToolBin,
+} from "./check-package-manager.ts";
 import {
   checkoutScriptPresence,
   isGonePnpmScript,
@@ -897,9 +902,14 @@ async function executeCheck(
       revision,
       baseSha,
     });
+    const toolPath = pathWithToolBin(
+      await linkPackageManagerShims(join(layout.root, "bin"), process.execPath),
+      process.env.PATH,
+    );
     const environment = {
       HOME: layout.home,
       TMPDIR: layout.tmp,
+      ...(toolPath === undefined ? {} : { PATH: toolPath }),
       ...cache.environment,
       npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
     };
