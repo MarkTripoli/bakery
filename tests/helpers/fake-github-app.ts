@@ -475,6 +475,20 @@ export function createFakeGitHubApp(
   }[] = [];
   let openedBodyTransform: ((body: string) => string) | null = null;
   let pullRequestUpdateRefusal: 403 | 422 | null = null;
+  let readsAfterUpdate: ((
+    pull: FakePullRequest,
+    beforeUpdate: FakePullRequest,
+  ) => FakePullRequest)[] = [];
+  let lastUpdate:
+    | { number: number; before: FakePullRequest; reads: number }
+    | null = null;
+  let staleBodyReadsAfterUpdate = 0;
+  let pushLag:
+    | { number: number; before: FakePullRequest; remaining: number }
+    | null = null;
+  let pullReadCount = 0;
+  let staleBody: { number: number; body: string; remaining: number } | null =
+    null;
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -1675,7 +1689,9 @@ export function createFakeGitHubApp(
       state: issue.state,
       state_reason: issue.stateReason,
       title: detail?.title ?? `Issue ${issue.number}`,
-      body: detail === undefined
+      body: staleBody?.number === issue.number && staleBody.remaining-- > 0
+        ? staleBody.body
+        : detail === undefined
         ? `Body of issue ${issue.number}. Private repository text.`
         : detail.body,
       user: { login: "octocat", id: 1, type: "User" },
@@ -2134,15 +2150,36 @@ export function createFakeGitHubApp(
             title: wanted.title,
             body: wanted.body,
           });
+          staleBody = {
+            number,
+            body: reads.details.get(number)?.body ??
+              `Body of issue ${number}. Private repository text.`,
+            remaining: staleBodyReadsAfterUpdate,
+          };
           seedIssueDetail(repository.id, number, {
             ...(wanted.title === undefined ? {} : { title: wanted.title }),
             body: wanted.body,
           });
+          lastUpdate = { number, before: { ...pull }, reads: 0 };
+          pull.updatedAt = fakeTimestamp(
+            Math.max(Date.now(), Date.parse(pull.updatedAt) + 1_000),
+          );
           return Response.json(pullRequestWire(installation, repository, pull));
         }
-        return pull === undefined
-          ? notFound()
-          : Response.json(pullRequestWire(installation, repository, pull));
+        if (pull === undefined) return notFound();
+        pullReadCount++;
+        if (pushLag?.number === number && pushLag.remaining > 0) {
+          pushLag.remaining--;
+          return Response.json(
+            pullRequestWire(installation, repository, pushLag.before),
+          );
+        }
+        const served = lastUpdate?.number === number
+          ? readsAfterUpdate[lastUpdate.reads++]?.(pull, lastUpdate.before)
+          : undefined;
+        return Response.json(
+          pullRequestWire(installation, repository, served ?? pull),
+        );
       }
       case "pull-files": {
         if (number === null || !reads.pullRequests.has(number)) {
@@ -2413,6 +2450,37 @@ export function createFakeGitHubApp(
     seedPullRequest,
     openedPullRequests: () => [...openedPullRequests],
     updatedPullRequests: () => [...updatedPullRequests],
+    serveReadsAfterPullRequestUpdate: (
+      transforms: ((
+        pull: FakePullRequest,
+        beforeUpdate: FakePullRequest,
+      ) => FakePullRequest)[],
+    ) => {
+      readsAfterUpdate = transforms;
+    },
+    pullReadsAfterPullRequestUpdate: () => lastUpdate?.reads ?? 0,
+    pushPullRequestHead: (
+      repositoryId: number,
+      number: number,
+      head: Pick<
+        FakePullRequest,
+        "headSha" | "additions" | "deletions" | "changedFiles"
+      >,
+      lagReads: number,
+    ) => {
+      const pull = readsOf(repositoryId).pullRequests.get(number);
+      if (pull === undefined) throw new Error(`no pull request ${number}`);
+      pushLag = { number, before: { ...pull }, remaining: lagReads };
+      Object.assign(pull, head, {
+        updatedAt: fakeTimestamp(
+          Math.max(Date.now(), Date.parse(pull.updatedAt) + 1_000),
+        ),
+      });
+    },
+    pullRequestReads: () => pullReadCount,
+    serveStaleBodyReadsAfterPullRequestUpdate: (count: number) => {
+      staleBodyReadsAfterUpdate = count;
+    },
     refusePullRequestUpdates: (status: 403 | 422 | null) => {
       pullRequestUpdateRefusal = status;
     },

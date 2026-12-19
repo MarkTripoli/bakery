@@ -639,6 +639,7 @@ export async function main(
         inner: claudeExecutor,
         repository: claudeHarness.repository,
         stateDir: config.stateDir,
+        readBaseBundle,
         claude: {
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
           accountHomeFor: (assignment) =>

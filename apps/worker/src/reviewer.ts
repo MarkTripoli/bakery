@@ -45,6 +45,8 @@ import {
   type ReadAttemptContext,
 } from "./harness-context.ts";
 import {
+  type BaseBundleReader,
+  baseSupplierFor,
   claudeReadDenials,
   harnessCanceledOutcome,
   harnessCredentialSecrets,
@@ -53,6 +55,7 @@ import {
   prepareHarnessHome,
   probeHarnessVersion,
   runBoundedHarness,
+  supplyMissingCommit,
 } from "./harness-common.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
@@ -81,6 +84,10 @@ import {
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
+import {
+  PULL_REQUEST_BASE_UNKNOWN,
+  pullRequestDiffRange,
+} from "./pull-request-base.ts";
 
 /**
  * The independent reviewer (issue #94): the worker executor of
@@ -127,6 +134,7 @@ export const REVIEWER_FAULTS = Object.freeze({
   inputInvalid: "REVIEWER_INPUT_INVALID",
   policyMissing: "REVIEWER_POLICY_MISSING",
   revisionUnavailable: "REVIEWER_REVISION_UNAVAILABLE",
+  baseUnknown: "REVIEWER_BASE_UNKNOWN",
   attemptRootUnsafe: "REVIEWER_ATTEMPT_ROOT_UNSAFE",
   checkoutUnsafe: "REVIEWER_CHECKOUT_UNSAFE",
   contextUnusable: "REVIEWER_CONTEXT_UNUSABLE",
@@ -197,6 +205,7 @@ export type ReviewerExecutorOptions = {
   /** Private worker state root; attempt roots live in its `reviews` subdirectory. */
   readonly stateDir: string;
   readonly claude: ReviewerClaudeOptions;
+  readonly readBaseBundle?: BaseBundleReader;
   readonly readModelKey?: ReadModelKey;
   readonly readAttemptContext?: ReadAttemptContext;
   /** Values that must never reach a report (configured secrets). */
@@ -382,30 +391,20 @@ function gitReadFault(
   );
 }
 
-export function reviewDiffRange(
-  baseSha: string,
-  revision: string,
-  hasMergeBase: boolean,
-): string {
-  return hasMergeBase ? `${baseSha}...${revision}` : `${baseSha}..${revision}`;
-}
-
 export async function resolveReviewDiffRange(
   worktree: string,
   baseSha: string,
   revision: string,
   timeoutMs: number,
   signal: AbortSignal,
-): Promise<string | "aborted"> {
-  const found = await boundedGit(
+): Promise<string | "aborted" | typeof PULL_REQUEST_BASE_UNKNOWN> {
+  return await pullRequestDiffRange(
     worktree,
-    ["merge-base", baseSha, revision],
-    256,
+    baseSha,
+    revision,
     timeoutMs,
     signal,
   );
-  if (found === "aborted") return found;
-  return reviewDiffRange(baseSha, revision, found.code === 0);
 }
 
 /**
@@ -636,13 +635,22 @@ async function executeReview(
   }
   let worktreeAdded = false;
   try {
+    const missing = await supplyMissingCommit(
+      attempt.repository,
+      revision,
+      baseSupplierFor(options.readBaseBundle, assignment),
+    );
     const worktree = await addWorktree(attempt, layout, revision, signal);
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
     if (worktree.state === "unavailable") {
       return reviewerFault(
         REVIEWER_FAULTS.revisionUnavailable,
-        "The candidate revision could not be checked out of the harness repository; no model started.",
+        missing === null
+          ? "The candidate revision could not be checked out of the harness repository; no model started."
+          : `This machine does not have the candidate revision ${
+            revision.slice(0, 12)
+          } and the server did not supply it (${missing}); no model started.`,
         422,
         false,
       );
@@ -683,6 +691,14 @@ async function executeReview(
       signal,
     );
     if (range === "aborted") return provenCanceledOutcome();
+    if (range === PULL_REQUEST_BASE_UNKNOWN) {
+      return reviewerFault(
+        REVIEWER_FAULTS.baseUnknown,
+        "This copy does not know where the pull request branched from the base branch, so the review cannot tell the pull request's own change apart from the base branch; no model started.",
+        422,
+        false,
+      );
+    }
     const stat = await boundedGit(
       layout.worktree,
       [

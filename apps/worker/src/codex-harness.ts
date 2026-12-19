@@ -61,6 +61,7 @@ import { enforceWorkerFixedPolicy, type WorkerExecutor } from "./executor.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
+  applyRepairMoves,
   buildRepairPrompt,
   repairMustChangeFiles,
   repairNoChangesDetail,
@@ -587,6 +588,15 @@ async function executeCodexHarness(
     ];
     restore.secrets = patchSecrets;
     const answer = repair === undefined ? "" : await lastMessage(answerPath);
+    if (repair !== undefined) {
+      const stale = await applyRepairMoves(
+        worktree,
+        answer,
+        { prefix: "CODEX_HARNESS" },
+        repair,
+      );
+      if (stale) return stale;
+    }
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1044,6 +1054,7 @@ export function createCodexHarnessExecutor(
           {
             repository: async () => await options.repositoryFor(assignment),
             stateDir: options.stateDir,
+            supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
           (workspace) =>
