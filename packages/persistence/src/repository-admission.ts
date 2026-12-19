@@ -1860,12 +1860,15 @@ async function wasContinuedTo(
   return continued.rows.length > 0;
 }
 
+export const DOCUMENT_REFUSAL_DISPATCH_KEY = "documentRefusal";
+
 const RECORDED_PROMPT_SUFFIXES = [
+  DOCUMENT_REFUSAL_DISPATCH_KEY,
   "pullRequestDescriptionContext",
   "verificationEvidence",
 ] as const;
 
-function withoutRecordedSuffix(
+export function withoutRecordedSuffix(
   jobInput: object,
   recorded: unknown,
 ): object {
@@ -1879,7 +1882,7 @@ function withoutRecordedSuffix(
     : jobInput;
 }
 
-function withoutRecordedPromptSuffixes(
+export function withoutRecordedPromptSuffixes(
   jobInput: object,
   stepDispatch: unknown,
 ): object {

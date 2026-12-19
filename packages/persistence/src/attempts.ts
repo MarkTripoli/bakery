@@ -7,7 +7,11 @@ import {
   PREVIEW_RUN_ACTION,
 } from "./preview-starts.ts";
 import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
-import { admitRepositoryExecutionJob } from "./repository-admission.ts";
+import {
+  admitRepositoryExecutionJob,
+  DOCUMENT_REFUSAL_DISPATCH_KEY,
+  withoutRecordedSuffix,
+} from "./repository-admission.ts";
 import { hostMeetsJobRequirements } from "./job-platform.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { persistAssignmentRejectionBudgetEvidence } from "./budget-release.ts";
@@ -945,6 +949,61 @@ export async function requeueRetryableAttemptFailure(
     payload: { jobId: options.jobId, attemptId: options.attemptId, version },
     traceId: context?.originalTraceId ?? options.metadata.traceId,
   });
+  return true;
+}
+
+export function documentRefusalPrompt(refusal: string): string {
+  return `Your last answer was refused and not saved. Write the whole document again and fix this: ${refusal}`;
+}
+
+export async function carryDocumentRefusalIntoRetry(
+  transaction: PgTransactionClient,
+  options: { organizationId: string; jobId: string; refusal: string },
+): Promise<boolean> {
+  const found = await transaction.query<{
+    input: unknown;
+    runStepId: string;
+    dispatch: Record<string, unknown> | null;
+  }>(
+    `select job.input, job.run_step_id as "runStepId", step.dispatch
+       from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+      where job.organization_id = $1 and job.id = $2
+      for update of job, step`,
+    [options.organizationId, options.jobId],
+  );
+  const row = found.rows[0];
+  const input = row?.input;
+  if (
+    row === undefined || input === null || typeof input !== "object" ||
+    Array.isArray(input) ||
+    typeof (input as { prompt?: unknown }).prompt !== "string"
+  ) return false;
+  const base = withoutRecordedSuffix(
+    input,
+    row.dispatch?.[DOCUMENT_REFUSAL_DISPATCH_KEY],
+  ) as { prompt: string };
+  const note = documentRefusalPrompt(options.refusal);
+  await transaction.query(
+    `update bakery.run_steps
+        set dispatch = coalesce(dispatch, '{}'::jsonb) ||
+              jsonb_build_object($3::text, $4::text)
+      where organization_id = $1 and id = $2`,
+    [
+      options.organizationId,
+      row.runStepId,
+      DOCUMENT_REFUSAL_DISPATCH_KEY,
+      note,
+    ],
+  );
+  await transaction.query(
+    `update bakery.jobs
+        set input = jsonb_set(input, '{prompt}', to_jsonb($3::text))
+      where organization_id = $1 and id = $2`,
+    [options.organizationId, options.jobId, `${base.prompt}\n\n${note}`],
+  );
   return true;
 }
 
