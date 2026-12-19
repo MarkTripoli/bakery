@@ -46,6 +46,16 @@ export async function openPullRequestToContinue(
   });
 }
 
+export async function pullRequestForNewRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: { id: string; repository_id: string | null; status: string },
+  currentRunEnded: boolean,
+): Promise<ContinuedPullRequest | null> {
+  if (task.status !== "completed" && !currentRunEnded) return null;
+  return await openPullRequestToContinue(transaction, organizationId, task);
+}
+
 export async function runContinuedPullRequest(
   transaction: PgTransactionClient,
   organizationId: string,

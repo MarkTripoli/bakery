@@ -3,6 +3,7 @@ import { assertEquals } from "../helpers/assert.ts";
 import {
   continuedPullRequestOf,
   openPullRequestToContinue,
+  pullRequestForNewRun,
 } from "../../apps/server/src/modules/delivery/continued-pull-request.ts";
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 import { openPullRequestOfRun } from "../../apps/web/src/pages/task-delivery/run-after-finish.ts";
@@ -65,6 +66,48 @@ test("a task with no open pull request has nothing to continue", async () => {
     null,
   );
   assertEquals(unasked.asked.length, 0);
+});
+
+test("a run after a canceled run still continues the pull request the task opened", async () => {
+  const openPullRequest = {
+    number: 1971,
+    repository_id: REPOSITORY,
+    branch: "bakery/run-opened-pr",
+    head_sha: HEAD,
+  };
+  const afterCanceled = answering([openPullRequest]);
+  assertEquals(
+    await pullRequestForNewRun(afterCanceled.transaction, "org", {
+      id: "task",
+      repository_id: REPOSITORY,
+      status: "canceled",
+    }, true),
+    {
+      number: 1971,
+      repositoryId: REPOSITORY,
+      branch: "bakery/run-opened-pr",
+      headSha: HEAD,
+    },
+  );
+  const afterFailed = answering([openPullRequest]);
+  assertEquals(
+    (await pullRequestForNewRun(afterFailed.transaction, "org", {
+      id: "task",
+      repository_id: REPOSITORY,
+      status: "failed",
+    }, true))?.number,
+    1971,
+  );
+  const stillRunning = answering([openPullRequest]);
+  assertEquals(
+    await pullRequestForNewRun(stillRunning.transaction, "org", {
+      id: "task",
+      repository_id: REPOSITORY,
+      status: "running",
+    }, false),
+    null,
+  );
+  assertEquals(stillRunning.asked.length, 0);
 });
 
 test("a continuation without a pushed branch or a full head is not continued", () => {

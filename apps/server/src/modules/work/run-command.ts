@@ -78,7 +78,7 @@ import {
 import { type FixedWorkflowStep } from "./run-steps.ts";
 import {
   type ContinuedPullRequest,
-  openPullRequestToContinue,
+  pullRequestForNewRun,
 } from "../delivery/continued-pull-request.ts";
 import {
   resolveScopeProfileDefaults,
@@ -1314,14 +1314,18 @@ export async function createRunCommand(
       params: { reason: "task_archived" },
     });
   }
-  const continuation = task.status === "completed"
-    ? await openPullRequestToContinue(transaction, organizationId, task)
-    : null;
-  const restartsEndedRun = continuation !== null || await currentRunEnded(
+  const endedRunRestarts = await currentRunEnded(
     transaction,
     organizationId,
     task,
   );
+  const continuation = await pullRequestForNewRun(
+    transaction,
+    organizationId,
+    task,
+    endedRunRestarts,
+  );
+  const restartsEndedRun = continuation !== null || endedRunRestarts;
   if (
     !restartsEndedRun &&
     (task.status !== "draft" || task.current_run_id !== null)
