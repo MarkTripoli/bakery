@@ -1522,10 +1522,9 @@ async function findNextPlanKeys(
       context,
       activeOwner,
       PLAN_HALTED_CODE,
-      {
-        stepKey: answer.key ?? "",
-        stepOutcome: answer.outcome,
-      },
+      answer.key === undefined || answer.key === null
+        ? { stepOutcome: answer.outcome }
+        : { stepKey: answer.key, stepOutcome: answer.outcome },
     );
     return undefined;
   }

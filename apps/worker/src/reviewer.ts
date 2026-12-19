@@ -81,7 +81,10 @@ import {
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
-import { pullRequestDiffRange } from "./pull-request-base.ts";
+import {
+  PULL_REQUEST_BASE_UNKNOWN,
+  pullRequestDiffRange,
+} from "./pull-request-base.ts";
 
 /**
  * The independent reviewer (issue #94): the worker executor of
@@ -128,6 +131,7 @@ export const REVIEWER_FAULTS = Object.freeze({
   inputInvalid: "REVIEWER_INPUT_INVALID",
   policyMissing: "REVIEWER_POLICY_MISSING",
   revisionUnavailable: "REVIEWER_REVISION_UNAVAILABLE",
+  baseUnknown: "REVIEWER_BASE_UNKNOWN",
   attemptRootUnsafe: "REVIEWER_ATTEMPT_ROOT_UNSAFE",
   checkoutUnsafe: "REVIEWER_CHECKOUT_UNSAFE",
   contextUnusable: "REVIEWER_CONTEXT_UNUSABLE",
@@ -383,21 +387,13 @@ function gitReadFault(
   );
 }
 
-export function reviewDiffRange(
-  baseSha: string,
-  revision: string,
-  hasMergeBase: boolean,
-): string {
-  return hasMergeBase ? `${baseSha}...${revision}` : `${baseSha}..${revision}`;
-}
-
 export async function resolveReviewDiffRange(
   worktree: string,
   baseSha: string,
   revision: string,
   timeoutMs: number,
   signal: AbortSignal,
-): Promise<string | "aborted"> {
+): Promise<string | "aborted" | typeof PULL_REQUEST_BASE_UNKNOWN> {
   return await pullRequestDiffRange(
     worktree,
     baseSha,
@@ -682,6 +678,14 @@ async function executeReview(
       signal,
     );
     if (range === "aborted") return provenCanceledOutcome();
+    if (range === PULL_REQUEST_BASE_UNKNOWN) {
+      return reviewerFault(
+        REVIEWER_FAULTS.baseUnknown,
+        "This copy does not know where the pull request branched from the base branch, so the review cannot tell the pull request's own change apart from the base branch; no model started.",
+        422,
+        false,
+      );
+    }
     const stat = await boundedGit(
       layout.worktree,
       [

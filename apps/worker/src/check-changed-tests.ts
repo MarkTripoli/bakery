@@ -2,7 +2,10 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { git } from "./attempt-worktree.ts";
 import { pnpmScriptCall } from "./check-script-presence.ts";
-import { pullRequestDiffRange } from "./pull-request-base.ts";
+import {
+  PULL_REQUEST_BASE_UNKNOWN,
+  pullRequestDiffRange,
+} from "./pull-request-base.ts";
 
 export type ChangedTestLane = {
   readonly prefixes: readonly string[];
@@ -142,6 +145,7 @@ export async function changedPaths(
     signal,
   );
   if (range === "aborted") return range;
+  if (range === PULL_REQUEST_BASE_UNKNOWN) return "unavailable";
   const diff = await git(
     worktree,
     [
