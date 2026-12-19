@@ -482,6 +482,9 @@ export function createFakeGitHubApp(
   let lastUpdate:
     | { number: number; before: FakePullRequest; reads: number }
     | null = null;
+  let staleBodyReadsAfterUpdate = 0;
+  let staleBody: { number: number; body: string; remaining: number } | null =
+    null;
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -1682,7 +1685,9 @@ export function createFakeGitHubApp(
       state: issue.state,
       state_reason: issue.stateReason,
       title: detail?.title ?? `Issue ${issue.number}`,
-      body: detail === undefined
+      body: staleBody?.number === issue.number && staleBody.remaining-- > 0
+        ? staleBody.body
+        : detail === undefined
         ? `Body of issue ${issue.number}. Private repository text.`
         : detail.body,
       user: { login: "octocat", id: 1, type: "User" },
@@ -2141,6 +2146,12 @@ export function createFakeGitHubApp(
             title: wanted.title,
             body: wanted.body,
           });
+          staleBody = {
+            number,
+            body: reads.details.get(number)?.body ??
+              `Body of issue ${number}. Private repository text.`,
+            remaining: staleBodyReadsAfterUpdate,
+          };
           seedIssueDetail(repository.id, number, {
             ...(wanted.title === undefined ? {} : { title: wanted.title }),
             body: wanted.body,
@@ -2435,6 +2446,10 @@ export function createFakeGitHubApp(
       ) => FakePullRequest)[],
     ) => {
       readsAfterUpdate = transforms;
+    },
+    pullReadsAfterPullRequestUpdate: () => lastUpdate?.reads ?? 0,
+    serveStaleBodyReadsAfterPullRequestUpdate: (count: number) => {
+      staleBodyReadsAfterUpdate = count;
     },
     refusePullRequestUpdates: (status: 403 | 422 | null) => {
       pullRequestUpdateRefusal = status;

@@ -16,6 +16,7 @@ import {
   seedViewer,
 } from "../helpers/workflow-step-run-seed.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
+import { openPullRequestForRun } from "../../apps/server/src/modules/delivery/pull-request-registration.ts";
 
 test("a delivery.open_pull_request step opens the pull request as the run's principal, once", async () => {
   const fixture = await openGitHubAppFixture();
@@ -715,6 +716,7 @@ test("a continued run rewrites the open pull request's description for its new h
       (pull) => ({ ...pull, headSha: "f".repeat(40) }),
     ]);
     const moved = await step(runId, "moved-head-round", fresh);
+    assertEquals(fixture.github.pullReadsAfterPullRequestUpdate(), 2);
     fixture.github.serveReadsAfterPullRequestUpdate([]);
     assertEquals(moved.kind, "failed", JSON.stringify(moved));
     assertEquals(
@@ -724,6 +726,30 @@ test("a continued run rewrites the open pull request's description for its new h
       true,
       JSON.stringify(moved),
     );
+    fixture.github.serveStaleBodyReadsAfterPullRequestUpdate(1);
+    const staleBodyRead = await openPullRequestForRun(
+      fixture.runtimePgDatabase!,
+      {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+      {
+        organizationId: seed.organizationId,
+        taskId: seed.taskId,
+        runId,
+        principalId: fixture.adminId,
+        repositoryId: seed.repositoryId,
+        headBranch: branch,
+        title: "stale-body-round",
+        body: fresh,
+        readBack: true,
+      },
+      AbortSignal.timeout(30_000),
+    );
+    fixture.github.serveStaleBodyReadsAfterPullRequestUpdate(0);
+    assertEquals(staleBodyRead.providerNumber, opened.providerNumber);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

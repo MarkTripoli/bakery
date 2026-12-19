@@ -502,19 +502,27 @@ async function assertBodyReadBack(
   generation: number,
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   number: number,
-  expected: string,
+  expected: { body: string; replaced: string | null },
   signal: AbortSignal,
 ): Promise<void> {
-  const body = await readPullRequestBody(
-    dependencies,
-    authority,
-    generation,
-    credentials,
-    number,
-    signal,
-  );
-  if (comparableBody(body) !== comparableBody(expected)) {
-    throw stateConflict("pull_request_body_mismatch");
+  for (let attempt = 1;; attempt++) {
+    const body = comparableBody(
+      await readPullRequestBody(
+        dependencies,
+        authority,
+        generation,
+        credentials,
+        number,
+        signal,
+      ),
+    );
+    if (body === comparableBody(expected.body)) return;
+    const ownEditLag = expected.replaced !== null &&
+      body === comparableBody(expected.replaced);
+    if (!ownEditLag || attempt >= OWN_EDIT_SETTLE_ATTEMPTS) {
+      throw stateConflict("pull_request_body_mismatch");
+    }
+    await settleDelay(signal);
   }
 }
 
@@ -525,7 +533,7 @@ async function rewriteContinuedDescription(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   update: { number: number; title?: string; body: string },
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ sent: string; replaced: string }> {
   const current = await readPullRequest(
     dependencies,
     authority,
@@ -579,7 +587,7 @@ async function rewriteContinuedDescription(
   if (outcome.kind === "refused") {
     throw stateConflict("pull_request_update_refused");
   }
-  return body;
+  return { sent: body, replaced: previous };
 }
 
 const OWN_EDIT_SETTLE_ATTEMPTS = 3;
@@ -1199,7 +1207,7 @@ export async function openPullRequestForRun(
     signal,
   );
   const updatesContinued = continues && number === read.continued?.number;
-  const sentBody = updatesContinued && open.body !== undefined
+  const rewritten = updatesContinued && open.body !== undefined
     ? await rewriteContinuedDescription(
       dependencies,
       read.authority,
@@ -1213,16 +1221,18 @@ export async function openPullRequestForRun(
       signal,
     )
     : null;
-  if (open.readBack === true && (!updatesContinued || sentBody !== null)) {
+  if (open.readBack === true && (!updatesContinued || rewritten !== null)) {
     await assertBodyReadBack(
       dependencies,
       read.authority,
       generation,
       read.credentials,
       number,
-      sentBody ??
-        open.body ??
-        read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+      {
+        body: rewritten?.sent ?? open.body ??
+          read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+        replaced: rewritten?.replaced ?? null,
+      },
       signal,
     );
   }
@@ -1233,7 +1243,7 @@ export async function openPullRequestForRun(
     read.credentials,
     number,
     signal,
-    sentBody !== null,
+    rewritten !== null,
   );
   return await withPgTransaction(
     database,
