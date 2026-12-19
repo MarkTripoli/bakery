@@ -435,6 +435,12 @@ test("every Deliver template pushes its run branch and opens the pull request af
   }
 });
 
+function isJsonObject(
+  value: JsonValue,
+): value is { readonly [key: string]: JsonValue } {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 async function runDeliver(statuses: readonly string[]) {
   const { result } = await compileWorkflowDocumentDetailed(
     deliverTemplateDefinition("deliver-oneshot"),
@@ -502,8 +508,7 @@ async function runDeliver(statuses: readonly string[]) {
         return completed({ branch: "run-branch" });
       case "workflow.stop": {
         const input = dispatch.input;
-        const done = input !== null && typeof input === "object" &&
-          !Array.isArray(input) && input["outcome"] === "done";
+        const done = isJsonObject(input) && input["outcome"] === "done";
         return done ? completed(input) : { status: "needs_human" };
       }
       default:
