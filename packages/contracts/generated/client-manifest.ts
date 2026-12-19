@@ -1261,6 +1261,30 @@ export const clientManifest = {
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/plan",
+      "action": "runs.plan",
+      "access": "Developer",
+      "permission": "run:read",
+      "input": "IdPath",
+      "output": "RunPlan",
+      "event": "",
+      "mcp": "bakery_runs_plan",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/output-streams",
       "action": "output.streams.list",
       "access": "Developer",
@@ -23298,6 +23322,7 @@ export const clientManifest = {
             "runActivity.list",
             "runSteps.given",
             "runs.media",
+            "runs.plan",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -58346,6 +58371,7 @@ export const clientManifest = {
                   "runActivity.list",
                   "runSteps.given",
                   "runs.media",
+                  "runs.plan",
                   "output.streams.list",
                   "output.streams.read",
                   "runs.controlCapabilities",
@@ -86650,6 +86676,7 @@ export const clientManifest = {
             "runActivity.list",
             "runSteps.given",
             "runs.media",
+            "runs.plan",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -147786,6 +147813,95 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
+    },
+    "RunPlan": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The run the plan belongs to."
+        },
+        "artifactId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The plan document, to open it on its task."
+        },
+        "versionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The exact plan version the build step receives. It does not change once the plan is written, so the route answers with the same version before approval, after it and when the run has moved on."
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "The number of that version of the plan document, counted from 1. RunPlan.revision must be at least 1."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the plan text, as stored."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 10485760,
+          "description": "The full plan text, byte for byte what the build step receives. RunPlan.text must contain at most 10485760 characters."
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Position of the phase in the plan, counted from 1. RunPlanPhase.number must be at least 1."
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "How many phases the plan has. RunPlanPhase.total must be at least 1."
+              },
+              "title": {
+                "type": "string",
+                "description": "Title written on the phase heading."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 10485760,
+                "description": "The phase from its heading line up to the next phase heading, as written. RunPlanPhase.text must contain at most 10485760 characters."
+              }
+            },
+            "required": [
+              "number",
+              "total",
+              "title",
+              "text"
+            ],
+            "additionalProperties": false,
+            "description": "The plan split at its numbered phase headings, in order; empty when the text has no well-formed phase headings. Each array item follows this format."
+          },
+          "description": "The plan split at its numbered phase headings, in order; empty when the text has no well-formed phase headings."
+        }
+      },
+      "required": [
+        "runId",
+        "artifactId",
+        "versionId",
+        "revision",
+        "sha256",
+        "text",
+        "phases"
+      ],
+      "additionalProperties": false,
+      "description": "The plan document of a run: the full text the person approves and the build step receives, with its phases."
     },
     "ReferenceSearchResults": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

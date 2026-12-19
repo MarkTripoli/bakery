@@ -82,19 +82,25 @@ for (
     assertEquals(plan.artifactId, ARTIFACT);
     assertEquals(plan.versionId, VERSION);
     assertEquals(plan.sha256, sha256(PLAN));
-    assertEquals(plan.phases.map(({ number, total, title }) => ({
-      number,
-      total,
-      title,
-    })), [
-      { number: 1, total: 2, title: "Expose the route" },
-      { number: 2, total: 2, title: "Link it from the approval" },
-    ]);
+    assertEquals(
+      plan.phases.map(({ number, total, title }) => ({
+        number,
+        total,
+        title,
+      })),
+      [
+        { number: 1, total: 2, title: "Expose the route" },
+        { number: 2, total: 2, title: "Link it from the approval" },
+      ],
+    );
     assertEquals(
       plan.phases[0]!.text.includes("## Phase 9: inside a fence"),
       true,
     );
-    assertEquals(plan.phases.map(({ text }) => text).join("\n").length > 0, true);
+    assertEquals(
+      plan.phases.map(({ text }) => text).join("\n").length > 0,
+      true,
+    );
     const read = asked.find(({ sql }) => sql.includes("artifact_versions"))!;
     assertEquals(read.values, [ORG, RUN, "bakery-plan"]);
     assertEquals(read.sql.includes("publication_status = 'current'"), true);
@@ -157,9 +163,15 @@ test("a plan with no phase headings has no phases but keeps its text", async () 
 
 test("phase sections run from their heading to the next heading", () => {
   const sections = documentPhaseSections(PLAN)!;
-  assertEquals(sections[0]!.text.startsWith("## Phase 1: Expose the route"), true);
+  assertEquals(
+    sections[0]!.text.startsWith("## Phase 1: Expose the route"),
+    true,
+  );
   assertEquals(sections[0]!.text.includes("Phase 2"), false);
-  assertEquals(sections[1]!.text, "## Phase 2: Link it from the approval\n\nAdd the link.\n");
+  assertEquals(
+    sections[1]!.text,
+    "## Phase 2: Link it from the approval\n\nAdd the link.\n",
+  );
   assertEquals(documentPhaseSections("no headings"), null);
 });
 
