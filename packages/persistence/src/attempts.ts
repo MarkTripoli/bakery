@@ -862,18 +862,6 @@ export async function reclaimExpiredAttempts(
   }
 }
 
-/**
- * Requeues a workflow job whose attempt just failed with a retryable fault.
- *
- * The caller has already set the attempt `failed`. The job goes back to
- * `queued` under a new fence when attempts remain, so a harness timeout gets
- * its remaining attempts like a lost lease does. This is safe because the
- * caller only asks when the failure reported no usage (the budget intent is
- * still held, so the re-claim is funded) and a retryable fault means the
- * worker confirmed the harness process is gone. A job with a cancel request,
- * an inspection job, an unfinished sibling attempt or a spent attempt budget
- * stays terminal: this returns false and the caller finishes the job.
- */
 export const PLACEMENT_FAULT_CODES: readonly string[] = Object.freeze([
   "CHECK_REVISION_UNAVAILABLE",
 ]);
@@ -898,6 +886,18 @@ async function placementRetriesSpent(
   return Number(spent.rows[0]?.spent ?? "0");
 }
 
+/**
+ * Requeues a workflow job whose attempt just failed with a retryable fault.
+ *
+ * The caller has already set the attempt `failed`. The job goes back to
+ * `queued` under a new fence when attempts remain, so a harness timeout gets
+ * its remaining attempts like a lost lease does. This is safe because the
+ * caller only asks when the failure reported no usage (the budget intent is
+ * still held, so the re-claim is funded) and a retryable fault means the
+ * worker confirmed the harness process is gone. A job with a cancel request,
+ * an inspection job, an unfinished sibling attempt or a spent attempt budget
+ * stays terminal: this returns false and the caller finishes the job.
+ */
 export async function requeueRetryableAttemptFailure(
   transaction: PgTransactionClient,
   options: {
