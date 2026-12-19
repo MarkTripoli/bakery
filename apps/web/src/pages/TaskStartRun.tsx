@@ -767,7 +767,7 @@ export function TaskStartRun(
       )}
       <div
         data-slot="start-run-actions"
-        className="absolute right-2.5 bottom-2.5 flex items-center justify-end gap-2"
+        className="flex items-center justify-end gap-2 sm:absolute sm:right-2.5 sm:bottom-2.5"
       >
         {actions}
       </div>

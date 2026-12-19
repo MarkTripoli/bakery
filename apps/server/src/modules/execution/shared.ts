@@ -1,6 +1,7 @@
 import type { ExecutionTelemetry } from "./telemetry.ts";
 import type { PluginBroker } from "../catalog/plugin-broker.ts";
 import type { ScopedOrganizationBlobStore } from "../catalog/blob-store.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { type Context, type MiddlewareHandler } from "hono";
 import type {
   AgentSpawnConfig,
@@ -166,6 +167,7 @@ type ExecutionRouteOptions = {
    * closed.
    */
   pluginBundles?: Pick<ScopedOrganizationBlobStore, "stat" | "read">;
+  storageBlobStore?: OrganizationBlobStore;
   /**
    * The pinned-tool door the worker tool gateway sends MCP calls through
    * (#436). Absent leaves `worker.invokeTool` and the effective-tools listing

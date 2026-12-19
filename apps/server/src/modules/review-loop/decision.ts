@@ -38,6 +38,7 @@ import {
 export type DecisionCheckFact = {
   readonly checkRunId: string;
   readonly checkId: string;
+  readonly installsDependencies: boolean;
   readonly result: CheckResult;
   readonly reason: CheckReason;
   readonly exitCode: number | null;
@@ -445,6 +446,13 @@ export function decideDelivery(
   // Row 4. Every blocking requirement left is a failed one.
   if (blocking.length === 0 && blockingFingerprints.length === 0) {
     return result("clean", failedChecks);
+  }
+  if (
+    failedChecks.some(({ checkRunId }) =>
+      facts.get(checkRunId)?.installsDependencies === true
+    )
+  ) {
+    return result("checks_unavailable", failedChecks);
   }
   // Row 5.
   if (previous !== null) {

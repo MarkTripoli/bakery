@@ -6,11 +6,13 @@ import {
 } from "../assert.ts";
 import { join } from "node:path";
 import { workerActionOutputSchema } from "../../../packages/contracts/src/contracts.ts";
+import { VERIFICATION_SLOT } from "../../../packages/contracts/src/review-evidence.ts";
 import { createClaudeHarnessExecutor } from "../../../apps/worker/src/claude-harness.ts";
 import { createCodexHarnessExecutor } from "../../../apps/worker/src/codex-harness.ts";
 import { createPiHarnessExecutor } from "../../../apps/worker/src/pi-harness.ts";
 import type { WorkerExecutor } from "../../../apps/worker/src/executor.ts";
 import {
+  applyRepairMoves,
   buildRepairPrompt,
   readRepairInput,
   repairCommitMessage,
@@ -39,8 +41,18 @@ import {
   type ReviewProfile,
   reviewProfile,
 } from "./worker-fixtures.ts";
+import { isPlacementFault } from "../../../packages/persistence/src/attempts.ts";
 import { test } from "node:test";
-import { writeFile, chmod, mkdir, readFile, lstat } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 
 /**
  * Cases for `harness.repair` in the three coding-harness adapters and the
@@ -436,20 +448,55 @@ export function registerWorkerRepairCases(): void {
     );
 
     repairTest(
-      `${adapter.name} refuses a clean worktree that is not at the revision`,
+      `${adapter.name} restores the reviewed revision when another run moved the copy`,
+      () =>
+        withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
+          const assignment = repairAssignment(
+            profile,
+            inputFor(repository, { revision: repository.baseSha }),
+          );
+          workerActionOutputSchema("harness.repair").parse(
+            completed(
+              await driver.executor.execute(
+                assignment,
+                new AbortController().signal,
+              ),
+            ),
+          );
+          assert(await exists(driver.ranPath), "the CLI did not start");
+          assertEquals(
+            await gitText(repository.dir, [
+              "rev-parse",
+              `refs/bakery/replaced/${assignment.attemptId}-repair`,
+            ]),
+            repository.revision,
+          );
+          assertEquals(
+            await gitText(repository.dir, ["status", "--porcelain"]),
+            "",
+          );
+        }),
+    );
+
+    repairTest(
+      `${adapter.name} asks for another machine when the revision cannot be restored`,
       () =>
         withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
           const fault = faultOf(
             await driver.executor.execute(
               repairAssignment(
                 profile,
-                inputFor(repository, { revision: repository.baseSha }),
+                inputFor(repository, { revision: "e".repeat(40) }),
               ),
               new AbortController().signal,
             ),
           );
-          assertEquals(fault.code, `${adapter.prefix}_REVISION_MISMATCH`);
-          assertEquals(fault.retryable, false);
+          assertEquals(
+            fault.code,
+            `${adapter.prefix}_REPAIR_REVISION_UNAVAILABLE`,
+          );
+          assertEquals(fault.retryable, true);
+          assert(isPlacementFault(fault.code));
           assertFalse(await exists(driver.ranPath), "the CLI started");
           assertEquals(
             await gitText(repository.dir, ["rev-parse", "HEAD"]),
@@ -715,6 +762,244 @@ export function registerWorkerRepairCases(): void {
     },
   );
 
+  const commitAll = async (root: string) => {
+    await gitText(root, ["init", "-q"]);
+    await gitText(root, ["add", "-A"]);
+    await gitText(root, [
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-q",
+      "-m",
+      "base",
+    ]);
+  };
+
+  const misnumbered = {
+    revision: "0".repeat(40),
+    findings: [
+      finding({
+        fingerprint: fingerprintOf(1),
+        severity: "blocker",
+        path: "migrations/0400_add.sql",
+        detail: "Migration 0400 is numbered below the latest, 0457.",
+      }),
+    ],
+    failedChecks: [],
+  };
+  const oldPathExists = (root: string) =>
+    lstat(join(root, "migrations/0400_add.sql")).then(() => true, () => false);
+
+  repairTest(
+    "a returning blocker with no moved line says the old file still exists",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "select 1;\n");
+        await commitAll(root);
+        await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "Added the renumbered migration.",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertStringIncludes(
+          JSON.stringify(outcome),
+          "TEST_HARNESS_REPAIR_OLD_FILE_REMAINS",
+        );
+        assertStringIncludes(
+          JSON.stringify(outcome),
+          "the old file still exists",
+        );
+        assertEquals(await oldPathExists(root), true);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line for a path with spaces removes the old file",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "my migrations"), { recursive: true });
+        await writeFile(join(root, "my migrations/0400 add.sql"), "x\n");
+        await commitAll(root);
+        await writeFile(join(root, "my migrations/0458 add.sql"), "x\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved my migrations/0400 add.sql -> my migrations/0458 add.sql",
+          { prefix: "TEST_HARNESS" },
+          {
+            ...misnumbered,
+            findings: [
+              finding({
+                severity: "blocker",
+                path: "my migrations/0400 add.sql",
+              }),
+            ],
+          },
+        );
+        assertEquals(outcome, undefined);
+        assertEquals(
+          await lstat(join(root, "my migrations/0400 add.sql")).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line for a path no blocking finding names removes nothing",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "x\n");
+        await writeFile(join(root, "keep.txt"), "x\n");
+        await commitAll(root);
+        await writeFile(join(root, "other.txt"), "x\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved keep.txt -> other.txt",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertEquals(outcome, undefined);
+        assertEquals(
+          await readFile(join(root, "keep.txt"), "utf8"),
+          "x\n",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line that is not acted on reports a fault",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "x\n");
+        await commitAll(root);
+        for (
+          const line of [
+            "moved migrations/0400_add.sql -> migrations/0458_add.sql",
+            "moved migrations/0400_add.sql -> ../outside.sql",
+          ]
+        ) {
+          const outcome = await applyRepairMoves(
+            root,
+            line,
+            { prefix: "TEST_HARNESS" },
+            misnumbered,
+          );
+          assertStringIncludes(
+            JSON.stringify(outcome),
+            "TEST_HARNESS_REPAIR_OLD_FILE_REMAINS",
+          );
+        }
+        assertEquals(await oldPathExists(root), true);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a moved line for an untracked old path reports a fault",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "README.md"), "x\n");
+        await commitAll(root);
+        await writeFile(join(root, "migrations/0400_add.sql"), "x\n");
+        await writeFile(join(root, "migrations/0458_add.sql"), "x\n");
+        const outcome = await applyRepairMoves(
+          root,
+          "moved migrations/0400_add.sql -> migrations/0458_add.sql",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertStringIncludes(JSON.stringify(outcome), "not a tracked file");
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a misnumbered migration moved by a fix leaves nothing at the old path",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "bakery-moves-"));
+      try {
+        await mkdir(join(root, "migrations"), { recursive: true });
+        await writeFile(join(root, "migrations/0400_add.sql"), "select 1;\n");
+        await commitAll(root);
+        await writeFile(join(root, "migrations/0458_add.sql"), "select 1;\n");
+        const stale = await applyRepairMoves(
+          root,
+          "Renumbered.\nmoved migrations/0400_add.sql -> migrations/0458_add.sql",
+          { prefix: "TEST_HARNESS" },
+          misnumbered,
+        );
+        assertEquals(stale, undefined);
+        assertEquals(
+          await lstat(join(root, "migrations/0400_add.sql")).then(
+            () => true,
+            () => false,
+          ),
+          false,
+        );
+        assertEquals(
+          await readFile(join(root, "migrations/0458_add.sql"), "utf8"),
+          "select 1;\n",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "the repair prompt says a moved file leaves nothing at the old path",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const request = readRepairInput(
+          repairAssignment(
+            profile,
+            inputFor(repository, {
+              findings: [finding({ fingerprint: fingerprintOf(1) })],
+              failedChecks: [],
+            }),
+          ),
+          { prefix: "TEST_HARNESS" },
+        );
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        const prompt = buildRepairPrompt(request);
+        assertStringIncludes(prompt, "the old path must not exist afterwards");
+        assertStringIncludes(prompt, "moved <old path> -> <new path>");
+      } finally {
+        await disposeRepository(repository);
+      }
+    },
+  );
+
   repairTest(
     "text a reviewer wrote cannot forge the prompt's data boundary",
     async () => {
@@ -743,6 +1028,58 @@ export function registerWorkerRepairCases(): void {
       }
     },
   );
+  repairTest(
+    "a repair with only a verification document is accepted and its prompt names the document, and one with nothing to fix is refused",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const empty = repairAssignment(
+          profile,
+          inputFor(repository, { findings: [], failedChecks: [] }),
+        );
+        const refused = readRepairInput(empty, { prefix: "TEST_HARNESS" });
+        assert("status" in refused, "an empty repair was accepted");
+        const pinned = {
+          ...empty,
+          contextInputs: [{
+            entryKind: "file",
+            slot: VERIFICATION_SLOT,
+            path: "verification/verification.md",
+            digest: "b".repeat(64),
+            sizeBytes: 10,
+            mediaType: "text/markdown",
+            kind: "bakery-verification",
+          }],
+        } as unknown as JobAssignment;
+        const request = readRepairInput(pinned, { prefix: "TEST_HARNESS" });
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        assertEquals(request.verification, true);
+        assertStringIncludes(
+          buildRepairPrompt(request),
+          "The verification document in the context inputs",
+        );
+        assertStringIncludes(
+          buildRepairPrompt(request),
+          "This is a verification round",
+        );
+        const plain = readRepairInput(
+          repairAssignment(profile, inputFor(repository)),
+          { prefix: "TEST_HARNESS" },
+        );
+        if ("status" in plain) throw new Error("NOT_A_REQUEST");
+        assertEquals(plain.verification, undefined);
+        assertFalse(
+          buildRepairPrompt(plain).includes(
+            "The verification document in the context inputs",
+          ) || buildRepairPrompt(plain).includes("verification round"),
+        );
+      } finally {
+        await disposeRepository(repository);
+      }
+    },
+  );
+
   repairTest(
     "the repair prompt shows each failed check's command and the end of its pinned output",
     async () => {
