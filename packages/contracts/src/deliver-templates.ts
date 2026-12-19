@@ -376,6 +376,10 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
 
 const PHASE_STEP = "$step.phases";
 const FIX_STEP = "$step.phases.fix";
+const FIX_NOTHING_BLOCKING =
+  `${FIX_STEP}.currentCandidate.blockingFindings == 0 && ${FIX_STEP}.currentCandidate.checksPassed == true`;
+const FIX_LOOP_UNTIL =
+  '($repeat.currentCandidate.decision != "repair" && $repeat.currentCandidate.reason != "repair_cycles_exhausted") || ($repeat.currentCandidate.blockingFindings == 0 && $repeat.currentCandidate.checksPassed == true)';
 
 function candidate(
   head: string,
@@ -459,7 +463,8 @@ function reviewRuling(): Json {
     id: "phase_ruling",
     needs: Object.freeze(["fix"]),
     branch: Object.freeze({
-      when: `${FIX_STEP}.currentCandidate.decision != "proceed"`,
+      when:
+        `${FIX_STEP}.currentCandidate.decision != "proceed" && !(${FIX_NOTHING_BLOCKING} && (${FIX_STEP}.currentCandidate.reason == "repair_selected" || ${FIX_STEP}.currentCandidate.reason == "repair_cycles_exhausted"))`,
       then: Object.freeze([
         Object.freeze({
           id: "stop_on_the_ruling",
@@ -520,8 +525,7 @@ function buildPhase(planStep: string): Json[] {
             `${PHASE_STEP}.review_the_phase`,
           ),
         }),
-        until:
-          '$repeat.currentCandidate.decision != "repair" && $repeat.currentCandidate.reason != "repair_cycles_exhausted"',
+        until: FIX_LOOP_UNTIL,
         steps: Object.freeze([
           Object.freeze({
             id: "fix_the_review_findings",
