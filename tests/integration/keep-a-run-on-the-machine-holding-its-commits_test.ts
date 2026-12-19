@@ -41,7 +41,7 @@ async function otherMachine(fixture: WorkerFixture) {
     fetcher: async (input, init) =>
       await fixture.app.fetch(new Request(input, init)),
   });
-  return async () =>
+  const claim = async () =>
     (await client.claim({
       claimKey: crypto.randomUUID(),
       workerHostId: worker.registration.workerHostId,
@@ -49,6 +49,7 @@ async function otherMachine(fixture: WorkerFixture) {
       workerSessionId: worker.registration.workerSessionId,
       workerSessionGeneration: worker.registration.workerSessionGeneration,
     })).value;
+  return { claim, hostId: worker.registration.workerHostId };
 }
 
 async function buildThenReviewWaiting(fixture: WorkerFixture) {
@@ -135,7 +136,7 @@ test("a later step is not offered to another machine while the one holding the r
     const waiting = await buildThenReviewWaiting(fixture);
     const other = await otherMachine(fixture);
     await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
-    assertEquals(await other(), null);
+    assertEquals(await other.claim(), null);
     const look = await waiting.claimOnHolder("agent.freeform");
     assertEquals(look.assignment.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
@@ -149,7 +150,7 @@ test("a later step goes to another machine once the holder stops heartbeating (#
       waiting.holderHostId,
       "clock_timestamp() - interval '1 hour'",
     );
-    assertEquals((await other())?.jobId, waiting.lookJobId);
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
 
 test("a later step goes to another machine once it has waited past the holder window (#2005)", () =>
@@ -163,5 +164,46 @@ test("a later step goes to another machine once it has waited past the holder wi
         where organization_id = $1 and id = $2`,
       [fixture.organizationId, waiting.lookJobId, RUN_HOLDER_WAIT_SECONDS + 60],
     );
-    assertEquals((await other())?.jobId, waiting.lookJobId);
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
+test("a step pinned to another machine is not held for the run's holder (#2005)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set requirements = requirements || jsonb_build_object('workerHostId', $3::text)
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.lookJobId, other.hostId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
+test("a later step goes to another machine when the holder cannot run its action (#2005)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    await fixture.pgDatabase.query(
+      `update bakery.job_attempts
+          set claim_actions = '["harness.implement"]'::jsonb
+        where organization_id = $1 and worker_host_id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
+test("a later step goes to another machine while the holder is draining (#2005)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts set status = 'draining'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
