@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { commandOutput } from "./command-output.ts";
 import { createSkillS3Client } from "../../apps/server/src/modules/catalog/storage-backend.ts";
 import type { S3Client } from "@aws-sdk/client-s3";
@@ -13,10 +14,50 @@ export function composeFailureMessage(code: number, stderr: string): string {
     : `S3_FIXTURE_COMPOSE_FAILED_${code}: ${detail}`;
 }
 
+const PORT_ATTEMPTS = 5;
+
+export function isHostPortConflict(message: string): boolean {
+  return /address already in use|port is already allocated|driver failed programming external connectivity/i
+    .test(message);
+}
+
+export async function retryOnPortConflict(
+  start: () => Promise<unknown>,
+  reset: () => Promise<void>,
+  attempts: number = PORT_ATTEMPTS,
+): Promise<void> {
+  for (let attempt = 1;; attempt++) {
+    try {
+      await start();
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attempt >= attempts || !isHostPortConflict(message)) throw error;
+      await reset();
+    }
+  }
+}
+
+export function freeHostPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close((closeError) => {
+        if (closeError) reject(closeError);
+        else if (address && typeof address === "object") resolve(address.port);
+        else reject(new Error("S3_FIXTURE_PORT_UNAVAILABLE"));
+      });
+    });
+  });
+}
+
 export async function openSkillS3Fixture() {
   if (!process.env["DOCKER_HOST"]) throw new Error("DOCKER_HOST_REQUIRED");
   const project = `bakery-e05-r2-${crypto.randomUUID().slice(0, 8)}`;
   registerLaneStack(project);
+  let hostPort = await freeHostPort();
   const compose = async (...args: string[]) => {
     const result = await commandOutput("docker", {
       args: [
@@ -29,7 +70,10 @@ export async function openSkillS3Fixture() {
         "s3-fixture",
         ...args,
       ],
-      env: { BETTER_AUTH_SECRET: "e05-r2-test-only-not-production-secret" },
+      env: {
+        BETTER_AUTH_SECRET: "e05-r2-test-only-not-production-secret",
+        BAKERY_S3_FIXTURE_PORT: String(hostPort),
+      },
     });
     if (!result.success) {
       throw new Error(
@@ -43,7 +87,13 @@ export async function openSkillS3Fixture() {
   };
   let client: S3Client | undefined;
   try {
-    await compose("up", "-d", "s3-fixture");
+    await retryOnPortConflict(
+      () => compose("up", "-d", "s3-fixture"),
+      async () => {
+        await compose("down", "-v", "--remove-orphans");
+        hostPort = await freeHostPort();
+      },
+    );
     const address = await compose("port", "s3-fixture", "9090");
     const endpoint = `http://${address}`;
     let ready = false;

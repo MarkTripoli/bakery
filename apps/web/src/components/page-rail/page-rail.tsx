@@ -37,8 +37,9 @@ export function PageWithRail(
 }
 
 export function RailPanel(
-  { action, children, phone, title }: {
+  { action, children, defaultOpen, phone, title }: {
     readonly title: string;
+    readonly defaultOpen?: boolean;
     readonly action?: ReactNode;
     readonly phone: boolean;
     readonly children: ReactNode;
@@ -47,7 +48,7 @@ export function RailPanel(
   const headingId = useId();
   if (phone) {
     return (
-      <Collapsible asChild>
+      <Collapsible asChild defaultOpen={defaultOpen}>
         <Card
           aria-labelledby={headingId}
           data-slot="rail-panel"
