@@ -148,6 +148,9 @@ const CLAUDE_AUTH_UNAVAILABLE_REASON =
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_STREAM_LINE_BYTES = 64 * 1024 * 1024;
+const STREAM_LINE_LIMIT_TEXT = `${MAX_STREAM_LINE_BYTES} byte (${
+  MAX_STREAM_LINE_BYTES / (1024 * 1024)
+} MiB) stream line limit`;
 const MAX_CAPABILITIES = 64;
 const MAX_CAPABILITY_LENGTH = 100;
 const MAX_API_RETRY_EVENTS = 32;
@@ -878,7 +881,7 @@ function claudeStreamFaultDetail(
   const problems = [
     ...runProblems,
     state.oversizedLine === true &&
-    `a line over the ${MAX_STREAM_LINE_BYTES} byte (64 MiB) stream line limit`,
+    `a line over the ${STREAM_LINE_LIMIT_TEXT}`,
     state.malformed && state.oversizedLine !== true && "an unreadable line",
     !state.initialized && "no start record",
     state.terminalRecords === 0 && "no result record",
@@ -1807,7 +1810,7 @@ async function executeClaudeHarness(
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
         parser.state.oversizedLine === true
-          ? `claude exited with code ${run.code} after writing a line over the ${MAX_STREAM_LINE_BYTES} byte (64 MiB) stream line limit.`
+          ? `claude exited with code ${run.code} after writing a line over the ${STREAM_LINE_LIMIT_TEXT}.`
           : `claude exited with code ${run.code}.`,
         502,
         false,

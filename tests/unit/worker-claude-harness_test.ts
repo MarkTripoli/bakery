@@ -282,6 +282,30 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertEquals(outcome.status, "completed");
 });
 
+test("a non-zero exit after a line past the bound names the limit", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-over-exit-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+head -c 70000000 /dev/zero | tr '\\0' a; printf '\\n'
+exit 1`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const fault = outcome.fault as Record<string, unknown>;
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  const detail = String(fault.detail);
+  assert(
+    detail.includes("a line over the 67108864 byte (64 MiB) stream line limit"),
+    detail,
+  );
+});
+
 for (
   const [name, tail, expected] of [
     [
