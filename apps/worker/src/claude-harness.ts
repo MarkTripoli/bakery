@@ -2434,6 +2434,7 @@ export function createClaudeHarnessExecutor(
           {
             repository: async () => await options.repositoryFor(assignment),
             stateDir: options.stateDir,
+            supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
           (workspace) =>

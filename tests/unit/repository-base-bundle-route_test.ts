@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { Hono } from "hono";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
@@ -5,6 +6,7 @@ import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   authorizeBaseBundle,
   pinnedBase,
+  publishedBundleResponse,
   repositoryBaseBundleRoute,
 } from "../../apps/server/src/modules/projects/base-bundle-route.ts";
 import type {
@@ -441,4 +443,57 @@ test("GitHub's comparison names the merge base, and a missing comparison names n
     ),
     null,
   );
+});
+
+const BUNDLE_BYTES = Buffer.from("run bundle bytes");
+
+function publishedRevision(
+  content: Buffer | null,
+  blobId: string | null = null,
+) {
+  return {
+    content,
+    blob_id: blobId,
+    sha256: createHash("sha256").update(BUNDLE_BYTES).digest("hex"),
+    size_bytes: BUNDLE_BYTES.byteLength,
+    subject_revision: HEAD,
+  };
+}
+
+test("a run's own published bundle is served from its stored bytes", async () => {
+  const response = await publishedBundleResponse(
+    undefined,
+    ORG,
+    publishedRevision(BUNDLE_BYTES),
+    HEAD,
+  );
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("X-Bakery-Base-Sha"), HEAD);
+  assertEquals(
+    response.headers.get("Content-Length"),
+    String(BUNDLE_BYTES.byteLength),
+  );
+  assertEquals(
+    Buffer.from(await response.arrayBuffer()).toString(),
+    BUNDLE_BYTES.toString(),
+  );
+});
+
+test("a published bundle whose bytes cannot be read is refused as unpinned, not failed", async () => {
+  for (
+    const published of [
+      publishedRevision(null),
+      publishedRevision(null, "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c"),
+    ]
+  ) {
+    const error = await assertRejects(
+      () => publishedBundleResponse(undefined, ORG, published, HEAD),
+      StandardError,
+    );
+    assertEquals(error.code, "STATE_CONFLICT");
+    assertEquals(
+      (error.params as { reason?: unknown }).reason,
+      "base_not_pinned",
+    );
+  }
 });
