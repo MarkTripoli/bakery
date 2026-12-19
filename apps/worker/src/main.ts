@@ -72,7 +72,7 @@ import {
   type NativeExecutorOptions,
   type WorkerExecutor,
 } from "./executor.ts";
-import type { PublishArtifact } from "./task-brief.ts";
+import { type PublishArtifact, retryingPublish } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
 import { loadRepositoryInspectionSource } from "./repository-inspection-source.ts";
 import { createPreparedSecretInvoker } from "./prepared-secret-invoker.ts";
@@ -212,8 +212,8 @@ export async function main(
       }, destination);
       return true;
     };
-    const publishArtifactFor =
-      (assignment: JobAssignment): PublishArtifact => (request, signal) => {
+    const publishArtifactFor = (assignment: JobAssignment): PublishArtifact =>
+      retryingPublish((request, signal) => {
         if (
           assignment.workerSessionId === undefined ||
           assignment.workerSessionGeneration === undefined
@@ -226,7 +226,7 @@ export async function main(
           workerSessionId: assignment.workerSessionId,
           workerSessionGeneration: String(assignment.workerSessionGeneration),
         });
-      };
+      });
     // Plugin jobs run only where a containment runtime proved its boundary just
     // now. Off unless an operator enables a runtime; an enabled runtime that
     // fails its probe leaves the capability unadvertised and logs why.
