@@ -1277,6 +1277,31 @@ export async function refreshBaseForRun(
   return outcome;
 }
 
+export type AfterCommit = () => Promise<void>;
+
+export async function prepareRunBaseRefresh(
+  context: ActionContext,
+  input: RunCreateInput,
+  baseRefresh: BaseRefresh,
+): Promise<AfterCommit | undefined> {
+  if (input.executionMode !== "repository") return undefined;
+  const { transaction, organizationId } = requireWorkTransaction(context);
+  const taskId = context.params.id;
+  if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const taskScope = await loadTaskScope(
+    transaction,
+    organizationId,
+    taskId,
+    undefined,
+    false,
+  );
+  const repositoryId = taskScope.repository_id;
+  if (repositoryId === null) return undefined;
+  return async () => {
+    await refreshBaseForRun(baseRefresh, { organizationId, repositoryId });
+  };
+}
+
 export async function createRunCommand(
   context: ActionContext,
   input: RunCreateInput,
@@ -1284,7 +1309,6 @@ export async function createRunCommand(
     placement?: RunPlacement;
     storageConnections?: StorageConnectionDeps;
     blobStore?: OrganizationBlobStore;
-    baseRefresh?: BaseRefresh;
   } = {},
 ): Promise<RunOutput> {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
@@ -1302,15 +1326,6 @@ export async function createRunCommand(
     undefined,
     false,
   );
-  if (
-    options.baseRefresh !== undefined &&
-    input.executionMode === "repository" && taskScope.repository_id !== null
-  ) {
-    await refreshBaseForRun(options.baseRefresh, {
-      organizationId,
-      repositoryId: taskScope.repository_id,
-    });
-  }
   if (taskScope.application_id !== null) {
     await lockApplication(
       transaction,

@@ -8,7 +8,7 @@ export { createRunRequestRoutes } from "./run-request-routes.ts";
 export { registerNotificationProjection } from "./notification-projection.ts";
 
 import { createTaskCommand, updateTaskCommand } from "./postgres.ts";
-import { createRunCommand } from "./run-command.ts";
+import { createRunCommand, prepareRunBaseRefresh } from "./run-command.ts";
 import { defaultStorageConnections } from "../knowledge/storage-connections.ts";
 import { withAgentSpawnChecks, withAgentTaskChecks } from "./agent-spawn.ts";
 import { DEFAULT_AGENT_SPAWN } from "@bakery/config";
@@ -79,10 +79,10 @@ export function createWorkTaskHandlers(
             storageLocalRoot: options.storageLocalRoot,
           }),
           blobStore: options.blobStore,
-          baseRefresh: options.baseRefresh,
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
+    ...runsCreatePrepare(options.baseRefresh),
     previewGet: readTaskPreview,
     previewStart: startTaskPreview,
     previewStop: stopTaskPreview,
@@ -96,5 +96,15 @@ export function createWorkTaskHandlers(
       input: Parameters<typeof saveTaskTarget>[1],
     ) => saveTaskTarget(context, input, options.blobStore),
     sync: createSyncQueryHandler(secret),
+  };
+}
+
+function runsCreatePrepare(baseRefresh: BaseRefresh | undefined) {
+  if (baseRefresh === undefined) return {};
+  return {
+    runsCreatePrepare: (
+      context: Parameters<typeof prepareRunBaseRefresh>[0],
+      input: Parameters<typeof prepareRunBaseRefresh>[1],
+    ) => prepareRunBaseRefresh(context, input, baseRefresh),
   };
 }

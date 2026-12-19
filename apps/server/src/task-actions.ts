@@ -135,6 +135,10 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.Run>
     | Promise<z.output<typeof contractSchemas.Run>>;
+  runsCreatePrepare?: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.RunCreate>,
+  ) => Promise<(() => Promise<void>) | undefined>;
   runsList: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.CursorQuery>,
@@ -383,6 +387,7 @@ export function createTaskActionRegistry(
     input: contractSchemas.RunCreate,
     output: contractSchemas.Run,
     policy: commandPolicy,
+    prepare: handlers.runsCreatePrepare,
     handler: handlers.runsCreate,
   });
   registry.register({

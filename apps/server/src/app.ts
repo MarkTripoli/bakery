@@ -88,6 +88,7 @@ import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-aut
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
 import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
 import {
+  type BaseRefresh,
   createBaseRefresh,
   transactOn,
 } from "./modules/projects/base-refresh.ts";
@@ -270,6 +271,16 @@ function providerPasswordHasher(auth: AuthHttpProvider) {
 // The inbox is derived from committed domain events, so every process that
 // serves requests registers the projection once, before any event is written.
 registerNotificationProjection();
+
+export function runStartBaseRefresh(
+  database: PgDatabase,
+  broker: InstallationTokenBroker,
+): BaseRefresh {
+  return createBaseRefresh({
+    transact: transactOn(database),
+    connected: githubConnectedRepositories(broker),
+  });
+}
 
 export function createApp(options: {
   /**
@@ -616,10 +627,10 @@ export function createApp(options: {
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {
         trackerReaders,
-        baseRefresh: createBaseRefresh({
-          transact: transactOn(options.pgDatabase),
-          connected: githubConnectedRepositories(installationTokenBroker),
-        }),
+        baseRefresh: runStartBaseRefresh(
+          options.pgDatabase,
+          installationTokenBroker,
+        ),
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,

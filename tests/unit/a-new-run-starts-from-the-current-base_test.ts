@@ -3,9 +3,19 @@ import { rm, writeFile } from "node:fs/promises";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
+  type BaseRefresh,
+  type BaseRefreshOutcome,
   createBaseRefresh,
   type Transact,
 } from "../../apps/server/src/modules/projects/base-refresh.ts";
+import { runStartBaseRefresh } from "../../apps/server/src/app.ts";
+import { createTaskActionRegistry } from "../../apps/server/src/task-actions.ts";
+import { createWorkTaskHandlers } from "../../apps/server/src/modules/work/index.ts";
+import { TaskImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
+import type {
+  ActionAuthorityRunner,
+  ActionContext,
+} from "../../packages/contracts/src/action-registry.ts";
 import {
   refreshBaseForRun,
   type ResolveBinding,
@@ -185,4 +195,121 @@ test("the build workspace is created from the recorded baseSha after main moved"
   } finally {
     await rm(repo.dir, { recursive: true });
   }
+});
+
+const taskId = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+const profileId = "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a";
+const principalId = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+
+function runStartHarness(outcome: BaseRefreshOutcome) {
+  const events: string[] = [];
+  const transaction = {
+    query: (sql: string) => {
+      events.push(sql.includes("from bakery.tasks") ? "read task" : "query");
+      return Promise.resolve({
+        rows: [{
+          id: taskId,
+          application_id: "app-1",
+          repository_id: scope.repositoryId,
+          status: "draft",
+        }],
+      });
+    },
+  } as unknown as PgTransactionClient;
+  const authorityRunner: ActionAuthorityRunner = {
+    async run(_action, context, _input, next) {
+      events.push("open");
+      try {
+        return await next({
+          ...context,
+          authority: {
+            organizationId: scope.organizationId,
+            subject: { principalId },
+          },
+          transaction,
+        } as ActionContext);
+      } finally {
+        events.push("close");
+      }
+    },
+  };
+  const baseRefresh: BaseRefresh = (refreshed) => {
+    events.push(`refresh ${refreshed.repositoryId}`);
+    return Promise.resolve(outcome);
+  };
+  const handlers = createWorkTaskHandlers("s".repeat(32), { baseRefresh });
+  const registry = createTaskActionRegistry({
+    ...handlers,
+    runsCreate: () => {
+      events.push("create run");
+      return Promise.resolve({ id: "run-1" } as never);
+    },
+  } as never, { authorityRunner });
+  const execute = () =>
+    registry.execute(
+      TaskImplementedAction.RunsCreate,
+      {
+        request: new Request(`http://localhost/v1/tasks/${taskId}/runs`),
+        params: { id: taskId },
+        requestId: "request-1",
+        traceId: "trace-1",
+        signal: new AbortController().signal,
+      },
+      {
+        presetId: "fixed-coding",
+        executionMode: "repository",
+        repositoryProfileId: profileId,
+      },
+    );
+  return { events, execute };
+}
+
+test("run start refreshes the base after its read transaction closes and before the run transaction opens", async () => {
+  const harness = runStartHarness("check_started");
+  await harness.execute().catch(() => undefined);
+  assertEquals(harness.events, [
+    "open",
+    "read task",
+    "close",
+    `refresh ${scope.repositoryId}`,
+    "open",
+    "create run",
+    "close",
+  ]);
+});
+
+test("a refused base refresh stops run start before the run transaction opens", async () => {
+  const harness = runStartHarness("check_refused");
+  const error = await assertRejects(() => harness.execute(), StandardError);
+  assertEquals(error.params?.reason, "base_refresh_failed");
+  assertEquals(harness.events, [
+    "open",
+    "read task",
+    "close",
+    `refresh ${scope.repositoryId}`,
+  ]);
+});
+
+test("the app's run-start base refresh reads the repository through the app database", async () => {
+  const statements: string[] = [];
+  let connections = 0;
+  const database = {
+    connect: () => {
+      connections += 1;
+      return Promise.resolve({
+        query: (sql: string) => {
+          statements.push(sql);
+          return Promise.resolve({ rows: [] });
+        },
+        release: () => undefined,
+      });
+    },
+  };
+  const refresh = runStartBaseRefresh(database as never, {} as never);
+  assertEquals(await refresh(scope), "not_connected");
+  assertEquals(connections, 1);
+  assertEquals(
+    statements.some((sql) => sql.includes("integration_connections")),
+    true,
+  );
 });

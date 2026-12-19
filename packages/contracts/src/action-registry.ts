@@ -221,6 +221,10 @@ export type ActionDefinition<
    * validated output; the If-Match value a later command must send.
    */
   responseEtag?: (output: unknown) => string | undefined;
+  prepare?: (
+    context: ActionContext,
+    input: z.output<InputSchema>,
+  ) => Promise<(() => Promise<void>) | undefined>;
   handler: (
     context: ActionContext,
     input: z.output<InputSchema>,
@@ -796,6 +800,19 @@ export class ActionRegistry {
       }
       return validated.data;
     };
+    const prepare = action.prepare;
+    if (prepare !== undefined && scoped && this.#authorityRunner) {
+      const afterCommit = await this.#authorityRunner.run(
+        action,
+        normalizedContext,
+        normalizedInput,
+        async (authorizedContext) => {
+          await action.policy.authorize?.(authorizedContext, normalizedInput);
+          return await prepare(authorizedContext, normalizedInput);
+        },
+      );
+      if (typeof afterCommit === "function") await afterCommit();
+    }
     const result = scoped && this.#authorityRunner
       ? await this.#authorityRunner.run(
         action,

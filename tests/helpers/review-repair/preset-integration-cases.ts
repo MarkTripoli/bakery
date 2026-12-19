@@ -203,12 +203,34 @@ export async function onboardObserved(
   bindings: Bindings,
   allowedEffects: readonly string[] = ALL_EFFECTS,
 ) {
+  const observed = await openObservedRepository(
+    fixture,
+    bindings,
+    allowedEffects,
+  );
+  try {
+    return observed.repository;
+  } finally {
+    await observed.close();
+  }
+}
+
+export async function openObservedRepository(
+  fixture: Readonly<{
+    pgDatabase: PgDatabase;
+    runtimePgDatabase: PgDatabase;
+    organizationId: string;
+    principalId: string;
+  }>,
+  bindings: Bindings,
+  allowedEffects: readonly string[] = ALL_EFFECTS,
+) {
   const harness = await openRepositoryInspectionHarness(
     { authDb: fixture.pgDatabase, appPg: fixture.runtimePgDatabase },
     fixture,
   );
   try {
-    const repository = await harness.createRepository(false, {
+    const created = await harness.createRepository(false, {
       profileConfig: {
         ...baseProfileConfig,
         agentBindings: bindings,
@@ -216,29 +238,34 @@ export async function onboardObserved(
       },
       profileHeaders: { "If-Match": '"1"' },
     });
-    await harness.onboard(repository.repositoryId);
-    const assignment = await readInspectionAssignment(await harness.claim());
-    await harness.start(assignment);
-    const receipt = await receiveInspectionSource(harness, assignment);
-    const report = await harness.report(assignment.input, receipt);
-    const result = await harness.result(assignment, report);
-    assertEquals(result.status, 200, await result.clone().text());
-    const snapshot = await harness.snapshot(
-      repository.repositoryId,
-      assignment.jobId,
-    );
-    const profileId = assignment.input.profile.id;
-    assertEquals(snapshot.active_profile_id, profileId);
-    return {
+    const check = async () => {
+      await harness.onboard(created.repositoryId);
+      const assignment = await readInspectionAssignment(await harness.claim());
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const result = await harness.result(assignment, report);
+      assertEquals(result.status, 200, await result.clone().text());
+      const snapshot = await harness.snapshot(
+        created.repositoryId,
+        assignment.jobId,
+      );
+      const profileId = assignment.input.profile.id;
+      assertEquals(snapshot.active_profile_id, profileId);
+      return { profileId, profileDigest: assignment.input.profile.digest };
+    };
+    const first = await check();
+    const repository = {
       organizationId: fixture.organizationId,
-      applicationId: repository.applicationId,
-      repositoryId: repository.repositoryId,
-      profileId,
-      profileDigest: assignment.input.profile.digest,
+      applicationId: created.applicationId,
+      repositoryId: created.repositoryId,
+      ...first,
       agentVersionId: bindings["harness.implement"] ?? null,
     } satisfies PresetRepository;
-  } finally {
+    return { repository, recheck: check, close: () => harness.close() };
+  } catch (error) {
     await harness.close();
+    throw error;
   }
 }
 
