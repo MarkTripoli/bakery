@@ -264,6 +264,24 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertEquals(outcome.status, "completed");
 });
 
+test("Claude completes after a 9 MiB output line", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-9mib-line-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > /dev/null
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+printf '%s' '{"type":"user","session_id":"${SESSION_ID}","content":"'
+head -c 9437184 /dev/zero | tr '\\0' x
+printf '%s\\n' '"}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+});
+
 for (
   const [name, tail, expected] of [
     [
@@ -273,8 +291,8 @@ for (
     ],
     [
       "a line past the bound is named",
-      `head -c 9000000 /dev/zero | tr '\\0' a; printf '\\n'`,
-      "a line over 8388608 bytes",
+      `head -c 70000000 /dev/zero | tr '\\0' a; printf '\\n'`,
+      "a line over the 67108864 byte (64 MiB) stream line limit",
     ],
   ]
 ) {

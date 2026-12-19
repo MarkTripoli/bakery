@@ -147,7 +147,7 @@ const CLAUDE_AUTH_UNAVAILABLE_REASON =
   "Claude Code credentials are unavailable to the worker.";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_STREAM_LINE_BYTES = 8 * 1024 * 1024;
+const MAX_STREAM_LINE_BYTES = 64 * 1024 * 1024;
 const MAX_CAPABILITIES = 64;
 const MAX_CAPABILITY_LENGTH = 100;
 const MAX_API_RETRY_EVENTS = 32;
@@ -156,7 +156,7 @@ const MAX_NATIVE_STATE_FILES = 256;
 const MAX_NATIVE_STATE_BYTES = 8 * 1024 * 1024;
 const MAX_NATIVE_STATE_DEPTH = 6;
 const MAX_NATIVE_SESSION_RECORDS = 4_096;
-const MAX_NATIVE_RECORD_LINE_BYTES = MAX_STREAM_LINE_BYTES;
+const MAX_NATIVE_RECORD_LINE_BYTES = 8 * 1024 * 1024;
 const MAX_CHECKPOINT_SIDECAR_BYTES = 2_048;
 const CLAUDE_FILE_TOOLS = "Read,Edit,Write,Glob,Grep";
 const CLAUDE_AUTH_ALLOWLIST = [".credentials.json"] as const;
@@ -878,7 +878,7 @@ function claudeStreamFaultDetail(
   const problems = [
     ...runProblems,
     state.oversizedLine === true &&
-    `a line over ${MAX_STREAM_LINE_BYTES} bytes`,
+    `a line over the ${MAX_STREAM_LINE_BYTES} byte (64 MiB) stream line limit`,
     state.malformed && state.oversizedLine !== true && "an unreadable line",
     !state.initialized && "no start record",
     state.terminalRecords === 0 && "no result record",
@@ -1806,7 +1806,9 @@ async function executeClaudeHarness(
     if (run.code !== 0) {
       return claudeHarnessFault(
         "CLAUDE_HARNESS_EXIT_NONZERO",
-        `claude exited with code ${run.code}.`,
+        parser.state.oversizedLine === true
+          ? `claude exited with code ${run.code} after writing a line over the ${MAX_STREAM_LINE_BYTES} byte (64 MiB) stream line limit.`
+          : `claude exited with code ${run.code}.`,
         502,
         false,
         parser.state.apiRetryEvents,
