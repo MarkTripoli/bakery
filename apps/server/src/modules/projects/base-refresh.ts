@@ -104,6 +104,7 @@ export type BaseRefreshDependencies = {
   transact: Transact;
   connected: ConnectedRepositoryDependencies;
   headTimeoutMs?: number;
+  startCheck?: typeof startDefaultBranchCheck;
 };
 
 export type RepositoryScope = {
@@ -190,7 +191,8 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
         }
       },
       startCheck: async () => {
-        await startDefaultBranchCheck(dependencies.transact, connected, {
+        const start = dependencies.startCheck ?? startDefaultBranchCheck;
+        await start(dependencies.transact, connected, {
           ...scope,
           signal,
         });
