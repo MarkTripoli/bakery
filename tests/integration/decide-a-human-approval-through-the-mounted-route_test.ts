@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   decideHumanApproval,
@@ -89,6 +90,52 @@ test("AC6: the owner decides a step approval through the real route", async () =
     // vocabulary the approver saw rather than translating between two.
     assertEquals(ledger[0].kind, "approval");
     assertEquals(ledger[0].decided_by, fixture.fx.admin.principalId);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("a step approval carries the run id in runId", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
+    const decided = await fixture.decide(
+      { id: asked.approvalId, version: 1 },
+      "approve",
+      { identity: await fixture.as(fixture.fx.admin) },
+    );
+    assertEquals(decided.status, 200);
+    const body = await decided.json();
+    assertEquals(body.runId, asked.runId);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("an older step approval without a run id is filled in by the backfill", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
+    await fixture.fx.owner`
+      update bakery.questions set run_id = null
+       where id = ${asked.approvalId}`;
+    const backfill = readFileSync(
+      new URL(
+        "../../apps/server/src/modules/work/migrations/bakery/0458_backfill_run_step_approval_run_id.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await fixture.fx.owner.unsafe(backfill);
+    const row = await fixture.fx.owner<{ run_id: string | null }[]>`
+      select run_id from bakery.questions where id = ${asked.approvalId}`;
+    assertEquals(row[0].run_id, asked.runId);
+    const decided = await fixture.decide(
+      { id: asked.approvalId, version: 1 },
+      "approve",
+      { identity: await fixture.as(fixture.fx.admin) },
+    );
+    assertEquals((await decided.json()).runId, asked.runId);
   } finally {
     await fixture.close();
   }
