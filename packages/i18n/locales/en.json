@@ -2199,6 +2199,7 @@
   "tasks.timeline.step.brief": "Write task brief",
   "tasks.timeline.step.implement": "Implement",
   "tasks.timeline.step.check": "Check",
+  "tasks.timeline.step.prDescription": "PR description",
   "tasks.timeline.step.review": "Review",
   "tasks.timeline.step.fixFindings": "Fix findings",
   "tasks.timeline.step.checkAgain": "Check again",

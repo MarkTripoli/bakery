@@ -1755,7 +1755,7 @@ test("a run whose PR description step failed after Review passed names PR descri
   });
   await page.goto(`/tasks/${id}`);
   const line = page.locator('[data-ui-region="task-status"]');
-  await expect(line).toHaveText(/^PR description · Failed$/i);
+  await expect(line).toHaveText("PR description · Failed");
   await expect(line).toHaveAttribute("data-status", "failed");
 });
 
@@ -1778,7 +1778,7 @@ test("a run whose early failure was retried names the latest failed step in the 
   });
   await page.goto(`/tasks/${id}`);
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
-    /^PR description · Failed$/i,
+    "PR description · Failed",
   );
 });
 
@@ -1818,7 +1818,7 @@ test("a failed step past the first page of steps still names the status (#1989)"
   );
   await page.goto(`/tasks/${id}`);
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
-    /^PR description · Failed$/i,
+    "PR description · Failed",
   );
 });
 

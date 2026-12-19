@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import {
-  everyStepPage,
-  latestFailedStep,
-} from "../../apps/web/src/pages/task-conversation/failed-step.ts";
+import { everyStepPage } from "../../apps/web/src/api/every-step-page.ts";
+import { latestFailedStep } from "../../apps/web/src/pages/task-conversation/failed-step.ts";
 
 type Step = { stepKey: string; status: string };
 

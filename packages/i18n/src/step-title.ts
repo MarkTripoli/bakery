@@ -4,6 +4,7 @@ import type { MessageKey } from "./keys.ts";
 const KNOWN_STEPS = {
   brief: "tasks.timeline.step.brief",
   implement: "tasks.timeline.step.implement",
+  pr_description: "tasks.timeline.step.prDescription",
   "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
   "outline_review_verdict.stop_on_outline_review":
     "tasks.timeline.step.outlineReviewCheck",

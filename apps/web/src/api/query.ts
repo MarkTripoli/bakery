@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import type { MembershipPage } from "./access-client.ts";
 import { withStoredOutlineSignOff } from "./stored-outline-sign-off.ts";
+import { everyStepPage } from "./every-step-page.ts";
 import type {
   AgentDefaultChoicePage,
   AccountSwitchingRules,
@@ -1762,6 +1763,36 @@ export function allRunStepsQueryOptions(
             limit: 100,
             signal,
           })
+        ),
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function everyRunStepQueryOptions(
+  client: Pick<BakeryApiClient, "listRunSteps">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunStepListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runSteps.every", { runId }),
+    queryFn: async () => {
+      const organizationId = scope.organizationId;
+      if (!organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return withStoredOutlineSignOff(
+        await everyStepPage(async (cursor) =>
+          unwrap(
+            await client.listRunSteps({
+              organizationId,
+              runId,
+              cursor,
+              limit: 100,
+            }),
+          )
         ),
       );
     },

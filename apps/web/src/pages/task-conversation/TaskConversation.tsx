@@ -43,6 +43,7 @@ import {
   questionsQueryOptions,
   repositoryQueryOptions,
   runQueryOptions,
+  everyRunStepQueryOptions,
   runStepsListQueryOptions,
 } from "../../api/query.ts";
 import { useLiveEvents } from "../../api/use-live-events.ts";
@@ -63,7 +64,7 @@ import {
 } from "../../shell/offline-read.tsx";
 import { StartedByAgent } from "../task-activity/StartedByAgent.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
-import { everyStepPage, latestFailedStep } from "./failed-step.ts";
+import { latestFailedStep } from "./failed-step.ts";
 import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
 import { Composer, MESSAGE_FIELD_ID } from "./Composer.tsx";
@@ -630,22 +631,8 @@ export function TaskConversation(
     enabled: enabled && content && task.currentRunId !== null,
     refetchInterval: poll,
   });
-  const firstStepPage = runStepsListQueryOptions(
-    api,
-    scope,
-    task.currentRunId ?? "",
-    { cursor: undefined, limit: 25 },
-  );
   const failedRunSteps = useQuery({
-    ...firstStepPage,
-    queryKey: [...firstStepPage.queryKey, "every-page"],
-    queryFn: (context) =>
-      everyStepPage(async (cursor) =>
-        await runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
-          cursor,
-          limit: 25,
-        }).queryFn!(context)
-      ),
+    ...everyRunStepQueryOptions(api, scope, task.currentRunId ?? ""),
     enabled: enabled && !content && task.currentRunId !== null &&
       taskRun?.status === "failed",
   });
