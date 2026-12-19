@@ -8,7 +8,7 @@ export { createRunRequestRoutes } from "./run-request-routes.ts";
 export { registerNotificationProjection } from "./notification-projection.ts";
 
 import { createTaskCommand, updateTaskCommand } from "./postgres.ts";
-import { createRunCommand } from "./run-command.ts";
+import { createRunCommand, prepareRunBaseRefresh } from "./run-command.ts";
 import { defaultStorageConnections } from "../knowledge/storage-connections.ts";
 import { withAgentSpawnChecks, withAgentTaskChecks } from "./agent-spawn.ts";
 import { DEFAULT_AGENT_SPAWN } from "@bakery/config";
@@ -25,6 +25,7 @@ import type { AgentSpawnConfig, BudgetRuntimeConfig } from "@bakery/config";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { createReferenceSearchHandler } from "./reference-search.ts";
 import type { TrackerReaders } from "./reference-reader.ts";
+import type { RunStartBase } from "../projects/base-refresh.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 import {
   readTaskPreview,
@@ -50,6 +51,7 @@ export function createWorkTaskHandlers(
     storageLocalRoot?: string;
     blobStore?: OrganizationBlobStore;
     trackerReaders?: TrackerReaders;
+    runStartBase?: RunStartBase;
   } = {},
 ) {
   return {
@@ -80,6 +82,7 @@ export function createWorkTaskHandlers(
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
+    ...runsCreatePrepare(options.runStartBase),
     previewGet: readTaskPreview,
     previewStart: startTaskPreview,
     previewStop: stopTaskPreview,
@@ -93,5 +96,15 @@ export function createWorkTaskHandlers(
       input: Parameters<typeof saveTaskTarget>[1],
     ) => saveTaskTarget(context, input, options.blobStore),
     sync: createSyncQueryHandler(secret),
+  };
+}
+
+function runsCreatePrepare(runStartBase: RunStartBase | undefined) {
+  if (runStartBase === undefined) return {};
+  return {
+    runsCreatePrepare: (
+      context: Parameters<typeof prepareRunBaseRefresh>[0],
+      input: Parameters<typeof prepareRunBaseRefresh>[1],
+    ) => prepareRunBaseRefresh(context, input, runStartBase),
   };
 }

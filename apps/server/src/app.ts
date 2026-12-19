@@ -87,6 +87,11 @@ import { createPluginAuthoringRoutes } from "./modules/workflows/plugin-authorin
 import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-authoring/runner.ts";
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
 import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
+import {
+  createRunStartBase,
+  type RunStartBase,
+  transactOn,
+} from "./modules/projects/base-refresh.ts";
 import { createEvaluationRoutes } from "./modules/evaluations/routes.ts";
 import {
   createFetchGitHubAppClient,
@@ -266,6 +271,16 @@ function providerPasswordHasher(auth: AuthHttpProvider) {
 // The inbox is derived from committed domain events, so every process that
 // serves requests registers the projection once, before any event is written.
 registerNotificationProjection();
+
+export function runStartBaseRefresh(
+  database: PgDatabase,
+  broker: InstallationTokenBroker,
+): RunStartBase {
+  return createRunStartBase({
+    transact: transactOn(database),
+    connected: githubConnectedRepositories(broker),
+  });
+}
 
 export function createApp(options: {
   /**
@@ -612,6 +627,10 @@ export function createApp(options: {
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {
         trackerReaders,
+        runStartBase: runStartBaseRefresh(
+          options.pgDatabase,
+          installationTokenBroker,
+        ),
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,

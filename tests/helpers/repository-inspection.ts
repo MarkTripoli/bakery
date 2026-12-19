@@ -2,7 +2,7 @@ import { commandOutput } from "./command-output.ts";
 import { mkdir, rm, unlink, writeFile } from "node:fs/promises";
 import { makeTempDir } from "./temp.ts";
 import { Hono } from "hono";
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import {
   contractSchemas,
@@ -323,6 +323,42 @@ export async function openRepositoryInspectionHarness(
         snapshotSha,
         config,
       };
+    },
+    async advanceRepository(repositoryId: string) {
+      const work = `${root}/${repositoryId}`;
+      await writeFile(
+        `${work}/moved.txt`,
+        `main moved ${crypto.randomUUID()}\n`,
+      );
+      await git(["add", "."], work);
+      await git(["commit", "-m", "main moved"], work);
+      const snapshotSha = await git(["rev-parse", "HEAD"], work);
+      await git(["push", `${root}/${repositoryId}.git`, "HEAD:main"], work);
+      const index = mappings.findIndex((entry) =>
+        entry.repositoryUuid === repositoryId
+      );
+      assert(index !== -1);
+      const previous = Object.fromEntries(
+        Object.entries(mappings[index]).filter(([key]) =>
+          key !== "mappingDigest"
+        ),
+      );
+      const material = {
+        ...previous,
+        mappingRevision: `${String(previous.mappingRevision)}-${
+          snapshotSha.slice(0, 8)
+        }`,
+        snapshotSha,
+      };
+      mappings[index] = {
+        ...material,
+        mappingDigest: await sha256Hex(canonicalJson(material)),
+      };
+      process.env[mappingEnvironment] = JSON.stringify({
+        schemaVersion: 1,
+        entries: mappings,
+      });
+      return snapshotSha;
     },
     async createConnectedRepository(gitRoot: string) {
       const slug = `connected-${crypto.randomUUID()}`;

@@ -108,6 +108,7 @@ export type ActionContext = {
   traceId: string;
   signal: AbortSignal;
   principal?: unknown;
+  prepared?: Readonly<Record<string, unknown>>;
   /**
    * Set only when an agent's session dispatched this call on behalf of a
    * person: the attempt the session runs under. It labels the call as an
@@ -221,6 +222,12 @@ export type ActionDefinition<
    * validated output; the If-Match value a later command must send.
    */
   responseEtag?: (output: unknown) => string | undefined;
+  prepare?: (
+    context: ActionContext,
+    input: z.output<InputSchema>,
+  ) => Promise<
+    (() => Promise<Readonly<Record<string, unknown>> | undefined>) | undefined
+  >;
   handler: (
     context: ActionContext,
     input: z.output<InputSchema>,
@@ -796,14 +803,33 @@ export class ActionRegistry {
       }
       return validated.data;
     };
-    const result = scoped && this.#authorityRunner
-      ? await this.#authorityRunner.run(
+    const prepare = action.prepare;
+    let handlerContext = normalizedContext;
+    if (prepare !== undefined && scoped && this.#authorityRunner) {
+      const afterCommit = await this.#authorityRunner.run(
         action,
         normalizedContext,
         normalizedInput,
+        async (authorizedContext) => {
+          await action.policy.authorize?.(authorizedContext, normalizedInput);
+          return await prepare(authorizedContext, normalizedInput);
+        },
+      );
+      const prepared = typeof afterCommit === "function"
+        ? await afterCommit()
+        : undefined;
+      if (prepared !== undefined) {
+        handlerContext = Object.assign({}, normalizedContext, { prepared });
+      }
+    }
+    const result = scoped && this.#authorityRunner
+      ? await this.#authorityRunner.run(
+        action,
+        handlerContext,
+        normalizedInput,
         next,
       )
-      : await next(normalizedContext);
+      : await next(handlerContext);
     return result;
   }
 }
