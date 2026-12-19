@@ -280,7 +280,9 @@ export type VerificationEvidenceReader = (
     revision: string;
     tools: readonly string[];
   }>,
-) => Promise<Readonly<{ prompt: string; gaps: readonly string[] }>>;
+) => Promise<
+  Readonly<{ prompt: string; description: string; gaps: readonly string[] }>
+>;
 
 async function withVerificationEvidence(
   transaction: PgTransactionClient,
@@ -378,7 +380,7 @@ async function withPullRequestDescriptionContext(
     ...(revision === undefined || describes.evidence !== true
       ? []
       : [pullRequestHeadContext(revision)]),
-    ...(evidence === undefined ? [] : [evidence.prompt]),
+    ...(evidence === undefined ? [] : [evidence.description]),
   ].join("\n\n");
   const refusal = await refusalOfRetiredStep(transaction, {
     organizationId: options.organizationId,

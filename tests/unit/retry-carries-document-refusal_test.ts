@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   carryDocumentRefusalIntoRetry,
   documentRefusalPrompt,
+  documentRefusalsPrompt,
   refusalOfRetiredStep,
 } from "../../packages/persistence/src/attempts.ts";
 import { withoutRecordedPromptSuffixes } from "../../packages/persistence/src/repository-admission.ts";
@@ -30,6 +31,7 @@ function fakeStore(row: { input: unknown; dispatch: unknown }) {
         row.dispatch = {
           ...(row.dispatch as Record<string, unknown>),
           [params[2] as string]: params[3],
+          [params[4] as string]: JSON.parse(params[5] as string),
         };
       } else {
         row.input = {
@@ -67,7 +69,7 @@ test("a retried document step reads the refusal its last answer got", async () =
   );
 });
 
-test("a second refusal replaces the first instead of stacking", async () => {
+test("a third attempt is told every earlier refusal once, newest last, without stacking the old note", async () => {
   const store = fakeStore({
     input: { prompt: BASE },
     dispatch: {},
@@ -81,9 +83,38 @@ test("a second refusal replaces the first instead of stacking", async () => {
     ...options,
     refusal: "second refusal",
   });
+  await carryDocumentRefusalIntoRetry(store.transaction, {
+    ...options,
+    refusal: "first refusal",
+  });
+  const note = documentRefusalsPrompt(["second refusal", "first refusal"]);
   assertEquals(
     (store.row.input as { prompt: string }).prompt,
-    `${BASE}\n\n${documentRefusalPrompt("second refusal")}`,
+    `${BASE}\n\n${note}`,
+  );
+  assert(note.includes("- second refusal\n- first refusal"));
+  assertEquals(
+    withoutRecordedPromptSuffixes(
+      store.row.input as object,
+      store.row.dispatch,
+    ),
+    { prompt: BASE },
+  );
+});
+
+test("a refusal carried from a retired step is kept when the next one arrives", async () => {
+  const store = fakeStore({
+    input: { prompt: `${BASE}\n\n${documentRefusalPrompt("old refusal")}` },
+    dispatch: { documentRefusal: documentRefusalPrompt("old refusal") },
+  });
+  await carryDocumentRefusalIntoRetry(store.transaction, {
+    organizationId: "org",
+    jobId: "job",
+    refusal: "new refusal",
+  });
+  assertEquals(
+    (store.row.input as { prompt: string }).prompt,
+    `${BASE}\n\n${documentRefusalsPrompt(["old refusal", "new refusal"])}`,
   );
 });
 

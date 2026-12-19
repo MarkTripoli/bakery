@@ -78,6 +78,25 @@ function reviewLine(review: VerificationReview | null): string {
   return `- Independent review at ${review.headSha}: ${verdict}, ${review.blockingFindings} blocking findings`;
 }
 
+const ROUTINE_CHECK =
+  /\b(?:install|fmt|format|lint|typecheck|type-check|types|deno check|tsc)\b/i;
+
+export function pullRequestEvidencePrompt(
+  evidence: VerificationEvidence,
+): string {
+  const shown = evidence.checks.filter((check) =>
+    !ROUTINE_CHECK.test(check.checkId)
+  );
+  return [
+    `Bakery's evidence for the head commit ${evidence.revision}:`,
+    ...(shown.length === 0
+      ? ["- No check results beyond the routine ones"]
+      : shown.map(checkLine)),
+    reviewLine(evidence.review),
+    "Leave routine checks such as install, format, lint and typecheck out of the Evidence section; CI shows them. Show the tests and the review that prove the change.",
+  ].join("\n");
+}
+
 export function verificationEvidencePrompt(
   evidence: VerificationEvidence,
   tools: readonly string[],
@@ -177,10 +196,13 @@ export async function readVerificationBrief(
     readonly revision: string;
     readonly tools: readonly string[];
   },
-): Promise<{ prompt: string; gaps: readonly string[] }> {
+): Promise<
+  { prompt: string; description: string; gaps: readonly string[] }
+> {
   const evidence = await readVerificationEvidence(transaction, input);
   return {
     prompt: verificationEvidencePrompt(evidence, input.tools),
+    description: pullRequestEvidencePrompt(evidence),
     gaps: verificationEvidenceGaps(evidence),
   };
 }
