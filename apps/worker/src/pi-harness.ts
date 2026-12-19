@@ -61,6 +61,7 @@ import {
   type NativeOutputSink,
 } from "./native-output.ts";
 import {
+  applyRepairMoves,
   buildRepairPrompt,
   repairMustChangeFiles,
   repairNoChangesDetail,
@@ -2169,6 +2170,15 @@ async function executePiHarness(
       ...refreshedSecrets,
     ];
     restore.secrets = patchSecrets;
+    if (repair !== undefined) {
+      const stale = await applyRepairMoves(
+        worktree,
+        rpc.parser.state.lastMessageText ?? "",
+        { prefix: "PI_HARNESS" },
+        repair,
+      );
+      if (stale) return stale;
+    }
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -2720,6 +2730,7 @@ export function createPiHarnessExecutor(
           {
             repository: async () => await options.repositoryFor(assignment),
             stateDir: options.stateDir,
+            supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
           (workspace) =>

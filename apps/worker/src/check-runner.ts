@@ -62,6 +62,15 @@ import {
   isDependencyInstall,
 } from "./check-install-retry.ts";
 import {
+  changedPaths,
+  changedTestLane,
+  changedTestsReport,
+  changedTestsSkippedNotice,
+  changedTestsUnavailableNotice,
+  selectChangedTests,
+  withChangedTests,
+} from "./check-changed-tests.ts";
+import {
   type CheckLaunch,
   type CheckNetwork,
   type CheckNetworkSession,
@@ -434,6 +443,7 @@ type CommandRun =
 
 type CommandOptions = {
   readonly argv: readonly string[];
+  readonly preamble?: string;
   readonly cwd: string;
   readonly environment: { readonly HOME: string } & Record<string, string>;
   readonly deadlineMs: number;
@@ -522,6 +532,11 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
       terminate();
     }
   };
+  if (options.preamble !== undefined) {
+    const lead = new TextEncoder().encode(options.preamble);
+    stdout.push(lead);
+    await options.output?.write("stdout", lead);
+  }
   const pumps = Promise.allSettled([
     pumpHarnessOutput(
       child.stdout,
@@ -944,6 +959,34 @@ async function executeCheck(
         observed = notRun("command_missing");
       } else {
         const argv = planned.argv!;
+        const lane = await changedTestLane(
+          planned.checkId,
+          argv,
+          layout.worktree,
+        );
+        const changed = lane === undefined ? null : await changedPaths(
+          layout.worktree,
+          baseSha,
+          revision,
+          limits.gitMs,
+          signal,
+        );
+        if (changed === "aborted") return provenCanceledOutcome();
+        const selection = lane === undefined || changed === null ||
+            changed === "unavailable"
+          ? null
+          : selectChangedTests(changed, lane);
+        const extraArgv = selection === null || selection.run.length === 0
+          ? null
+          : withChangedTests(argv, selection.run);
+        const extraPreamble = selection === null
+          ? undefined
+          : changedTestsReport(selection);
+        const preamble = changed === "unavailable"
+          ? changedTestsUnavailableNotice()
+          : extraArgv === null
+          ? extraPreamble
+          : undefined;
         const left = Math.max(1, Math.floor(remainingMs()));
         let session: CheckNetworkSession | undefined;
         try {
@@ -988,10 +1031,14 @@ async function executeCheck(
                   [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
                 }
                 : {};
-            const runOnce = async () => {
+            const runOnce = async (
+              runArgv: readonly string[] = argv,
+              runPreamble: string | undefined = preamble,
+            ) => {
               await linkPackageManagerShims(shimDirectory, nodePath);
               return await runCommand({
-                argv,
+                argv: runArgv,
+                preamble: runPreamble,
                 cwd: layout.worktree,
                 launch: session?.launch,
                 environment: { ...environment, ...ruleEnvironment },
@@ -1042,17 +1089,51 @@ async function executeCheck(
             observed = run.kind === "finished"
               ? withBlockedHosts(observedFrom(run), hosts)
               : notRun("tool_missing");
+            if (
+              extraArgv !== null && run.kind === "finished" &&
+              observed.result === "passed" && remainingMs() <= 0
+            ) {
+              await output?.write(
+                "stderr",
+                new TextEncoder().encode(
+                  changedTestsSkippedNotice(selection!.run.length),
+                ),
+              );
+            }
+            if (
+              extraArgv !== null && run.kind === "finished" &&
+              observed.result === "passed" && remainingMs() > 0
+            ) {
+              const extra = await runOnce(extraArgv, extraPreamble);
+              if (extra.kind === "aborted") {
+                return harnessCanceledOutcome(extra.teardown);
+              }
+              if (
+                extra.kind === "finished" && extra.breach !== null &&
+                extra.teardown.status === "unconfirmed"
+              ) return harnessTeardownFault("CHECK", extra.teardown);
+              if (extra.kind === "finished") {
+                const extraObserved = withBlockedHosts(
+                  observedFrom(extra),
+                  hosts,
+                );
+                observed = {
+                  ...extraObserved,
+                  durationMs: observed.durationMs + extraObserved.durationMs,
+                };
+              }
+            }
           }
         } finally {
           await session?.close();
         }
       }
       if (signal.aborted) return provenCanceledOutcome();
-      const changed = pinned === undefined
+      const contextChange = pinned === undefined
         ? null
         : await contextChangeDetail(layout.context, pinned);
-      if (changed !== null) {
-        return checkFault("CHECK_CONTEXT_CHANGED", changed, 409);
+      if (contextChange !== null) {
+        return checkFault("CHECK_CONTEXT_CHANGED", contextChange, 409);
       }
 
       const decode = (tail: TailBuffer | null) =>

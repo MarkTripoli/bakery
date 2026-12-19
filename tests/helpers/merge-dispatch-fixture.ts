@@ -189,6 +189,7 @@ export function openPullRequest(overrides: Partial<GitHubPullRequest> = {}) {
     merged: false,
     headSha: HEAD,
     baseSha: BASE,
+    baseRef: "main",
     mergedSha: null,
     updatedAt: "2026-10-01T00:00:00Z",
     url: "https://github.com/acme/widgets/pull/12",

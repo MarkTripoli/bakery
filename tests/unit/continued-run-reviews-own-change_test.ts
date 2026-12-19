@@ -14,10 +14,9 @@ import {
   startFreshFromPinnedBase,
   withBaseNotMergedNote,
 } from "../../apps/worker/src/harness-common.ts";
-import {
-  resolveReviewDiffRange,
-  reviewDiffRange,
-} from "../../apps/worker/src/reviewer.ts";
+import { resolveReviewDiffRange } from "../../apps/worker/src/reviewer.ts";
+import { PULL_REQUEST_BASE_UNKNOWN } from "../../apps/worker/src/pull-request-base.ts";
+import { changedPaths } from "../../apps/worker/src/check-changed-tests.ts";
 
 async function commitFile(dir: string, name: string, text = name) {
   await writeFile(`${dir}/${name}`, text);
@@ -46,11 +45,25 @@ const continuing = (main: string, head: string) => ({
   repositoryProfile: { baseSha: main },
 });
 
+async function reviewRange(dir: string, base: string, revision: string) {
+  const range = await resolveReviewDiffRange(
+    dir,
+    base,
+    revision,
+    10_000,
+    new AbortController().signal,
+  );
+  if (range === "aborted" || range === PULL_REQUEST_BASE_UNKNOWN) {
+    throw new Error("no review range: " + range);
+  }
+  return range;
+}
+
 async function changedFiles(dir: string, base: string, revision: string) {
   return (await gitText(dir, [
     "diff",
     "--name-only",
-    reviewDiffRange(base, revision, true),
+    await reviewRange(dir, base, revision),
   ])).split("\n").filter(Boolean);
 }
 
@@ -115,7 +128,7 @@ test("a continued run whose merge with main conflicts builds on the pull request
   }
 });
 
-test("a review copy without the merge base falls back to the two-dot range", async () => {
+test("a review copy without the merge base or a recorded fork refuses to name a range", async () => {
   const repo = await branchBehindMain("continued-shallow-src-", "newer.txt");
   const shallow = await makeTempDir({ prefix: "continued-shallow-" });
   try {
@@ -136,7 +149,7 @@ test("a review copy without the merge base falls back to the two-dot range", asy
       10_000,
       new AbortController().signal,
     );
-    assertEquals(range, `${repo.main}..${repo.head}`);
+    assertEquals(range, PULL_REQUEST_BASE_UNKNOWN);
     const full = await resolveReviewDiffRange(
       repo.dir,
       repo.main,
@@ -428,4 +441,148 @@ test("git before 2.40 is known to lack merge-tree --merge-base", () => {
   assertEquals(mergeTreeTakesMergeBase("git version 2.40.0"), true);
   assertEquals(mergeTreeTakesMergeBase("git version 2.47.1.windows.1"), true);
   assertEquals(mergeTreeTakesMergeBase("git version 3.0.0"), true);
+});
+
+test("a shallow copy whose merge with main conflicts reviews and tests only the pull request's own change", async () => {
+  const repo = await branchBehindMain("continued-review-fork-", "pr.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-review-fork",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, []),
+      { readMergeBase: serverNaming(repo.fork, []) },
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(copy, ["rev-parse", "HEAD"]), repo.head);
+    const fix = await commitFile(copy, "fix.txt");
+    const signal = new AbortController().signal;
+    const range = await resolveReviewDiffRange(
+      copy,
+      repo.main,
+      fix,
+      10_000,
+      signal,
+    );
+    assertEquals(range, `${repo.fork}..${fix}`);
+    assertEquals(
+      (await gitText(copy, ["diff", "--name-status", range])).split("\n"),
+      ["A\tfix.txt", "A\tpr.txt"],
+    );
+    assertEquals(await changedPaths(copy, repo.main, fix, 10_000, signal), [
+      "fix.txt",
+      "pr.txt",
+    ]);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
+});
+
+test("a continued run whose server names no merge base refuses the review and the changed-test pick instead of diffing from main", async () => {
+  const repo = await branchBehindMain("continued-review-unknown-", "pr.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    const skipped: BaseNotMerged[] = [];
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-review-unknown",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, []),
+      {
+        readMergeBase: serverNaming(null, []),
+        onBaseNotMerged: (note) => skipped.push(note),
+      },
+    );
+    assertEquals(outcome, null);
+    assertEquals(skipped.map((note) => note.reason), ["merge_base_unknown"]);
+    const fix = await commitFile(copy, "fix.txt");
+    const signal = new AbortController().signal;
+    assertEquals(
+      await resolveReviewDiffRange(copy, repo.main, fix, 10_000, signal),
+      PULL_REQUEST_BASE_UNKNOWN,
+    );
+    assertEquals(
+      await changedPaths(copy, repo.main, fix, 10_000, signal),
+      "unavailable",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
+});
+
+test("a fork recorded by an older continuation cannot widen the review of a newer one", async () => {
+  const repo = await branchBehindMain("continued-review-newest-", "pr.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  const unrelated = await makeTempDir({ prefix: "continued-unrelated-" });
+  try {
+    await gitText(copy, ["fetch", "-q", "file://" + repo.dir, repo.head]);
+    await gitText(copy, [
+      "update-ref",
+      "refs/bakery/continued-fork/" + repo.fork,
+      repo.fork,
+    ]);
+    await gitText(copy, [
+      "update-ref",
+      "refs/bakery/continued-fork/" + repo.head,
+      repo.head,
+    ]);
+    await gitText(copy, ["checkout", "-q", "--detach", repo.head]);
+    const fix = await commitFile(copy, "fix.txt");
+    await gitText(unrelated, ["init", "-q", "-b", "main"]);
+    await gitText(unrelated, ["config", "user.email", "test@bakery.local"]);
+    await gitText(unrelated, ["config", "user.name", "Test"]);
+    const base = await commitFile(unrelated, "other.txt");
+    await gitText(copy, ["fetch", "-q", "file://" + unrelated, base]);
+    assertEquals(
+      await resolveReviewDiffRange(
+        copy,
+        base,
+        fix,
+        10_000,
+        new AbortController().signal,
+      ),
+      repo.head + ".." + fix,
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+    await rm(unrelated, { recursive: true });
+  }
+});
+
+test("a continued run keeps only its own fork ref", async () => {
+  const repo = await branchBehindMain("continued-fork-ref-", "pr.txt");
+  const copy = await shallowCopyOf(repo.dir, repo.main);
+  try {
+    await gitText(copy, [
+      "update-ref",
+      "refs/bakery/continued-fork/" + "f".repeat(40),
+      repo.main,
+    ]);
+    const outcome = await startFreshFromPinnedBase(
+      copy,
+      continuing(repo.main, repo.head),
+      "attempt-fork-ref",
+      "TEST_HARNESS",
+      serverSupplying(repo.dir, []),
+      { readMergeBase: serverNaming(repo.fork, []) },
+    );
+    assertEquals(outcome, null);
+    assertEquals(
+      await gitText(copy, [
+        "for-each-ref",
+        "--format=%(refname) %(objectname)",
+        "refs/bakery/continued-fork/",
+      ]),
+      "refs/bakery/continued-fork/" + repo.head + " " + repo.fork,
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(copy, { recursive: true });
+  }
 });

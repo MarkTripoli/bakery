@@ -94,6 +94,7 @@ export {
   refusalOfRetiredStep,
   recordedDocumentRefusal,
   isBusyFault,
+  isDocumentRefusal,
   isPlacementFault,
   requeueRetryableAttemptFailure,
 } from "./attempts.ts";

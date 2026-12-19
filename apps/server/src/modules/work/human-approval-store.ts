@@ -30,6 +30,7 @@ import {
   resolveApprover,
   type RunWait,
 } from "./human-approval.ts";
+import { publishedPlanVersionId } from "./run-plan-read.ts";
 import { PersonSeatStepInputSchema } from "./person-seat.ts";
 import { ENDED_RUN_STATUS_LIST } from "./ended-runs.ts";
 import { type EndedRun, endTaskWithRun } from "./run-end.ts";
@@ -265,13 +266,18 @@ export async function requestHumanApproval(
     stepKey: input.stepKey,
     approverPrincipalIds: [...resolution.approverPrincipalIds].sort(),
   }));
+  const planVersionId = await publishedPlanVersionId(
+    transaction,
+    input.organizationId,
+    input.runId,
+  );
   await transaction.query(
     `insert into bakery.questions
        (id, organization_id, kind, conversation_id, task_id, run_id, generation,
         prompt, allow_free_text, audience, expires_at, status, subject_type,
-        subject_id, subject_digest, policy_digest, step_key)
+        subject_id, subject_digest, policy_digest, step_key, plan_version_id)
      values ($1, $2, 'approval', $3, $4, $5, 1, $6, true, $7::jsonb, $8,
-             'open', 'run_step', $9, $10, $11, $12)`,
+             'open', 'run_step', $9, $10, $11, $12, $13)`,
     [
       approvalId,
       input.organizationId,
@@ -288,6 +294,7 @@ export async function requestHumanApproval(
       subjectDigest,
       policyDigest,
       input.stepKey,
+      planVersionId,
     ],
   );
 

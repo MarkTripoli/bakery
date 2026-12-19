@@ -533,6 +533,9 @@ export function createApp(options: {
     database: options.pgDatabase,
     secret: options.config.auth.secret,
     agentSpawn: options.config.agentSpawn,
+    ...(skillFileStore
+      ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+      : {}),
   });
   const approvalRegistry = createApprovalRegistry({
     database: options.pgDatabase,
