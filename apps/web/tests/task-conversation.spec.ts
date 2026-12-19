@@ -1999,39 +1999,8 @@ test("with no machine connected the task says so above the message box and Start
   expect(state.sent).toHaveLength(0);
 });
 
-async function openComposerWithRun(page: Page) {
-  const state = world();
-  await mockWorld(page, state);
-  await page.route(
-    "**/v1/workers?*",
-    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
-  );
-  await page.route("**/v1/workflow-presets*", (route) =>
-    route.fulfill({
-      json: page_([presetRead({
-        id: "fixed-coding",
-        revision: 1,
-        digest: "a".repeat(64),
-        nameKey: "workflowPresets.fixedCoding.name",
-        steps: [{ id: "implement", uses: "harness.implement" }],
-        acceptsTarget: false,
-        defaultBudgetLimitUsd: "5.00",
-        availability: {
-          minimumBudgetLimitUsd: null,
-          status: "ready",
-          reasons: [],
-        },
-      })]),
-    }));
-  await firstRender(
-    () => page.goto(`/tasks/${taskId}`),
-    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
-  );
-  return state;
-}
-
 test("the typed message is still there after New run and back to the message", async ({ page }) => {
-  await openComposerWithRun(page);
+  await openStartRun(page, { status: "ready", reasons: [] });
   const field = page.locator("#task-message-field");
   await field.fill("Remember the driver note");
   await page.getByRole("radio", { name: "New run" }).click();
@@ -2042,15 +2011,25 @@ test("the typed message is still there after New run and back to the message", a
     .toHaveValue("Remember the driver note");
 });
 
-test("the typed message stays in the box while New run is chosen and nothing is sent", async ({ page }) => {
-  const state = await openComposerWithRun(page);
+test("the typed message stays in the box when the new run starts", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: unknown[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: problem(409, "STATE_CONFLICT") });
+  });
   const field = page.locator("#task-message-field");
   await field.fill("Keep this note");
   await page.getByRole("radio", { name: "New run" }).click();
-  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
-    .toBeVisible();
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({ presetId: "fixed-coding" });
   await expect(field).toHaveValue("Keep this note");
-  expect(state.sent).toHaveLength(0);
 });
 
 test("Agent sends an agent request", async ({ page }) => {
