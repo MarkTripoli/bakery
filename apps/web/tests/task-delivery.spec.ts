@@ -1137,6 +1137,55 @@ for (
   });
 }
 
+for (const signInExpired of [true, false]) {
+  test(
+    `a review that stopped ${
+      signInExpired
+        ? "on an expired sign-in names it"
+        : "for no reviewer says so"
+    } (#1962)`,
+    async ({ page, isMobile }) => {
+      await page.setViewportSize(
+        isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      );
+      await mockRun(page, { ...FAILED_RUN, stage: "review" });
+      await quietTaskReads(page);
+      await page.route(`**/v1/runs/${runId}/steps*`, (route) =>
+        route.fulfill({
+          json: page_([step, {
+            ...step,
+            id: uuid(23),
+            stepKey: "review",
+            iteration: 0,
+            status: "failed",
+            error: {
+              code: signInExpired ? "login_expired" : "REVIEWER_UNAVAILABLE",
+            },
+          }]),
+        }));
+      await mockDelivery(page, {
+        ...CLEAN,
+        decisions: [
+          ...CLEAN.decisions,
+          decisionRow(1, "stop", "reviewer_unavailable", NEW),
+        ],
+      });
+      await page.goto(`/tasks/${id}`);
+      const now = page.getByTestId("delivery-section").getByTestId(
+        "delivery-now",
+      );
+      const expired =
+        "The reviewing agent's sign-in expired. Sign it in again on the machine, then press Try again.";
+      if (signInExpired) {
+        await expect(now).toContainText(expired);
+        await still(page, "review-sign-in-expired");
+      } else {
+        await expect(now).not.toContainText(expired);
+      }
+    },
+  );
+}
+
 test("a disputed stop with one document links it and says to read it (#429)", async ({ page }) => {
   await mockRun(page, FAILED_RUN);
   await mockDelivery(
