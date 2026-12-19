@@ -196,6 +196,15 @@ function harnessOf(agentConfig: unknown): string | null {
   return typeof harness === "string" ? harness : null;
 }
 
+function heardConnectivity(
+  connectivity: "online" | "stale" | "offline",
+  lateHeartbeatCounts: boolean,
+): "online" | "stale" | "offline" {
+  return lateHeartbeatCounts && connectivity === "stale"
+    ? "online"
+    : connectivity;
+}
+
 async function storedDispatchGate(
   transaction: Pick<PgTransactionClient, "query">,
   host: {
@@ -205,6 +214,7 @@ async function storedDispatchGate(
     credentialGeneration: number;
     inventoryRevision: number;
     lastHeartbeatAt: Date | string | null;
+    lateHeartbeatCounts?: boolean;
   },
 ): Promise<DispatchGate> {
   const clock = await transaction.query<{ now: Date }>(
@@ -229,7 +239,10 @@ async function storedDispatchGate(
   );
   const gate = dispatchGate({
     now,
-    connectivity: connectivityState(host.lastHeartbeatAt, now),
+    connectivity: heardConnectivity(
+      connectivityState(host.lastHeartbeatAt, now),
+      host.lateHeartbeatCounts === true,
+    ),
     status: host.status,
     desiredMode: host.desiredMode,
     credentialGeneration: host.credentialGeneration,
@@ -267,7 +280,7 @@ export async function runHolderCanTake(
     inventory_revision: number;
     last_heartbeat_at: Date | null;
     claim_capabilities: unknown;
-    claim_actions: unknown;
+    takes_action: boolean;
     agent_turned_off: boolean;
     has_installed_agent: boolean;
     has_enabled_agent: boolean;
@@ -275,7 +288,22 @@ export async function runHolderCanTake(
     `select host.os, host.capabilities, host.status, host.desired_mode,
             host.credential_generation, host.inventory_revision,
             host.last_heartbeat_at,
-            latest.claim_capabilities, latest.claim_actions,
+            latest.claim_capabilities,
+            (
+              latest.claim_actions is null
+              or exists (
+                select 1
+                  from bakery.job_attempts session_attempt
+                 where session_attempt.organization_id = host.organization_id
+                   and session_attempt.worker_host_id = host.id
+                   and session_attempt.worker_session_id
+                     is not distinct from latest.worker_session_id
+                   and (
+                     session_attempt.claim_actions is null
+                     or session_attempt.claim_actions ? $4
+                   )
+              )
+            ) as takes_action,
             exists (
               select 1 from bakery.worker_agent_settings turned_off_agent
                where turned_off_agent.organization_id = host.organization_id
@@ -308,7 +336,8 @@ export async function runHolderCanTake(
             ) as has_enabled_agent
        from bakery.worker_hosts host
        left join lateral (
-         select attempt.claim_capabilities, attempt.claim_actions
+         select attempt.claim_capabilities, attempt.claim_actions,
+                attempt.worker_session_id
            from bakery.job_attempts attempt
           where attempt.organization_id = host.organization_id
             and attempt.worker_host_id = host.id
@@ -316,7 +345,7 @@ export async function runHolderCanTake(
           limit 1
        ) latest on true
       where host.organization_id = $1 and host.id = $2`,
-    [organizationId, holderHostId, harnessOf(job.agentConfig)],
+    [organizationId, holderHostId, harnessOf(job.agentConfig), job.action],
   );
   const holder = found.rows[0];
   if (!holder) return false;
@@ -328,10 +357,7 @@ export async function runHolderCanTake(
   const capabilities = requested.filter((capability) =>
     enrolled.includes(capability)
   );
-  if (
-    holder.claim_actions !== null &&
-    !stringsOf(holder.claim_actions).includes(job.action)
-  ) return false;
+  if (!holder.takes_action) return false;
   const requirements = jobRequirementsOf(job.requirements);
   if (
     !hostMeetsJobRequirements(requirements, {
@@ -349,6 +375,7 @@ export async function runHolderCanTake(
   if (harness !== null && holder.agent_turned_off) return false;
   if (holder.has_installed_agent && !holder.has_enabled_agent) return false;
   const gate = await storedDispatchGate(transaction, {
+    lateHeartbeatCounts: true,
     id: holderHostId,
     status: holder.status,
     desiredMode: holder.desired_mode,

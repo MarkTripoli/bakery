@@ -92,6 +92,7 @@ export {
   carryDocumentRefusalIntoRetry,
   DOCUMENT_REFUSED_AUDIT_OPERATION,
   recordedDocumentRefusal,
+  isPlacementFault,
   requeueRetryableAttemptFailure,
 } from "./attempts.ts";
 export {

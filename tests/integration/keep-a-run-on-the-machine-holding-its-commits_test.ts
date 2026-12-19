@@ -141,6 +141,18 @@ test("a later step is not offered to another machine while the one holding the r
     assertEquals(look.assignment.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
 
+test("a holder whose heartbeat is late but not offline keeps the run's next step (#2009)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(
+      fixture,
+      waiting.holderHostId,
+      "clock_timestamp() - interval '45 seconds'",
+    );
+    assertEquals(await other.claim(), null);
+  }, { env: presetBudgetEnv }));
+
 test("a later step goes to another machine once the holder stops heartbeating (#2005)", () =>
   withWorkerFixture(async (fixture) => {
     const waiting = await buildThenReviewWaiting(fixture);

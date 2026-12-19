@@ -67,6 +67,7 @@ import {
   forceCloseOutputBinding,
   loadFinalizationGrant,
   recordFinalizationFailure,
+  isPlacementFault,
   requeueRetryableAttemptFailure,
   withPgTransaction,
 } from "@bakery/persistence";
@@ -613,6 +614,7 @@ export async function resultRoute(
             attemptId: attempt.id,
             fence: resultInput.fence,
             metadata,
+            placementFault: isPlacementFault(faultPayload?.code),
           });
         const refusal =
           retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"
