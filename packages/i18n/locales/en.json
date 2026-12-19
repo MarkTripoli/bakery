@@ -5751,6 +5751,7 @@
   "tasks.delivery.help.review.text": "A second agent that did not write the change reads it and reports problems. Blockers and majors must be fixed.",
   "tasks.delivery.review.changesBlockingOnly": "Changes requested · {blocking} blocking",
   "tasks.delivery.check.reason.exit_nonzero_bare": "Ended with an error.",
+  "tasks.delivery.check.reason.browser_spec_failed": "A changed browser spec failed against a test stack.",
   "tasks.delivery.check.reason.signal": "Was stopped by the machine before it finished.",
   "tasks.delivery.check.reason.blocked_host": "Tried to reach a host that is not on the list of hosts the checks may reach.",
   "tasks.delivery.check.reason.deadline": "Ran longer than it is allowed to.",

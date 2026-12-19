@@ -9,6 +9,7 @@ import type { CheckReason, CheckRow } from "./model.ts";
 const REASON_KEY: Readonly<
   Record<Exclude<CheckReason, "verified" | "exit_nonzero">, MessageKey>
 > = {
+  browser_spec_failed: "tasks.delivery.check.reason.browser_spec_failed",
   signal: "tasks.delivery.check.reason.signal",
   deadline: "tasks.delivery.check.reason.deadline",
   output_limit: "tasks.delivery.check.reason.output_limit",
