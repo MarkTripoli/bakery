@@ -334,6 +334,7 @@ export type ClaudeStreamState = {
   initialized: boolean;
   /** Set by a rejected rate-limit event or a rate-limit/billing assistant error. */
   quota?: ClaudeQuotaEvidence;
+  signInExpired?: boolean;
   sessionId?: string;
   claudeCodeVersion?: string;
   model?: string;
@@ -814,6 +815,9 @@ export class ClaudeStreamParser {
   private parseAssistantError(value: JsonObject): void {
     if (value.error === "rate_limit" || value.error === "billing_error") {
       this.recordQuota({});
+    }
+    if (value.error === "authentication_failed") {
+      this.state.signInExpired = true;
     }
   }
 
@@ -1820,6 +1824,19 @@ async function executeClaudeHarness(
           quota.rateLimitType ? ` rate_limit_type=${quota.rateLimitType}` : ""
         }${quotaResetDetail(quota.resetsAt)}`,
         429,
+        false,
+        parser.state.apiRetryEvents,
+      );
+    }
+    if (
+      parser.state.signInExpired === true && parser.state.initialized &&
+      !parser.state.malformed && !parser.state.contradictory &&
+      parser.state.terminal !== "success"
+    ) {
+      return claudeHarnessFault(
+        "login_expired",
+        "The Claude Code sign-in on this machine expired.",
+        401,
         false,
         parser.state.apiRetryEvents,
       );

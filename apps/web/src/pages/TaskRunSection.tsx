@@ -1942,6 +1942,10 @@ export function TaskRunSection(
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
             runEnded={runEnding(run.data, fileCheck)}
+            signInExpired={(steps.data?.items ?? []).some((step) =>
+              step.status === "failed" &&
+              stepFaultCode(step.error) === "login_expired"
+            )}
             finished={finishedOffer}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}

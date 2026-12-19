@@ -5723,6 +5723,7 @@
   "tasks.delivery.now.stopped.checks.body": "{count, plural, one {# check has} other {# checks have}} no result, so the change cannot be judged.",
   "tasks.delivery.now.stopped.review.title": "The review could not finish",
   "tasks.delivery.now.stopped.review.body": "No reviewing agent was available.",
+  "tasks.delivery.now.stopped.review.signInExpired": "The reviewing agent's sign-in expired. Sign it in again on the machine, then press Try again.",
   "tasks.delivery.now.stopped.policy.title": "No delivery rules are set",
   "tasks.delivery.now.stopped.policy.body": "This repository has no rules saying what must pass.",
   "tasks.delivery.changes.summary": "Commit {head} on top of {base}",

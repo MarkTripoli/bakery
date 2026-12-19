@@ -438,6 +438,7 @@ export type DeliveryInput = Readonly<{
   phase?: DeliveryPhase;
   paused: boolean;
   runEnded?: RunEnding | null;
+  signInExpired?: boolean;
 }>;
 
 export type RunEnding =
@@ -585,6 +586,7 @@ export type NowCard =
       phase?: DeliveryPhase;
       /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
       merged: boolean;
+      signInExpired?: boolean;
     }
   >
   | Readonly<{
@@ -1478,6 +1480,11 @@ function nowCard(
         ...namedFinding(latestDecision, blocking[0]?.body),
         ...(input.phase ? { phase: input.phase } : {}),
         merged,
+        ...(input.signInExpired === true &&
+            (latestDecision.reason === "reviewer_unavailable" ||
+              latestDecision.reason === "review_failed")
+          ? { signInExpired: true }
+          : {}),
       };
     }
   }

@@ -10,6 +10,7 @@ import {
   REVIEW_STOP_OPERATION,
 } from "../../../apps/server/src/modules/delivery/index.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "../../../apps/server/src/modules/delivery/plan-host.ts";
+import { retryFailedStep } from "../../../apps/server/src/modules/execution/step-retry.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { apiCall, expectJson } from "../fixed-coding-preset.ts";
 import { insertCheckRun } from "../deterministic-checks/run-fixture.ts";
@@ -888,6 +889,63 @@ function registerReviewerFailureCases(): void {
         assertEquals(audits.length, 1);
         assertEquals(audits[0].details.faultCode, "REVIEWER_UNAVAILABLE");
         assertEquals(audits[0].details.decisionId, decision.id);
+      }),
+  );
+
+  loopTest(
+    "trying a failed review again puts the run back to running and dispatches a new review without redoing the earlier steps",
+    () =>
+      withReviewedRun(async (world) => {
+        const review = await world.review(0);
+        const response = await review.fail({
+          code: "REVIEWER_UNAVAILABLE",
+          retryable: false,
+        });
+        assertEquals(response.status, 200, await response.clone().text());
+        assertEquals(await world.runStatus(), "failed");
+        const before = await world.steps();
+        const failed = before.find((step) =>
+          step.step_key === "review" && step.status === "failed"
+        )!;
+        const completed = before.filter((step) => step.status === "completed")
+          .map((step) => step.id);
+        assert(completed.length > 0);
+
+        await withPgTransaction(
+          world.fixture.pgDatabase,
+          (transaction) =>
+            retryFailedStep(transaction, {
+              organizationId: world.fixture.organizationId,
+              principalId: world.fixture.principalId,
+              runId: world.runId,
+              stepId: failed.id,
+              requestId: "retry-1",
+              traceId: "retry-trace",
+            }),
+        );
+        assertEquals(await world.runStatus(), "running");
+        assertEquals(await world.taskStatus(), "running");
+
+        await world.resumeEngine();
+        const next = await world.admitNext();
+        assertEquals(next.stepKey, "review");
+        assertNotEquals(next.jobId, null);
+        assertEquals(await world.runStatus(), "running");
+
+        const after = await world.steps();
+        const current = after.filter((step) =>
+          step.step_key === "review" && step.iteration === 0
+        );
+        assertEquals(current.length, 1);
+        assertNotEquals(current[0].id, failed.id);
+        assertEquals(
+          after.filter((step) => completed.includes(step.id)).length,
+          completed.length,
+        );
+        assertEquals(
+          after.filter((step) => step.status === "completed").length,
+          completed.length,
+        );
       }),
   );
 
