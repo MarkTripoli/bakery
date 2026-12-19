@@ -64,8 +64,8 @@ import {
 import {
   changedPaths,
   changedTestLane,
-  changedTestsPreamble,
-  noChangedTestsNotice,
+  changedTestsReport,
+  changedTestsUnavailableNotice,
   selectChangedTests,
   withChangedTests,
 } from "./check-changed-tests.ts";
@@ -669,20 +669,6 @@ function notRun(reason: CheckReason): Observed {
   };
 }
 
-function passedWithNotice(notice: string): Observed {
-  const stdout = new TailBuffer(CHECK_RUNNER_LIMITS.evidenceStreamBytes);
-  stdout.push(new TextEncoder().encode(notice));
-  return {
-    result: "passed",
-    reason: "verified",
-    exitCode: 0,
-    signalName: null,
-    durationMs: 0,
-    stdout,
-    stderr: null,
-  };
-}
-
 /** Maps process facts to a result. Output text is not an input. */
 function observedFrom(
   run: Extract<CommandRun, { kind: "finished" }>,
@@ -972,7 +958,7 @@ async function executeCheck(
         signal,
       );
       if (changed === "aborted") return provenCanceledOutcome();
-      const tests = lane === undefined || changed === null ||
+      const selection = lane === undefined || changed === null ||
           changed === "unavailable"
         ? null
         : selectChangedTests(changed, lane);
@@ -985,17 +971,19 @@ async function executeCheck(
         await isGonePnpmScript(planned.argv!, scriptPresence)
       ) {
         observed = notRun("command_missing");
-      } else if (changed === "unavailable") {
-        observed = notRun("revision_unavailable");
-      } else if (tests !== null && tests.length === 0) {
-        observed = passedWithNotice(noChangedTestsNotice(planned.checkId));
       } else {
-        const argv = tests === null
-          ? planned.argv!
-          : withChangedTests(planned.argv!, tests);
-        const preamble = tests === null
+        const argv = planned.argv!;
+        const extraArgv = selection === null || selection.run.length === 0
+          ? null
+          : withChangedTests(argv, selection.run);
+        const extraPreamble = selection === null
           ? undefined
-          : changedTestsPreamble(tests);
+          : changedTestsReport(selection);
+        const preamble = changed === "unavailable"
+          ? changedTestsUnavailableNotice()
+          : extraArgv === null
+          ? extraPreamble
+          : undefined;
         const left = Math.max(1, Math.floor(remainingMs()));
         let session: CheckNetworkSession | undefined;
         try {
@@ -1040,11 +1028,14 @@ async function executeCheck(
                   [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
                 }
                 : {};
-            const runOnce = async () => {
+            const runOnce = async (
+              runArgv: readonly string[] = argv,
+              runPreamble: string | undefined = preamble,
+            ) => {
               await linkPackageManagerShims(shimDirectory, nodePath);
               return await runCommand({
-                argv,
-                preamble,
+                argv: runArgv,
+                preamble: runPreamble,
                 cwd: layout.worktree,
                 launch: session?.launch,
                 environment: { ...environment, ...ruleEnvironment },
@@ -1095,6 +1086,29 @@ async function executeCheck(
             observed = run.kind === "finished"
               ? withBlockedHosts(observedFrom(run), hosts)
               : notRun("tool_missing");
+            if (
+              extraArgv !== null && run.kind === "finished" &&
+              observed.result === "passed" && remainingMs() > 0
+            ) {
+              const extra = await runOnce(extraArgv, extraPreamble);
+              if (extra.kind === "aborted") {
+                return harnessCanceledOutcome(extra.teardown);
+              }
+              if (
+                extra.kind === "finished" && extra.breach !== null &&
+                extra.teardown.status === "unconfirmed"
+              ) return harnessTeardownFault("CHECK", extra.teardown);
+              if (extra.kind === "finished") {
+                const extraObserved = withBlockedHosts(
+                  observedFrom(extra),
+                  hosts,
+                );
+                observed = {
+                  ...extraObserved,
+                  durationMs: observed.durationMs + extraObserved.durationMs,
+                };
+              }
+            }
           }
         } finally {
           await session?.close();
