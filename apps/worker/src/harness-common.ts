@@ -1017,6 +1017,31 @@ type BundleHeader =
 
 type SupplyBudget = { requests: number };
 
+export const BASE_ASK_RETRY_DELAYS_MS: readonly number[] = [1_000, 5_000];
+
+function retryableRefusal(error: unknown): boolean {
+  return error instanceof WorkerRequestError && error.retryable;
+}
+
+async function askServerForBase(
+  pinned: string,
+  bundle: string,
+  supply: PinnedBaseSupplier,
+): Promise<string | null> {
+  for (let attempt = 0;; attempt += 1) {
+    try {
+      return await supply(pinned, bundle) ? null : BASE_NOT_OFFERED;
+    } catch (error) {
+      const delay = BASE_ASK_RETRY_DELAYS_MS[attempt];
+      if (delay === undefined || !retryableRefusal(error)) {
+        return baseRefusalOf(error);
+      }
+      await rm(bundle, { force: true });
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 function onlySuppliedHead(listed: string, pinned: string): boolean {
   const lines = listed.split("\n").filter((line) => line !== "");
   return lines.length > 0 &&
@@ -1077,10 +1102,7 @@ async function takeBaseFromServer(
   const directory = await mkdtemp(joinPath(tmpdir(), "bakery-base-"));
   try {
     const bundle = joinPath(directory, "base.bundle");
-    const supplied = await supply(pinned, bundle).then(
-      (taken) => taken ? null : BASE_NOT_OFFERED,
-      baseRefusalOf,
-    );
+    const supplied = await askServerForBase(pinned, bundle, supply);
     if (supplied !== null) return supplied;
     const header = await bundlePrerequisites(bundle);
     if (header.kind === "too_large") return BASE_BUNDLE_HEADER_TOO_LARGE;
