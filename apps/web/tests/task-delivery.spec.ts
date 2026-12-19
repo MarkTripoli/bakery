@@ -3910,33 +3910,51 @@ test("Start a run preselects the workflow the last run used", async ({ page }) =
   await openStartRunAfterDeliverRun(page);
 });
 
-for (const [size, width, height] of STILL_SIZES) {
-  test(`still: Start a run preselects Deliver: small change, ${size} light`, async ({ page }) => {
-    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
-    test.setTimeout(laneBudgetMs(90_000));
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.setViewportSize({ width, height });
-    const workflow = await openStartRunAfterDeliverRun(page);
-    await workflow.scrollIntoViewIfNeeded();
-    await page.screenshot({
-      path: `${STILLS}/start-run-preselected-${size}-light.png`,
-      animations: "disabled",
-    });
-  });
-}
-
-test("Start a run keeps the default workflow when the task has no run", async ({ page }) => {
+async function openStartRunWithoutRun(page: Page) {
   await mockRun(page);
+  await stubSidePanel(page);
+  await page.route(
+    "**/v1/approvals?*",
+    (route) => route.fulfill({ json: page_([]) }),
+  );
   await page.route(
     `**/v1/tasks/${id}`,
     (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
   );
   await offerDeliverAndFixedPresets(page);
   await page.goto(`/tasks/${id}`);
-  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
-    "fixed-coding",
-  );
+  const workflow = page.getByRole("combobox", { name: /^Workflow/ });
+  await expect(workflow).toHaveValue("fixed-coding");
+  return workflow;
+}
+
+test("Start a run keeps the default workflow when the task has no run", async ({ page }) => {
+  await openStartRunWithoutRun(page);
 });
+
+for (
+  const [state, open] of [
+    ["preselected", openStartRunAfterDeliverRun],
+    ["default", openStartRunWithoutRun],
+  ] as const
+) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: Start a run, ${state} workflow, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        const workflow = await open(page);
+        await workflow.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `${STILLS}/start-run-${state}-${size}-${scheme}.png`,
+          animations: "disabled",
+        });
+      });
+    }
+  }
+}
 
 test("a fixed run whose step shares a Deliver step name still finished without a pull request", async ({ page }) => {
   await mockRun(page, { status: "completed", presetId: "fixed-coding" });
