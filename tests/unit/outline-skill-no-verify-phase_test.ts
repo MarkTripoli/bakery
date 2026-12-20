@@ -57,6 +57,20 @@ test("a single phase with no file to change is told to retitle, not fold", () =>
   assert(!findings[0]!.message.includes("Fold"));
 });
 
+test("a slash in prose does not count as naming a file", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Run the checks\n\nRun the checks and report pass/fail and/or flakes.\n",
+  );
+  assertEquals(refusesArtifactKindPublication(findings), true);
+});
+
+test("a directory path with no extension counts as naming a file", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Review the worker scripts\n\nRewrite apps/worker/bin/run-step so it exits early.\n",
+  );
+  assertEquals(findings, []);
+});
+
 test("verify-only titles are told apart from phases that change files", () => {
   const titles = [
     "Verify the change",

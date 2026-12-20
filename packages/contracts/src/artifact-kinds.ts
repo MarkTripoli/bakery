@@ -160,7 +160,7 @@ const VERIFY_ONLY_PHASE_TITLE =
   /^(?:verify|validate|confirm|review|re-?check|run\s+(?:the\s+|all\s+)?(?:checks|tests|gates)|final\s+(?:check|checks|verification|review))\b/i;
 
 const FILE_PATH_TOKEN =
-  /(?:[\w@.-]+\/)+[\w@.-]*\w|\b[\w@-][\w@.-]*\.(?:tsx?|jsx?|mjs|cjs|json|md|mdx|ya?ml|toml|sql|css|scss|html|sh|py|rs|go|txt|lock)\b/i;
+  /(?:^|[\s\x60"'(])\.?(?:apps|packages|tests|docs|scripts|src|lib|bin|github|infra|deploy)\/[\w@.\/-]*\w|\b[\w@-][\w@.-]*\.(?:tsx?|jsx?|mjs|cjs|json|md|mdx|ya?ml|toml|sql|css|scss|html|sh|py|rs|go|txt|lock)\b/i;
 
 function phaseNamesFile(phase: DocumentPhase): boolean {
   const text = (phase as Partial<DocumentPhaseSection>).text;
