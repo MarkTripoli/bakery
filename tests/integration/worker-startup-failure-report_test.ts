@@ -140,7 +140,7 @@ test("unknown, expired and oversized reports are refused", () =>
       ...REPORT,
       message: "x".repeat(301),
     });
-    assertEquals(oversized.status, 400);
+    assertEquals(oversized.status, 422);
     await fixture.pgDatabase.query(
       `update bakery.worker_enrollments
        set expires_at = clock_timestamp() - interval '1 minute'
