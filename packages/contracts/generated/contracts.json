@@ -77517,10 +77517,10 @@
               }
             },
             "request": {
+              "description": "What this run should do, in the caller's words. A preset run's planning input puts it first, ahead of the task brief, which stays as background. Omit it to run on the brief alone. RunCreate.request must contain at least 1 characters. RunCreate.request must contain at most 4000 characters.",
               "type": "string",
               "minLength": 1,
-              "maxLength": 4000,
-              "description": "What this run should do, in the caller's words. A preset run's planning input puts it first, ahead of the task brief, which stays as background. Omit it to run on the brief alone."
+              "maxLength": 4000
             },
             "startFresh": {
               "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
@@ -352201,10 +352201,10 @@
           }
         },
         "request": {
+          "description": "What this run should do, in the caller's words. A preset run's planning input puts it first, ahead of the task brief, which stays as background. Omit it to run on the brief alone. RunCreate.request must contain at least 1 characters. RunCreate.request must contain at most 4000 characters.",
           "type": "string",
           "minLength": 1,
-          "maxLength": 4000,
-          "description": "What this run should do, in the caller's words. A preset run's planning input puts it first, ahead of the task brief, which stays as background. Omit it to run on the brief alone."
+          "maxLength": 4000
         },
         "startFresh": {
           "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
