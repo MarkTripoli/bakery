@@ -1,4 +1,7 @@
-import { StandardError } from "@bakery/contracts/http";
+import {
+  DEFAULT_REQUEST_DEADLINE_MS,
+  StandardError,
+} from "@bakery/contracts/http";
 import {
   type PgDatabase,
   type PgTransactionClient,
@@ -259,12 +262,75 @@ const AWAITED_CHECK: ReadonlySet<BaseRefreshOutcome> = new Set([
   "check_running",
 ]);
 
+export const RUN_START_REQUEST_BUDGET_MS = DEFAULT_REQUEST_DEADLINE_MS;
+export const RUN_START_RESERVE_MS = 1_500;
+
+export function runStartWaitMs(options: {
+  capMs?: number;
+  budgetMs?: number;
+  reserveMs?: number;
+  elapsedMs: number;
+}): number {
+  const cap = options.capMs ?? RUN_START_BASE_WAIT_MS;
+  const budget = options.budgetMs ?? RUN_START_REQUEST_BUDGET_MS;
+  const reserve = options.reserveMs ?? RUN_START_RESERVE_MS;
+  return Math.max(0, Math.min(cap, budget - reserve - options.elapsedMs));
+}
+
+function endedByRequestDeadline(signal: AbortSignal): boolean {
+  return signal.aborted && signal.reason === "deadline";
+}
+
+async function raceBudget<T>(
+  work: Promise<T>,
+  budgetMs: number,
+  signal: AbortSignal,
+): Promise<T | "timed_out"> {
+  if (endedByRequestDeadline(signal)) {
+    work.catch(() => undefined);
+    return "timed_out";
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  const expiry = new Promise<"timed_out">((resolve, reject) => {
+    timer = setTimeout(() => resolve("timed_out"), budgetMs);
+    onAbort = () => {
+      if (endedByRequestDeadline(signal)) resolve("timed_out");
+      else reject(signal.reason);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([work, expiry]);
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }
+}
+
 export function createRunStartBase(
-  dependencies: BaseRefreshDependencies & { waitMs?: number; pollMs?: number },
+  dependencies: BaseRefreshDependencies & {
+    waitMs?: number;
+    pollMs?: number;
+    budgetMs?: number;
+    reserveMs?: number;
+  },
 ): RunStartBase {
   const refresh = createBaseRefresh(dependencies);
   return async (scope, signal) => {
-    const outcome = await refresh(scope);
+    const startedAt = Date.now();
+    const refreshMs = runStartWaitMs({
+      capMs: Number.POSITIVE_INFINITY,
+      budgetMs: dependencies.budgetMs,
+      reserveMs: dependencies.reserveMs,
+      elapsedMs: 0,
+    });
+    const refreshed = await raceBudget(refresh(scope), refreshMs, signal);
+    if (refreshed === "timed_out") {
+      return { outcome: "check_running", check: "timed_out" };
+    }
+    const outcome = refreshed;
     const awaited = AWAITED_CHECK.has(outcome) ||
       (outcome === "check_refused" && await dependencies.transact(
         (transaction) =>
@@ -275,12 +341,25 @@ export function createRunStartBase(
           ),
       ));
     if (!awaited) return { outcome, check: null };
-    const check = await waitForBaseCheck(dependencies.transact, scope, {
-      signal,
-      waitMs: dependencies.waitMs,
-      pollMs: dependencies.pollMs,
+    const waitMs = runStartWaitMs({
+      capMs: dependencies.waitMs,
+      budgetMs: dependencies.budgetMs,
+      reserveMs: dependencies.reserveMs,
+      elapsedMs: Date.now() - startedAt,
     });
-    return { outcome, check };
+    try {
+      const check = await waitForBaseCheck(dependencies.transact, scope, {
+        signal,
+        waitMs,
+        pollMs: dependencies.pollMs,
+      });
+      return { outcome, check };
+    } catch (error) {
+      if (endedByRequestDeadline(signal)) {
+        return { outcome, check: "timed_out" };
+      }
+      throw error;
+    }
   };
 }
 

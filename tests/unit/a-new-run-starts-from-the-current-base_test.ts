@@ -7,6 +7,7 @@ import {
   createRunStartBase,
   type RunStartBase,
   type RunStartBaseResult,
+  runStartWaitMs,
   type Transact,
   waitForBaseCheck,
 } from "../../apps/server/src/modules/projects/base-refresh.ts";
@@ -112,6 +113,22 @@ test("a run whose base refresh is refused fails to start instead of using the ol
   );
   assertEquals(error.params?.reason, "base_refresh_failed");
   assertEquals(error.params?.outcome, "check_refused");
+});
+
+test("a slow check start cannot use up the request deadline and answers retryable", async () => {
+  const refresh = createRunStartBase({
+    transact: transactAnswering(observedAnswers(() => observed)),
+    connected: readingHead(moved),
+    budgetMs: 200,
+    reserveMs: 100,
+    startCheck: () => new Promise(() => undefined),
+  });
+  const error = await assertRejects(
+    () => refreshBaseForRun(refresh, scope, live()),
+    StandardError,
+  );
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.retryAfterSeconds, 15);
 });
 
 type Pins = Awaited<ReturnType<ResolveBinding>>;
@@ -396,6 +413,83 @@ test("a readiness check still running after the wait gives a retryable answer th
     runCreateAuditDetails("queued", null, null, "check_pending"),
     { status: "queued", reason: null, startedOnPinnedBase: "check_pending" },
   );
+});
+
+test("the wait is capped to what is left of the request deadline", () => {
+  assertEquals(runStartWaitMs({ elapsedMs: 0 }), 8_500);
+  assertEquals(runStartWaitMs({ elapsedMs: 3_000 }), 5_500);
+  assertEquals(runStartWaitMs({ elapsedMs: 9_000 }), 0);
+  assertEquals(
+    runStartWaitMs({
+      capMs: 100,
+      budgetMs: 1_000,
+      reserveMs: 100,
+      elapsedMs: 0,
+    }),
+    100,
+  );
+});
+
+test("a refresh slower than the request budget gives the retryable answer before the deadline", async () => {
+  const refresh = createRunStartBase({
+    transact: transactAnswering(checkFinishingAfter(1_000_000, () => {})),
+    connected: readingHead(moved),
+    startCheck: () => Promise.resolve("onboarding-1"),
+    waitMs: 60_000,
+    budgetMs: 60,
+    reserveMs: 10,
+    pollMs: 1,
+  });
+  const startedAt = Date.now();
+  const error = await assertRejects(
+    () => refreshBaseForRun(refresh, scope, live()),
+    StandardError,
+  );
+  assertEquals(Date.now() - startedAt < 1_000, true);
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_in_progress");
+  assertEquals(error.params?.retryAfterSeconds, 15);
+});
+
+test("a request deadline that fires during the wait gives the retryable answer, not a timeout", async () => {
+  const controller = new AbortController();
+  const refresh = createRunStartBase({
+    transact: transactAnswering(checkFinishingAfter(1_000_000, () => {})),
+    connected: readingHead(moved),
+    startCheck: () => Promise.resolve("onboarding-1"),
+    waitMs: 60_000,
+    pollMs: 1,
+  });
+  setTimeout(() => controller.abort("deadline"), 5);
+  const error = await assertRejects(
+    () => refreshBaseForRun(refresh, scope, controller.signal),
+    StandardError,
+  );
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_in_progress");
+});
+
+test("after a retryable answer, the retry creates the run once", async () => {
+  let created = 0;
+  let calls = 0;
+  const runStartBase: RunStartBase = () => {
+    calls += 1;
+    return Promise.resolve(
+      calls === 1
+        ? { outcome: "check_started", check: "timed_out" }
+        : { outcome: "current", check: null },
+    );
+  };
+  const harness = runStartHarness("current", runStartBase, () => {
+    created += 1;
+    return "create run";
+  });
+  const error = await assertRejects(() => harness.execute(), StandardError);
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(created, 0);
+  await harness.execute().catch(() => undefined);
+  assertEquals(created, 1);
+  assertEquals(calls, 2);
 });
 
 test("a refused check that is already running is waited for, not failed", async () => {
