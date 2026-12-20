@@ -2323,6 +2323,7 @@ export type HarnessPatchPublicationOptions = {
   readonly gitFailurePrefix?: string;
   readonly requireChanges?: boolean;
   readonly noChangesDetail?: string;
+  readonly repair?: RepairRequest;
   readonly faultTitle?: string;
   /**
    * Secrets that must never leave the host (lease token plus configured output
@@ -2628,6 +2629,26 @@ export async function publishHarnessPatch(
   );
   const prefix = options.gitFailurePrefix ?? "HARNESS";
   if (options.requireChanges && patch.length === 0) {
+    const outside = options.repair === undefined
+      ? undefined
+      : await repairFailureOutsideChange(
+        options.repository,
+        options.repair,
+        recordValue(
+          recordValue(options.assignment.input, "repositoryProfile"),
+          "baseSha",
+        ),
+        options.baseSha,
+      );
+    if (outside !== undefined) {
+      return harnessFault(
+        `${prefix}_FAILURE_OUTSIDE_CHANGE`,
+        outside,
+        422,
+        false,
+        options.faultTitle,
+      );
+    }
     return harnessFault(
       `${prefix}_NO_CHANGES`,
       options.noChangesDetail ??
@@ -3772,6 +3793,113 @@ export function repairNoChangesDetail(
     }
   }
   return parts.join("\n");
+}
+
+const FAILING_TEST_FILE =
+  /(?:[\w.@-]+\/)*[\w.@-]+(?:_test|\.test|\.spec)\.[cm]?[jt]sx?\b/g;
+const IMPORT_SPECIFIER =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
+const SOURCE_EXTENSION = /\.[cm]?[jt]sx?$/;
+
+export function failingTestFiles(output: string | undefined): string[] {
+  if (output === undefined) return [];
+  return [...new Set(output.match(FAILING_TEST_FILE) ?? [])].map((path) =>
+    path.replace(/^\.\//, "")
+  );
+}
+
+function withoutSourceExtension(path: string): string {
+  return path.replace(SOURCE_EXTENSION, "").replace(/\/index$/, "");
+}
+
+function relativeImports(text: string, file: string): string[] {
+  return [...text.matchAll(IMPORT_SPECIFIER)]
+    .map((match) => match[1])
+    .filter((specifier) => specifier.startsWith("."))
+    .map((specifier) =>
+      withoutSourceExtension(
+        relativePath("/", resolvePath("/", dirname(file), specifier)),
+      )
+    );
+}
+
+async function gitLines(
+  repository: string,
+  args: readonly string[],
+): Promise<string[] | undefined> {
+  const result = await runHarnessGit(repository, args);
+  if (result.code !== 0) return undefined;
+  return new TextDecoder().decode(result.stdout).split("\0").filter((line) =>
+    line !== ""
+  );
+}
+
+export async function repairFailureOutsideChange(
+  repository: string,
+  repair: RepairRequest,
+  changeBase: unknown,
+  revision: string,
+): Promise<string | undefined> {
+  if (
+    repair.failedChecks.length === 0 || repair.findings.length > 0 ||
+    typeof changeBase !== "string" || !/^[0-9a-f]{40,64}$/.test(changeBase)
+  ) {
+    return undefined;
+  }
+  const failing = repair.failedChecks.map((check) =>
+    failingTestFiles(check.output)
+  );
+  if (failing.some((files) => files.length === 0)) return undefined;
+  const changed = await gitLines(repository, [
+    "diff",
+    "--name-only",
+    "-z",
+    `${changeBase}...${revision}`,
+  ]);
+  if (changed === undefined || changed.length === 0) return undefined;
+  const changedSet = new Set(changed);
+  const changedModules = new Set(changed.map(withoutSourceExtension));
+  const files = [...new Set(failing.flat())];
+  for (const file of files) {
+    if (changedSet.has(file)) return undefined;
+    const shown = await runHarnessGit(repository, [
+      "show",
+      `${revision}:${file}`,
+    ]);
+    if (shown.code !== 0) return undefined;
+    const imports = relativeImports(
+      new TextDecoder().decode(shown.stdout),
+      file,
+    );
+    if (imports.some((module) => changedModules.has(module))) {
+      return undefined;
+    }
+  }
+  return `${
+    failureOutsideChangeLead(
+      repair.failedChecks.map(({ checkId }) => checkId),
+      files,
+    )
+  } and which ${
+    files.length === 1 ? "imports" : "import"
+  } none of the files it changed (${
+    changed.join(", ")
+  }). The failure is not this change's fault, so the fix step changed nothing and the run stops here. Fix or skip those tests on the base branch, then retry.`;
+}
+
+export function joinWithAnd(names: readonly string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function failureOutsideChangeLead(
+  checks: readonly string[],
+  files: readonly string[],
+): string {
+  const subject = checks.length === 1
+    ? `The ${checks[0]} check fails`
+    : `The ${joinWithAnd(checks)} checks fail`;
+  return `${subject} in ${joinWithAnd(files)}, which this change did not touch`;
 }
 
 export function repairCommitMessage(revision: string): string {

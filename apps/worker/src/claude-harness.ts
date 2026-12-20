@@ -1681,16 +1681,17 @@ async function executeClaudeHarness(
     faultTitle: "The Claude Code harness could not complete the bounded task",
   });
   if (formatOnly) return formatOnly;
+  const repairWithOutput = repair === undefined
+    ? undefined
+    : await withFailedCheckOutput(
+      formatting?.request ?? repair,
+      assignment,
+      options.readAttemptContext,
+    );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repair !== undefined
-        ? buildRepairPrompt(
-          await withFailedCheckOutput(
-            formatting?.request ?? repair,
-            assignment,
-            options.readAttemptContext,
-          ),
-        )
+      repairWithOutput !== undefined
+        ? buildRepairPrompt(repairWithOutput)
         : implementPrompt(planArtifact, input, { shell: false }),
       input,
     ),
@@ -2008,10 +2009,11 @@ async function executeClaudeHarness(
       gitFailurePrefix: "CLAUDE_HARNESS",
       requireChanges: repairMustChangeFiles(repair, input),
       noChangesDetail: repairNoChangesDetail(
-        repair,
+        repairWithOutput,
         claudeFinalText(parser.state),
         patchSecrets,
       ),
+      repair: repairWithOutput,
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,

@@ -373,7 +373,8 @@ export function quotaFailureWords(
     });
 }
 
-const NO_CHANGES_FAULT_CODE = /^[A-Z]+_HARNESS_NO_CHANGES$/;
+const NO_CHANGES_FAULT_CODE =
+  /^[A-Z]+_HARNESS_(?:NO_CHANGES|FAILURE_OUTSIDE_CHANGE)$/;
 
 export function noChangesWords(
   step: Pick<RunStep, "error">,
