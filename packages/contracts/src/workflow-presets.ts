@@ -195,7 +195,7 @@ export function renderImplementInstructions(input: {
     lines.push(
       "",
       input.request
-        ? `Task brief (background):\n${input.description}`
+        ? `Task description (all of it is part of the request, including notes added after the first text):\n${input.description}`
         : input.description,
     );
   }
@@ -550,13 +550,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "5f312d420a6c967fe89f567cd3741cd0c01202c0f88a938533ff7ab2f6b98ff1",
+      "a58c82a0ed635f405ef2f9eb32bc383053387b79e71217ccb83735cd8f18efdb",
     "deliver-lean":
-      "6c081da3a8d6feb18f8699b1587ea8eb4252562c9a8565bbacac521c3317b774",
+      "f855cf0f9d73bd4cce51ead1e087746ae79959df698dc2981d02a43bdda4da5c",
     "deliver-full":
-      "f178dad27b79bfbe9305af9a4b105a8420342a969c346e7ec38276c0fe2cbfa4",
+      "6ceabf0e1b0be65a84e45795ce56527580912005039da5d3cc29c9adc36f05e9",
     "deliver-prd":
-      "a7b77734fe71966f78834917899a578b3e5cba9f6f5259451a44552abfd95873",
+      "c7df90f3a7f48c53f79cce6fbff4ed5fc9b64965bdb25cad7fb7d75c2762e96d",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -571,7 +571,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 23,
+    revision: 24,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",

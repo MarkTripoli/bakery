@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   DELIVER_TEMPLATE_AUDIT_GAPS,
@@ -7,6 +8,7 @@ import {
   type DeliverTemplateId,
   FIX_LOOP_ALLOWED_TRIES,
   FIX_LOOP_MAX_TRIES,
+  FOLLOW_WHOLE_DESCRIPTION_RULE,
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
   artifactKindDefinitionDefects,
@@ -1093,4 +1095,30 @@ test("an output slot may name a kebab-case kind key, and a trailing or doubled h
   for (const kind of ["render-", "render--cut", "-cut", "Plan", "a.b"]) {
     assert(!OUTPUT_SLOT_KIND.test(kind), kind);
   }
+});
+
+test("every Deliver planning prompt tells the planner the whole description is the request", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    assert(
+      JSON.stringify(deliverTemplateDefinition(id)).includes(
+        FOLLOW_WHOLE_DESCRIPTION_RULE,
+      ),
+      id,
+    );
+  }
+});
+
+test("the plan skill tells the planner to name what it set aside", async () => {
+  const text = await readFile(
+    new URL(
+      "../../apps/server/src/modules/catalog/bundled-skills/bakery-write-the-plan/SKILL.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert(
+    text.replace(/\s+/g, " ").includes(
+      "If the plan leaves out any part of the description, add a section headed `## Set aside` before the phases that quotes or names each part set aside and gives the reason. If nothing is set aside, say so in one line.",
+    ),
+  );
 });
