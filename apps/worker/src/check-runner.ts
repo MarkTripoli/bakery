@@ -82,6 +82,7 @@ import {
   selectChangedTests,
   withChangedTests,
 } from "./check-changed-tests.ts";
+import { changesVisibleUi, stillsDirectoryOf } from "./browser-stills.ts";
 import {
   browserSpecsLaneFailedNotice,
   browserSpecsNotRunNotice,
@@ -1335,6 +1336,10 @@ async function executeCheck(
                 deadlineMs: Math.max(1, Math.floor(remainingMs())),
                 signal,
                 changedPaths: Array.isArray(changed) ? changed : [],
+                headSha: revision,
+                ...(Array.isArray(changed) && changesVisibleUi(changed)
+                  ? { stillsDir: stillsDirectoryOf(layout.worktree) }
+                  : {}),
               });
             if (browser?.outcome === "aborted") {
               return provenCanceledOutcome();
