@@ -33,6 +33,7 @@ import {
   type WorkerConfig,
 } from "./config.ts";
 import { probeAndroidEmulator } from "./android-emulator.ts";
+import { reportStartupFailure } from "./startup-report.ts";
 import { issueLoopbackGrants, netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import {
@@ -868,9 +869,11 @@ if (import.meta.main) {
   let failed = false;
   let restartForAgentChange = false;
   let restartForUpdate = false;
+  let startedConfig: ReturnType<typeof readWorkerConfig> | undefined;
   try {
     if (!netGuardInstalled()) throw new Error("WORKER_NET_GUARD_MISSING");
     const config = readWorkerConfig();
+    startedConfig = config;
     monitoring = await initializeNodeMonitoring(
       config.sentry,
       "worker",
@@ -890,6 +893,16 @@ if (import.meta.main) {
     console.error(`worker stopped: ${code}`);
     if (error instanceof NativeExecutorError && error.diagnostic) {
       console.error(`worker diagnostic: ${error.diagnostic}`);
+    }
+    if (startedConfig) {
+      const reported = await reportStartupFailure({
+        config: startedConfig,
+        reason: code,
+        diagnostic: error instanceof NativeExecutorError
+          ? error.diagnostic
+          : undefined,
+      });
+      console.error(`worker startup report: ${reported}`);
     }
   } finally {
     await monitoring.close();

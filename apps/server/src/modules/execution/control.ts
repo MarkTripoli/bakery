@@ -463,7 +463,18 @@ export async function runControlAction(
     run.task_id === null || run.workflow_version_id === null ||
     run.conversation_id === null
   ) {
-    throw new Error("WORKFLOW_RUN_OWNER_INVALID");
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: {
+        reason: "run_owner_invalid",
+        issues: [{
+          path: ["id"],
+          code: "run_owner_invalid",
+          message:
+            "This run has no task, workflow version or conversation to act on, so it cannot be controlled. Start a new run with POST /v1/tasks/{id}/runs.",
+        }],
+      },
+    });
   }
 
   const attemptResult = await transaction.query<ControlTargetRow>(
