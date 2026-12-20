@@ -4,6 +4,7 @@ import {
   type AppliedLabel,
   checkLabelMergeGates,
   evaluateLabels,
+  labelBehaviours,
   type LabelRule,
   LabelRuleSchema,
 } from "../../packages/contracts/src/label-rules.ts";
@@ -153,6 +154,44 @@ test("the strongest priority wins and the first rule by name routes", () => {
   );
   assertEquals(result.priority?.rank, "top");
   assertEquals(result.route?.to, "team-a");
+});
+
+test("labelBehaviours returns the priority behaviour and names the rule for a label with different case and spaces", () => {
+  assertEquals(labelBehaviours([highPriority], ["Priority:High "]), [{
+    ruleId: highPriority.id,
+    ruleName: "priority:high",
+    label: "Priority:High ",
+    behaviour: { kind: "priority", rank: "top" },
+  }]);
+});
+
+test("labelBehaviours returns nothing for a disabled rule or a label with no rule", () => {
+  const off = { ...highPriority, enabled: false };
+  assertEquals(labelBehaviours([off], ["priority:high"]), []);
+  assertEquals(labelBehaviours([highPriority], ["unrelated"]), []);
+  assertEquals(labelBehaviours([highPriority], []), []);
+});
+
+test("labelBehaviours returns both behaviours of two rules for one label in rule order", () => {
+  const zeta = rule({
+    name: "Priority:High",
+    behaviours: [{ kind: "route", to: "team-z" }],
+  });
+  const alpha = rule({
+    name: "priority:high ",
+    behaviours: [{ kind: "priority", rank: "top" }, {
+      kind: "needsOwnerInput",
+    }],
+  });
+  const result = labelBehaviours([zeta, alpha], ["priority:high"]);
+  assertEquals(
+    result.map(({ ruleId, behaviour }) => [ruleId, behaviour.kind]),
+    [
+      [zeta.id, "route"],
+      [alpha.id, "priority"],
+      [alpha.id, "needsOwnerInput"],
+    ],
+  );
 });
 
 test("the rule schema refuses a repeated behaviour kind, no behaviour and an unknown kind", () => {

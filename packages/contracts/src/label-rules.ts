@@ -229,6 +229,35 @@ export function evaluateLabels(
   return { route, priority, hold, workflows, mergeGates, ignored };
 }
 
+export type LabelBehaviourMatch = Readonly<{
+  ruleId: string;
+  ruleName: string;
+  label: string;
+  behaviour: LabelBehaviour;
+}>;
+
+export function labelBehaviours(
+  rules: readonly LabelRule[],
+  labels: readonly string[],
+): LabelBehaviourMatch[] {
+  const matches: LabelBehaviourMatch[] = [];
+  for (const rule of rules) {
+    if (!rule.enabled) continue;
+    const key = normalizeLabelName(rule.name);
+    const label = labels.find((name) => normalizeLabelName(name) === key);
+    if (label === undefined) continue;
+    for (const behaviour of rule.behaviours) {
+      matches.push({
+        ruleId: rule.id,
+        ruleName: rule.name,
+        label,
+        behaviour,
+      });
+    }
+  }
+  return matches;
+}
+
 export function checkLabelMergeGates(
   evaluation: LabelEvaluation,
 ): LabelMergeCheck {
