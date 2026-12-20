@@ -569,7 +569,9 @@ export function createBrowserSpecRunner(
           exitCode: specs.timedOut ? null : specs.code,
           timedOut: specs.timedOut,
           failing,
-          report: `${header}${withNewline(specs.output)}${verdict}${stillsNote}`,
+          report: `${header}${
+            withNewline(specs.output)
+          }${verdict}${stillsNote}`,
           durationMs: elapsed(),
           ...(stills === undefined ? {} : { stills }),
         };

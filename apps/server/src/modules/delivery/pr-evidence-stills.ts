@@ -105,9 +105,9 @@ export function stillsEvidenceSection(input: PrEvidenceStillsInput): string {
   assertInput(input);
   const order = (file: string) => {
     const match = STILL_FILE.exec(file)!;
-    return `${match[1] === "desktop" ? 0 : 1}${
-      match[2] === "light" ? 0 : 1
-    }${match[3] === undefined ? 0 : 1}${file}`;
+    return `${match[1] === "desktop" ? 0 : 1}${match[2] === "light" ? 0 : 1}${
+      match[3] === undefined ? 0 : 1
+    }${file}`;
   };
   const files = [...new Set(input.stills.map((still) => still.file))]
     .sort((a, b) => order(a).localeCompare(order(b)));

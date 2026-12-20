@@ -12,7 +12,9 @@ import {
 } from "../../apps/worker/src/browser-stills.ts";
 
 test("only visible web source counts as a UI change", () => {
-  assert(changesVisibleUi(["apps/web/src/pages/task-delivery/DeliverySection.tsx"]));
+  assert(
+    changesVisibleUi(["apps/web/src/pages/task-delivery/DeliverySection.tsx"]),
+  );
   assert(changesVisibleUi(["README.md", "apps/web/src/styles/app.css"]));
   assert(!changesVisibleUi(["apps/server/src/main.ts", "docs/a.md"]));
   assert(!changesVisibleUi(["apps/web/tests/shell.spec.ts"]));
