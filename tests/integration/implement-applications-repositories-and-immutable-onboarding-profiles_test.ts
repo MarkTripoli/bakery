@@ -7168,9 +7168,14 @@ test("a task create naming an older profile of its repository is admitted on the
         title: "profile of another repository",
       });
       assertEquals(refused.status, 409, await refused.clone().text());
+      const refusedBody = await refused.json();
+      assertEquals(refusedBody.reason, "repository_profile_selection_stale");
+      const refusedIssues = JSON.stringify(refusedBody.issues);
       assertEquals(
-        (await refused.json()).reason,
-        "repository_profile_selection_stale",
+        refusedIssues.includes(foreignActive.profileId) &&
+          refusedIssues.includes(current.profileId),
+        true,
+        refusedIssues,
       );
       assertEquals(await countTasks(), before);
     } finally {

@@ -46,6 +46,11 @@ import {
   workerTransaction,
 } from "./shared.ts";
 import { linkCodeHash, mintShortCode, withLinkCommand } from "./link-codes.ts";
+import {
+  STARTUP_FAILURE_COLUMNS,
+  type StartupFailureColumns,
+  startupFailureProjection,
+} from "./startup-failure-fields.ts";
 import { readWorkerRelease } from "./worker-release.ts";
 import { currentWorkerBuild } from "./worker-build.ts";
 import { hasAsciiControlCharacter } from "../../platform/control-characters.ts";
@@ -449,9 +454,18 @@ export async function workerEnrollmentStatus(
       if (workerHostId) {
         worker = await safeWorkerProjection(transaction, workerHostId);
       }
+      const failure = await transaction.query<StartupFailureColumns>(
+        `select ${STARTUP_FAILURE_COLUMNS}
+         from bakery.worker_enrollments
+         where organization_id = $1 and id = $2`,
+        [organization, enrollmentId],
+      );
       const response = contractSchemas.EnrollmentStatus.parse({
         ...status.response,
         worker,
+        startupFailure: failure.rows[0]
+          ? startupFailureProjection(failure.rows[0])
+          : null,
       });
       return jsonResponse(response, 200, false);
     },
@@ -482,25 +496,28 @@ export async function listWorkerEnrollments(
         query.cursor,
         binding,
       );
-      const rows = await transaction.query<{
-        id: string;
-        name: string;
-        os: string;
-        architecture: string;
-        allowed_capabilities: unknown;
-        slots: number;
-        expires_at: Date | string;
-        consumed_at: Date | string | null;
-        canceled_at: Date | string | null;
-        worker_host_id: string | null;
-        replacement_of_id: string | null;
-        target_worker_host_id: string | null;
-        version: number;
-        created_at: string;
-      }>(
+      const rows = await transaction.query<
+        {
+          id: string;
+          name: string;
+          os: string;
+          architecture: string;
+          allowed_capabilities: unknown;
+          slots: number;
+          expires_at: Date | string;
+          consumed_at: Date | string | null;
+          canceled_at: Date | string | null;
+          worker_host_id: string | null;
+          replacement_of_id: string | null;
+          target_worker_host_id: string | null;
+          version: number;
+          created_at: string;
+        } & StartupFailureColumns
+      >(
         `select id, name, os, architecture, allowed_capabilities, slots,
                 expires_at, consumed_at, canceled_at, worker_host_id,
                 replacement_of_id, target_worker_host_id, version,
+                ${STARTUP_FAILURE_COLUMNS},
                 to_char(
                   created_at at time zone 'UTC',
                   'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
@@ -546,6 +563,7 @@ export async function listWorkerEnrollments(
         replacementOfId: row.replacement_of_id,
         targetWorkerHostId: row.target_worker_host_id,
         version: row.version,
+        startupFailure: startupFailureProjection(row),
       }));
       const last = visible.at(-1);
       const nextCursor = rows.rows.length > limit && last

@@ -175,6 +175,7 @@ export const MachineImplementedAction = Object.freeze(
     WorkerInspectLinkCode: "worker.inspectLinkCode",
     WorkerCreateLinkRequest: "worker.createLinkRequest",
     WorkerPollLinkRequest: "worker.pollLinkRequest",
+    WorkerReportStartupFailure: "worker.reportStartupFailure",
     WorkerLinkRequestsFind: "workerLinkRequests.find",
     WorkerLinkRequestsApprove: "workerLinkRequests.approve",
     WorkerLinkRequestsDecline: "workerLinkRequests.decline",
