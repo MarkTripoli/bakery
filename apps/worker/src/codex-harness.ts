@@ -435,16 +435,17 @@ async function executeCodexHarness(
     faultTitle: "The Codex harness could not complete the bounded task",
   });
   if (formatOnly) return formatOnly;
+  const repairWithOutput = repair === undefined
+    ? undefined
+    : await withFailedCheckOutput(
+      formatting?.request ?? repair,
+      assignment,
+      options.readAttemptContext,
+    );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repair !== undefined
-        ? buildRepairPrompt(
-          await withFailedCheckOutput(
-            formatting?.request ?? repair,
-            assignment,
-            options.readAttemptContext,
-          ),
-        )
+      repairWithOutput !== undefined
+        ? buildRepairPrompt(repairWithOutput)
         : implementPrompt(planArtifact, input),
       input,
     ),
@@ -675,10 +676,11 @@ async function executeCodexHarness(
       gitFailurePrefix: "CODEX_HARNESS",
       requireChanges: repairMustChangeFiles(repair, input),
       noChangesDetail: repairNoChangesDetail(
-        repair,
+        repairWithOutput,
         answer,
         patchSecrets,
       ),
+      repair: repairWithOutput,
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
