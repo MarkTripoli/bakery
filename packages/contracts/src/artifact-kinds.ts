@@ -159,11 +159,31 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
 const VERIFY_ONLY_PHASE_TITLE =
   /^(?:verify|validate|confirm|review|re-?check|run\s+(?:the\s+|all\s+)?(?:checks|tests|gates)|final\s+(?:check|checks|verification|review))\b/i;
 
+const FILE_PATH_TOKEN =
+  /(?:^|[\s\x60"'(])\.?(?:apps|packages|tests|docs|scripts|src|lib|bin|github|infra|deploy)\/[\w@.\/-]*\w|\b[\w@-][\w@.-]*\.(?:tsx?|jsx?|mjs|cjs|json|md|mdx|ya?ml|toml|sql|css|scss|html|sh|py|rs|go|txt|lock)\b/i;
+
+const CHANGE_WORD =
+  /\b(?:add|adds|change|changes|create|creates|delete|deletes|edit|edits|extend|extends|fix|fixes|implement|implements|introduce|introduces|modify|modifies|move|moves|refactor|refactors|remove|removes|rename|renames|reorder|reorders|replace|replaces|rewrite|rewrites|update|updates|write|writes)\b|^\s*(?:\*\*|#+\s*)?files(?:\s+(?:to\s+change|changed|touched))?\s*:?\s*(?:\*\*)?\s*:?\s*$/i;
+
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+function phaseNamesFile(phase: DocumentPhase): boolean {
+  const text = (phase as Partial<DocumentPhaseSection>).text;
+  if (text === undefined) return false;
+  let lead = "";
+  return text.split("\n").slice(1).some((line) => {
+    if (line.trim() !== "" && !LIST_ITEM.test(line)) lead = line;
+    if (!FILE_PATH_TOKEN.test(line)) return false;
+    return CHANGE_WORD.test(line) ||
+      (LIST_ITEM.test(line) && CHANGE_WORD.test(lead));
+  });
+}
+
 export function verifyOnlyPhases(
-  phases: readonly DocumentPhase[],
+  phases: readonly (DocumentPhase | DocumentPhaseSection)[],
 ): readonly DocumentPhase[] {
-  return phases.filter(({ title }) =>
-    VERIFY_ONLY_PHASE_TITLE.test(title.trim())
+  return phases.filter((phase) =>
+    VERIFY_ONLY_PHASE_TITLE.test(phase.title.trim()) && !phaseNamesFile(phase)
   );
 }
 
@@ -1023,8 +1043,16 @@ function applyRule(
         }.`,
       );
     }
-    const verifyOnly = verifyOnlyPhases(phases);
-    return verifyOnly.length === 0 ? null : defect(
+    const verifyOnly = verifyOnlyPhases(documentPhaseSections(text) ?? phases);
+    if (verifyOnly.length === 0) return null;
+    if (phases.length === 1) {
+      return defect(
+        `Every phase must change at least one file; the checks run after every phase. The only phase, "Phase 1: ${
+          phases[0]!.title
+        }", reads as verify-only. Retitle it to describe the change it makes, and name the files it changes in its body.`,
+      );
+    }
+    return defect(
       `Every phase must change at least one file; the checks run after every phase. Fold these verify-only phases into the phases they check: ${
         verifyOnly.map(({ number, title }) => `Phase ${number}: ${title}`)
           .join(", ")

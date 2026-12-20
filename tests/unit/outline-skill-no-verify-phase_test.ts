@@ -41,6 +41,51 @@ test("the planner's outline is accepted when every phase changes a file", () => 
   assertEquals(findings, []);
 });
 
+test("a single phase titled Review is accepted when it lists files to edit", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Review each fix head before the verifier judges it\n\nReorder the steps in `packages/contracts/src/deliver-templates.ts`.\n",
+  );
+  assertEquals(findings, []);
+});
+
+test("a single phase with no file to change is told to retitle, not fold", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Run the checks\n\nRun everything and read the output.\n",
+  );
+  assertEquals(refusesArtifactKindPublication(findings), true);
+  assert(findings[0]!.message.includes("Retitle"));
+  assert(!findings[0]!.message.includes("Fold"));
+});
+
+test("a slash in prose does not count as naming a file", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Run the checks\n\nRun the checks and report pass/fail and/or flakes.\n",
+  );
+  assertEquals(refusesArtifactKindPublication(findings), true);
+});
+
+test("a directory path with no extension counts as naming a file", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Review the worker scripts\n\nRewrite apps/worker/bin/run-step so it exits early.\n",
+  );
+  assertEquals(findings, []);
+});
+
+test("a check phase that only runs a test file is still refused", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Allow no-change phases\n\nEdit harness-common.ts.\n\n## Phase 2: Run the checks\n\nRun `deno test tests/unit/phase_test.ts` and read `package.json`.\n",
+  );
+  assertEquals(refusesArtifactKindPublication(findings), true);
+  assert(findings[0]!.message.includes("Phase 2: Run the checks"));
+});
+
+test("a Review phase whose files sit in a list under a change line is accepted", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Review each fix head\n\nFiles:\n\n- `packages/contracts/src/deliver-templates.ts`\n- `tests/unit/deliver_test.ts`\n",
+  );
+  assertEquals(findings, []);
+});
+
 test("verify-only titles are told apart from phases that change files", () => {
   const titles = [
     "Verify the change",
