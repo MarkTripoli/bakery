@@ -8,9 +8,9 @@ import {
   resolveNativeNode,
 } from "../../packages/contracts/src/native-runtime-binaries.ts";
 import {
-  NATIVE_RUNTIME_FIXED_TOOL_EXECUTABLES,
+  NATIVE_RUNTIME_REQUIRED_EXECUTABLES,
+  NATIVE_RUNTIME_TOOL_EXECUTABLES,
 } from "../../packages/contracts/src/native-runtime-tools.ts";
-
 type Entry = { file?: boolean; mode?: number; executable?: boolean };
 
 function probeOf(
@@ -172,9 +172,12 @@ test("an invalid Bubblewrap path is rejected and names its setting", async () =>
   assert(absent.message.includes("BAKERY_WORKER_BWRAP"));
 });
 
-test("the fixed runtime tools no longer include a hardcoded Node", () => {
-  assert(!NATIVE_RUNTIME_FIXED_TOOL_EXECUTABLES.includes("/usr/bin/node"));
-  assert(NATIVE_RUNTIME_FIXED_TOOL_EXECUTABLES.includes("/usr/bin/git"));
+test("no runtime or link check requires a system-wide /usr/bin/node", () => {
+  assert(
+    !NATIVE_RUNTIME_TOOL_EXECUTABLES.some((path) => path === "/usr/bin/node"),
+  );
+  assert(!NATIVE_RUNTIME_REQUIRED_EXECUTABLES.includes("/usr/bin/node"));
+  assert(NATIVE_RUNTIME_REQUIRED_EXECUTABLES.includes("/usr/bin/git"));
 });
 
 test("the launcher keeps an operator Bubblewrap path and passes the Node setting", async () => {

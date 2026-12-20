@@ -2,7 +2,6 @@ export const NATIVE_NODE_SETTING = "BAKERY_NODE";
 export const NATIVE_BWRAP_SETTING = "BAKERY_WORKER_BWRAP";
 export const NATIVE_NODE_FALLBACK = "/usr/bin/node";
 export const NATIVE_BWRAP_FALLBACK = "/usr/bin/bwrap";
-export const WORKER_BWRAP_DEFAULT = "/usr/lib/bakery-worker/bwrap";
 
 const UNTRUSTED_WRITE_BITS = 0o022;
 

@@ -304,8 +304,8 @@ missing, unless the machine has systemd 254 or newer, has Bubblewrap at
 `/usr/bin/bwrap`, and lets the `bakery-worker` account create user namespaces
 with both `bwrap` and `unshare`. The account must also be able to run the
 programs every run uses: `/usr/bin/ldd`, `/bin/sh`, `/usr/bin/git`,
-`/usr/bin/node`, `/usr/bin/true` and `/usr/bin/ip`. A Node.js installed for one user, as nvm
-and mise do, does not provide `/usr/bin/node`.
+`/usr/bin/true` and `/usr/bin/ip`. It does not need `/usr/bin/node`: the
+`BAKERY_NODE` that `link` records is the Node.js it checks.
 
 A worker run as an ordinary user service finds Node.js from `BAKERY_NODE`, then
 the `node` on `PATH`, then `/usr/bin/node`, and takes Bubblewrap from

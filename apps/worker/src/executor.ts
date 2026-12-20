@@ -22,10 +22,9 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import process from "node:process";
 import {
   NATIVE_RUNTIME_DEPENDENCY_TOOL,
-  NATIVE_RUNTIME_FIXED_TOOL_EXECUTABLES,
+  NATIVE_RUNTIME_TOOL_EXECUTABLES,
 } from "../../../packages/contracts/src/native-runtime-tools.ts";
 import {
-  NATIVE_BWRAP_FALLBACK,
   NativeBinaryError,
   type NativeBinaryProbe,
   resolveNativeBwrap,
@@ -446,7 +445,6 @@ function nativeEvalArgs(body: string): string[] {
     : ["eval", body];
 }
 
-const NATIVE_SANDBOX_FALLBACK = NATIVE_BWRAP_FALLBACK;
 const NATIVE_BINARY_PROBE: NativeBinaryProbe = {
   realpath: (path) => realpath(path),
   stat: async (path) => {
@@ -911,7 +909,7 @@ async function prepareNativeRuntime(
   const executablePaths = [
     process.execPath,
     resolvedNode,
-    ...NATIVE_RUNTIME_FIXED_TOOL_EXECUTABLES,
+    ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
     ...actions.map((definition) => definition.executable),
   ];
   const uniqueExecutablePaths = [...new Set(executablePaths)];
@@ -951,9 +949,7 @@ async function prepareNativeRuntime(
     await addExecutable("/usr/bin/true");
   const nodeExecutable = actionExecutables.get(process.execPath) ??
     await addExecutable(process.execPath);
-  const sandboxExecutable = await nativeSandboxExecutable().catch(() =>
-    NATIVE_SANDBOX_FALLBACK
-  );
+  const sandboxExecutable = await nativeSandboxExecutable();
   return {
     mounts: runtimeMounts,
     probeExecutable,
@@ -1069,7 +1065,7 @@ async function probeNativeSandbox(
   try {
     await hooks?.beforeSandboxProbe?.();
     const bubblewrap = await canonicalNativePath(
-      await nativeSandboxExecutable(),
+      runtime.sandboxExecutable,
       "NATIVE_SANDBOX_UNAVAILABLE",
     );
     if (bubblewrap.directory) {
