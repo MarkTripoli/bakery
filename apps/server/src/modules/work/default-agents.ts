@@ -67,9 +67,15 @@ export type DefaultAgentVerdict = Readonly<
     state: "ready";
     name: string;
     model: string | null;
+    answersChat: boolean;
     agent: FrozenStepAgent;
   }
-  | { state: "turned_off" | "cannot_run_model"; name: string; model: null }
+  | {
+    state: "turned_off" | "cannot_run_model";
+    name: string;
+    model: null;
+    answersChat: boolean;
+  }
 >;
 
 export async function judgeDefaultAgent(
@@ -77,7 +83,6 @@ export async function judgeDefaultAgent(
   organizationId: string,
   agentId: string,
   required: readonly string[] = ["model"],
-  liveAnswerOnly = false,
 ): Promise<DefaultAgentVerdict | null> {
   const found = await transaction.query<
     { name: string; enabled: boolean; active_version_id: string | null }
@@ -89,9 +94,11 @@ export async function judgeDefaultAgent(
   const row = found.rows[0];
   if (!row) return null;
   const { name } = row;
-  if (!row.enabled) return { state: "turned_off", name, model: null };
+  if (!row.enabled) {
+    return { state: "turned_off", name, model: null, answersChat: false };
+  }
   if (row.active_version_id === null) {
-    return { state: "cannot_run_model", name, model: null };
+    return { state: "cannot_run_model", name, model: null, answersChat: false };
   }
   try {
     const resolved = await resolveAgentVersionSelections(
@@ -104,24 +111,33 @@ export async function judgeDefaultAgent(
       }],
     );
     const agent = resolved["default"]!;
-    if (liveAnswerOnly && !canAnswerLiveTurn(agent.config.harness)) {
-      return { state: "cannot_run_model", name, model: null };
-    }
+    const answersChat = canAnswerLiveTurn(agent.config.harness);
     const billing = agent.config.billing;
     if (
       (billing === undefined ||
         await findTrustedPricingSnapshot(transaction, billing) === null) &&
       await spendLimitsEnforced(transaction, organizationId)
     ) {
-      return { state: "cannot_run_model", name, model: null };
+      return { state: "cannot_run_model", name, model: null, answersChat };
     }
-    return { state: "ready", name, model: billing?.model ?? null, agent };
+    return {
+      state: "ready",
+      name,
+      model: billing?.model ?? null,
+      answersChat,
+      agent,
+    };
   } catch (error) {
     if (
       error instanceof StandardError &&
       (error.code === "STATE_CONFLICT" || error.code === "UNPROCESSABLE")
     ) {
-      return { state: "cannot_run_model", name, model: null };
+      return {
+        state: "cannot_run_model",
+        name,
+        model: null,
+        answersChat: false,
+      };
     }
     throw error;
   }

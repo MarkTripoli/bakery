@@ -4578,6 +4578,7 @@ type AgentChoice = {
   name: string;
   state: string;
   model: string | null;
+  answersChat: boolean;
 };
 
 const answeringAgent = (
@@ -4589,6 +4590,7 @@ const answeringAgent = (
   name,
   state,
   model: state === "ready" ? "gpt-6.2-sol" : null,
+  answersChat: true,
 });
 const DRAFTING = answeringAgent("01", "Drafting agent");
 const EDITING = answeringAgent("02", "Editing agent");

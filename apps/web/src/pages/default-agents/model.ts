@@ -66,6 +66,23 @@ export function agentsByName(
   );
 }
 
+export function chatAnswerers(
+  agents: readonly AgentDefaultChoice[],
+): readonly AgentDefaultChoice[] {
+  return agents.filter((agent) => agent.answersChat);
+}
+
+export function warningKey(
+  role: DefaultAgentRole,
+  agent: AgentDefaultChoice,
+): MessageKey | null {
+  if (agent.state !== "ready") return unusableWarning(role, agent.state);
+  if (role === "answering" && !agent.answersChat) {
+    return "settings.defaultAgents.warning.cannotAnswer.answering";
+  }
+  return null;
+}
+
 export function nothingToChoose(
   agents: readonly AgentDefaultChoice[],
   defaults: AgentDefaults,

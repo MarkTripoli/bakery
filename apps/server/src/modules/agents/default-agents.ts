@@ -23,22 +23,16 @@ async function choice(
   transaction: PgTransactionClient,
   organizationId: string,
   agentId: string | null,
-  liveAnswerOnly = false,
 ) {
   if (agentId === null) return null;
-  const verdict = await judgeDefaultAgent(
-    transaction,
-    organizationId,
-    agentId,
-    ["model"],
-    liveAnswerOnly,
-  );
+  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
   if (verdict === null) return null;
   return {
     agentId,
     name: verdict.name,
     state: verdict.state,
     model: verdict.model,
+    answersChat: verdict.answersChat,
   };
 }
 
@@ -49,19 +43,14 @@ export async function defaultChoices(
 ) {
   const choices = [];
   for (const { id } of rows) {
-    const verdict = await judgeDefaultAgent(
-      transaction,
-      organizationId,
-      id,
-      ["model"],
-      true,
-    );
+    const verdict = await judgeDefaultAgent(transaction, organizationId, id);
     if (verdict !== null) {
       choices.push({
         agentId: id,
         name: verdict.name,
         state: verdict.state,
         model: verdict.model,
+        answersChat: verdict.answersChat,
       });
     }
   }
@@ -88,14 +77,12 @@ async function projection(
       transaction,
       organizationId,
       answeringAgentId(stored),
-      true,
     ),
     answerer: await choice(
       transaction,
       organizationId,
       (await resolveAnsweringAgent(transaction, organizationId))?.agentId ??
         null,
-      true,
     ),
     version: stored?.version ?? 0,
   };
@@ -111,19 +98,16 @@ async function assertNewChoiceUsable(
   organizationId: string,
   field: string,
   agentId: string,
-  liveAnswerOnly = false,
+  answersChat = false,
 ): Promise<void> {
-  const verdict = await judgeDefaultAgent(
-    transaction,
-    organizationId,
-    agentId,
-    ["model"],
-    liveAnswerOnly,
-  );
+  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
   const path = [field];
   if (verdict === null) throw unprocessable(path, "agent_unknown");
   if (verdict.state !== "ready") {
     throw unprocessable(path, `agent_${verdict.state}`);
+  }
+  if (answersChat && !verdict.answersChat) {
+    throw unprocessable(path, "agent_cannot_answer_chat");
   }
 }
 

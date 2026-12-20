@@ -2196,12 +2196,21 @@ const BAR_AGENTS = [
     name: "Drafting agent",
     state: "ready",
     model: "gpt-6.2-sol",
+    answersChat: true,
   },
   {
     agentId: "00000000-0000-4000-8000-000000000402",
     name: "Old drafter",
     state: "turned_off",
     model: null,
+    answersChat: false,
+  },
+  {
+    agentId: "00000000-0000-4000-8000-000000000403",
+    name: "Codex agent",
+    state: "ready",
+    model: "gpt-6-luna",
+    answersChat: false,
   },
 ];
 
@@ -2237,36 +2246,6 @@ async function mockAnsweringDefaults(page: Page) {
   return puts;
 }
 
-test("a chat on a harness that cannot answer points to Change instead of promising an answer", async ({ page }) => {
-  await page.route(
-    "**/v1/agent-defaults/options*",
-    (route) => route.fulfill({ json: { items: BAR_AGENTS, nextCursor: null } }),
-  );
-  await page.route("**/v1/agent-defaults", (route) =>
-    route.fulfill({
-      json: {
-        writer: null,
-        reviewer: null,
-        answering: null,
-        answerer: {
-          agentId: "00000000-0000-4000-8000-000000000403",
-          name: "Codex agent",
-          state: "cannot_run_model",
-          model: null,
-        },
-        version: 1,
-      },
-    }));
-  await open(page, world({ role: "admin" }));
-  await expect(
-    page.getByText(
-      "Codex agent can't answer here. Switch this chat to Claude Code with Change below",
-    ),
-  ).toBeVisible();
-  await expect(page.getByText("Codex agent answers")).toHaveCount(0);
-  await expect(page.getByText("claude_code harness")).toHaveCount(0);
-});
-
 test("a turn that no agent could answer lets an administrator choose one in the bar", async ({ page }) => {
   if ((page.viewportSize()?.width ?? 0) > 743) {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -2288,6 +2267,8 @@ test("a turn that no agent could answer lets an administrator choose one in the 
     choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
   )
     .toBeAttached();
+  await expect(choice.getByRole("option", { name: /Codex agent/ }))
+    .toHaveCount(0);
   await choice.selectOption(BAR_AGENTS[0].agentId);
   if ((page.viewportSize()?.width ?? 0) > 743) {
     await expect(page.getByRole("dialog", { name: "Answering agent" }))
@@ -4660,6 +4641,7 @@ async function seedSideChat(page: Page) {
           name: "Drafting agent",
           state: "ready",
           model: "gpt-6.2-sol",
+          answersChat: true,
         },
         version: 1,
       },

@@ -31,6 +31,7 @@ type Choice = {
   name: string;
   state: string;
   model: string | null;
+  answersChat: boolean;
 } | null;
 type Defaults = {
   writer: Choice;
@@ -567,16 +568,20 @@ test("the answering agent is chosen apart from the writer and reviewer, kept whe
       (await refusal(
         await save(fixture, writer.agentId, null, kept.version, codex.agentId),
         422,
-      )).includes("agent_cannot_run_model"),
+      )).includes("agent_cannot_answer_chat"),
     );
     const listed = await options(fixture, 10);
-    assertEquals(
-      listed.find((option) => option.agentId === codex.agentId)?.state,
-      "cannot_run_model",
+    const listedCodex = listed.find((option) =>
+      option.agentId === codex.agentId
     );
-    assertEquals(
-      listed.find((option) => option.agentId === answerer.agentId)?.state,
+    assertEquals([listedCodex?.state, listedCodex?.answersChat], [
       "ready",
+      false,
+    ]);
+    assertEquals(
+      listed.find((option) => option.agentId === answerer.agentId)
+        ?.answersChat,
+      true,
     );
     assertEquals(
       (await defaults(fixture)).answering?.agentId,
@@ -589,6 +594,12 @@ test("the answering agent is chosen apart from the writer and reviewer, kept whe
     assertEquals(cleared.answering, null);
     assertEquals(cleared.answerer?.agentId, writer.agentId);
     assertEquals((await defaults(fixture)).answering, null);
+    const codexWriter = await expectJson<Defaults>(
+      await save(fixture, codex.agentId, null, cleared.version, null),
+      200,
+    );
+    assertEquals(codexWriter.writer?.agentId, codex.agentId);
+    assertEquals(codexWriter.answerer, null);
   }));
 
 test("a content run of a task with no project files its documents under the No project folder and runs to publish", () =>

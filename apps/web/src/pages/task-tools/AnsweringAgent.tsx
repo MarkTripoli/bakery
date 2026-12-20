@@ -33,6 +33,7 @@ import { Notice } from "../task-conversation/Notice.tsx";
 import {
   agentOptionLabel,
   agentsByName,
+  chatAnswerers,
   unusableWarning,
 } from "../default-agents/model.ts";
 
@@ -58,7 +59,10 @@ export function AnsweringAgentForm(
   const [outcome, setOutcome] = useState<Outcome>("idle");
   const [pending, setPending] = useState(false);
   const selectId = useId();
-  const agents = agentsByName(options.data?.items ?? [], locale);
+  const agents = agentsByName(
+    chatAnswerers(options.data?.items ?? []),
+    locale,
+  );
   const firstReady = agents.find((agent) => agent.state === "ready");
   const current = defaults.data?.answering ?? defaults.data?.answerer ?? null;
   const preselected =
@@ -284,9 +288,7 @@ export function AnswererHint(
   if (answerer === null) return <>{t("tasks.chat.composer.footnote")}</>;
   return (
     <>
-      {answerer.state !== "ready"
-        ? t("tasks.chat.answerer.hintUnavailable", { agent: answerer.name })
-        : answerer.model
+      {answerer.model
         ? hintWithModel(t, answerer.name, answerer.model)
         : t("tasks.chat.answerer.hintNoModel", { agent: answerer.name })}
       {admin
