@@ -19,7 +19,8 @@ import {
 export type { FailingRunContextReader };
 
 const READ_DEADLINE_MS = 20_000;
-const ACTIONS_PERMISSIONS = { metadata: "read", actions: "read" } as const;
+/** The permissions the token is minted with: read-only, Actions logs only. */
+export const ACTIONS_PERMISSIONS = { metadata: "read", actions: "read" } as const;
 
 /**
  * Reads text for the plan step's input about the failing GitHub Actions run the
