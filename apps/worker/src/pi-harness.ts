@@ -90,6 +90,7 @@ import {
   pumpHarnessOutput,
   readRepairInput,
   adoptRescuedWork,
+  harnessStepScope,
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
@@ -2841,7 +2842,11 @@ export function createPiHarnessExecutor(
               restore,
             ),
           guard?.stateDir,
-          { jobId: assignment.jobId, fence: assignment.fence },
+          {
+            jobId: assignment.jobId,
+            fence: assignment.fence,
+            stepScope: harnessStepScope(assignment),
+          },
         ).finally(() => {
           activeControl = undefined;
           harnessBusy.release();

@@ -85,6 +85,7 @@ import {
   publishHarnessPatch,
   readRepairInput,
   adoptRescuedWork,
+  harnessStepScope,
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
@@ -1161,7 +1162,11 @@ export function createCodexHarnessExecutor(
           (restore) =>
             executeCodexHarness(assignment, signal, output, attempt, restore),
           guard?.stateDir,
-          { jobId: assignment.jobId, fence: assignment.fence },
+          {
+            jobId: assignment.jobId,
+            fence: assignment.fence,
+            stepScope: harnessStepScope(assignment),
+          },
         ).finally(harnessBusy.release);
       });
     },
