@@ -324,6 +324,54 @@ test("the repair formatter runs with the cache and store the check used", async 
   );
 });
 
+test("the repair formatter runs offline and pnpm does not install first", async () => {
+  const repository = await prepareScratchRepository("format-offline-");
+  const scope = await cacheScope();
+  const script = await formatterScript(
+    'printf "%s|%s|%s" "$COREPACK_ENABLE_NETWORK" "$COREPACK_ENABLE_DOWNLOAD_PROMPT" "$npm_config_verify_deps_before_run" > "$PWD/seen.txt"',
+  );
+  const result = await formatRepairWorktree(
+    request([failedCheck("format", [script, "--check"])]),
+    repository.dir,
+    new AbortController().signal,
+    undefined,
+    scope,
+  );
+  assert(result.formatted);
+  assertEquals(
+    await readFile(join(repository.dir, "seen.txt"), "utf8"),
+    "0|0|false",
+  );
+});
+
+test("the offline install runs before the formatter and its failure shows its output", async () => {
+  const repository = await prepareScratchRepository("format-install-");
+  await writeFile(join(repository.dir, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
+  const bin = await makeTempDir({ prefix: "format-fake-pnpm-" });
+  await writeFile(
+    join(bin, "pnpm"),
+    '#!/bin/sh\necho "offline install refused" >&2\nexit 1\n',
+    { mode: 0o755 },
+  );
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["dprint", "check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      await cacheScope(),
+    );
+    assertFalse(formatting.formatted);
+    assert(formatting.failure?.includes("--offline --frozen-lockfile"));
+    assert(formatting.failure?.includes("offline install refused"));
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+});
+
 test("a formatter that exits non-zero keeps its output in the step error", async () => {
   const repository = await prepareScratchRepository("format-output-");
   const secret = "s3cr3t-token-value";
