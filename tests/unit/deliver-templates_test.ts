@@ -99,7 +99,11 @@ test("plan, research and outline steps read the task repository at the base comm
       }
       seen++;
       const given = step.with as Record<string, unknown>;
-      assertEquals(given.repositoryId, "$input.repositoryId", `${id}/${step.id}`);
+      assertEquals(
+        given.repositoryId,
+        "$input.repositoryId",
+        `${id}/${step.id}`,
+      );
       assertEquals(given.revision, undefined, `${id}/${step.id}`);
       assert(
         String(given.prompt).includes("not readable"),
