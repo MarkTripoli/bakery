@@ -14,6 +14,7 @@ import type {
 import type { ProtectedScope } from "../app/query-scope.ts";
 import { workerEnrollmentsListQueryOptions } from "../api/query.ts";
 import { installState } from "./machine-wizard.ts";
+import { StartupFailureLine } from "./StartupFailureLine.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -143,6 +144,15 @@ export function FinishingSetup(
                           : "machines.finishing.waiting") as never,
                       )}
                     </span>
+                    {row.startupFailure
+                      ? (
+                        <StartupFailureLine
+                          failure={row.startupFailure}
+                          testId="machines-finishing-failure"
+                          translate={translate}
+                        />
+                      )
+                      : null}
                   </div>
                   <ToneBadge tone={state === "expired" ? "warning" : "neutral"}>
                     {translate(

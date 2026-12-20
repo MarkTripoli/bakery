@@ -97,7 +97,11 @@ export function boundRule(
 /** Builds a v2 profile context with a fixed policy, digests and pinned rules. */
 export async function fixtureProfile(
   commands: readonly FixtureCommand[],
-  options: { baseSha: string; rules?: readonly FixtureRule[] },
+  options: {
+    baseSha: string;
+    rules?: readonly FixtureRule[];
+    affectedTestsCommandId?: string;
+  },
 ): Promise<FixtureProfile> {
   const draft = {
     schemaVersion: 1 as const,
@@ -121,7 +125,12 @@ export async function fixtureProfile(
   };
   const config = {
     schemaVersion: 2 as const,
-    workflow: { kind: "fixed" as const },
+    workflow: {
+      kind: "fixed" as const,
+      ...(options.affectedTestsCommandId === undefined
+        ? {}
+        : { affectedTestsCommandId: options.affectedTestsCommandId }),
+    },
     branches: { base: "main", allowedPatterns: ["feature/*"] },
     worktree: { root: ".bakery/worktrees" },
     checkPolicy,
@@ -348,6 +357,7 @@ export type RunOptions = {
   readonly scratch: CommittedScratch;
   readonly commands: readonly FixtureCommand[];
   readonly rules?: readonly FixtureRule[];
+  readonly affectedTestsCommandId?: string;
   readonly checks?: readonly string[];
   readonly revision?: string;
   readonly profile?: unknown;
@@ -383,6 +393,7 @@ export async function runCheckExecutor(options: RunOptions): Promise<
   const profile = await fixtureProfile(options.commands, {
     baseSha: options.scratch.baseSha,
     rules: options.rules,
+    affectedTestsCommandId: options.affectedTestsCommandId,
   });
   const executor = createCheckExecutor(
     options.inner ?? createDeterministicExecutor(),

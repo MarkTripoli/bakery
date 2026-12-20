@@ -104,12 +104,12 @@ test("a plan review's stop is one card with its own name (#429)", () => {
   ]);
 });
 
-test("the small change's phase check is one card with its own name, not a Yes and an Otherwise arm (#429)", () => {
+test("the small change's phase check is one offer card with its own name, not a Yes and an Otherwise arm (#429, #2001)", () => {
   const tree = treeOf(preset("deliver-oneshot"));
   const check = stepsOfTree(tree).find((step) => step.id === "plan_size");
   assertEquals([check?.uses, check?.name, check?.end], [
-    "workflow.stop",
-    "Check the plan has one phase",
+    "human.approval",
+    "Offer Deliver: outlined change",
     undefined,
   ]);
   assertEquals(
@@ -149,7 +149,9 @@ test("a sign-off on gates: plan is one approval card, and the run's last stop is
   ) {
     const tree = treeOf(preset(id));
     const steps = stepsOfTree(tree);
-    const approvals = steps.filter((step) => step.uses === "human.approval");
+    const approvals = steps.filter((step) =>
+      step.uses === "human.approval" && step.id !== "plan_size"
+    );
     assert(approvals.length >= 1, id);
     for (const approval of approvals) {
       assert(approval.name?.startsWith("Approve "), `${id}: ${approval.id}`);

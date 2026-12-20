@@ -3,6 +3,7 @@ import {
   parseStepKey,
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
+import { OUTLINED_CHANGE_OFFER_STEP } from "@bakery/contracts/deliver-templates";
 import type { PgTransactionClient } from "../../platform/database.ts";
 
 export type RunStage = "plan" | "implement" | "review";
@@ -83,7 +84,9 @@ export function planSignoffOf(
   const groupOf = (id: string) => id.split(".")[0]!;
   const groups = new Map<string, string[]>();
   for (const [id, action] of ordered.slice(0, build)) {
-    if (action !== SIGNOFF_ACTION) continue;
+    if (action !== SIGNOFF_ACTION || id === OUTLINED_CHANGE_OFFER_STEP) {
+      continue;
+    }
     groups.set(groupOf(id), [...(groups.get(groupOf(id)) ?? []), id]);
   }
   const approved = [...groups.values()].flatMap((members) => {

@@ -62,6 +62,10 @@ import {
   isDependencyInstall,
 } from "./check-install-retry.ts";
 import {
+  affectedTestsReport,
+  planAffectedTests,
+} from "./check-affected-tests.ts";
+import {
   changedPaths,
   changedTestLane,
   changedTestsReport,
@@ -954,6 +958,13 @@ async function executeCheck(
     const scriptPresence = await checkoutScriptPresence(layout.worktree);
     const observations: CheckObservation[] = [];
     let browserSpecsHandled = false;
+    let affectedCommandHandled = false;
+    const affectedCommandId = profile.data.config.workflow
+      .affectedTestsCommandId;
+    const affectedCommandArgv = affectedCommandId === undefined
+      ? null
+      : policy.commands.find((command) => command.id === affectedCommandId)
+        ?.argv ?? null;
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
       let observed: Observed;
@@ -964,6 +975,16 @@ async function executeCheck(
         observed = notRun("skipped");
       } else if (
         await isGonePnpmScript(planned.argv!, scriptPresence)
+      ) {
+        observed = notRun("command_missing");
+      } else if (
+        affectedCommandId !== undefined && affectedCommandArgv === null &&
+        await changedTestLane(
+            planned.checkId,
+            planned.argv!,
+            layout.worktree,
+          ) !==
+          undefined
       ) {
         observed = notRun("command_missing");
       } else {
@@ -985,12 +1006,35 @@ async function executeCheck(
             changed === "unavailable"
           ? null
           : selectChangedTests(changed, lane);
-        const extraArgv = selection === null || selection.run.length === 0
+        const affected = lane === undefined || changed === null ||
+            typeof changed !== "object" || affectedCommandHandled
           ? null
-          : withChangedTests(argv, selection.run);
-        const extraPreamble = selection === null
-          ? undefined
-          : changedTestsReport(selection);
+          : await planAffectedTests({
+            worktree: layout.worktree,
+            lane,
+            changed,
+            configuredArgv: affectedCommandArgv,
+            gitMs: limits.gitMs,
+            signal,
+          });
+        if (affected === "aborted") return provenCanceledOutcome();
+        const affectedCommand = affected?.kind === "command"
+          ? affected.argv
+          : null;
+        if (affectedCommand !== null) affectedCommandHandled = true;
+        const runFiles = affectedCommand !== null ? [] : [
+          ...new Set([
+            ...(selection?.run ?? []),
+            ...(affected?.kind === "tests" ? affected.files : []),
+          ]),
+        ].sort();
+        const extraArgv = runFiles.length > 0
+          ? withChangedTests(argv, runFiles)
+          : affectedCommand;
+        const extraPreamble = [
+          selection === null ? undefined : changedTestsReport(selection),
+          affected === null ? undefined : affectedTestsReport(affected),
+        ].filter((part) => part !== undefined).join("") || undefined;
         const preamble = changed === "unavailable"
           ? changedTestsUnavailableNotice()
           : extraArgv === null
@@ -1105,7 +1149,7 @@ async function executeCheck(
               await output?.write(
                 "stderr",
                 new TextEncoder().encode(
-                  changedTestsSkippedNotice(selection!.run.length),
+                  changedTestsSkippedNotice(Math.max(1, runFiles.length)),
                 ),
               );
             }
@@ -1121,6 +1165,9 @@ async function executeCheck(
                 extra.kind === "finished" && extra.breach !== null &&
                 extra.teardown.status === "unconfirmed"
               ) return harnessTeardownFault("CHECK", extra.teardown);
+              if (extra.kind === "not_started") {
+                observed = notRun("tool_missing");
+              }
               if (extra.kind === "finished") {
                 const extraObserved = withBlockedHosts(
                   observedFrom(extra),

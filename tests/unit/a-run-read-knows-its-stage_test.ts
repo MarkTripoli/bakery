@@ -132,6 +132,17 @@ test("an approved plan sign-off reads approved, then through the build", async (
   );
 });
 
+test("the outlined-change offer is not a plan sign-off (#2001)", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "plan");
+  const OFFER = "plan_size.offer_outlined_change";
+  assertEquals(signoff([PLAN, "completed", "approve"]), "approved");
+  assertEquals(
+    signoff([PLAN, "completed", "approve"], [OFFER, "completed", "approve"]),
+    "approved",
+  );
+  assertEquals(signoff([OFFER, "waiting"]), "needed");
+});
+
 test("a sign-off sent back for changes is still needed", async () => {
   const signoff = await signoffRun("deliver-oneshot", "plan");
   assertEquals(signoff([PLAN, "completed", "request_changes"]), "needed");

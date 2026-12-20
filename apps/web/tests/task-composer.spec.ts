@@ -2813,6 +2813,67 @@ test("Start run on a task page gives the run the files attached to the task (#44
   });
 });
 
+test("New task on a phone task page opens the composer", async ({ page }) => {
+  await mockComposer(page, { taskAfterRun: undefined });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/tasks/${taskId}`);
+  await page.getByRole("link", { name: "New task", exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks\/new$/);
+  await expect(form(page)).toBeVisible();
+});
+
+test("New task on a desktop task page opens the composer", async ({ page }) => {
+  await mockComposer(page, { taskAfterRun: undefined });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/tasks/${taskId}`);
+  await page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
+    name: "New task",
+  }).click();
+  await expect(page).toHaveURL(/\/tasks\/new$/);
+  await expect(form(page)).toBeVisible();
+});
+
+for (
+  const [name, viewport] of [
+    ["phone", { width: 390, height: 844 }],
+    ["desktop", { width: 1440, height: 900 }],
+  ] as const
+) {
+  test(`a task created from a composer opened on a ${name} task page lands on the new task`, async ({ page }) => {
+    const originId = "00000000-0000-4000-8000-000000000013";
+    const seen = await mockComposer(page, { taskAfterRun: undefined });
+    await page.route(
+      `**/v1/tasks/${originId}`,
+      (route) => route.fulfill({ json: { ...task, id: originId } }),
+    );
+    await page.setViewportSize(viewport);
+    await page.goto(`/tasks/${originId}`);
+    if (name === "phone") {
+      await page.getByRole("link", { name: "New task", exact: true }).click();
+    } else {
+      await page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
+        name: "New task",
+      }).click();
+    }
+    await fill(page);
+    await field.start(page).click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    expect(page.url()).not.toContain(originId);
+    expect(seen.tasks).toHaveLength(1);
+  });
+}
+
+test("New task on the task list still opens the composer", async ({ page }) => {
+  await mockComposer(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks");
+  await page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
+    name: "New task",
+  }).click();
+  await expect(page).toHaveURL(/\/tasks\/new$/);
+  await expect(form(page)).toBeVisible();
+});
+
 const targetFileId = "00000000-0000-4000-8000-0000000000f1";
 const targetOlderId = "00000000-0000-4000-8000-0000000000f2";
 const targetCurrentId = "00000000-0000-4000-8000-0000000000f3";

@@ -10980,6 +10980,8 @@
   "machines.add.state.passed": "Passed",
   "machines.add.state.failed": "Failed",
   "machines.add.state.notChecked": "Not checked",
+  "machines.startupFailure.missingPath": "The worker could not start: {path} is missing.",
+  "machines.startupFailure.reason": "The worker could not start: {message}",
   "machines.add.footer.waiting": "Listening for the machine…",
   "machines.add.footer.checking": "Connected. Checking the machine…",
   "machines.add.footer.ready": "{name} is ready.",

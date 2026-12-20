@@ -1031,7 +1031,7 @@ export const clientManifest = {
       "output": "Run",
       "event": "run.requested",
       "mcp": "bakery_runs_create",
-      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "idempotency": "Idempotency-Key required",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -1365,7 +1365,7 @@ export const clientManifest = {
       "output": "Run",
       "event": "run.control_requested",
       "mcp": "bakery_runs_control",
-      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "idempotency": "Idempotency-Key required",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -6872,6 +6872,28 @@ export const clientManifest = {
       "event": "",
       "mcp": "",
       "idempotency": "Read-only inspection; rate-limited per source and code; no-store",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "VALIDATION_FAILED",
+        "RATE_LIMITED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/startup-failures",
+      "action": "worker.reportStartupFailure",
+      "access": "Public",
+      "permission": null,
+      "input": "WorkerStartupFailureReport",
+      "output": "WorkerStartupFailureReceipt",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Authenticated only by the setup code; the first report per code is kept and later ones answer the stored state; rate-limited per source and code; no-store",
       "errors": [
         "RESOURCE_NOT_FOUND",
         "STATE_CONFLICT",
@@ -23549,6 +23571,7 @@ export const clientManifest = {
             "worker.buildManifest",
             "worker.buildFile",
             "worker.inspectLinkCode",
+            "worker.reportStartupFailure",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
             "worker.reportInventory",
@@ -39596,6 +39619,40 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "What the link command sends before it asks its one question: the link code and what the machine is, so Bakery can say which organization, name and slots it would join and whether the system is supported."
+    },
+    "WorkerStartupFailureReport": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "setupCode": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The setup code the worker was started with: the long enrollment token or the short link code. It is the only credential this report carries and it is not used up. WorkerStartupFailureReport.setupCode must contain at most 200 characters."
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[A-Z0-9_.:-]+$",
+          "description": "Plain reason code the worker stopped with, such as NATIVE_RUNTIME_CLOSURE_UNAVAILABLE. WorkerStartupFailureReport.reason must contain at most 100 characters. WorkerStartupFailureReport.reason must match the pattern ^[A-Z0-9_.:-]+$."
+        },
+        "path": {
+          "description": "The missing path the worker could not find, such as /usr/bin/node. Omitted when the failure names no path. WorkerStartupFailureReport.path must contain at most 500 characters.",
+          "type": "string",
+          "maxLength": 500
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Short message from the worker saying why it stopped. WorkerStartupFailureReport.message must contain at most 300 characters."
+        }
+      },
+      "required": [
+        "setupCode",
+        "reason",
+        "message"
+      ],
+      "additionalProperties": false,
+      "description": "What a worker sends when it cannot start, before it has any credential: its setup code, one reason code, the missing path if any and a short message."
     },
     "WorkerLinkRequestCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -58640,6 +58697,7 @@ export const clientManifest = {
                   "worker.buildManifest",
                   "worker.buildFile",
                   "worker.inspectLinkCode",
+                  "worker.reportStartupFailure",
                   "worker.createLinkRequest",
                   "worker.pollLinkRequest",
                   "worker.reportInventory",
@@ -61692,6 +61750,64 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version of the enrollment record."
+              },
+              "startupFailure": {
+                "anyOf": [
+                  {
+                    "description": "Why the worker started with this setup code stopped before it could connect, or null when it reported nothing.",
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Reason code the worker stopped with."
+                      },
+                      "path": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The missing path the worker named, or null when it named none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerStartupFailure.path may be null in this transport value."
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Short message the worker gave."
+                      },
+                      "fixStep": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Plain step the server derived from the reason code that fixes the problem."
+                      },
+                      "reportedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the server stored the report."
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "path",
+                      "message",
+                      "fixStep",
+                      "reportedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerEnrollmentSummary.startupFailure may be null in the safe projection."
               }
             },
             "required": [
@@ -86984,6 +87100,7 @@ export const clientManifest = {
             "worker.buildManifest",
             "worker.buildFile",
             "worker.inspectLinkCode",
+            "worker.reportStartupFailure",
             "worker.createLinkRequest",
             "worker.pollLinkRequest",
             "worker.reportInventory",
@@ -94582,6 +94699,64 @@ export const clientManifest = {
             }
           ],
           "description": "EnrollmentStatus.snapshotCursor may be null in the safe projection."
+        },
+        "startupFailure": {
+          "anyOf": [
+            {
+              "description": "Why the worker started with this enrollment's setup code stopped before it could connect, or null when it reported nothing.",
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Reason code the worker stopped with."
+                },
+                "path": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The missing path the worker named, or null when it named none."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerStartupFailure.path may be null in this transport value."
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Short message the worker gave."
+                },
+                "fixStep": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Plain step the server derived from the reason code that fixes the problem."
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "UTC timestamp when the server stored the report."
+                }
+              },
+              "required": [
+                "code",
+                "path",
+                "message",
+                "fixStep",
+                "reportedAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "EnrollmentStatus.startupFailure may be null in the safe projection."
         }
       },
       "required": [
@@ -142135,6 +142310,25 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "A new link request: the user code the terminal prints for an Admin and the device secret only the terminal keeps. Both are stored as hashes."
+    },
+    "WorkerStartupFailureReceipt": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "recorded",
+            "already_recorded"
+          ],
+          "description": "recorded when this report was stored, already_recorded when an earlier report for the same code was kept."
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "description": "Acknowledgment of a startup report: recorded for the first report with a setup code, already_recorded for any later one."
     },
     "WorkerLinkRequestPollResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

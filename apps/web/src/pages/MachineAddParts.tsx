@@ -20,6 +20,10 @@ import {
   timeLeft,
 } from "./machine-add-checks.ts";
 import type { CodingAgent } from "./machine-state.ts";
+import {
+  StartupFailureLine,
+  type StartupFailureFacts,
+} from "./StartupFailureLine.tsx";
 
 export function stepStatusLabel(
   translate: Translator,
@@ -210,6 +214,7 @@ export function AddFooter(
     checks,
     openHref,
     started,
+    startupFailure,
     translate,
   }: {
     expiresAt: string | null;
@@ -222,6 +227,7 @@ export function AddFooter(
     checks: readonly AddCheck[];
     openHref: string | null;
     started: boolean;
+    startupFailure?: StartupFailureFacts | null;
     translate: Translator;
   },
 ) {
@@ -263,6 +269,16 @@ export function AddFooter(
                   : null}
               </p>
             </div>
+          )
+          : null}
+        {startupFailure !== null && startupFailure !== undefined &&
+            (kind === "waiting" || kind === "expired")
+          ? (
+            <StartupFailureLine
+              failure={startupFailure}
+              testId="machine-add-startup-failure"
+              translate={translate}
+            />
           )
           : null}
         {left === null || left.kind === "none" ? null : (

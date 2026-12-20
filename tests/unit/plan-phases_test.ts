@@ -161,7 +161,7 @@ test("a plan written again after a request for changes that listed no phases fai
   assertEquals(error.code, "plan_phases_missing");
 });
 
-test("a small-change run stops before the build when its plan has more than one phase (#429)", async () => {
+test("a small-change run offers Deliver: outlined change before the build when its plan has more than one phase (#429, #2001)", async () => {
   const runtime = await snapshot();
   const next = (count: number) =>
     JSON.stringify(nextPlanStep(runtime, {
@@ -182,10 +182,12 @@ test("a small-change run stops before the build when its plan has more than one 
         }),
       ],
     }));
-  assert(next(2).includes('"key":"plan_size.stop_before_building"'), next(2));
-  assert(next(2).includes('"outcome":"needs_human"'), next(2));
+  assert(next(2).includes('"key":"plan_size.offer_outlined_change"'), next(2));
+  assert(next(2).includes('"action":"human.approval"'), next(2));
+  assert(next(2).includes("(deliver-lean)"), next(2));
+  assert(!next(2).includes('"action":"workflow.stop"'), next(2));
   assert(next(1).includes('"key":"phases@1.build_the_phase"'), next(1));
-  assert(!next(1).includes("stop_before_building"), next(1));
+  assert(!next(1).includes("offer_outlined_change"), next(1));
 });
 
 test("a run whose build step failed stops before verification and never completes (#429)", async () => {
