@@ -455,16 +455,19 @@ test("the claim gate reads agent sign-in from storage and recovers after an inve
       return Promise.resolve({ rows: [{ open: false }] });
     },
   } as unknown as PgTransactionClient;
-  const repository = createClaimsRepository(transaction, {
-    host: {
-      id: "00000000-0000-4000-8000-0000000000a1",
-      status: "online",
-      desiredMode: "accepting",
-      credentialGeneration: 3,
-      inventoryRevision: 7,
-      lastHeartbeatAt: NOW,
-    },
-  } as unknown as Parameters<typeof createClaimsRepository>[1]);
+  const repository = createClaimsRepository(
+    transaction,
+    {
+      host: {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        status: "online",
+        desiredMode: "accepting",
+        credentialGeneration: 3,
+        inventoryRevision: 7,
+        lastHeartbeatAt: NOW,
+      },
+    } as unknown as Parameters<typeof createClaimsRepository>[1],
+  );
   const blocked = await repository.readinessGate();
   assertEquals(blocked.blockedCapabilities, ["harness:claude_code"]);
   assertEquals(blocked.failedChecks[0]?.reason, "sign_in");
