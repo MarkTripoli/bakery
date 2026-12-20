@@ -164,6 +164,32 @@ async function admission(
   } as unknown as JobAssignment;
 }
 
+test("a profile with no fixed policy gets one holding the required detected unit check", async () => {
+  const { fixedPolicy: _omitted, ...bare } = FIXED_BASELINE;
+  const config = deriveRepositoryInspectionConfig(
+    bare,
+    envelopeWith(WITH_SCRIPT),
+  );
+  const policy = config.fixedPolicy!;
+  assertEquals(policy.commands, [{
+    id: DETECTED_UNIT_CHECK_ID,
+    argv: ["pnpm", "test:unit"],
+  }]);
+  assertEquals(policy.decisions, [{
+    commandId: DETECTED_UNIT_CHECK_ID,
+    mode: "require",
+  }]);
+  assertEquals(policy.trustedChecker.kind, "repository-inspection");
+  await enforceWorkerFixedPolicy(
+    await admission(config, [DETECTED_UNIT_CHECK_ID]),
+  );
+  const none = deriveRepositoryInspectionConfig(
+    bare,
+    envelopeWith({ scripts: { lint: "x" } }),
+  );
+  assertEquals(none.fixedPolicy, undefined);
+});
+
 test("the derived policy carries the detected unit check as a required, pinned command", async () => {
   const config = deriveRepositoryInspectionConfig(
     FIXED_BASELINE,

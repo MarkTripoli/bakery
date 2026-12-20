@@ -887,21 +887,33 @@ export function deriveRepositoryInspectionConfig(
     })),
     checks: boundedChecks,
   };
-  const detectedUnit = config.fixedPolicy === undefined
+  const basePolicy = config.fixedPolicy ?? {
+    schemaVersion: 1 as const,
+    commands: [],
+    allowedEffects: ["evidence_only" as const],
+    lockedConfiguration: {
+      branches: true as const,
+      worktree: true as const,
+      checker: true as const,
+    },
+    decisions: [],
+  };
+  const detectedUnit = detectUnitTestCommand(
+    basePolicy.commands,
+    objects.get("package.json"),
+  );
+  const fixedPolicy = config.fixedPolicy === undefined &&
+      detectedUnit === undefined
     ? undefined
-    : detectUnitTestCommand(
-      config.fixedPolicy.commands,
-      objects.get("package.json"),
-    );
-  const fixedPolicy = config.fixedPolicy === undefined ? undefined : {
-    ...config.fixedPolicy,
-    ...(detectedUnit === undefined ? {} : {
-      commands: [...config.fixedPolicy.commands, detectedUnit],
-      decisions: [...config.fixedPolicy.decisions, {
-        commandId: detectedUnit.id,
-        mode: "require" as const,
-      }],
-    }),
+    : {
+      ...basePolicy,
+      ...(detectedUnit === undefined ? {} : {
+        commands: [...basePolicy.commands, detectedUnit],
+        decisions: [...basePolicy.decisions, {
+          commandId: detectedUnit.id,
+          mode: "require" as const,
+        }],
+      }),
     trustedChecker: {
       kind: "repository-inspection" as const,
       configDigest: createHash("sha256").update(canonicalJson(checkPolicy))
