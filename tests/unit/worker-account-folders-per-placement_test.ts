@@ -7,7 +7,7 @@ import {
   assertRejects,
   assertThrows,
 } from "../helpers/assert.ts";
-import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -491,6 +491,9 @@ test("the model and reviewer readiness checks read the placement folders, never 
       run: recorder().run,
     });
     const accountHomes = () => folders.readinessHomes("claude_code");
+    const startingClaude = join(stateDir, "starting-claude");
+    await writeFile(startingClaude, "#!/bin/sh\necho '2.1.0 (Claude Code)'\n");
+    await chmod(startingClaude, 0o700);
     const harness = createClaudeHarnessExecutor(
       {
         publishFor: () => {
@@ -499,6 +502,7 @@ test("the model and reviewer readiness checks read the placement folders, never 
         repositoryFor: () => stateDir,
         authSourceDir: claudeHome,
         accountHomes,
+        claudeExecutable: startingClaude,
       } as Parameters<typeof createClaudeHarnessExecutor>[0],
     );
     const reviewer = createReviewerExecutor(

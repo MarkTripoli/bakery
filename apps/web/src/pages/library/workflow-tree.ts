@@ -227,13 +227,19 @@ const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.verification_fix\.currentCandidate\.status == "changes"$/,
 ];
 
+const PHASE_COUNT_OFFER =
+  /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/;
+
 function singleCheckStop(
   node: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
   const when = typeof node.when === "string" ? node.when.trim() : "";
   if (!SINGLE_STOP_CHECKS.some((check) => check.test(when))) return undefined;
   const only = onlyThenStep(node);
-  return only?.uses === "workflow.stop" ? only : undefined;
+  if (only?.uses === "workflow.stop") return only;
+  return only?.uses === "human.approval" && PHASE_COUNT_OFFER.test(when)
+    ? only
+    : undefined;
 }
 
 function onlyThenStep(

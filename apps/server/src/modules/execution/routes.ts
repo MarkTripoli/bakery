@@ -91,6 +91,7 @@ import {
   inspectLinkCode,
   pollLinkRequest,
 } from "./link.ts";
+import { reportStartupFailure } from "./startup-failure.ts";
 import { workerLinkTarballRoute } from "./worker-link-package.ts";
 import {
   serveWorkerBuilds,
@@ -350,6 +351,10 @@ export function createExecutionRoutes(
   app.post(
     "/v1/worker/link-code-inspection",
     routeHandler(options, (context) => inspectLinkCode(context, options)),
+  );
+  app.post(
+    "/v1/worker/startup-failures",
+    routeHandler(options, (context) => reportStartupFailure(context, options)),
   );
   app.post(
     "/v1/worker/link-requests",
