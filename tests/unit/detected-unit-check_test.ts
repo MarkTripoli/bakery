@@ -1,12 +1,5 @@
-import {
-  cp,
-  mkdir,
-  readdir,
-  readFile,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
@@ -279,51 +272,46 @@ test("the verifier's evidence input carries the passing unit check", () => {
   );
 });
 
-async function linkInstalledModules(copy: string): Promise<string[]> {
-  const linked: string[] = [];
-  const holders = [
-    ".",
-    ...(await Promise.all(["apps", "packages"].map(async (group) => {
-      const names = existsSync(join(REPOSITORY_ROOT, group))
-        ? await readdir(join(REPOSITORY_ROOT, group))
-        : [];
-      return names.map((name) => `${group}/${name}`);
-    }))).flat(),
-  ];
-  for (const holder of holders) {
-    const source = join(REPOSITORY_ROOT, holder, "node_modules");
-    if (!existsSync(source)) continue;
-    await mkdir(join(copy, holder), { recursive: true });
-    await symlink(source, join(copy, holder, "node_modules"));
-    linked.push(holder === "." ? "node_modules" : `${holder}/node_modules`);
-  }
-  return linked;
+const PIN_TEST = "tests/unit/template-pin_test.mjs";
+
+const PIN_TEMPLATE = "templates/deliver.md";
+
+const TEMPLATE_TEXT = "Follow every instruction in it.\n";
+
+function pinTestSource(digest: string): string {
+  return [
+    'import { createHash } from "node:crypto";',
+    'import { readFileSync } from "node:fs";',
+    'import { test } from "node:test";',
+    'import assert from "node:assert/strict";',
+    `test("the deliver template matches its pinned digest", () => {`,
+    `  const text = readFileSync("${PIN_TEMPLATE}", "utf8");`,
+    `  assert.equal(createHash("sha256").update(text).digest("hex"), "${digest}");`,
+    "});",
+    "",
+  ].join("\n");
 }
 
-async function repositoryCopy(edit: boolean) {
+async function pinnedRepository(editTemplate: boolean) {
   const scratch = await prepareScratchRepository("bakery-detected-unit-");
-  const excluded = new Set(["node_modules", ".git", "docs", ".bakery", "dist"]);
-  await cp(REPOSITORY_ROOT, scratch.dir, {
-    recursive: true,
-    filter: (source) => {
-      const name = source.split("/").pop()!;
-      return !excluded.has(name);
-    },
-  });
-  if (edit) {
-    const path = join(scratch.dir, TEMPLATE_SOURCE);
-    const original = await readFile(path, "utf8");
-    const edited = original.replace(
-      "Follow every instruction in it",
-      "Follow each instruction in it",
-    );
-    assert(edited !== original, "the template edit must change the file");
-    await writeFile(path, edited);
-  }
-  const linked = await linkInstalledModules(scratch.dir);
+  const digest = createHash("sha256").update(TEMPLATE_TEXT).digest("hex");
+  await mkdir(join(scratch.dir, "templates"), { recursive: true });
+  await mkdir(join(scratch.dir, "tests/unit"), { recursive: true });
+  await writeFile(
+    join(scratch.dir, "package.json"),
+    JSON.stringify({
+      name: "detected-unit-fixture",
+      private: true,
+      scripts: { "test:unit": "node --test" },
+    }),
+  );
+  await writeFile(
+    join(scratch.dir, PIN_TEMPLATE),
+    editTemplate ? TEMPLATE_TEXT.replace("every", "each") : TEMPLATE_TEXT,
+  );
+  await writeFile(join(scratch.dir, PIN_TEST), pinTestSource(digest));
   await gitText(scratch.dir, ["add", "-A"]);
-  for (const path of linked) await gitText(scratch.dir, ["add", "-f", path]);
-  await gitText(scratch.dir, ["commit", "-m", "candidate", "--allow-empty"]);
+  await gitText(scratch.dir, ["commit", "-m", "candidate"]);
   return {
     dir: scratch.dir,
     baseSha: scratch.baseSha,
@@ -340,23 +328,20 @@ async function detectedFrom(dir: string) {
     [{ id: "install", argv: ["pnpm", "install"] }],
     manifest,
   );
-  assert(
-    detected !== undefined,
-    "the copy's package.json must yield a unit check",
-  );
+  assert(detected !== undefined, "the package.json must yield a unit check");
   return detected;
 }
 
 test(
-  "a Deliver template edited without its pinned digest makes the detected unit check fail and name the guard test",
-  { timeout: 600_000 },
+  "a template edited without its pinned digest makes the detected unit check fail and name the test",
+  { timeout: 120_000 },
   async () => {
-    const scratch = await repositoryCopy(true);
+    const scratch = await pinnedRepository(true);
     const detected = await detectedFrom(scratch.dir);
     const run = await runCheckExecutor({
       scratch,
-      commands: [{ id: detected.id, argv: [...detected.argv, GUARD_TEST] }],
-      commandTimeLimitMs: 540_000,
+      commands: [{ id: detected.id, argv: [...detected.argv, PIN_TEST] }],
+      commandTimeLimitMs: 90_000,
     });
     try {
       const result = completedResult(run.outcome);
@@ -364,9 +349,11 @@ test(
       assertEquals(result.failedCheckIds.length, 1);
       const evidence = evidenceOf(run.publications, detected.id);
       assertEquals(evidence.result, "failed");
+      const output = `${evidence.stdout}\n${evidence.stderr}`;
+      assert(output.includes(PIN_TEST), "the evidence must name the test file");
       assert(
-        `${evidence.stdout}\n${evidence.stderr}`.includes(GUARD_TEST),
-        "the evidence must name the failing test file",
+        output.includes("the deliver template matches its pinned digest"),
+        "the evidence must name the failing test",
       );
     } finally {
       await disposeRun(run);
@@ -374,21 +361,25 @@ test(
   },
 );
 
-test("the same copy without the template edit passes the detected unit check", {
-  timeout: 600_000,
-}, async () => {
-  const scratch = await repositoryCopy(false);
-  const detected = await detectedFrom(scratch.dir);
-  const run = await runCheckExecutor({
-    scratch,
-    commands: [{ id: detected.id, argv: [...detected.argv, GUARD_TEST] }],
-    commandTimeLimitMs: 540_000,
-  });
-  try {
-    const result = completedResult(run.outcome);
-    assertEquals(result.allRequired, true);
-    assertEquals(evidenceOf(run.publications, detected.id).result, "passed");
-  } finally {
-    await disposeRun(run);
-  }
-});
+test(
+  "the same repository without the template edit passes the detected unit check",
+  {
+    timeout: 120_000,
+  },
+  async () => {
+    const scratch = await pinnedRepository(false);
+    const detected = await detectedFrom(scratch.dir);
+    const run = await runCheckExecutor({
+      scratch,
+      commands: [{ id: detected.id, argv: [...detected.argv, PIN_TEST] }],
+      commandTimeLimitMs: 90_000,
+    });
+    try {
+      const result = completedResult(run.outcome);
+      assertEquals(result.allRequired, true);
+      assertEquals(evidenceOf(run.publications, detected.id).result, "passed");
+    } finally {
+      await disposeRun(run);
+    }
+  },
+);
