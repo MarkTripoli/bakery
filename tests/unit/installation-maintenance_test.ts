@@ -185,7 +185,7 @@ test("the guard refuses while draining or quiesced with a retryable 503", async 
   }
 });
 
-test("the problem response carries Retry-After for the quiesced code and for no other", async () => {
+test("the problem response carries Retry-After for the quiesced and unavailable codes only", async () => {
   const app = new Hono();
   app.get("/quiesced", (context) =>
     problemResponse(
@@ -196,11 +196,20 @@ test("the problem response carries Retry-After for the quiesced code and for no 
       }),
       { publicBaseUrl: "https://bakery.example" },
     ));
-  app.get("/other", (context) =>
+  app.get("/unavailable", (context) =>
     problemResponse(
       context,
       new StandardError({
         code: "DEPENDENCY_UNAVAILABLE",
+        params: { retryAfterSeconds: 9 },
+      }),
+      { publicBaseUrl: "https://bakery.example" },
+    ));
+  app.get("/other", (context) =>
+    problemResponse(
+      context,
+      new StandardError({
+        code: "PROVIDER_QUOTA_EXCEEDED",
         params: { retryAfterSeconds: 9 },
       }),
       { publicBaseUrl: "https://bakery.example" },
@@ -212,9 +221,12 @@ test("the problem response carries Retry-After for the quiesced code and for no 
     (await quiesced.json() as { code: string }).code,
     "INSTALLATION_QUIESCED",
   );
-  // Other codes answer as before: no new header.
+  const unavailable = await app.request("/unavailable");
+  assertEquals(unavailable.status, 503);
+  assertEquals(unavailable.headers.get("retry-after"), "9");
+  await unavailable.body?.cancel();
   const other = await app.request("/other");
-  assertEquals(other.status, 503);
+  assertEquals(other.status, 429);
   assertEquals(other.headers.get("retry-after"), null);
   await other.body?.cancel();
 });
