@@ -22,6 +22,7 @@ export type ApiProblem = {
   reason?: string;
   existingResourceId?: string;
   currentVersion?: string;
+  retryAfterSeconds?: number;
   /** Stable `code` of each reported issue, in order, e.g. a probe outcome. */
   issueCodes?: readonly string[];
   /** Each reported issue's field path (a JSON Pointer) and plain message, bounded. */
@@ -653,6 +654,10 @@ function safeProblem(value: unknown): ApiProblem | undefined {
       ? { retryWithoutAfter: declared.retryWithoutAfter }
       : {}),
     ...(typeof declared.reason === "string" ? { reason: declared.reason } : {}),
+    ...(typeof declared.retryAfterSeconds === "number" &&
+        Number.isInteger(declared.retryAfterSeconds)
+      ? { retryAfterSeconds: declared.retryAfterSeconds }
+      : {}),
     ...(typeof declared.existingResourceId === "string"
       ? { existingResourceId: declared.existingResourceId }
       : {}),
