@@ -20,9 +20,9 @@ import {
   agentOptionLabel,
   type DefaultAgentRole,
   nothingToChoose,
+  warningKey,
   sameDraft,
   savedDraft,
-  unusableWarning,
 } from "../pages/default-agents/model.ts";
 import {
   isDisconnected,
@@ -234,7 +234,12 @@ function AgentField(
   const helpId = `${id}-help`;
   const warningId = `${id}-warning`;
   const chosen = agents.find((agent) => agent.agentId === draft[role]) ?? null;
-  const warned = chosen !== null && chosen.state !== "ready";
+  const offered = role === "answering"
+    ? agents.filter((agent) =>
+      agent.answersChat || agent.agentId === draft[role]
+    )
+    : agents;
+  const warned = chosen !== null && warningKey(role, chosen) !== null;
   return (
     <div className="flex flex-col gap-2">
       <Combobox
@@ -246,8 +251,8 @@ function AgentField(
         onChange={(event) => onChange(role, event.currentTarget.value)}
         options={[
           { label: translate("settings.defaultAgents.notChosen"), value: "" },
-          ...agents.map((agent) => ({
-            disabled: agent.state !== "ready",
+          ...offered.map((agent) => ({
+            disabled: warningKey(role, agent) !== null,
             label: agentOptionLabel(agent, translate),
             value: agent.agentId,
           })),
@@ -278,10 +283,11 @@ function AgentWarning(
   },
 ) {
   const { translate } = useI18n();
-  if (agent === null || agent.state === "ready") return null;
+  const key = agent === null ? null : warningKey(role, agent);
+  if (agent === null || key === null) return null;
   return (
     <Notice id={id} tone="warning">
-      {translate(unusableWarning(role, agent.state), { agent: agent.name })}
+      {translate(key, { agent: agent.name })}
     </Notice>
   );
 }

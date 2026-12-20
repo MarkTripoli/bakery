@@ -44867,13 +44867,15 @@ const transportSchemas = {
         "agentId",
         "name",
         "state",
-        "model"
+        "model",
+        "answersChat"
       ],
       "fieldTypes": {
         "agentId": "uuid",
         "name": "string",
         "state": "enum(ready|turned_off|cannot_run_model)",
-        "model": "string|null"
+        "model": "string|null",
+        "answersChat": "boolean"
       },
       "nullableFields": [
         "model"
@@ -44886,7 +44888,8 @@ const transportSchemas = {
         "agentId": "Chosen agent definition.",
         "name": "The agent's display name.",
         "model": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model.",
-        "state": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+        "state": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one.",
+        "answersChat": "Whether the agent's active version runs on a harness that can answer a live chat turn; false while it is turned off, has no active version, or runs on a harness such as Codex that cannot answer chat."
       }
     },
     "AgentDefaults": {

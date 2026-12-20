@@ -42,7 +42,7 @@ import { pushCoordinatorCancelToWorker } from "../../apps/server/src/modules/con
 type TurnRow = {
   id: string;
   status: string;
-  failure: { code: string } | null;
+  failure: { code: string; detail?: string; message?: string } | null;
 };
 
 async function turns(fx: WorkerFx, live: Live): Promise<TurnRow[]> {
@@ -528,6 +528,20 @@ test("(h) an api billing route gives coordinator_billing_unsupported and no job"
       (await turns(fx, live))[0].failure?.code,
       "coordinator_billing_unsupported",
     );
+    assertEquals((await jobs(fx, live)).length, 0);
+  }));
+
+test("(h2) a codex chat gives coordinator_harness_unsupported with the switch text", () =>
+  withLiveWorker(async (fx) => {
+    const live = await seedLive(fx, "lc-h2", { harness: "codex" });
+    await ask(fx, live, "codex chat");
+    const started = await startTurn(live, workerExecutor(fx));
+    assertEquals((await started.run).kind, "processed");
+    const [turn] = await turns(fx, live);
+    assertEquals(turn.failure?.code, "coordinator_harness_unsupported");
+    const text = turn.failure?.detail ?? turn.failure?.message ?? "";
+    assertEquals(text, "Switch this chat to Claude Code with Change below");
+    assert(!text.includes("claude_code harness"));
     assertEquals((await jobs(fx, live)).length, 0);
   }));
 
