@@ -37,6 +37,23 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
 
 export { MAX_NOTES_PER_STEP };
 
+export const PLAN_STEP_KEY = "plan";
+
+const CARRYING_ACTIONS: ReadonlySet<string> = new Set([
+  "harness.implement",
+  "harness.repair",
+]);
+
+const SIGN_OFF_NOTE_LIMIT = 3_900;
+
+export function acceptsLateNote(stepKey: string, status: string): boolean {
+  return stepKey === PLAN_STEP_KEY && status === "completed";
+}
+
+export function carriesPlanNotes(action: string): boolean {
+  return CARRYING_ACTIONS.has(action);
+}
+
 type NoteRow = {
   id: string;
   run_id: string;
@@ -162,7 +179,7 @@ export async function createRunStepNote(
     }
     return toNote(existing);
   }
-  if (row.status !== "pending") {
+  if (row.status !== "pending" && !acceptsLateNote(stepKey, row.status)) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "step_started" },
@@ -242,9 +259,69 @@ export async function undeliveredStepNotes(
   return result.rows;
 }
 
+export async function recordPlanSignOffNote(
+  transaction: PgTransactionClient,
+  input: { organizationId: string; runId: string },
+): Promise<void> {
+  const decided = await transaction.query<
+    { id: string; decided_by: string | null; decision_comment: string | null }
+  >(
+    `select question.id, question.decided_by, question.decision_comment
+       from bakery.questions question
+      where question.organization_id = $1 and question.run_id = $2
+        and question.kind = 'approval'
+        and question.decision = 'approve'
+        and question.decided_by is not null
+        and coalesce(btrim(question.decision_comment), '') <> ''
+        and (question.step_key = 'plan_signoff.approve'
+          or question.step_key like 'plan\\_signoff.revise.%')
+      order by question.decided_at desc, question.id desc
+      limit 1`,
+    [input.organizationId, input.runId],
+  );
+  const answer = decided.rows[0];
+  if (!answer || answer.decided_by === null || !answer.decision_comment) return;
+  const body = `Plan sign-off decision: ${
+    answer.decision_comment.trim().slice(0, SIGN_OFF_NOTE_LIMIT)
+  }`;
+  if (!isStorableDecisionText(body)) return;
+  await transaction.query(
+    `insert into bakery.run_step_notes
+       (organization_id, run_id, step_key, author_id, body, client_note_id)
+     values ($1, $2, $3, $4, $5, $6)
+     on conflict (organization_id, run_id, author_id, client_note_id)
+     do nothing`,
+    [
+      input.organizationId,
+      input.runId,
+      PLAN_STEP_KEY,
+      answer.decided_by,
+      body,
+      `plan-sign-off:${answer.id}`,
+    ],
+  );
+}
+
+export async function planStepNotes(
+  transaction: PgTransactionClient,
+  input: { organizationId: string; runId: string },
+): Promise<{ id: string; body: string }[]> {
+  const result = await transaction.query<{ id: string; body: string }>(
+    `select note.id, note.body
+       from bakery.run_step_notes note
+      where note.organization_id = $1 and note.run_id = $2
+        and note.step_key = $3
+      order by note.created_at, note.id
+      limit ${MAX_NOTES_PER_STEP}`,
+    [input.organizationId, input.runId, PLAN_STEP_KEY],
+  );
+  return result.rows;
+}
+
 /**
  * Marks notes as handed to a job. `on conflict do nothing` on the unique note
- * id is what keeps a note from being delivered twice if two admissions race.
+ * and job pair keeps a note from being recorded twice for one job if two
+ * admissions race.
  */
 export async function recordNotesDelivered(
   transaction: PgTransactionClient,
@@ -255,7 +332,7 @@ export async function recordNotesDelivered(
       `insert into bakery.run_step_note_deliveries
          (organization_id, note_id, job_id)
        values ($1, $2, $3)
-       on conflict (organization_id, note_id) do nothing`,
+       on conflict (organization_id, note_id, job_id) do nothing`,
       [input.organizationId, noteId, input.jobId],
     );
   }

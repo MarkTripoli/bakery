@@ -148,7 +148,12 @@ import { chooseStepFacts } from "../knowledge/step-facts.ts";
 import { chooseSeatMemory, seatOfStepKey } from "../knowledge/seat-memory.ts";
 import { type AuthoritativeState, decideResume } from "./resume-decision.ts";
 import {
+  carriesPlanNotes,
+  MAX_NOTES_PER_STEP,
+  PLAN_STEP_KEY,
+  planStepNotes,
   recordNotesDelivered,
+  recordPlanSignOffNote,
   undeliveredStepNotes,
 } from "../execution/step-notes.ts";
 import { countRetiredAttempts } from "../execution/step-retry.ts";
@@ -3599,11 +3604,27 @@ export function createBakeryPostgresWorkflowRepository(options: {
         // Notes left for this step before it started (#412) travel with the
         // job's input; they are marked delivered below, only once the job
         // exists. The budget digest is taken over `input`, without the notes.
-        const stepNotes = await undeliveredStepNotes(transaction, {
+        const ownNotes = await undeliveredStepNotes(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
           stepKey: row.stepKey,
         });
+        let carriedNotes: { id: string; body: string }[] = [];
+        if (carriesPlanNotes(action) && row.stepKey !== PLAN_STEP_KEY) {
+          await recordPlanSignOffNote(transaction, {
+            organizationId: row.organizationId,
+            runId: row.runId,
+          });
+          carriedNotes = await planStepNotes(transaction, {
+            organizationId: row.organizationId,
+            runId: row.runId,
+          });
+        }
+        const carriedIds = new Set(carriedNotes.map((note) => note.id));
+        const stepNotes = [
+          ...carriedNotes,
+          ...ownNotes.filter((note) => !carriedIds.has(note.id)),
+        ].slice(0, MAX_NOTES_PER_STEP);
         const notedInput = stepNotes.length === 0
           ? input
           : { ...input, stepNotes: stepNotes.map((note) => note.body) };
