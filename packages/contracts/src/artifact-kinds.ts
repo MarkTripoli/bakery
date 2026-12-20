@@ -177,12 +177,18 @@ const WAITS_FOR_USER =
 const DECLINES_TO_WAIT =
   /\b(?:without|never|do not|don't|must not|no step|not (?:to )?)\s*(?:\w+\s+){0,3}(?:ask|asks|asking|confirm|confirms|confirming|wait|waits|waited|waiting|pause|pauses|pausing|approve|approves)\b/i;
 
+const CLAUSE_BREAK = /[.;:!?]+(?:\s+|$)/;
+
+function clauseWaitsForUser(clause: string): boolean {
+  return WAITS_FOR_USER.test(clause) && !DECLINES_TO_WAIT.test(clause);
+}
+
 export function stepsAskingBeforePublishing(text: string): readonly string[] {
   return linesOutsideCode(text)
     .map((line) => line.trim())
     .filter((line) =>
-      PUBLISHES_PR_BODY.test(line) && WAITS_FOR_USER.test(line) &&
-      !DECLINES_TO_WAIT.test(line)
+      PUBLISHES_PR_BODY.test(line) &&
+      line.split(CLAUSE_BREAK).some(clauseWaitsForUser)
     );
 }
 

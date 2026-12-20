@@ -54,6 +54,29 @@ test("a step that asks the user to confirm the body is still refused", () => {
   ]);
 });
 
+test("each negated waiting verb declines to wait", () => {
+  for (
+    const step of [
+      "Publish the PR body; no step asks the user first.",
+      "Publish the PR body; no step confirms it with the user.",
+      "Publish the PR body; no step waited on the user.",
+      "Publish the PR body; no step pauses for the user.",
+      "Publish the PR body; no step approves it with the user.",
+    ]
+  ) {
+    assertEquals(stepsAskingBeforePublishing(step), [], step);
+  }
+});
+
+test("a negated clause does not excuse a waiting clause on the same line", () => {
+  const step =
+    "Ask the user to confirm the PR body before publishing; no step approves it on its own.";
+  assertEquals(stepsAskingBeforePublishing(step), [step]);
+  const later =
+    "Never pause for CI. Wait for the user to reply before posting the PR description.";
+  assertEquals(stepsAskingBeforePublishing(later), [later]);
+});
+
 test("a plan step that asks the user before publishing the PR body is sent back", () => {
   const findings = check(
     "## Phase 1: Add the check\n\n1. Edit the validator.\n2. Ask the user to approve the PR body before publishing.\n",
