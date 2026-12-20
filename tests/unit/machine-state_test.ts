@@ -5,6 +5,7 @@ import {
   codingAgents,
   machineBadge,
   machineBadgeTone,
+  machineHeard,
   machineLastSeen,
   machineMatchesFilter,
   machineReason,
@@ -25,6 +26,23 @@ const ready: Facts = {
   status: "online",
 };
 const machine = (over: Partial<Facts> = {}): Facts => ({ ...ready, ...over });
+
+test("the composer counts a machine as online while the dispatcher still hears it", () => {
+  assertEquals(machineHeard(machine()), true, "connected and taking runs");
+  assertEquals(
+    machineHeard(machine({ connectivity: "stale" })),
+    true,
+    "late heartbeat inside the dispatcher's window",
+  );
+});
+
+test("the composer counts no machine online when none is connected", () => {
+  const machines = [
+    machine({ connectivity: "offline" }),
+    machine({ desiredMode: "revoked", status: "revoked" }),
+  ];
+  assertEquals(machines.filter(machineHeard).length, 0);
+});
 
 test("each state of a machine has exactly one badge, in the design's order", () => {
   const cases: [string, Facts, string][] = [

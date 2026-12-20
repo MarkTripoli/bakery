@@ -66,6 +66,11 @@ export function machineBadge(machine: MachineFacts): MachineBadge {
   return "checking";
 }
 
+export function machineHeard(machine: MachineFacts): boolean {
+  const badge = machineBadge(machine);
+  return badge !== "retired" && badge !== "offline";
+}
+
 export function machineBadgeTone(badge: MachineBadge): MachineBadgeTone {
   switch (badge) {
     case "ready":
