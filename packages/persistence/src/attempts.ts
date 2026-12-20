@@ -901,6 +901,7 @@ export const STEP_FAULT_RETRY_ACTIONS: readonly string[] = Object.freeze([
   "harness.implement",
   "harness.repair",
   "review.independent",
+  "agent.freeform",
 ]);
 export const STEP_FAULT_RETRY_LIMIT = 2;
 export const STEP_FAULT_BACKOFF_SECONDS = 30;
@@ -979,6 +980,7 @@ async function extraAttemptAllowed(
     action: string;
     placementFault?: boolean;
     documentRefusal?: boolean;
+    usageRecorded?: boolean;
   },
 ): Promise<boolean> {
   if (options.placementFault === true) {
@@ -997,7 +999,9 @@ async function extraAttemptAllowed(
       [DOCUMENT_REFUSED_FAULT_CODE],
     ) <= DOCUMENT_REPAIR_LIMIT;
   }
-  if (isStepFaultRetryAction(options.action)) {
+  if (
+    options.usageRecorded !== true && isStepFaultRetryAction(options.action)
+  ) {
     return await failedRetryableAttempts(
       transaction,
       options.organizationId,
@@ -1030,6 +1034,7 @@ export async function requeueRetryableAttemptFailure(
     placementFault?: boolean;
     busyFault?: boolean;
     documentRefusal?: boolean;
+    usageRecorded?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{

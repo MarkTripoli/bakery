@@ -256,7 +256,7 @@ test("a retryable fault with max_attempts 1 is terminal outside a build or revie
     );
     const assignment = await claimAssignment(fixture, worker);
     await fixture.pgDatabase.query(
-      `update bakery.jobs set action = 'agent.freeform'
+      `update bakery.jobs set action = 'delivery.open_pull_request'
         where organization_id = $1 and id = $2`,
       [fixture.organizationId, job.jobId],
     );
@@ -281,12 +281,18 @@ async function readyNow(fixture: WorkerFixture, jobId: string) {
   );
 }
 
-{
-  const code = "CLAUDE_HARNESS_CONTEXT_UNREADABLE";
-  test("a retryable fault on the only attempt of a build step is retried twice after a pause, then is terminal (#2127)", () =>
+for (
+  const [step, action] of [
+    ["build", "harness.implement"],
+    ["fix", "harness.repair"],
+    ["review", "review.independent"],
+    ["verify", "agent.freeform"],
+  ] as const
+) {
+  test(`a retryable fault on the only attempt of a ${step} step is retried twice after a pause the engine waits out, then is terminal (#2127)`, () =>
     withWorkerFixture(async (fixture) => {
       const worker = await registeredWorker(fixture, {
-        name: "retry-step-fault-build",
+        name: `retry-step-fault-${step}`,
       });
       const job = await seedFundedModelJob(
         fixture.pgDatabase,
@@ -294,6 +300,22 @@ async function readyNow(fixture: WorkerFixture, jobId: string) {
         fixture.principalId,
         { maxAttempts: 1 },
       );
+      await fixture.pgDatabase.query(
+        `update bakery.jobs set action = $3
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, job.jobId, action],
+      );
+      const repository = createBakeryPostgresWorkflowRepository({
+        database: fixture.pgDatabase,
+        maxAttempts: 1,
+      });
+      const key = {
+        runId: job.runId,
+        stepKey: "worker",
+        iteration: 0,
+        actionVersion: job.workflowVersionId,
+      };
+      const heldBefore = await intentStatuses(fixture, job.runId);
       const statuses: string[] = [];
       const delays: number[] = [];
       for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -301,21 +323,29 @@ async function readyNow(fixture: WorkerFixture, jobId: string) {
         const assignment = await claimAssignment(fixture, worker);
         assertEquals(assignment.jobId, job.jobId);
         assertEquals(
-          (await failAttempt(fixture, worker, assignment, true, code)).status,
+          (await failAttempt(
+            fixture,
+            worker,
+            assignment,
+            true,
+            "CLAUDE_HARNESS_CONTEXT_UNREADABLE",
+          )).status,
           200,
         );
         const now = await lifecycle(fixture, job);
         statuses.push(now.jobStatus);
         if (now.jobStatus === "queued") {
           assertEquals(now.runStatus, "running");
-          const wait = (await fixture.pgDatabase.query<{ seconds: number }>(
-            `select extract(epoch from (available_at - clock_timestamp()))
-                      ::double precision as seconds
-               from bakery.jobs where organization_id = $1 and id = $2`,
-            [fixture.organizationId, job.jobId],
-          )).rows[0]?.seconds;
-          assert(wait !== undefined);
-          delays.push(Math.round(wait / 10) * 10);
+          assertEquals(await intentStatuses(fixture, job.runId), heldBefore);
+          const state = await repository.read(key);
+          assert(state !== undefined && state !== null);
+          assertEquals(state.terminalFailure, undefined);
+          assertEquals(state.admission?.terminal, false);
+          assert(state.nextRetryAt !== undefined);
+          delays.push(
+            Math.round((state.nextRetryAt.getTime() - Date.now()) / 10_000) *
+              10,
+          );
         }
       }
       assertEquals(statuses, ["queued", "queued", "failed"]);
