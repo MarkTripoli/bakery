@@ -317,6 +317,99 @@ test("real claim durably rejects malformed work and reaches valid quality.check"
     assertEquals(attempts.rows.map((row) => row.jobId), [valid.jobId]);
   }));
 
+test("a rejected payload fails only its own job and task, and leaves that task restartable with the reason shown", () =>
+  withWorkerFixture(async (fixture) => {
+    const capabilities = [
+      ...new Set([
+        ...workerFixtureCapabilities,
+        ...workerActionCapabilities("rpi.design"),
+      ]),
+    ];
+    const worker = await registeredWorker(fixture, {
+      name: "rejection-scope-and-retry",
+      capabilities,
+    });
+    const malformed = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "rpi.design",
+        priority: 2,
+        input: { researchArtifact: crypto.randomUUID() },
+      },
+    );
+    const valid = await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        priority: 1,
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "HEAD",
+          checks: ["fmt"],
+        },
+      },
+    );
+    const claimKey = crypto.randomUUID();
+    const response = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      {
+        claimKey,
+        workerHostId: worker.registration.workerHostId,
+        capabilities,
+        supportedActions: ["rpi.design", "quality.check"],
+      },
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(response.status, 200);
+
+    const taskStates = async (taskId: string, runId: string) => {
+      const task = await fixture.pgDatabase.query<
+        { status: string; currentRunId: string | null }
+      >(
+        `select status, current_run_id as "currentRunId"
+           from bakery.tasks where organization_id = $1 and id = $2`,
+        [fixture.organizationId, taskId],
+      );
+      const run = await fixture.pgDatabase.query<{ status: string }>(
+        `select status from bakery.workflow_runs
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, runId],
+      );
+      return { task: task.rows[0], run: run.rows[0]?.status };
+    };
+
+    // The rejected job's task ends failed with its run failed and still current:
+    // the exact state a task must be in to be started again.
+    const rejected = await taskStates(malformed.taskId, malformed.runId);
+    assertEquals(rejected.task?.status, "failed");
+    assertEquals(rejected.task?.currentRunId, malformed.runId);
+    assertEquals(rejected.run, "failed");
+    const rejectedState = await readExecutionState(
+      fixture.pgDatabase,
+      malformed.jobId,
+    );
+    assertEquals(rejectedState.step.error, {
+      code: "INVALID_ASSIGNMENT_PAYLOAD",
+      message:
+        "Queued assignment payload is invalid. Rejected: input. Retry the task after correcting it.",
+    });
+
+    // The other job, and its task and run, are untouched by the rejection.
+    const untouched = await taskStates(valid.taskId, valid.runId);
+    assert(untouched.task?.status !== "failed");
+    assert(untouched.run !== "failed");
+    assertEquals(
+      (await readExecutionState(fixture.pgDatabase, valid.jobId)).job.status,
+      "leased",
+    );
+  }));
+
 test("authenticated claim disposes legacy agent-policy and wrong-input jobs before valid work", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {

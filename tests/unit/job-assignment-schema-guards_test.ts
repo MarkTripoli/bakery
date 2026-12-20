@@ -123,7 +123,7 @@ test("an unknown input key is still refused next to step notes", () => {
   assertEquals(jobAssignmentPayloadSchema.safeParse(payload).success, false);
 });
 
-const continuedHead ="0123456789abcdef0123456789abcdef01234567";
+const continuedHead = "0123456789abcdef0123456789abcdef01234567";
 
 function withContinueFrom(action: FixtureAction): Record<string, unknown> {
   const payload = validPayload(action);
