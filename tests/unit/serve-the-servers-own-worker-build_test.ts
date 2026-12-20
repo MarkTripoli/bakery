@@ -31,11 +31,13 @@ import { ROOT_SETUP_LEVEL } from "../../packages/worker-bootstrap/src/service-bw
 import {
   createWorkerBuilds,
   deriveWorkerBuildKey,
+  serveWorkerBuilds,
   signWorkerBuildManifest,
   workerBuildFileRoute,
   workerBuildManifestRoute,
   type WorkerBuilds,
 } from "../../apps/server/src/modules/execution/worker-build.ts";
+import { safeWorkerProjection } from "../../apps/server/src/modules/execution/machines.ts";
 import { createHeartbeatRepository } from "../../packages/persistence/src/heartbeat.ts";
 import { workerLinkTarballRoute } from "../../apps/server/src/modules/execution/worker-link-package.ts";
 
@@ -584,6 +586,113 @@ test("a heartbeat from an idle worker gets the build and records its own update 
         ["worker-a", "downloading", null],
       ],
     );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the machine read carries workerVersion equal to serverWorkerVersion once the restarted worker heartbeats", async () => {
+  const { dir, buildDir, builds } = await fixture();
+  try {
+    serveWorkerBuilds({
+      directory: buildDir,
+      secretsKey: { file: join(dir, "secrets.key"), keyId: "test-key" },
+      now: () => NOW,
+    });
+    let stored: string | null = "old";
+    const row = () => ({
+      id: "00000000-0000-4000-8000-000000000001",
+      organization_id: "00000000-0000-4000-8000-000000000002",
+      principal_id: "00000000-0000-4000-8000-000000000003",
+      name: "worker",
+      os: "linux",
+      architecture: "x64",
+      capabilities: [],
+      toolchain_versions: {},
+      slots: 1,
+      status: "active",
+      desired_mode: "active",
+      last_heartbeat_at: NOW,
+      credential_generation: 1,
+      inventory_revision: 1,
+      archived_at: null,
+      cleanup_state: "none",
+      cleanup_requested_at: null,
+      cleanup_confirmed_at: null,
+      created_at: NOW,
+      updated_at: NOW,
+      version: 1,
+      now: NOW,
+      active_attempt_count: 0,
+      worker_version: stored,
+      worker_update_state: null,
+      worker_update_target: null,
+      worker_update_detail: null,
+      worker_update_reason: null,
+      worker_update_at: null,
+    });
+    const transaction = {
+      query: (sql: string, params: unknown[] = []) => {
+        if (sql.includes("clock_timestamp")) {
+          if (sql.includes("update bakery.worker_hosts")) {
+            stored = (params[2] as string | null) ?? stored;
+            return Promise.resolve({
+              rows: [{ inventory_revision: 1 }],
+              rowCount: 1,
+            });
+          }
+          if (sql.includes("from bakery.worker_hosts host")) {
+            return Promise.resolve({ rows: [row()], rowCount: 1 });
+          }
+          return Promise.resolve({ rows: [{ now: NOW }], rowCount: 1 });
+        }
+        if (sql.includes("update bakery.worker_hosts")) {
+          stored = (params[2] as string | null) ?? stored;
+          return Promise.resolve({
+            rows: [{ inventory_revision: 1 }],
+            rowCount: 1,
+          });
+        }
+        if (sql.includes("count(*)::int as count")) {
+          return Promise.resolve({ rows: [{ count: 0 }], rowCount: 1 });
+        }
+        return Promise.resolve({ rows: [], rowCount: 0 });
+      },
+    };
+    const before = await safeWorkerProjection(
+      transaction as never,
+      "00000000-0000-4000-8000-000000000001",
+    );
+    assertEquals(before?.workerVersion, "old");
+    assertEquals(before?.serverWorkerVersion, VERSION);
+    await createHeartbeatRepository(transaction as never).heartbeat({
+      identity: {
+        tokenHash: "hash",
+        host: {
+          id: "00000000-0000-4000-8000-000000000001",
+          organizationId: "00000000-0000-4000-8000-000000000002",
+          principalId: "00000000-0000-4000-8000-000000000003",
+          workerSessionId: null,
+          workerSessionGeneration: "0",
+        },
+      } as never,
+      input: {
+        workerHostId: "00000000-0000-4000-8000-000000000001",
+        activeAttemptIds: [],
+        workerVersion: VERSION,
+      } as never,
+      idempotencyKey: "key",
+      requestDigest: "digest",
+      protocolVersion: 2,
+      metadata: { requestId: "request", traceId: "trace" } as never,
+      makeResponse: (value) => value as never,
+    });
+    const after = await safeWorkerProjection(
+      transaction as never,
+      "00000000-0000-4000-8000-000000000001",
+    );
+    assertEquals(after?.workerVersion, VERSION);
+    assertEquals(after?.workerVersion, after?.serverWorkerVersion);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

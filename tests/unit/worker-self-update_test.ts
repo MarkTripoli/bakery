@@ -26,6 +26,9 @@ import {
   UPDATE_TRIAL_FILE,
   type WorkerUpdateEnvironment,
 } from "../../apps/worker/src/worker-update.ts";
+import { serveWorkerBuilds } from "../../apps/server/src/modules/execution/worker-build.ts";
+import { safeWorkerProjection } from "../../apps/server/src/modules/execution/machines.ts";
+import { createHeartbeatRepository } from "../../packages/persistence/src/heartbeat.ts";
 import { writeBuildTrust } from "../../packages/worker-bootstrap/src/build-trust.ts";
 import { ROLLED_BACK_INTEGRITY } from "../../packages/worker-bootstrap/src/worker-start.ts";
 
@@ -196,6 +199,112 @@ async function currentTarget(root: string): Promise<string> {
 async function exists(path: string): Promise<boolean> {
   return (await lstat(path).catch(() => null)) !== null;
 }
+
+test("the machine read carries workerVersion equal to serverWorkerVersion once the restarted worker heartbeats", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "bakery-machine-read-"));
+  try {
+    const keyFile = join(dir, "secrets.key");
+    await writeFile(keyFile, new Uint8Array(32).fill(7), { mode: 0o600 });
+    const buildDir = join(dir, "build");
+    await mkdir(buildDir);
+    await writeFile(join(buildDir, "bakery-worker"), "#!/bin/sh\n", {
+      mode: 0o755,
+    });
+    await writeFile(join(buildDir, "bakery-worker.version"), `${NEW}\n`);
+    const at = new Date("2026-12-08T00:00:00.000Z");
+    serveWorkerBuilds({
+      directory: buildDir,
+      secretsKey: { file: keyFile, keyId: "test-key" },
+      now: () => at,
+    });
+    const hostId = "00000000-0000-4000-8000-000000000001";
+    const orgId = "00000000-0000-4000-8000-000000000002";
+    const principalId = "00000000-0000-4000-8000-000000000003";
+    let stored: string | null = OLD;
+    const row = () => ({
+      id: hostId,
+      organization_id: orgId,
+      principal_id: principalId,
+      name: "worker",
+      os: "linux",
+      architecture: "x64",
+      capabilities: [],
+      toolchain_versions: {},
+      slots: 1,
+      status: "active",
+      desired_mode: "active",
+      last_heartbeat_at: at,
+      credential_generation: 1,
+      inventory_revision: 1,
+      archived_at: null,
+      cleanup_state: "none",
+      cleanup_requested_at: null,
+      cleanup_confirmed_at: null,
+      created_at: at,
+      updated_at: at,
+      version: 1,
+      now: at,
+      active_attempt_count: 0,
+      worker_version: stored,
+      worker_update_state: null,
+      worker_update_target: null,
+      worker_update_detail: null,
+      worker_update_reason: null,
+      worker_update_at: null,
+    });
+    const transaction = {
+      query: (sql: string, params: unknown[] = []) => {
+        if (sql.includes("update bakery.worker_hosts")) {
+          stored = (params[2] as string | null) ?? stored;
+          return Promise.resolve({
+            rows: [{ inventory_revision: 1 }],
+            rowCount: 1,
+          });
+        }
+        if (sql.includes("from bakery.worker_hosts host")) {
+          return Promise.resolve({ rows: [row()], rowCount: 1 });
+        }
+        if (sql.includes("clock_timestamp")) {
+          return Promise.resolve({ rows: [{ now: at }], rowCount: 1 });
+        }
+        if (sql.includes("count(*)::int as count")) {
+          return Promise.resolve({ rows: [{ count: 0 }], rowCount: 1 });
+        }
+        return Promise.resolve({ rows: [], rowCount: 0 });
+      },
+    };
+    const before = await safeWorkerProjection(transaction as never, hostId);
+    assertEquals(before?.workerVersion, OLD);
+    assertEquals(before?.serverWorkerVersion, NEW);
+    await createHeartbeatRepository(transaction as never).heartbeat({
+      identity: {
+        tokenHash: "hash",
+        host: {
+          id: hostId,
+          organizationId: orgId,
+          principalId,
+          workerSessionId: null,
+          workerSessionGeneration: "0",
+        },
+      } as never,
+      input: {
+        workerHostId: hostId,
+        activeAttemptIds: [],
+        workerVersion: NEW,
+      } as never,
+      idempotencyKey: "key",
+      requestDigest: "digest",
+      protocolVersion: 2,
+      metadata: { requestId: "request", traceId: "trace" } as never,
+      makeResponse: (value) => value as never,
+    });
+    const after = await safeWorkerProjection(transaction as never, hostId);
+    assertEquals(after?.workerVersion, NEW);
+    assertEquals(after?.workerVersion, after?.serverWorkerVersion);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 test("a newer server build is verified, self-checked and staged, and the switch is left to the stable starter", async () => {
   const f = await fixture();

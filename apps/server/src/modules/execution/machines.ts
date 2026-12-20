@@ -202,7 +202,7 @@ export function noStoreJsonResponse(
 }
 
 /** Safe, server-derived worker status projection for Developer reads. */
-async function safeWorkerProjection(
+export async function safeWorkerProjection(
   transaction: MachineTransactionClient,
   hostId: string,
 ): Promise<Record<string, unknown> | null> {
