@@ -83,11 +83,7 @@ export function FinishingSetup(
     setCanceledIds((ids) => [...ids, row.enrollmentId]);
     setCanceledNotice(true);
     await queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === "protected" &&
-        queryKey[1] === scope.sessionGeneration &&
-        queryKey[2] === (scope.organizationId ?? "none") &&
-        queryKey[3] === "workerEnrollments.list",
+      queryKey: firstOptions.queryKey.slice(0, 4),
     });
   };
 
@@ -104,8 +100,11 @@ export function FinishingSetup(
         {failed !== null
           ? (
             <ArtifactNotice tone="error">
-              {translate("machines.finishing.error" as never)}
-              {failed ? ` ${failed}` : ""}
+              {failed
+                ? translate("machines.finishing.errorReason" as never, {
+                  reason: failed,
+                })
+                : translate("machines.finishing.error" as never)}
             </ArtifactNotice>
           )
           : null}
@@ -116,73 +115,75 @@ export function FinishingSetup(
             </ArtifactNotice>
           )
           : null}
-        <Panel>
-          <div
-            role="list"
-            aria-label={translate("machines.finishing.title" as never)}
-            className="flex flex-col divide-y"
-          >
-            {rows.map(({ row, state }) => (
-              <div
-                className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
-                data-enrollment-id={row.enrollmentId}
-                key={row.enrollmentId}
-                role="listitem"
-              >
-                <span className="flex shrink-0 text-muted-foreground">
-                  <IconGlyph name="server" size="medium" />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-medium break-words text-foreground">
-                    {row.name}
+        {rows.length > 0 && (
+          <Panel>
+            <div
+              role="list"
+              aria-label={translate("machines.finishing.title" as never)}
+              className="flex flex-col divide-y"
+            >
+              {rows.map(({ row, state }) => (
+                <div
+                  className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+                  data-enrollment-id={row.enrollmentId}
+                  key={row.enrollmentId}
+                  role="listitem"
+                >
+                  <span className="flex shrink-0 text-muted-foreground">
+                    <IconGlyph name="server" size="medium" />
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-medium break-words text-foreground">
+                      {row.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {translate(
+                        (state === "expired"
+                          ? "machines.finishing.expired"
+                          : "machines.finishing.waiting") as never,
+                      )}
+                    </span>
+                  </div>
+                  <ToneBadge tone={state === "expired" ? "warning" : "neutral"}>
                     {translate(
                       (state === "expired"
-                        ? "machines.finishing.expired"
-                        : "machines.finishing.waiting") as never,
+                        ? "machines.finishing.badge.expired"
+                        : "machines.finishing.badge.waiting") as never,
                     )}
-                  </span>
+                  </ToneBadge>
+                  <div className="flex flex-wrap items-center gap-2 max-sm:basis-full">
+                    <Button
+                      variant="outline"
+                      className="pointer-coarse:h-11"
+                      aria-label={translate(
+                        "machines.finishing.continueNamed" as never,
+                        { name: row.name },
+                      )}
+                      onClick={() =>
+                        void navigate({
+                          to: "/machines/new",
+                          search: { finish: row.enrollmentId },
+                        })}
+                    >
+                      {translate("machines.finishing.continue" as never)}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="text-destructive pointer-coarse:h-11"
+                      aria-label={translate(
+                        "machines.finishing.cancelNamed" as never,
+                        { name: row.name },
+                      )}
+                      onClick={() => void cancel(row)}
+                    >
+                      {translate("machines.finishing.cancel" as never)}
+                    </Button>
+                  </div>
                 </div>
-                <ToneBadge tone={state === "expired" ? "warning" : "neutral"}>
-                  {translate(
-                    (state === "expired"
-                      ? "machines.finishing.badge.expired"
-                      : "machines.finishing.badge.waiting") as never,
-                  )}
-                </ToneBadge>
-                <div className="flex flex-wrap items-center gap-2 max-sm:basis-full">
-                  <Button
-                    variant="outline"
-                    className="pointer-coarse:h-11"
-                    aria-label={translate(
-                      "machines.finishing.continueNamed" as never,
-                      { name: row.name },
-                    )}
-                    onClick={() =>
-                      void navigate({
-                        to: "/machines/new",
-                        search: { finish: row.enrollmentId },
-                      })}
-                  >
-                    {translate("machines.finishing.continue" as never)}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="text-destructive pointer-coarse:h-11"
-                    aria-label={translate(
-                      "machines.finishing.cancelNamed" as never,
-                      { name: row.name },
-                    )}
-                    onClick={() => void cancel(row)}
-                  >
-                    {translate("machines.finishing.cancel" as never)}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Panel>
+              ))}
+            </div>
+          </Panel>
+        )}
       </section>
       <h2 className={heading}>
         {translate("machines.finishing.machines" as never)}

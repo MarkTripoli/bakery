@@ -101,6 +101,7 @@ test.describe("cancel a setup that is not finished", () => {
     await group.getByRole("button", { name: "Cancel setup of waiting-box" })
       .click();
     await expect(group.locator("[data-enrollment-id]")).toHaveCount(0);
+    await expect(group.getByRole("list")).toHaveCount(0);
     await expect(group).toContainText("Its setup code no longer works.");
   });
 
