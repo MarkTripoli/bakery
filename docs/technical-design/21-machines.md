@@ -307,6 +307,17 @@ programs every run uses: `/usr/bin/ldd`, `/bin/sh`, `/usr/bin/git`,
 `/usr/bin/node`, `/usr/bin/true` and `/usr/bin/ip`. A Node.js installed for one user, as nvm
 and mise do, does not provide `/usr/bin/node`.
 
+A worker run as an ordinary user service finds Node.js from `BAKERY_NODE`, then
+the `node` on `PATH`, then `/usr/bin/node`, and takes Bubblewrap from
+`BAKERY_WORKER_BWRAP`, which `run-worker.sh` keeps and which defaults to
+`/usr/bin/bwrap` for the step sandboxes. Each path is resolved with `realpath`
+and must be a regular executable file; the runtime closure and the sandbox are
+built from the resolved file, never from the setting. A path the operator set is
+used as given. A Node.js found by searching `PATH` or at the fallback is refused
+when group or others can write to it. A failure keeps
+`NATIVE_RUNTIME_CLOSURE_UNAVAILABLE` (or `NATIVE_SANDBOX_UNAVAILABLE`) and its
+diagnostic names the setting to change.
+
 Where AppArmor restricts unprivileged user namespaces
 (`kernel.apparmor_restrict_unprivileged_userns` is 1, the Ubuntu default),
 `link` gives the worker its own copy of Bubblewrap and leaves the machine's
