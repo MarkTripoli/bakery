@@ -1457,6 +1457,51 @@ async function stopWhenStepRanOut(
   return false;
 }
 
+export async function endPlanRunAfterStepFailure(
+  transaction: PgTransactionClient,
+  runId: string,
+  planHost?: PlanHostReader,
+): Promise<boolean> {
+  const context = await loadRunEndContext(transaction, runId);
+  if (!context || !carriesPlanRuntime(context.runSnapshot)) return false;
+  if (context.runStatus !== "queued" && context.runStatus !== "running") {
+    return false;
+  }
+  try {
+    const host: PlanHostFacts = planHost === undefined
+      ? {}
+      : await planHost(transaction, context);
+    if (host.halt !== undefined) return false;
+    const answer = await askPlan(transaction, context, host);
+    if (
+      answer.kind !== "halted" || answer.outcome === "needs_human" ||
+      answer.outcome === "canceled"
+    ) {
+      return false;
+    }
+    const details: Record<string, string> = { stepOutcome: answer.outcome };
+    if (answer.key !== undefined && answer.key !== null) {
+      details.stepKey = answer.key;
+    }
+    await endPlanRunFailed(
+      transaction,
+      context,
+      undefined,
+      PLAN_HALTED_CODE,
+      details,
+    );
+    return true;
+  } catch (error) {
+    if (
+      error instanceof PlanStateError ||
+      error instanceof WorkflowInterpreterError
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function findNextPlanKeys(
   transaction: PgTransactionClient,
   runId: string,

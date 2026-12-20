@@ -10,6 +10,8 @@ import {
   captureStepWorkspace,
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
+import { readPlanHost } from "../delivery/plan-host.ts";
+import { endPlanRunAfterStepFailure } from "../workflow-adapter/bakery-postgres-store.ts";
 import { type FileRefusal, refusedFile } from "./refused-file.ts";
 import type { RequestMetadata } from "./shared.ts";
 
@@ -29,7 +31,13 @@ type StepResultInput = Readonly<{
 }>;
 
 type FinalizedRun = Readonly<
-  { organizationId: string; taskId: string; runStatus: string }
+  {
+    organizationId: string;
+    taskId: string;
+    runId: string;
+    runStatus: string;
+    stepStatus: string;
+  }
 >;
 
 type AnsweredFileVerdict =
@@ -58,6 +66,22 @@ async function finalizeRunStep(
     principalId: step.principalId,
     metadata: step.metadata,
   }) as FinalizedRun;
+  if (
+    finalized.stepStatus === "failed" &&
+    !["completed", "failed", "canceled"].includes(finalized.runStatus) &&
+    await endPlanRunAfterStepFailure(
+      transaction,
+      finalized.runId,
+      readPlanHost,
+    )
+  ) {
+    await reconcileCoordinationForTerminalTask(transaction, {
+      organizationId: finalized.organizationId,
+      taskId: finalized.taskId,
+      traceId: step.metadata.traceId,
+    });
+    return;
+  }
   if (["completed", "failed", "canceled"].includes(finalized.runStatus)) {
     await reconcileCoordinationForTerminalTask(transaction, {
       organizationId: finalized.organizationId,
