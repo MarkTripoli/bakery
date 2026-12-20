@@ -11,6 +11,7 @@ type Choice = {
   name: string;
   state: string;
   model: string | null;
+  answersChat: boolean;
 };
 type Defaults = {
   writer: Choice | null;
@@ -24,11 +25,17 @@ const withAnswerer = (defaults: Defaults): Defaults => ({
   ...defaults,
 });
 
-const agent = (suffix: string, name: string, state = "ready"): Choice => ({
+const agent = (
+  suffix: string,
+  name: string,
+  state = "ready",
+  answersChat = true,
+): Choice => ({
   agentId: `00000000-0000-4000-8000-0000000004${suffix}`,
   name,
   state,
   model: state === "ready" ? "gpt-6.2-sol" : null,
+  answersChat,
 });
 const writer = agent("01", "Drafting agent");
 const reviewer = agent("02", "Editing agent");
@@ -213,6 +220,30 @@ test("a chosen agent that cannot be used says why (#442)", async ({ page }) => {
     /Old drafter is turned off, so chat questions can't be answered\./,
   );
   await still(page, "default-agents-unusable");
+});
+
+test("a Codex agent can write but is not offered to answer chat", async ({ page }) => {
+  const codex = agent("05", "Codex agent", "ready", false);
+  await mockDefaults(page, { agents: [...AGENTS, codex] });
+  await open(page);
+  await expect(
+    writing(page).getByRole("option", { name: "Codex agent · gpt-6.2-sol" }),
+  ).toBeAttached();
+  await expect(answering(page).getByRole("option", { name: /Codex agent/ }))
+    .toHaveCount(0);
+});
+
+test("a saved Codex answering agent says to choose a Claude Code agent", async ({ page }) => {
+  const codex = agent("05", "Codex agent", "ready", false);
+  await mockDefaults(page, {
+    agents: [...AGENTS, codex],
+    saved: { writer, reviewer: null, answering: codex, version: 2 },
+  });
+  await open(page);
+  await expect(answering(page)).toHaveValue(codex.agentId);
+  await expect(answering(page)).toHaveAccessibleDescription(
+    /Codex agent can't answer chat questions\. Choose a Claude Code agent\./,
+  );
 });
 
 test("a new organization shows the answering agent as not chosen", async ({ page }) => {

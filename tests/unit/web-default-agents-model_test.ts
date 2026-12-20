@@ -7,16 +7,19 @@ import type {
 import {
   agentOptionLabel,
   agentsByName,
+  chatAnswerers,
   nothingToChoose,
   sameDraft,
   savedDraft,
+  warningKey,
 } from "../../apps/web/src/pages/default-agents/model.ts";
 
 const agent = (
   agentId: string,
   name: string,
   state: AgentDefaultChoice["state"] = "ready",
-): AgentDefaultChoice => ({ agentId, name, state });
+  answersChat = true,
+): AgentDefaultChoice => ({ agentId, name, state, answersChat });
 
 const unset: AgentDefaults = {
   writer: null,
@@ -25,6 +28,25 @@ const unset: AgentDefaults = {
   answerer: null,
   version: 0,
 };
+
+test("the chat picker offers only agents that can answer a live turn", () => {
+  const claude = agent("1", "Claude agent");
+  const codex = agent("2", "Codex agent", "ready", false);
+  assertEquals(chatAnswerers([codex, claude]), [claude]);
+});
+
+test("an answering agent that cannot answer chat warns, a writer does not", () => {
+  const codex = agent("2", "Codex agent", "ready", false);
+  assertEquals(
+    warningKey("answering", codex),
+    "settings.defaultAgents.warning.cannotAnswer.answering",
+  );
+  assertEquals(warningKey("writer", codex), null);
+  assertEquals(
+    warningKey("writer", agent("3", "Old", "turned_off")),
+    "settings.defaultAgents.warning.turnedOff",
+  );
+});
 
 test("the picker lists agents by name", () => {
   assertEquals(

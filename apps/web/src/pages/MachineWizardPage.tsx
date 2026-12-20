@@ -15,11 +15,11 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { commandInput } from "./machine-add.ts";
 import {
-  type AddAnswers,
-  commandInput,
-  initialAddAnswers,
-} from "./machine-add.ts";
+  clearSharedAddAnswers,
+  useSharedAddAnswers,
+} from "./machine-add-draft.ts";
 import {
   addChecks,
   canFinish,
@@ -70,7 +70,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
   const organizationId = scope.organizationId;
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
-  const [answers, setAnswers] = useState<AddAnswers>(initialAddAnswers);
+  const [answers, setAnswers] = useSharedAddAnswers(organizationId);
   const [showProblems, setShowProblems] = useState(false);
   const [nameMissing, setNameMissing] = useState(false);
   const [issued, setIssued] = useState<IssuedCode | null>(null);
@@ -188,7 +188,10 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
     );
     await afterCommand();
   };
-  const toList = () => void navigate({ to: "/machines" });
+  const toList = () => {
+    clearSharedAddAnswers();
+    void navigate({ to: "/machines" });
+  };
   const cancel = async () => {
     if (
       organizationId && enrollmentId !== null && status.data &&
@@ -206,6 +209,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
   };
   const openMachine = (search: { signIn?: "claude" | "codex" | "pi" }) => {
     if (hostId === null) return;
+    clearSharedAddAnswers();
     void navigate({
       to: "/machines/$machineId",
       params: { machineId: hostId },
