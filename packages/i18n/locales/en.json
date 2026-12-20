@@ -5916,7 +5916,7 @@
   "machines.finishing.error": "The setup action failed. Refresh and try again.",
   "machines.finishing.badge.waiting": "Setting up",
   "machines.finishing.badge.expired": "Expired",
-  "machines.wizard.install.workspace": "Change {setting} to the folder of the Git repository the coding agents work in on this machine.",
+  "machines.wizard.install.workspace": "Change {setting} to the folder of the Git repository the coding agents work in on this machine. The folder must already exist and be a git clone of the repository.",
   "machines.wizard.install.intro": "The Bakery worker is the program that runs agents on this machine.",
   "machines.finishing.machines": "Machines",
   "machines.wizard.unsupported": "Bakery has no installer for this system yet. Nothing can be set up on it today.",

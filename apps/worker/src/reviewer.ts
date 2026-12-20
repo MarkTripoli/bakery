@@ -52,10 +52,12 @@ import {
   harnessCredentialSecrets,
   harnessFault,
   harnessTeardownFault,
+  missingWorkspaceReason,
   prepareHarnessHome,
   probeHarnessVersion,
   runBoundedHarness,
   supplyMissingCommit,
+  workspaceMissing,
 } from "./harness-common.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
@@ -1017,6 +1019,12 @@ export function createReviewerExecutor(
       result = {
         status: "not_applicable",
         reason: CLI_NOT_SIGNED_IN_READINESS_REASON,
+      };
+    } else if (await workspaceMissing(options.repository)) {
+      // Not a Claude Code fault: the folder the probe would run in is absent.
+      result = {
+        status: "fail",
+        reason: missingWorkspaceReason(options.repository),
       };
     } else {
       const now = Date.now();

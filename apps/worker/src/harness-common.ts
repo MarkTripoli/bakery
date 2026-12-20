@@ -13,6 +13,7 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1870,6 +1871,21 @@ export const HARNESS_WORKTREE_DIRTY_REASON =
 export const HARNESS_WORKTREE_UNREADABLE_REASON =
   "HARNESS_WORKTREE_UNREADABLE: git could not read the harness repository state.";
 
+/** The one message both machine checks give when the workspace folder is absent. */
+export function missingWorkspaceReason(workspace: string): string {
+  return `The agent workspace folder ${workspace} does not exist. Clone the repository there, then check again.`;
+}
+
+/** Whether the agent workspace folder is absent (other errors are not "missing"). */
+export async function workspaceMissing(workspace: string): Promise<boolean> {
+  try {
+    await stat(workspace);
+    return false;
+  } catch (error) {
+    return isNotFound(error);
+  }
+}
+
 const HARNESS_BASE_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const HARNESS_STATUS_ARGS = [
   "status",
@@ -2073,6 +2089,14 @@ export async function harnessWorktreeCheck(
   }
   const pass = (async (): Promise<WorkerInventoryCheck> => {
     try {
+      if (await workspaceMissing(guard.repository)) {
+        return {
+          ...base,
+          status: "fail",
+          reason: missingWorkspaceReason(guard.repository),
+          observedAt: new Date().toISOString(),
+        };
+      }
       const state = await recoverHarnessWorktree(guard);
       const observedAt = new Date().toISOString();
       if (state === "dirty") {
