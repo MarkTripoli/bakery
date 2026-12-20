@@ -4456,3 +4456,39 @@ test("Use in Saved workflows sets the composer's workflow", async ({ page }) => 
   await openMore(page);
   await expect(field.preset(page)).toHaveValue("deliver-oneshot");
 });
+
+test("a machine taking runs on a late heartbeat counts as online in the composer", async ({ page }) => {
+  await mockComposer(page);
+  await page.route("**/v1/workers?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{ ...worker(), connectivity: "stale", activeAttemptCount: 1 }],
+        nextCursor: null,
+      },
+    }));
+  await page.goto("/tasks/new");
+  await fill(page);
+  await expect(page.getByText(/\(1 is online\)/)).toBeVisible();
+  await expect(page.getByText("No machine is online, so this task will wait."))
+    .toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Machine" }).getByRole("option", {
+      name: /^touch-target-host/,
+    }),
+  ).toBeEnabled();
+});
+
+test("with no connected machine the composer says no machine is online", async ({ page }) => {
+  await mockComposer(page);
+  await page.route("**/v1/workers?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{ ...worker("offline"), connectivity: "offline" }],
+        nextCursor: null,
+      },
+    }));
+  await page.goto("/tasks/new");
+  await fill(page);
+  await expect(page.getByText(/No machine is online, so this task will wait\./))
+    .toBeVisible();
+});

@@ -205,7 +205,8 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
 
 export type BaseRefresh = ReturnType<typeof createBaseRefresh>;
 
-export const RUN_START_BASE_WAIT_MS = 25_000;
+export const RUN_START_BASE_WAIT_MS = 12_000;
+export const RUN_START_BASE_RETRY_SECONDS = 15;
 export const RUN_START_BASE_POLL_MS = 500;
 
 export type BaseCheckWait = "settled" | "timed_out";
@@ -264,7 +265,16 @@ export function createRunStartBase(
   const refresh = createBaseRefresh(dependencies);
   return async (scope, signal) => {
     const outcome = await refresh(scope);
-    if (!AWAITED_CHECK.has(outcome)) return { outcome, check: null };
+    const awaited = AWAITED_CHECK.has(outcome) ||
+      (outcome === "check_refused" && await dependencies.transact(
+        (transaction) =>
+          checkInFlight(
+            transaction,
+            scope.organizationId,
+            scope.repositoryId,
+          ),
+      ));
+    if (!awaited) return { outcome, check: null };
     const check = await waitForBaseCheck(dependencies.transact, scope, {
       signal,
       waitMs: dependencies.waitMs,

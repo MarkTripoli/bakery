@@ -1,3 +1,5 @@
+export const REPOSITORY_CHECK_IN_PROGRESS = "repository_check_in_progress";
+
 export const SOURCE_UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "SOURCE_HOST_NOT_FOUND",
   "SOURCE_INVALID",

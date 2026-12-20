@@ -110,7 +110,11 @@ import { chooseFiles } from "./files/choose-files.ts";
 import type { Uploads } from "./files/uploads.ts";
 import { useComposerFiles } from "./task-attachments/use-composer-files.tsx";
 import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
-import { formatMachineDay, machineBadge } from "./machine-state.ts";
+import {
+  formatMachineDay,
+  machineBadge,
+  machineHeard,
+} from "./machine-state.ts";
 import { agentOfKey, signedInAgentsOf } from "./machine-agents.ts";
 import { derivedTitle } from "./task-composer-title.ts";
 import {
@@ -162,11 +166,6 @@ export type ComposerDraft = Readonly<{
 
 const SINGLE_AGENT_PRESET_ID = "fixed-coding";
 const NO_RUN_PRESET_ID = "none";
-const UNREACHABLE_MACHINES: ReadonlySet<string> = new Set([
-  "offline",
-  "notResponding",
-  "retired",
-]);
 
 const EMPTY: Values = {
   repositoryId: "",
@@ -372,8 +371,8 @@ export function NewTaskComposer(
     ...workersListQueryOptions(api, scope, { limit: 100 }),
     enabled: organizationId !== null,
   });
-  const reachableMachineIds = (machines.data?.items ?? []).filter((machine) =>
-    !UNREACHABLE_MACHINES.has(machineBadge(machine))
+  const reachableMachineIds = (machines.data?.items ?? []).filter(
+    machineHeard,
   ).map((machine) => machine.id);
   const [machineMenuOpened, setMachineMenuOpened] = useState(false);
   const bindingReads = useQueries({
@@ -1072,9 +1071,7 @@ export function NewTaskComposer(
   const branchChanged = branchChangedFor === null
     ? undefined
     : repositories.data?.items.find((item) => item.id === branchChangedFor);
-  const onlineMachines = machines.data?.items.map(machineBadge).filter((
-    badge,
-  ) => !UNREACHABLE_MACHINES.has(badge)).length;
+  const onlineMachines = machines.data?.items.filter(machineHeard).length;
   const startableMachines = (machines.data?.items ?? []).filter((machine) =>
     machineBadge(machine) !== "retired"
   );
@@ -1105,7 +1102,7 @@ export function NewTaskComposer(
   const machineChoices: TaskComposerOption[] = [
     { value: "", label: t("tasks.composer.machine.any") },
     ...startableMachines.map((machine) => {
-      const unreachable = UNREACHABLE_MACHINES.has(machineBadge(machine));
+      const unreachable = !machineHeard(machine);
       const signedIn = signedInAgents.get(machine.id);
       const agents = signedIn === undefined || chosenCodingAgent === null
         ? signedIn

@@ -1017,3 +1017,43 @@ test("changing a repository name sends the version as a strong If-Match", async 
   assertEquals(sink.request?.method, "PATCH");
   assertEquals(sink.request?.headers.get("If-Match"), '"v3"');
 });
+
+test("a run start refused while the repository check runs keeps its reason and retry delay", async () => {
+  const checking = {
+    type: "https://bakery.example/problems/dependency-unavailable",
+    title: "Dependency unavailable",
+    status: 503,
+    detail: "A dependency is unavailable.",
+    code: "DEPENDENCY_UNAVAILABLE",
+    requestId: "00000000-0000-4000-8000-000000000128",
+    traceId: "00000000-0000-4000-8000-000000000129",
+    retryable: true,
+    reason: "repository_check_in_progress",
+    retryAfterSeconds: 15,
+  };
+  const answering = (body: unknown) =>
+    createBakeryApiClient({
+      baseUrl: "https://bakery.example",
+      fetchImpl: fetchReturning(() =>
+        Response.json(body, {
+          status: 503,
+          headers: { "content-type": "application/problem+json" },
+        })
+      ),
+    });
+  const read = (body: unknown) =>
+    answering(body).getRun({
+      organizationId: "00000000-0000-4000-8000-000000000000",
+      runId: "00000000-0000-4000-8000-000000000099",
+    });
+
+  assertEquals(await read(checking), {
+    ok: false,
+    error: { kind: "problem", problem: checking },
+  });
+  const { retryAfterSeconds: _dropped, ...unbounded } = checking;
+  assertEquals(await read({ ...checking, retryAfterSeconds: 86_400 }), {
+    ok: false,
+    error: { kind: "problem", problem: unbounded },
+  });
+});

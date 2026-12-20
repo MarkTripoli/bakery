@@ -1457,6 +1457,55 @@ async function stopWhenStepRanOut(
   return false;
 }
 
+function haltDetailsOf(
+  answer: Readonly<{ outcome: string; key?: string | null }>,
+): Record<string, string> {
+  return answer.key === undefined || answer.key === null
+    ? { stepOutcome: answer.outcome }
+    : { stepOutcome: answer.outcome, stepKey: answer.key };
+}
+
+export async function endPlanRunAfterStepFailure(
+  transaction: PgTransactionClient,
+  runId: string,
+  planHost?: PlanHostReader,
+): Promise<boolean> {
+  const context = await loadRunEndContext(transaction, runId);
+  if (!context || !carriesPlanRuntime(context.runSnapshot)) return false;
+  if (context.runStatus !== "queued" && context.runStatus !== "running") {
+    return false;
+  }
+  try {
+    const host: PlanHostFacts = planHost === undefined
+      ? {}
+      : await planHost(transaction, context);
+    if (host.halt !== undefined) return false;
+    const answer = await askPlan(transaction, context, host);
+    if (
+      answer.kind !== "halted" || answer.outcome === "needs_human" ||
+      answer.outcome === "canceled"
+    ) {
+      return false;
+    }
+    await endPlanRunFailed(
+      transaction,
+      context,
+      undefined,
+      PLAN_HALTED_CODE,
+      haltDetailsOf(answer),
+    );
+    return true;
+  } catch (error) {
+    if (
+      error instanceof PlanStateError ||
+      error instanceof WorkflowInterpreterError
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function findNextPlanKeys(
   transaction: PgTransactionClient,
   runId: string,
@@ -1527,12 +1576,7 @@ async function findNextPlanKeys(
     return undefined;
   }
   if (answer.kind === "halted") {
-    const haltDetails: Record<string, string> = {
-      stepOutcome: answer.outcome,
-    };
-    if (answer.key !== undefined && answer.key !== null) {
-      haltDetails.stepKey = answer.key;
-    }
+    const haltDetails = haltDetailsOf(answer);
     if (answer.outcome === "needs_human") {
       await finishPlanRunIn(transaction, context, answer.outcome, activeOwner);
       return undefined;
