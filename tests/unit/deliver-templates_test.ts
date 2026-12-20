@@ -688,6 +688,37 @@ test("a verification fix is given the blocking findings of the last review, not 
   }
 });
 
+test("each verification fix round reviews the new head before the verifier judges it (#2149)", async () => {
+  const { trace } = await runDeliver(["changes", "changes", "approve"]);
+  for (const round of [1, 2]) {
+    const review = trace.indexOf(
+      `verification_fix@${round}.review_the_verification_fix`,
+    );
+    const verify = trace.indexOf(`verification_fix@${round}.verify_the_fix`);
+    assert(review >= 0 && verify >= 0, JSON.stringify(trace));
+    assert(review < verify, JSON.stringify(trace));
+  }
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const loop = (deliverTemplateDefinition(id) as unknown as {
+      steps: {
+        id: string;
+        repeat?: { steps: { id: string; needs?: string[] }[] };
+      }[];
+    }).steps.find((step) => step.id === "verification_fix")!;
+    const ids = loop.repeat!.steps.map((step) => step.id);
+    assert(
+      ids.indexOf("review_the_verification_fix") <
+        ids.indexOf("verify_the_fix"),
+      id,
+    );
+    assertEquals(
+      loop.repeat!.steps.find((step) => step.id === "verify_the_fix")!.needs,
+      ["review_the_verification_fix"],
+      id,
+    );
+  }
+});
+
 test("a phase that changed no file still has its checks and review run on the unchanged head (#2008)", async () => {
   const { trace, dispatched } = await runDeliver(["approve"], {
     builtHead: "base",

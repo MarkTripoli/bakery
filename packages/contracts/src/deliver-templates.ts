@@ -832,10 +832,19 @@ function verificationFix(planRef: string): Json {
           "fix_the_verification_findings",
           repaired,
         ),
+        reviewed(
+          "review_the_verification_fix",
+          "Review the fix",
+          "check_the_verification_fix",
+          repaired,
+          `${VERIFY_FIX_STEP}.check_the_verification_fix`,
+          [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
+          { perPhase: false },
+        ),
         Object.freeze({
           ...verifier(
             "verify_the_fix",
-            ["check_the_verification_fix"],
+            ["review_the_verification_fix"],
             planRef,
             REVERIFY_BUDGET,
           ),
@@ -843,15 +852,6 @@ function verificationFix(planRef: string): Json {
           description:
             "Runs the plan's checks again against the fixed change and records what passed and failed.",
         }),
-        reviewed(
-          "review_the_verification_fix",
-          "Review the fix",
-          "verify_the_fix",
-          repaired,
-          `${VERIFY_FIX_STEP}.check_the_verification_fix`,
-          [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
-          { perPhase: false },
-        ),
       ]),
       outputs: Object.freeze({
         currentCandidate: verificationCandidate(
