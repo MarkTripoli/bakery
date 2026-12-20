@@ -54,7 +54,7 @@ import {
 } from "./check-hosts.ts";
 import {
   abortableDelay,
-  CHECK_INSTALL_NETWORK_CONCURRENCY,
+  CHECK_INSTALL_ENVIRONMENT,
   CHECK_INSTALL_RETRY,
   type InstallRetry,
   installBackoffMs,
@@ -956,7 +956,7 @@ async function executeCheck(
       TMPDIR: layout.tmp,
       ...(toolPath === undefined ? {} : { PATH: toolPath }),
       ...cache.environment,
-      npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
+      ...CHECK_INSTALL_ENVIRONMENT,
     };
     if (
       Object.values(environment).some((value) =>
