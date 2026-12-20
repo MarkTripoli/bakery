@@ -153,7 +153,7 @@ if [[ "${1:-}" == --print-plan ]]; then
   exit 0
 fi
 
-worker_sandbox_problem "${userns_restriction}" "${worker_bwrap}" "${worker_bwrap_profile}" /sys/kernel/security/apparmor/profiles || exit 71
+worker_sandbox_problem "${userns_restriction}" "${worker_bwrap}" "${worker_bwrap_profile}" || exit 71
 
 export BAKERY_WORKER_NET_ALLOW="${worker_grants[2]}"
 export BAKERY_WORKER_RUN_ALLOW="${worker_grants[3]}"

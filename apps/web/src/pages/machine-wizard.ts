@@ -170,6 +170,13 @@ export function workerSandboxCommand(): string {
   ].join("\n");
 }
 
+export const WORKER_SANDBOX_NOTES: readonly string[] = [
+  "The profile lets only the worker's own copy of Bubblewrap create user namespaces on systems that restrict them.",
+  "Loading it needs sudo once.",
+  "It must load again at every boot: apparmor.service loads /etc/apparmor.d, including on non-Ubuntu hosts that use AppArmor.",
+  `If the worker exits with WORKER_SANDBOX_UNAVAILABLE, run sudo apparmor_parser -r -W ${WORKER_BWRAP_PROFILE_PATH} and restart the worker.`,
+];
+
 /** The command that starts a Linux worker as its service; none is known for macOS. */
 export function startWorkerCommand(os: MachineSystem): string | null {
   return os === "linux"
