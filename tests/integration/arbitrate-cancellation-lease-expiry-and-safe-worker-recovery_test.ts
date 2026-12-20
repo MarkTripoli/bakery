@@ -521,6 +521,8 @@ test("a lease lost to a worker restart requeues the step without spending an att
       (state.step.error as { code?: string } | null)?.code,
       "WORKER_RESTARTED",
     );
+    const rerun = await claimAssignment(fixture, worker);
+    assertEquals(rerun.attemptId !== assignment.attemptId, true);
   }));
 
 test("a lease that expires without a restart still exhausts the attempt budget", () =>
