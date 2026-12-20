@@ -286,6 +286,8 @@ function pullRequestDescriptionDispatch(
     : pullRequestDescriptionRulesOf(BUILT_IN_ARTIFACT_KINDS.get(kind));
 }
 
+import type { FailingRunContextReader } from "../delivery/failing-run-context.ts";
+
 export type VerificationEvidenceReader = (
   transaction: PgTransactionClient,
   input: Readonly<{
@@ -343,6 +345,41 @@ async function withVerificationEvidence(
     ],
   );
   return { ...value, prompt: `${value.prompt}\n\n${evidence.prompt}` };
+}
+
+/**
+ * The plan step's prompt carries the failing jobs of a GitHub Actions run the
+ * task links, and their failing log lines. A refusal or outage is stated in
+ * the same text, so the run carries on without the logs and says why.
+ */
+async function withFailingRunContext(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    runStepId: string;
+    stepKey: string;
+    value: JsonRecord;
+    readContext: FailingRunContextReader | undefined;
+  },
+): Promise<JsonRecord> {
+  const { value, readContext } = options;
+  if (
+    readContext === undefined || options.stepKey !== PLAN_STEP_KEY ||
+    typeof value.prompt !== "string"
+  ) return value;
+  const context = await readContext(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+  });
+  if (context === undefined || context === "") return value;
+  await transaction.query(
+    `update bakery.run_steps
+        set dispatch = dispatch || jsonb_build_object('failingRunContext', $4::text)
+      where organization_id = $1 and run_id = $2 and id = $3`,
+    [options.organizationId, options.runId, options.runStepId, context],
+  );
+  return { ...value, prompt: `${value.prompt}\n\n${context}` };
 }
 
 async function withPullRequestDescriptionContext(
@@ -2909,6 +2946,8 @@ export function createBakeryPostgresWorkflowRepository(options: {
   /** The host's view of a plan run (`$delivery`, a halt); none leaves both unresolved. */
   planHost?: PlanHostReader;
   verificationEvidence?: VerificationEvidenceReader;
+  /** Reads the failing Actions run a task links, for the plan step's input. */
+  failingRunContext?: FailingRunContextReader;
 }): BakeryPostgresWorkflowRepository {
   if (
     !Number.isSafeInteger(options.maxAttempts) || options.maxAttempts < 1 ||
@@ -3622,9 +3661,17 @@ export function createBakeryPostgresWorkflowRepository(options: {
           readEvidence: options.verificationEvidence,
         });
         assertActionInput(action, value);
+        const failingRun = await withFailingRunContext(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          runStepId: row.runStepId,
+          stepKey: row.stepKey,
+          value,
+          readContext: options.failingRunContext,
+        });
         const input = profileContext.success
-          ? { ...value, repositoryProfile: profileContext.data }
-          : value;
+          ? { ...failingRun, repositoryProfile: profileContext.data }
+          : failingRun;
         const ownNotes = await undeliveredStepNotes(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
@@ -4103,6 +4150,7 @@ export function createBakeryFixedWorkflow(options: {
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
   verificationEvidence?: VerificationEvidenceReader;
+  failingRunContext?: FailingRunContextReader;
   /** Settles the steps a pack owns; none fails them with a stable code. */
   engineSteps?: EngineStepRunner;
   /** Durable operations one function run may use; a test sets it small. */
@@ -4116,6 +4164,7 @@ export function createBakeryFixedWorkflow(options: {
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
     verificationEvidence: options.verificationEvidence,
+    failingRunContext: options.failingRunContext,
     engineSteps: options.engineSteps,
   });
   const engineRetries = options.engineRetries as
@@ -4703,6 +4752,7 @@ export function createBakeryWorkflowRecovery(options: {
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
   verificationEvidence?: VerificationEvidenceReader;
+  failingRunContext?: FailingRunContextReader;
   engineSteps?: EngineStepRunner;
 }) {
   const repository = createBakeryPostgresWorkflowRepository({
@@ -4711,6 +4761,7 @@ export function createBakeryWorkflowRecovery(options: {
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
     verificationEvidence: options.verificationEvidence,
+    failingRunContext: options.failingRunContext,
     engineSteps: options.engineSteps,
   });
   const limit = options.limit ?? 50;
