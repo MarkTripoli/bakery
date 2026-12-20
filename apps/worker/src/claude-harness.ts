@@ -723,6 +723,7 @@ export class ClaudeStreamParser {
       (subtype === "init" || CLAUDE_STARTUP_SYSTEM_SUBTYPES.has(subtype));
     if (!this.state.initialized && !preInitSystem) {
       this.state.malformed = true;
+      if (isSignedOutResult(value)) this.state.signInExpired = true;
       return;
     }
     const eventSession = textField(value, ["session_id", "sessionId"]);
@@ -877,9 +878,7 @@ export class ClaudeStreamParser {
     const failure = value.is_error === true || subtype !== "success";
     this.state.terminalRecords++;
     this.state.resultRecord = value;
-    if (failure && SIGNED_OUT_RESULT.test(textField(value, ["result"]) ?? "")) {
-      this.state.signInExpired = true;
-    }
+    if (isSignedOutResult(value)) this.state.signInExpired = true;
     if (failure) this.state.terminal = "failure";
     else if (this.state.terminal !== "failure") this.state.terminal = "success";
   }
@@ -887,6 +886,12 @@ export class ClaudeStreamParser {
 
 const SIGNED_OUT_RESULT =
   /not logged in|please run \/login|invalid authentication credentials/i;
+
+function isSignedOutResult(value: Record<string, unknown>): boolean {
+  if (value.type !== "result") return false;
+  const failed = value.is_error === true || value.subtype !== "success";
+  return failed && SIGNED_OUT_RESULT.test(textField(value, ["result"]) ?? "");
+}
 
 const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
   "error_during_execution",

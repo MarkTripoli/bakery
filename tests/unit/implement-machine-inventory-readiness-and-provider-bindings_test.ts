@@ -476,7 +476,10 @@ test("the claim gate reads agent sign-in from storage and recovers after an inve
   assertEquals((await repository.readinessGate()).blockedCapabilities, []);
   stored.enabled = false;
   const off = await repository.readinessGate();
-  assertEquals(off.failedChecks[0]?.reason, "agent_turned_off");
+  assert(
+    off.failedChecks.some((check) => check.reason === "agent_turned_off"),
+  );
+  assertEquals(off.blockedCapabilities, ["harness:claude_code"]);
 });
 
 test("dispatchGate blocks a turned-off agent's harness", () => {
