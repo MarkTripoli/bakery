@@ -25,6 +25,8 @@ import {
   type DeliveryDecisionResult,
 } from "../review-loop/decision.ts";
 import { reviewerWasSteered } from "./reviewer-steers.ts";
+import { verdictRepairedByWorkflow } from "../review-loop/limits.ts";
+import type { WorkflowSemanticDocument } from "@bakery/contracts/workflow-compiler";
 import { deriveReviewPins, type ReviewPins } from "./review-pins.ts";
 import { parseReviewReport, verifyReviewReport } from "./review-report.ts";
 import {
@@ -473,6 +475,7 @@ type VerdictRow = {
   input: unknown;
   run_id: string;
   run_step_id: string;
+  step_key: string;
 };
 
 export async function recordCandidateVerdict(
@@ -484,7 +487,7 @@ export async function recordCandidateVerdict(
   const versionId = publishedVersionId(input.resultPayload);
   if (versionId === null) return;
   const found = await transaction.query<VerdictRow>(
-    `select job.input, step.run_id, step.id as run_step_id
+    `select job.input, step.run_id, step.id as run_step_id, step.step_key
        from bakery.jobs job
        join bakery.run_steps step
          on step.organization_id = job.organization_id
@@ -504,6 +507,7 @@ export async function recordCandidateVerdict(
   });
   const limits = facts.reviewLoop;
   if (limits === null) return;
+  if (workflowRepairsVerdict(facts.snapshot, job.step_key)) return;
   const headSha = reviewedCandidate(facts, job.input);
   if (headSha === null) return;
   const pins = await deriveReviewPins(job.input).catch((error) => {
@@ -547,6 +551,14 @@ export async function recordCandidateVerdict(
     },
   });
   if (audited !== 1) throw new Error("VERDICT_STOP_AUDIT_INSERT_FAILED");
+}
+
+function workflowRepairsVerdict(snapshot: unknown, stepKey: string): boolean {
+  const document = (snapshot as {
+    runtime?: { document?: WorkflowSemanticDocument };
+  } | null)?.runtime?.document;
+  return document !== undefined &&
+    verdictRepairedByWorkflow(document, stepKey);
 }
 
 function publishedVersionId(resultPayload: unknown): string | null {

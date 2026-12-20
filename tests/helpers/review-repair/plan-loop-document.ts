@@ -12,6 +12,8 @@
  * every row is stored at iteration 0.
  */
 
+import { UNVERIFIED_STOP_SENTENCE } from "../../../packages/contracts/src/review-evidence.ts";
+
 /** The stored key of a loop step in a plan run, for the flat world's names. */
 export function planStepKey(
   logical: "brief" | "implement" | "repair" | "check" | "review",
@@ -111,6 +113,56 @@ function verifyingTheCandidate(
   };
 }
 
+const VERIFIED = "$step.verification.outputs.verification";
+const REVERIFIED = "$step.verification_fix.verify_the_fix.outputs.verification";
+
+function repairingTheVerification(
+  document: ReturnType<typeof flatPlanDocument>,
+) {
+  const verified = verifyingTheCandidate(document);
+  const [verification] = verified.steps.slice(-1) as Array<
+    { with: Record<string, unknown> }
+  >;
+  const candidate = (verification: string) => ({
+    headSha: "$delivery.headSha",
+    status: `${verification}.facts.status`,
+    verification,
+  });
+  const repair = {
+    id: "verification_fix",
+    needs: ["verification"],
+    repeat: {
+      max: 2,
+      seed: { currentCandidate: candidate(VERIFIED) },
+      until: '$repeat.currentCandidate.status != "changes"',
+      steps: [{
+        ...verification,
+        id: "verify_the_fix",
+        needs: undefined,
+        with: { ...verification.with, prompt: "Check the fixed work." },
+      }],
+      outputs: { currentCandidate: candidate(REVERIFIED) },
+    },
+  };
+  const result = {
+    id: "verification_result",
+    needs: ["verification_fix"],
+    branch: {
+      when: '$step.verification_fix.currentCandidate.status == "changes"',
+      then: [{
+        id: "stop_on_failed_verification",
+        uses: "workflow.stop",
+        with: { outcome: "needs_human", reason: UNVERIFIED_STOP_SENTENCE },
+      }],
+      else: [],
+    },
+  };
+  return {
+    ...verified,
+    steps: [...verified.steps, repair, result] as typeof document.steps,
+  };
+}
+
 function describingThePullRequest(
   document: ReturnType<typeof flatPlanDocument>,
 ) {
@@ -203,12 +255,15 @@ export function reviewedPlanDocument(
     readonly phases?: boolean;
     readonly documents?: boolean;
     readonly verification?: boolean;
+    readonly verificationRepair?: boolean;
     readonly description?: boolean;
   },
 ) {
   const flat = flatPlanDocument(options);
   const ruled = options.ruling === true ? stoppingOnTheRuling(flat) : flat;
-  const checked = options.verification === true
+  const checked = options.verificationRepair === true
+    ? repairingTheVerification(ruled)
+    : options.verification === true
     ? verifyingTheCandidate(ruled)
     : ruled;
   const verified = options.description === true
