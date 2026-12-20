@@ -92,7 +92,6 @@ export async function deleteOldTraces(
     .toISOString();
   const targets = await findTargets(database, schema);
   if (targets.length === 0) {
-    // A silent zero would hide a schema mismatch with the real Inngest tables.
     throw new Error(
       `TRACE_TABLES_NOT_FOUND: none of ${TRACE_TABLES.join(", ")} with a ${
         TRACE_TIME_COLUMNS.join("/")
