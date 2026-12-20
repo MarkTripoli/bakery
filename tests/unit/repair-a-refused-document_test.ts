@@ -3,6 +3,8 @@ import { assertEquals } from "../helpers/assert.ts";
 import {
   DOCUMENT_REPAIR_LIMIT,
   requeueRetryableAttemptFailure,
+  STEP_FAULT_BACKOFF_SECONDS,
+  STEP_FAULT_RETRY_LIMIT,
 } from "../../packages/persistence/src/attempts.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 
@@ -37,10 +39,12 @@ function prDescriptionJob(options: {
         }]);
       }
       if (sql.includes("as spent")) {
-        const codes = params[2] as readonly string[];
+        const codes = params[2] as readonly string[] | undefined;
         return respond([{
           spent: String(
-            codes.includes("FREEFORM_DOCUMENT_REFUSED")
+            codes === undefined
+              ? options.failedAttempts
+              : codes.includes("FREEFORM_DOCUMENT_REFUSED")
               ? options.refusedAttempts
               : 0,
           ),
@@ -61,6 +65,7 @@ function requeue(
   job: ReturnType<typeof prDescriptionJob>,
   fence: string,
   documentRefusal: boolean,
+  usageRecorded = false,
 ) {
   return requeueRetryableAttemptFailure(job.transaction, {
     organizationId: "373d1c7d-15be-46e2-b0ec-db8ba09c3312",
@@ -69,6 +74,7 @@ function requeue(
     fence,
     metadata: { requestId: "request", traceId: "trace" },
     documentRefusal,
+    usageRecorded,
   });
 }
 
@@ -99,8 +105,31 @@ test(`the writer gets ${DOCUMENT_REPAIR_LIMIT} repairs, then the step fails`, as
   assertEquals(spent.updates.length, 0);
 });
 
-test("another retryable fault still stops when the attempts are spent", async () => {
+test(`another retryable fault gets ${STEP_FAULT_RETRY_LIMIT} more attempts ${STEP_FAULT_BACKOFF_SECONDS} s apart, then stops (#2127)`, async () => {
+  const retried = prDescriptionJob({
+    failedAttempts: STEP_FAULT_RETRY_LIMIT,
+    refusedAttempts: 0,
+  });
+  assertEquals(
+    await requeue(retried, String(STEP_FAULT_RETRY_LIMIT), false),
+    true,
+  );
+  assertEquals(retried.updates.map((update) => update.slice(3)), [
+    [1, true, STEP_FAULT_BACKOFF_SECONDS],
+  ]);
+  const spent = prDescriptionJob({
+    failedAttempts: STEP_FAULT_RETRY_LIMIT + 1,
+    refusedAttempts: 0,
+  });
+  assertEquals(
+    await requeue(spent, String(STEP_FAULT_RETRY_LIMIT + 1), false),
+    false,
+  );
+  assertEquals(spent.updates.length, 0);
+});
+
+test("a retryable fault that reported usage stops when the attempts are spent (#2127)", async () => {
   const job = prDescriptionJob({ failedAttempts: 1, refusedAttempts: 0 });
-  assertEquals(await requeue(job, "1", false), false);
+  assertEquals(await requeue(job, "1", false, true), false);
   assertEquals(job.updates.length, 0);
 });
