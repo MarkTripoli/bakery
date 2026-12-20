@@ -229,19 +229,23 @@ test("a credential value from the executor hook is stored as [REDACTED] (#430)",
 
 async function failureReport(
   failure: string | Error,
-): Promise<{ detail: unknown; logged: string[] }> {
+): Promise<{ detail: unknown; retryable: unknown; logged: string[] }> {
   const logged: string[] = [];
   const warn = console.warn;
   console.warn = (line: unknown) => {
     logged.push(String(line));
   };
   let detail: unknown;
+  let retryable: unknown;
   try {
     await supervised(
       () =>
         Promise.reject(failure instanceof Error ? failure : new Error(failure)),
       (fault) => {
-        detail = (fault as { detail?: unknown }).detail;
+        ({ detail, retryable } = fault as {
+          detail?: unknown;
+          retryable?: unknown;
+        });
       },
     );
   } finally {
@@ -249,6 +253,7 @@ async function failureReport(
   }
   return {
     detail,
+    retryable,
     logged: logged.filter((line) => line.includes("executor_failed")),
   };
 }
@@ -287,6 +292,19 @@ test("an executor failure reports and logs only an upper case error code", async
     assertFalse(withheld.logged[0]!.includes(TOKEN));
     assertFalse(withheld.logged[0]!.includes(message));
   }
+});
+
+test("an executor failure on a worker request deadline is reported retryable (#2153)", async () => {
+  const deadline = await failureReport("WORKER_REQUEST_DEADLINE");
+  assertEquals(
+    deadline.detail,
+    "The worker executor failed: WORKER_REQUEST_DEADLINE.",
+  );
+  assertEquals(deadline.retryable, true);
+  const other = await failureReport("HARNESS_CREDENTIAL_SECRETS_TOO_LARGE");
+  assertEquals(other.retryable, false);
+  const withheld = await failureReport(`PI_HARNESS_FAILED: ${TOKEN}`);
+  assertEquals(withheld.retryable, false);
 });
 
 function systemError(code: string, syscall: string): Error {
