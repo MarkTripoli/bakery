@@ -6,12 +6,15 @@ import {
   type SpawnedChild,
 } from "@bakery/config/process";
 import {
+  access,
+  constants as fsConstants,
   lstat,
   mkdir,
   readdir,
   readFile,
   realpath,
   rmdir,
+  stat,
   unlink,
   writeFile,
 } from "node:fs/promises";
@@ -21,6 +24,12 @@ import {
   NATIVE_RUNTIME_DEPENDENCY_TOOL,
   NATIVE_RUNTIME_TOOL_EXECUTABLES,
 } from "../../../packages/contracts/src/native-runtime-tools.ts";
+import {
+  NativeBinaryError,
+  type NativeBinaryProbe,
+  resolveNativeBwrap,
+  resolveNativeNode,
+} from "../../../packages/contracts/src/native-runtime-binaries.ts";
 import type {
   JobAssignment,
   JsonValue,
@@ -284,6 +293,7 @@ type NativeRuntimeClosure = {
   readonly mounts: readonly NativeRuntimeMount[];
   readonly probeExecutable: string;
   readonly nodeExecutable: string;
+  readonly sandboxExecutable: string;
   readonly actions: readonly NativeActionDefinition[];
   readonly secretRoots: readonly NativeSecretRoot[];
 };
@@ -435,7 +445,50 @@ function nativeEvalArgs(body: string): string[] {
     : ["eval", body];
 }
 
-const NATIVE_SANDBOX_EXECUTABLE = "/usr/bin/bwrap";
+const NATIVE_BINARY_PROBE: NativeBinaryProbe = {
+  realpath: (path) => realpath(path),
+  stat: async (path) => {
+    const info = await stat(path);
+    return { isFile: info.isFile(), mode: info.mode };
+  },
+  isExecutable: async (path) => {
+    try {
+      await access(path, fsConstants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
+async function resolveNativeBinaryOrFail(
+  resolve: () => Promise<{ path: string }>,
+  code: string,
+): Promise<string> {
+  try {
+    return (await resolve()).path;
+  } catch (error) {
+    if (error instanceof NativeBinaryError) {
+      throw new NativeExecutorError(code, false, error.message);
+    }
+    throw error;
+  }
+}
+
+function nativeNodeExecutable(): Promise<string> {
+  return resolveNativeBinaryOrFail(
+    () => resolveNativeNode(process.env, NATIVE_BINARY_PROBE),
+    "NATIVE_RUNTIME_CLOSURE_UNAVAILABLE",
+  );
+}
+
+function nativeSandboxExecutable(): Promise<string> {
+  return resolveNativeBinaryOrFail(
+    () => resolveNativeBwrap(process.env, NATIVE_BINARY_PROBE),
+    "NATIVE_SANDBOX_UNAVAILABLE",
+  );
+}
+
 const NATIVE_SANDBOX_LINKS = ["/bin", "/lib", "/lib64"] as const;
 const NATIVE_SANDBOX_BASE_ARGS = [
   "--unshare-user",
@@ -852,8 +905,10 @@ async function prepareNativeRuntime(
     return executable.path;
   };
 
+  const resolvedNode = await nativeNodeExecutable();
   const executablePaths = [
     process.execPath,
+    resolvedNode,
     ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
     ...actions.map((definition) => definition.executable),
   ];
@@ -894,10 +949,12 @@ async function prepareNativeRuntime(
     await addExecutable("/usr/bin/true");
   const nodeExecutable = actionExecutables.get(process.execPath) ??
     await addExecutable(process.execPath);
+  const sandboxExecutable = await nativeSandboxExecutable();
   return {
     mounts: runtimeMounts,
     probeExecutable,
     nodeExecutable,
+    sandboxExecutable,
     actions: Object.freeze(resolvedActions),
     secretRoots: Object.freeze([...uniqueSecrets.values()]),
   };
@@ -987,11 +1044,15 @@ function actionSandboxSpec(
   };
 }
 
-function nativeBootstrapArgs(spec: NativeSandboxSpec): string[] {
+function nativeBootstrapArgs(
+  spec: NativeSandboxSpec,
+  sandboxExecutable: string,
+): string[] {
   return [
     ...nativeEvalArgs(NATIVE_BOOTSTRAP),
     JSON.stringify({
       ...spec,
+      sandboxExecutable,
       sandboxArgs: nativeSandboxArguments(spec),
     }),
   ];
@@ -1004,7 +1065,7 @@ async function probeNativeSandbox(
   try {
     await hooks?.beforeSandboxProbe?.();
     const bubblewrap = await canonicalNativePath(
-      NATIVE_SANDBOX_EXECUTABLE,
+      runtime.sandboxExecutable,
       "NATIVE_SANDBOX_UNAVAILABLE",
     );
     if (bubblewrap.directory) {
@@ -1717,7 +1778,7 @@ if (gate.done) {
 }
 const { spawn } = await import("node:child_process");
 const { constants } = await import("node:os");
-const child = spawn("${NATIVE_SANDBOX_EXECUTABLE}", sandbox.sandboxArgs, {
+const child = spawn(sandbox.sandboxExecutable, sandbox.sandboxArgs, {
   env: sandbox.environment,
   stdio: [sandbox.forwardStdin ? "pipe" : "ignore", "pipe", "pipe"],
 });
@@ -1954,7 +2015,10 @@ export function createNativeExecutor(
         forwardStdin: true,
       };
       child = new Command(process.execPath, {
-        args: nativeBootstrapArgs(inspectionSandbox),
+        args: nativeBootstrapArgs(
+          inspectionSandbox,
+          currentRuntime.sandboxExecutable,
+        ),
         clearEnv: true,
         env: NATIVE_ENVIRONMENT,
         stdin: "piped",
@@ -2373,7 +2437,7 @@ export function createNativeExecutor(
           sessionCli,
         );
         child = new Command(process.execPath, {
-          args: nativeBootstrapArgs(sandbox),
+          args: nativeBootstrapArgs(sandbox, currentRuntime.sandboxExecutable),
           clearEnv: true,
           env: NATIVE_ENVIRONMENT,
           stdin: "piped",

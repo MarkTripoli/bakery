@@ -158,7 +158,7 @@ export const UNBUILT_PHASE_STOP_SENTENCE =
 export const VERIFICATION_SLOT = "verification";
 
 export const UNVERIFIED_STOP_SENTENCE =
-  "The final check asked for changes. No pull request was opened, so read the check, then start a new run.";
+  "The final check still asked for changes after every fix try. No pull request was opened, so read the check, then start a new run.";
 
 export function reviewStopSentence(subject: "outline" | "plan"): string {
   return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;

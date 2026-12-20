@@ -27,6 +27,7 @@ import {
 } from "./loop-world.ts";
 import { apiCall, expectJson } from "../fixed-coding-preset.ts";
 import { answer, claimingWorker } from "../claim-plan-step.ts";
+import { UNVERIFIED_STOP_SENTENCE } from "../../../packages/contracts/src/review-evidence.ts";
 
 // #397. The review and repair loop on a compiled plan: the same verification,
 // the same evidence rows and the same decisions as a flat run, with the plan's
@@ -316,6 +317,94 @@ function registerVerdictCases(): void {
         }, { plan: { repairs: 2, verification: true } }),
     );
   }
+}
+
+export function registerVerificationRepairCases(): void {
+  const verifier = async (world: LoopWorld) => {
+    const claim = await claimingWorker(world.fixture);
+    return (key: string, verdict: string) => verify(world, claim, key, verdict);
+  };
+  const verify = async (
+    world: LoopWorld,
+    claim: Awaited<ReturnType<typeof claimingWorker>>,
+    key: string,
+    verdict: string,
+  ) => {
+    assertEquals((await world.admitNext()).stepKey, key);
+    const step = await claim("agent.freeform");
+    const outcome = await answer(
+      step,
+      `# Verification\n\nVerdict: ${verdict}\n`,
+    );
+    assert(outcome.status === "completed", JSON.stringify(outcome));
+    await step.complete(outcome);
+  };
+  const decisions = async (world: LoopWorld) =>
+    (await expectJson<{ items: Array<{ decision: string; reason: string }> }>(
+      await apiCall(
+        world.fixture,
+        world.fixture,
+        "GET",
+        `/v1/runs/${world.runId}/delivery-decisions`,
+      ),
+      200,
+    )).items.map(({ decision, reason }) => `${decision}:${reason}`);
+
+  loopTest(
+    "a verification that asks for changes enters the verification fix loop instead of stopping the run (#2111)",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([]));
+        const check = await verifier(world);
+        await check("verification", "changes");
+        assertEquals(
+          await world.nextKey(),
+          "verification_fix@1.verify_the_fix",
+        );
+        assert(
+          !(await decisions(world)).includes("stop:verifier_requested_changes"),
+        );
+        await check("verification_fix@1.verify_the_fix", "approve");
+        assertEquals(await world.nextKey(), undefined);
+        assertEquals(await world.runStatus(), "completed");
+        assertEquals(await planFailures(world), []);
+      }, { plan: { repairs: 2, verificationRepair: true } }),
+  );
+
+  loopTest(
+    "a verification still asking for changes after every fix try ends the run saying so (#2111)",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([]));
+        const check = await verifier(world);
+        await check("verification", "changes");
+        await check("verification_fix@1.verify_the_fix", "changes");
+        await check("verification_fix@2.verify_the_fix", "changes");
+        assertEquals(
+          await world.nextKey(),
+          "verification_result.stop_on_failed_verification",
+        );
+        assertEquals((await world.admitNext()).terminal, true);
+        const run = await expectJson<
+          { workflowStop?: { reason: string } | null }
+        >(
+          await apiCall(
+            world.fixture,
+            world.fixture,
+            "GET",
+            `/v1/runs/${world.runId}`,
+          ),
+          200,
+        );
+        assertEquals(run.workflowStop?.reason, UNVERIFIED_STOP_SENTENCE);
+        assertEquals(await planFailures(world), []);
+        assert(
+          !(await decisions(world)).includes("stop:verifier_requested_changes"),
+        );
+      }, { plan: { repairs: 2, verificationRepair: true } }),
+  );
 }
 
 function registerPullRequestDescriptionCases(): void {

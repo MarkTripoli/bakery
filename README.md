@@ -168,10 +168,19 @@ runs each harness in a sandbox, so the host needs four things first:
    load the worker's AppArmor profile:
    `sudo install -m 0644 scripts/ops/ci-runner/files/bakery-worker-bwrap /etc/apparmor.d/`
    then `sudo apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap`.
-3. **A system-wide `/usr/bin/node`.** A Node.js installed for one user, as mise
-   and nvm do, fails with `NATIVE_RUNTIME_CLOSURE_UNAVAILABLE`. Install the
-   pinned Node.js version to `/usr/bin/node`.
-4. **Bubblewrap.** Install `bwrap` (`sudo apt install bubblewrap`).
+3. **Node.js.** The worker uses the file named by `BAKERY_NODE`, then the
+   `node` on `PATH`, then `/usr/bin/node`. A Node.js installed for one user, as
+   mise and nvm do, works: put it on `PATH` or set `BAKERY_NODE` to its full
+   path. When none is found the worker stops with
+   `NATIVE_RUNTIME_CLOSURE_UNAVAILABLE` and names `BAKERY_NODE`.
+4. **Bubblewrap.** Install `bwrap` (`sudo apt install bubblewrap`). To use a
+   copy at another path, set `BAKERY_WORKER_BWRAP` to its full path; the
+   launcher keeps it, and it defaults to `/usr/lib/bakery-worker/bwrap` when
+   user namespaces are restricted.
+
+Both paths are resolved to their real file, which must be a regular executable
+file. A path you set yourself is used as given. A Node.js found on `PATH` or at
+`/usr/bin/node` is refused when group or others can write to it.
 
 Then, in the delegated shell with `.env.local-dev` sourced:
 
