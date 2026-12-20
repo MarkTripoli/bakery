@@ -415,7 +415,9 @@ test("a run request and team notes reach the planning input", () => {
       "Team notes since the last run:\n- Use the queue helper",
     ),
   );
-  assert(inputs.brief.description.startsWith("Request for this run: Add a retry"));
+  assert(
+    inputs.brief.description.startsWith("Request for this run: Add a retry"),
+  );
   assert(inputs.brief.description.includes("- Use the queue helper"));
 });
 

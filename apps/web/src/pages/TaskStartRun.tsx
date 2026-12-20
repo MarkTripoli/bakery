@@ -832,7 +832,8 @@ export function TaskStartRun(
           rows={3}
           readOnly={phase === "submitting"}
           value={request}
-          onChange={(event) => setRequest(event.target.value)}
+          onChange={(event) =>
+            setRequest(event.target.value)}
         />
       </div>
       <div
