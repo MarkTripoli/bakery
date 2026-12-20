@@ -792,9 +792,10 @@ export function presetBriefInputs(
   } & BriefLists;
   instructions: string;
 } {
+  const request = task.request?.trim() || null;
   const briefDescription = [
-    task.request ? `Request for this run: ${task.request}` : "",
-    task.request && task.description !== ""
+    request ? `Request for this run: ${request}` : "",
+    request && task.description !== ""
       ? `Task brief (background):\n${task.description}`
       : task.description,
     task.teamNotes ? `Team notes since the last run:\n${task.teamNotes}` : "",
@@ -816,7 +817,7 @@ export function presetBriefInputs(
         title: task.title,
         description: task.description,
         referenceNotes: task.referenceNotes,
-        request: task.request,
+        request,
         teamNotes: task.teamNotes,
         approvedPlan,
       }),

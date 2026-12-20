@@ -16,11 +16,6 @@ import {
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 
-// A run's `request` and the discussion notes written since the task's last run
-// reach the run's planning input, and the brief it carries is the task's
-// current (edited) description. `readTeamNotes` owns the since-last-run
-// cutoff, the discussion-only filter and the limit.
-
 const withFixture = <T>(work: (fixture: WorkerFixture) => Promise<T>) =>
   withWorkerFixture(work, { env: presetBudgetEnv });
 
@@ -67,8 +62,6 @@ test("a run takes its request, the edited brief and the notes since the last run
       `select conversation_id from bakery.tasks where id = $1`,
       [task.id],
     )).rows[0].conversation_id;
-
-    // The brief is edited before the run; the run must carry the edit.
     await fixture.pgDatabase.query(
       `update bakery.tasks set description = $2 where id = $1`,
       [task.id, "Edited brief wording"],
@@ -123,8 +116,6 @@ test("a run takes its request, the edited brief and the notes since the last run
     assert(stored.snapshot.includes("- Use the queue helper"));
     assert(!stored.snapshot.includes("Chatty agent request"));
     assert(!stored.snapshot.includes("Retry failed uploads twice."));
-
-    // Only discussion written after that run counts, newest twenty, oldest first.
     await say(
       fixture,
       conversationId,

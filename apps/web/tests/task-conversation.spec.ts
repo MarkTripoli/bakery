@@ -5272,6 +5272,54 @@ test("still: Start run with a workflow chosen", async ({ page }) => {
   await still(page, "task-page-start-run-chosen");
 });
 
+test("still: Start run with a request typed", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("textbox", { name: "What should this run do?" }).fill(
+    "Add a retry to the uploader",
+  );
+  await expect(start).toBeEnabled();
+  await still(page, "task-page-start-run-request");
+});
+
+test("still: brief open for editing after the last run ended", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  await openRun(page, "completed", { canWrite: true });
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("completed")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+  await page.reload();
+  await expect(editBrief(page)).toBeVisible();
+  await still(page, "task-page-brief-edit-offered");
+  await editBrief(page).click();
+  await expect(brief(page).getByLabel("Brief")).toBeVisible();
+  await still(page, "task-page-brief-editing");
+});
+
 const startRunNotice = (page: Page) =>
   page.locator('[data-ui-region="start-run"]').locator(
     "[data-ui-component='taskSetupNotice'][tabindex='-1']",

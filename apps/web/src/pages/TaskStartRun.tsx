@@ -141,6 +141,7 @@ export function TaskStartRun(
   const dock = useRunDock();
   const setStarting = dock?.setStarting;
   const pickHintId = useId();
+  const requestHintId = useId();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const key = organizationId !== null && principalId !== null
@@ -830,11 +831,15 @@ export function TaskStartRun(
           name="request"
           maxLength={4000}
           rows={3}
+          aria-describedby={requestHintId}
           readOnly={phase === "submitting"}
           value={request}
           onChange={(event) =>
             setRequest(event.target.value)}
         />
+        <p id={requestHintId} className="text-xs text-muted-foreground">
+          {t("tasks.startRun.requestHint")}
+        </p>
       </div>
       <div
         data-slot="start-run-actions"

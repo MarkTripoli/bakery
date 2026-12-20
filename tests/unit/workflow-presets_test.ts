@@ -425,6 +425,28 @@ test("no team notes render as nothing", () => {
   assertEquals(renderTeamNotes([" ", ""]), null);
 });
 
+test("team notes keep the newest twenty and cut a long note", () => {
+  const notes = renderTeamNotes([
+    ...Array.from({ length: 25 }, (_, index) => `note ${index + 1}`),
+    "x".repeat(1_001),
+  ]);
+  const lines = notes?.split("\n") ?? [];
+  assertEquals(lines.length, 20);
+  assertEquals(lines[0], "- note 7");
+  assertEquals(lines[19], `- ${"x".repeat(1_000)} [truncated]`);
+});
+
+test("a blank run request leaves the brief as it was", () => {
+  const inputs = presetBriefInputs({
+    title: "T",
+    description: "Old brief",
+    task_type: "feature",
+    request: "   ",
+  });
+  assertEquals(inputs.brief.description, "Old brief");
+  assert(!inputs.instructions.includes("Request for this run"));
+});
+
 test("implement instructions render the approved plan deterministically", () => {
   const first = renderImplementInstructions({
     title: "T",
