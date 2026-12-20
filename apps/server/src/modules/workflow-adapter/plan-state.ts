@@ -243,6 +243,63 @@ export function documentOutputSlotsOf(
   return slots;
 }
 
+const MAX_DOCUMENT_HOPS = 8;
+
+const fieldsOf = (value: unknown): Record<string, unknown> =>
+  isRecord(value) ? value : {};
+
+function nodeAt(
+  steps: unknown,
+  path: readonly string[],
+): Record<string, unknown> | undefined {
+  let level: readonly unknown[] = Array.isArray(steps) ? steps : [];
+  let found: Record<string, unknown> | undefined;
+  for (const id of path) {
+    found = level.find((node) => isRecord(node) && node.id === id) as
+      | Record<string, unknown>
+      | undefined;
+    if (found === undefined) return undefined;
+    level = [found.steps, found.then, found.else].flatMap((held) =>
+      Array.isArray(held) ? held : []
+    );
+  }
+  return found;
+}
+
+function documentWriters(
+  steps: unknown,
+  path: readonly unknown[],
+  hops = 0,
+): readonly string[] {
+  if (hops > MAX_DOCUMENT_HOPS) return [];
+  if (!path.every((segment) => typeof segment === "string")) return [];
+  const at = path as readonly string[];
+  const follow = (refs: readonly unknown[]) =>
+    refs.flatMap((ref) =>
+      isRecord(ref) && Array.isArray(ref.path)
+        ? documentWriters(steps, ref.path, hops + 1)
+        : []
+    );
+  if (at.length >= 2 && at[at.length - 2] === "outputs") {
+    return [at.slice(0, -2).join(".")];
+  }
+  if (at.length >= 3 && at[at.length - 2] === "currentCandidate") {
+    const loop = nodeAt(steps, at.slice(0, -2));
+    const field = at[at.length - 1]!;
+    return follow([
+      fieldsOf(fieldsOf(fieldsOf(loop?.seed).currentCandidate).fields)[field],
+      fieldsOf(fieldsOf(loop?.currentCandidate).fields)[field],
+    ]);
+  }
+  if (at.length >= 2) {
+    const exported = fieldsOf(
+      fieldsOf(nodeAt(steps, at.slice(0, -1))?.outputs)[at[at.length - 1]!],
+    );
+    return follow([exported.then, exported.else]);
+  }
+  return [];
+}
+
 function phaseSources(
   document: WorkflowSemanticDocument,
 ): ReadonlySet<string> {
@@ -252,9 +309,14 @@ function phaseSources(
     if (!isRecord(value)) return;
     const { kind, items } = value;
     if (kind === "forEach" && isRecord(items) && Array.isArray(items.path)) {
-      const [outputs, , facts, phases] = items.path.slice(-4);
-      if (outputs === "outputs" && facts === "facts" && phases === "phases") {
-        sources.add(items.path.slice(0, -4).join("."));
+      const [facts, phases] = items.path.slice(-2);
+      if (facts === "facts" && phases === "phases") {
+        for (
+          const writer of documentWriters(
+            document.steps,
+            items.path.slice(0, -2),
+          )
+        ) sources.add(writer);
       }
     }
     Object.values(value).forEach(visit);
