@@ -31,6 +31,10 @@ function reasonText(
       return stepName === null
         ? haltText(t, reason.stepOutcome)
         : namedHaltText(t, reason.stepOutcome, stepName);
+    case "check_not_run":
+      return stepName === null
+        ? t("tasks.run.endReason.reason.check_not_run")
+        : t("tasks.run.endReason.reason.namedCheckNotRun", { step: stepName });
     case "run_failed":
       return t("tasks.run.endReason.reason.run_failed");
     case "run_canceled":
@@ -76,7 +80,9 @@ export function endReasonStep<Step extends { stepKey: string; status: string }>(
   reason: RunEndReason | null | undefined,
   steps: readonly Step[],
 ): Step | null {
-  if (reason?.code !== "step_halted") return null;
+  if (reason?.code !== "step_halted" && reason?.code !== "check_not_run") {
+    return null;
+  }
   const keyed = reason.stepKey === undefined
     ? undefined
     : lastOf(steps, (step) => step.stepKey === reason.stepKey);

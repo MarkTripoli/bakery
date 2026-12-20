@@ -1715,9 +1715,36 @@ export type HarnessRestoreTarget = {
   baseSha?: string;
   jobId?: string;
   fence?: string;
+  stepScope?: string;
   secrets?: readonly string[];
   rescueDisabled?: boolean;
 };
+
+const RESCUED_STEP_REF_PREFIX = "refs/bakery/rescued-step/";
+
+export function harnessStepScope(
+  assignment: Pick<JobAssignment, "action" | "input">,
+): string | undefined {
+  const runId = recordValue(assignment.input, "bakeryRunId");
+  if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId)) {
+    return undefined;
+  }
+  const phase = recordValue(assignment.input, "phase");
+  const phaseNumber = recordValue(phase, "number");
+  return JSON.stringify([
+    runId,
+    assignment.action,
+    typeof phaseNumber === "number" ? phaseNumber : null,
+  ]);
+}
+
+function rescuedStepRef(stepScope: string, baseSha: string): string {
+  return `${RESCUED_STEP_REF_PREFIX}${
+    createHash("sha256").update(JSON.stringify([stepScope, baseSha])).digest(
+      "hex",
+    )
+  }`;
+}
 
 async function rescueHarnessWorktree(
   target: HarnessRestoreTarget,
@@ -1803,7 +1830,15 @@ async function rescueHarnessWorktree(
       rescuedRef,
       commitSha,
     ]);
-    return updated.code === 0 ? rescuedRef : null;
+    if (updated.code !== 0) return null;
+    if (target.stepScope) {
+      await runHarnessGit(target.worktree, [
+        "update-ref",
+        rescuedStepRef(target.stepScope, target.baseSha),
+        commitSha,
+      ]);
+    }
+    return rescuedRef;
   } finally {
     await rm(dirname(index), { recursive: true, force: true });
   }
@@ -1945,10 +1980,11 @@ async function readHarnessRestoreMarker(
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const { worktree, baseSha, jobId, fence, rescueDisabled } = parsed as Record<
-    string,
-    unknown
-  >;
+  const { worktree, baseSha, jobId, fence, stepScope, rescueDisabled } =
+    parsed as Record<
+      string,
+      unknown
+    >;
   if (
     typeof worktree !== "string" || worktree.length === 0 ||
     typeof baseSha !== "string" || !HARNESS_BASE_SHA.test(baseSha)
@@ -1958,6 +1994,9 @@ async function readHarnessRestoreMarker(
     baseSha,
     ...(typeof jobId === "string" && jobId.length > 0 ? { jobId } : {}),
     ...(typeof fence === "string" && fence.length > 0 ? { fence } : {}),
+    ...(typeof stepScope === "string" && stepScope.length > 0
+      ? { stepScope }
+      : {}),
     ...(rescueDisabled === true ? { rescueDisabled: true } : {}),
   };
 }
@@ -1996,6 +2035,7 @@ export async function recordHarnessRestoreTarget(
           baseSha,
           ...(target.jobId ? { jobId: target.jobId } : {}),
           ...(target.fence ? { fence: target.fence } : {}),
+          ...(target.stepScope ? { stepScope: target.stepScope } : {}),
           ...(target.rescueDisabled ? { rescueDisabled: true } : {}),
         }),
         { mode: 0o600 },
@@ -2196,7 +2236,7 @@ async function restoreAndClearMarker(
 export async function withHarnessRestore(
   run: (target: HarnessRestoreTarget) => Promise<ExecutionOutcome>,
   stateDir?: string,
-  identity?: { jobId: string; fence: string },
+  identity?: { jobId: string; fence: string; stepScope?: string },
 ): Promise<ExecutionOutcome> {
   const target: HarnessRestoreTarget = { ...identity };
   let outcome: ExecutionOutcome;
@@ -2300,7 +2340,7 @@ async function scanHarnessPatchForSecrets(
   patch: Uint8Array,
   needles: readonly string[],
   prefix: string,
-): Promise<"clean" | "secret" | { readonly tooLarge: string }> {
+): Promise<"clean" | "secret"> {
   const encoder = new TextEncoder();
   const encoded = needles.map((needle) => encoder.encode(needle));
   if (containsNeedle(patch, encoded)) return "secret";
@@ -2334,14 +2374,7 @@ async function scanHarnessPatchForSecrets(
       if (path) published.push({ spec: `${commit}:${path}`, path });
     }
   }
-  let tooLarge: string | undefined;
-  for (const { spec, path } of published) {
-    const size = Number(
-      new TextDecoder().decode(
-        await requireHarnessGit(repository, ["cat-file", "-s", spec], prefix),
-      ).trim(),
-    );
-    if (!Number.isFinite(size) || size > MAX_ARTIFACT_BYTES) tooLarge ??= path;
+  for (const { spec } of published) {
     const blob = await requireHarnessGit(
       repository,
       ["cat-file", "blob", spec],
@@ -2349,7 +2382,155 @@ async function scanHarnessPatchForSecrets(
     );
     if (containsNeedle(blob, encoded)) secret = true;
   }
-  return secret ? "secret" : tooLarge ? { tooLarge } : "clean";
+  return secret ? "secret" : "clean";
+}
+
+type ChangedPathSize = { readonly path: string; readonly size: number };
+
+const MAX_LISTED_OMITTED_PATHS = 20;
+
+async function changedPathSizes(
+  repository: string,
+  baseSha: string,
+  headSha: string,
+  prefix: string,
+): Promise<ChangedPathSize[]> {
+  const raw = new TextDecoder().decode(
+    await requireHarnessGit(repository, [
+      "diff",
+      "--raw",
+      "-z",
+      "--no-abbrev",
+      "--no-renames",
+      "--no-ext-diff",
+      "--diff-filter=d",
+      `${baseSha}..${headSha}`,
+    ], prefix),
+  ).split("\0");
+  const found: ChangedPathSize[] = [];
+  for (let index = 0; index + 1 < raw.length; index += 2) {
+    const blob = raw[index]!.split(" ")[3];
+    const path = raw[index + 1]!;
+    if (!blob || !path) continue;
+    const size = Number(
+      new TextDecoder().decode(
+        await requireHarnessGit(repository, ["cat-file", "-s", blob], prefix),
+      ).trim(),
+    );
+    found.push({ path, size: Number.isFinite(size) ? size : Infinity });
+  }
+  return found.sort((left, right) => right.size - left.size);
+}
+
+async function renderPatchWithout(
+  options: HarnessPatchPublicationOptions,
+  headSha: string,
+  omitted: readonly string[],
+): Promise<Uint8Array> {
+  return await requireHarnessGit(
+    options.repository,
+    [
+      "diff",
+      "--binary",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      `${options.baseSha}..${headSha}`,
+      "--",
+      ".",
+      ...omitted.map((path) => `:(exclude,literal)${path}`),
+    ],
+    options.gitFailurePrefix,
+  );
+}
+
+const RESCUED_REF_PREFIX = "refs/bakery/rescued/";
+
+export async function adoptRescuedWork(
+  target: HarnessRestoreTarget,
+): Promise<string | null> {
+  const { worktree, baseSha, jobId, fence } = target;
+  if (!worktree || !baseSha || !jobId || !fence || target.rescueDisabled) {
+    return null;
+  }
+  if (!/^\d+$/.test(fence)) return null;
+  const stepRef = target.stepScope
+    ? rescuedStepRef(target.stepScope, baseSha)
+    : undefined;
+  const listed = await runHarnessGit(worktree, [
+    "for-each-ref",
+    "--format=%(refname)",
+    `${RESCUED_REF_PREFIX}${jobId}-*`,
+  ]);
+  if (listed.code !== 0) return null;
+  const own = `${RESCUED_REF_PREFIX}${jobId}-`;
+  const candidates = new TextDecoder().decode(listed.stdout).split("\n")
+    .filter((ref) =>
+      ref.startsWith(own) && /^\d+$/.test(ref.slice(own.length)) &&
+      ref.slice(own.length) !== fence
+    )
+    .sort((left, right) => {
+      const a = BigInt(left.slice(own.length));
+      const b = BigInt(right.slice(own.length));
+      return a < b ? 1 : a > b ? -1 : 0;
+    });
+  for (const ref of stepRef ? [stepRef, ...candidates] : candidates) {
+    const parent = await runHarnessGit(worktree, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^1`,
+    ]);
+    const second = await runHarnessGit(worktree, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^2`,
+    ]);
+    const head = await runHarnessGit(worktree, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^{commit}`,
+    ]);
+    if (
+      parent.code !== 0 || second.code === 0 || head.code !== 0 ||
+      gitLine(parent) !== baseSha
+    ) continue;
+    const rescued = gitLine(head);
+    const patch = await runHarnessGit(worktree, [
+      "diff",
+      "--binary",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      `${baseSha}..${rescued}`,
+    ]);
+    if (patch.code !== 0) continue;
+    const scan = await scanHarnessPatchForSecrets(
+      worktree,
+      baseSha,
+      rescued,
+      patch.stdout,
+      secretNeedleVariants(target.secrets ?? []),
+      "HARNESS_RESCUE",
+    ).catch(() => "secret" as const);
+    if (scan !== "clean") continue;
+    const moved = await runHarnessGit(worktree, ["reset", "--hard", rescued]);
+    if (moved.code !== 0) {
+      await runRestoreStep(worktree, ["reset", "--hard", baseSha]);
+      continue;
+    }
+    console.warn(
+      JSON.stringify({ event: "harness.rescued_work_adopted", ref }),
+    );
+    return ref;
+  }
+  return null;
 }
 
 export type HarnessPatchPublication =
@@ -2457,16 +2638,53 @@ export async function publishHarnessPatch(
         options.faultTitle,
       );
     }
-    if (typeof scan === "object") {
-      const limitMiB = MAX_ARTIFACT_BYTES / (1024 * 1024);
+  }
+  const limitMiB = MAX_ARTIFACT_BYTES / (1024 * 1024);
+  const changed = await changedPathSizes(
+    options.repository,
+    options.baseSha,
+    headSha,
+    prefix,
+  );
+  const oversized = changed.find(({ size }) => size > MAX_ARTIFACT_BYTES);
+  let rendered = patch;
+  let renderedBundle: Uint8Array | undefined;
+  const omitted: string[] = [];
+  if (oversized !== undefined || patch.byteLength > MAX_ARTIFACT_BYTES) {
+    renderedBundle = await renderHarnessBundle(
+      options.repository,
+      options.baseSha,
+      headSha,
+      prefix,
+    );
+    if (!harnessBundleFits(renderedBundle.byteLength)) {
       return harnessFault(
-        `${prefix}_PATCH_TOO_LARGE`,
-        `${scan.tooLarge} is larger than the ${limitMiB} MiB artifact limit, so nothing was published.`,
+        `${prefix}_BUNDLE_TOO_LARGE`,
+        `${
+          oversized?.path ?? "The change"
+        } is larger than the ${limitMiB} MiB artifact limit and the change does not fit one bundle, so nothing was published.`,
         422,
         false,
         options.faultTitle,
       );
     }
+  }
+  let excludedBytes = 0;
+  for (const { path, size } of changed) {
+    if (rendered.byteLength <= MAX_ARTIFACT_BYTES) break;
+    omitted.push(path);
+    excludedBytes += size;
+    if (patch.byteLength - excludedBytes > MAX_ARTIFACT_BYTES) continue;
+    rendered = await renderPatchWithout(options, headSha, omitted);
+  }
+  if (rendered.byteLength > MAX_ARTIFACT_BYTES) {
+    return harnessFault(
+      `${prefix}_PATCH_TOO_LARGE`,
+      `The change is larger than the ${limitMiB} MiB artifact limit, so nothing was published.`,
+      422,
+      false,
+      options.faultTitle,
+    );
   }
   let artifact: ArtifactRef;
   try {
@@ -2476,15 +2694,22 @@ export async function publishHarnessPatch(
       artifactType: "patch",
       mediaType: "text/x-diff",
       name: options.artifactName,
-      bytes: patch,
+      bytes: rendered,
       subjectHeadSha: headSha,
       subjectBaseSha: options.baseSha,
-      metadata: { source: options.source, immutable: true },
+      metadata: {
+        source: options.source,
+        immutable: true,
+        ...(omitted.length === 0 ? {} : {
+          omittedPaths: omitted.slice(0, MAX_LISTED_OMITTED_PATHS),
+          omittedPathCount: omitted.length,
+        }),
+      },
     }, options.signal);
   } catch (error) {
     return publishFailureOutcome(error, options.signal);
   }
-  if (artifact.sha256 !== await sha256Hex(patch)) {
+  if (artifact.sha256 !== await sha256Hex(rendered)) {
     return harnessFault(
       options.digestMismatchCode,
       "The published patch digest differs from the rendered bytes.",
@@ -2494,7 +2719,7 @@ export async function publishHarnessPatch(
     );
   }
   artifacts.push(artifact);
-  const bundle = await publishHarnessBundle(options, headSha);
+  const bundle = await publishHarnessBundle(options, headSha, renderedBundle);
   if ("status" in bundle) return bundle;
   if (bundle.artifact !== null) artifacts.push(bundle.artifact);
   return { headSha, artifacts };
@@ -2571,9 +2796,10 @@ async function renderHarnessBundle(
 async function publishHarnessBundle(
   options: HarnessPatchPublicationOptions,
   headSha: string,
+  rendered?: Uint8Array,
 ): Promise<{ readonly artifact: ArtifactRef | null } | ExecutionOutcome> {
   const prefix = options.gitFailurePrefix ?? "HARNESS";
-  const bytes = await renderHarnessBundle(
+  const bytes = rendered ?? await renderHarnessBundle(
     options.repository,
     options.baseSha,
     headSha,

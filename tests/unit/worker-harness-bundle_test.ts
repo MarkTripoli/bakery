@@ -8,7 +8,7 @@ import {
 import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/catalog-literals.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
-import { writeFile, rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 
@@ -172,6 +172,139 @@ test("a secret held only by an earlier commit of the run stops the publication",
     } finally {
       await rm(repo.dir, { recursive: true });
     }
+  }
+});
+
+function repeatedJson(bytes: number): string {
+  const row = `{"name":"Contract","fields":["id","title","status"]},\n`;
+  return `[${row.repeat(Math.ceil(bytes / row.length))}{}]\n`;
+}
+
+function randomBytes(bytes: number): Uint8Array {
+  const buffer = new Uint8Array(bytes);
+  for (let offset = 0; offset < bytes; offset += 65_536) {
+    crypto.getRandomValues(buffer.subarray(offset, offset + 65_536));
+  }
+  return buffer;
+}
+
+for (const secrets of [[], ["unrelated-secret-value-0001"]]) {
+  test(`a regenerated file over the artifact limit lands through the bundle (${secrets.length} secrets)`, async () => {
+    const repo = await prepareScratchRepository("harness-bundle-large-");
+    const clone = await makeTempDir({ prefix: "harness-bundle-clone-" });
+    try {
+      const contents = repeatedJson(MAX_ARTIFACT_BYTES + 1_024);
+      await writeFile(`${repo.dir}/contracts.json`, contents);
+      await writeFile(`${repo.dir}/small.txt`, "small change");
+      const { result, published } = await publishFrom(
+        repo.dir,
+        repo.baseSha,
+        false,
+        secrets,
+      );
+      assert("headSha" in result);
+      const patch = published.find((item) => item.artifactType === "patch");
+      assert(patch !== undefined);
+      assert(patch.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+      assertEquals(patch.metadata?.omittedPaths, ["contracts.json"]);
+      assertEquals(patch.metadata?.omittedPathCount, 1);
+      assert(new TextDecoder().decode(patch.bytes).includes("b/small.txt"));
+      const bundle = published.find((item) =>
+        item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+      );
+      assert(bundle !== undefined);
+      assert(bundle.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+
+      const file = `${clone}/run.bundle`;
+      await writeFile(file, bundle.bytes);
+      await gitText(clone, ["init", "-q", "-b", "main", "repo"]);
+      const target = `${clone}/repo`;
+      await gitText(target, ["fetch", "-q", repo.dir, repo.baseSha]);
+      await gitText(target, [
+        "fetch",
+        "-q",
+        file,
+        "refs/bakery/candidate:refs/heads/run",
+      ]);
+      await gitText(target, ["checkout", "-q", "run"]);
+      assertEquals(
+        await readFile(`${target}/contracts.json`, "utf8"),
+        contents,
+      );
+      assertEquals(
+        await readFile(`${target}/small.txt`, "utf8"),
+        "small change",
+      );
+    } finally {
+      await rm(repo.dir, { recursive: true });
+      await rm(clone, { recursive: true });
+    }
+  });
+}
+
+test("files each under the limit whose patch exceeds it publish through the bundle", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-medium-");
+  try {
+    const share = Math.ceil(MAX_ARTIFACT_BYTES / 3);
+    for (const name of ["a.json", "b.json", "c.json", "d.json"]) {
+      await writeFile(`${repo.dir}/${name}`, repeatedJson(share));
+    }
+    await writeFile(`${repo.dir}/small.txt`, "small change");
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("headSha" in result);
+    const patch = published.find((item) => item.artifactType === "patch");
+    assert(patch !== undefined);
+    assert(patch.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+    const omitted = patch.metadata?.omittedPaths;
+    assert(Array.isArray(omitted) && omitted.length > 0);
+    assert(!omitted.includes("small.txt"));
+    assert(
+      published.some((item) => item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE),
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("an oversized file whose bundle also exceeds the limit fails without a retry", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-huge-");
+  try {
+    await writeFile(
+      `${repo.dir}/contracts.json`,
+      randomBytes(MAX_ARTIFACT_BYTES + 1_024),
+    );
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_BUNDLE_TOO_LARGE");
+    assertEquals(result.fault.retryable, false);
+    assert(result.fault.detail.includes("contracts.json"));
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a secret inside an oversized file still stops the publication", async () => {
+  const secret = "ghs_secretInsideTheLargeFile0123456789";
+  const repo = await prepareScratchRepository("harness-bundle-large-secret-");
+  try {
+    await writeFile(
+      `${repo.dir}/contracts.json`,
+      `${repeatedJson(MAX_ARTIFACT_BYTES + 1_024)}${secret}\n`,
+    );
+    const { result, published } = await publishFrom(
+      repo.dir,
+      repo.baseSha,
+      false,
+      [secret],
+    );
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_PATCH_SECRET_DETECTED");
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
   }
 });
 
