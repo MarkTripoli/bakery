@@ -43,6 +43,7 @@ import {
   questionsQueryOptions,
   repositoryQueryOptions,
   runQueryOptions,
+  everyRunStepQueryOptions,
   runStepsListQueryOptions,
 } from "../../api/query.ts";
 import { useLiveEvents } from "../../api/use-live-events.ts";
@@ -63,6 +64,7 @@ import {
 } from "../../shell/offline-read.tsx";
 import { StartedByAgent } from "../task-activity/StartedByAgent.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
+import { latestFailedStep } from "./failed-step.ts";
 import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
 import { Composer, MESSAGE_FIELD_ID } from "./Composer.tsx";
@@ -629,6 +631,14 @@ export function TaskConversation(
     enabled: enabled && content && task.currentRunId !== null,
     refetchInterval: poll,
   });
+  const failedRunSteps = useQuery({
+    ...everyRunStepQueryOptions(api, scope, task.currentRunId ?? ""),
+    enabled: enabled && !content && task.currentRunId !== null &&
+      taskRun?.status === "failed",
+  });
+  const failedStep = content
+    ? undefined
+    : latestFailedStep(failedRunSteps.data?.items ?? []);
   const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
@@ -717,7 +727,9 @@ export function TaskConversation(
       (statusShowsStage(statusWord) || ending !== undefined) &&
       stage !== null
     ? t("tasks.conversation.status.withStage", {
-      stage: t(`tasks.conversation.stage.${stage}`),
+      stage: ending === "failed" && failedStep !== undefined
+        ? stepTitle(t, failedStep)
+        : t(`tasks.conversation.stage.${stage}`),
       status: statusText,
     })
     : statusText;
