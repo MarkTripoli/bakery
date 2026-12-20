@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { readFile } from "node:fs/promises";
 import { withFailingRunContext } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { PLAN_STEP_KEY } from "../../apps/server/src/modules/execution/step-notes.ts";
 
@@ -60,15 +59,6 @@ test("a refused token mint gives the plain statement in the prompt", async () =>
   assertEquals((await result).prompt, `Plan it.\n\n${statement}`);
 });
 
-test("the fetch runs before the step transaction opens", async () => {
-  const text = await readFile(
-    new URL(
-      "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  const fetched = text.indexOf("await options.failingRunContext(");
-  const opened = text.indexOf("withPgTransaction", fetched);
-  assertEquals(fetched > 0 && opened > fetched, true);
-});
+// The dispatch wiring (the reader runs for the plan step's admission, success
+// and refused cases, over recorded Actions responses) is covered by
+// tests/integration/failing-run-context-reaches-the-plan-job_test.ts.
