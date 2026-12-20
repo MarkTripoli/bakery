@@ -587,6 +587,9 @@ export async function main(
         accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
         readModelKey,
+        onSignInExpired: () => {
+          void supervisor.refreshInventory().catch(() => undefined);
+        },
         // The design tool is a capability binding (#436): a Paper connection
         // bound to the step, its seat or its agent reaches the session through
         // the tool gateway, so the worker's own capability list no longer

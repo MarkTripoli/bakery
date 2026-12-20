@@ -242,6 +242,7 @@ export type ClaudeHarnessOptions = {
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
   readonly readModelKey?: ReadModelKey;
+  readonly onSignInExpired?: () => void;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
   readonly groupKillExecutable?: string;
@@ -725,6 +726,7 @@ export class ClaudeStreamParser {
       (subtype === "init" || CLAUDE_STARTUP_SYSTEM_SUBTYPES.has(subtype));
     if (!this.state.initialized && !preInitSystem) {
       this.state.malformed = true;
+      if (isSignedOutResult(value)) this.state.signInExpired = true;
       return;
     }
     const eventSession = textField(value, ["session_id", "sessionId"]);
@@ -879,9 +881,19 @@ export class ClaudeStreamParser {
     const failure = value.is_error === true || subtype !== "success";
     this.state.terminalRecords++;
     this.state.resultRecord = value;
+    if (isSignedOutResult(value)) this.state.signInExpired = true;
     if (failure) this.state.terminal = "failure";
     else if (this.state.terminal !== "failure") this.state.terminal = "success";
   }
+}
+
+const SIGNED_OUT_RESULT =
+  /not logged in|please run \/login|invalid authentication credentials/i;
+
+function isSignedOutResult(value: Record<string, unknown>): boolean {
+  if (value.type !== "result") return false;
+  const failed = value.is_error === true || value.subtype !== "success";
+  return failed && SIGNED_OUT_RESULT.test(textField(value, ["result"]) ?? "");
 }
 
 const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
@@ -1870,13 +1882,13 @@ async function executeClaudeHarness(
         );
       }
       if (
-        parser.state.signInExpired === true && parser.state.initialized &&
-        !parser.state.malformed && !parser.state.contradictory &&
+        parser.state.signInExpired === true && !parser.state.contradictory &&
         parser.state.terminal !== "success"
       ) {
+        options.onSignInExpired?.();
         return claudeHarnessFault(
           "login_expired",
-          "The Claude Code sign-in on this machine expired.",
+          "Claude Code needs sign-in on this machine.",
           401,
           false,
           parser.state.apiRetryEvents,

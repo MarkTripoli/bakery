@@ -1,7 +1,9 @@
 // Machine readiness unit suite: pure readiness/blocking rules and connectivity math
 // in packages/persistence/src/machine-readiness.ts. No database is involved.
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import type { PgTransactionClient } from "@bakery/persistence";
+import { createClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import {
   blockingChecks,
   CAPABILITY_CHECK_PREFIX,
@@ -382,6 +384,141 @@ test("dispatchGate capability-only failure leaves an accepting online host open"
   assertEquals(gate.failedChecks, [
     { checkId: "capability:model", reason: "auth unavailable" },
   ]);
+});
+
+const PASSING_MODEL = check({ checkId: "capability:model", status: "pass" });
+
+test("dispatchGate blocks the Claude harness while its agent is signed out", () => {
+  const gate = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: [
+      { agentKey: "claude_code", enabled: true, signIn: "signed_out" },
+      { agentKey: "codex", enabled: true, signIn: "signed_in" },
+    ],
+  });
+  assertEquals(gate.allBlocked, false);
+  assertEquals(gate.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(gate.failedChecks, [
+    { checkId: "capability:harness:claude_code", reason: "sign_in" },
+  ]);
+});
+
+test("dispatchGate recovers when the agent reports signed in again", () => {
+  const agents = (signIn: string) => [
+    { agentKey: "claude_code", enabled: true, signIn },
+  ];
+  const out = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: agents("signed_out"),
+  });
+  const back = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: agents("signed_in"),
+  });
+  assertEquals(out.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(back.blockedCapabilities, []);
+});
+
+test("the claim gate reads agent sign-in from storage and recovers after an inventory update", async () => {
+  const stored = { signIn: "signed_out", enabled: true };
+  const queries: string[] = [];
+  const transaction = {
+    query: (sql: string) => {
+      queries.push(sql);
+      if (sql.includes("clock_timestamp")) {
+        return Promise.resolve({ rows: [{ now: NOW }] });
+      }
+      if (sql.includes("bakery.worker_checks")) {
+        return Promise.resolve({
+          rows: [{
+            check_id: "capability:model",
+            status: "pass",
+            reason: null,
+            host_generation: 3,
+            inventory_revision: 7,
+            expires_at: ISO(WORKER_CHECK_EXPIRY_SECONDS),
+          }],
+        });
+      }
+      if (sql.includes("worker_agent_settings")) {
+        return Promise.resolve({
+          rows: [{
+            agent_key: "claude_code",
+            enabled: stored.enabled,
+            sign_in_state: stored.signIn,
+          }],
+        });
+      }
+      return Promise.resolve({ rows: [{ open: false }] });
+    },
+  } as unknown as PgTransactionClient;
+  const repository = createClaimsRepository(
+    transaction,
+    {
+      host: {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        status: "online",
+        desiredMode: "accepting",
+        credentialGeneration: 3,
+        inventoryRevision: 7,
+        lastHeartbeatAt: NOW,
+      },
+    } as unknown as Parameters<typeof createClaimsRepository>[1],
+  );
+  const blocked = await repository.readinessGate();
+  assertEquals(blocked.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(blocked.failedChecks[0]?.reason, "sign_in");
+  assert(queries.some((sql) => sql.includes("worker_agent_settings")));
+  stored.signIn = "signed_in";
+  assertEquals((await repository.readinessGate()).blockedCapabilities, []);
+  stored.enabled = false;
+  const off = await repository.readinessGate();
+  assert(
+    off.failedChecks.some((check) => check.reason === "agent_turned_off"),
+  );
+  assertEquals(off.blockedCapabilities, ["harness:claude_code"]);
+});
+
+test("dispatchGate blocks a turned-off agent's harness", () => {
+  const gate = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: [
+      { agentKey: "claude_code", enabled: false, signIn: "signed_in" },
+      { agentKey: "codex", enabled: true, signIn: "signed_in" },
+    ],
+  });
+  assertEquals(gate.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(gate.failedChecks[0]?.reason, "agent_turned_off");
+});
+
+test("a machine with every agent turned off does not read ready", () => {
+  const agents = [
+    { agentKey: "claude_code", enabled: false, signIn: "signed_in" },
+    { agentKey: "codex", enabled: false, signIn: "signed_in" },
+  ];
+  const readiness = evaluateReadiness({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents,
+  });
+  assertEquals(readiness.state, "needs_attention");
+  assertEquals(readiness.reason, "check_failed");
+  assertEquals(readiness.failedCheckIds, ["agents_enabled"]);
+  const gate = dispatchGate({ ...HOST_OK, checks: [PASSING_MODEL], agents });
+  assertEquals(gate.allBlocked, true);
+});
+
+test("a signed-out agent alone does not change machine readiness", () => {
+  const readiness = evaluateReadiness({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: [{ agentKey: "claude_code", enabled: true, signIn: "signed_out" }],
+  });
+  assertEquals(readiness.state, "ready");
 });
 
 test("dispatchGate ignores expired and old-generation checks", () => {

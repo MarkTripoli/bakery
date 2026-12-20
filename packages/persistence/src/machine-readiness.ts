@@ -1,4 +1,8 @@
-import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
+import {
+  harnessCapability,
+  hostAllowedCapabilities,
+  isHarnessCapability,
+} from "@bakery/contracts/workflow-action-registry";
 import {
   acpKnownAgent,
   AGENT_DETECTION_TRIGGERS,
@@ -737,6 +741,101 @@ export function connectivityState(
   return "offline";
 }
 
+export type HostAgentState = {
+  agentKey: string;
+  enabled: boolean;
+  signIn: string | null;
+};
+
+export const NO_AGENT_ENABLED_CHECK_ID = "agents_enabled";
+export const AGENT_SIGN_IN_REASON = "sign_in";
+export const AGENT_TURNED_OFF_REASON = "agent_turned_off";
+export const NO_AGENT_ENABLED_REASON = "no_agent_enabled";
+
+function syntheticFailure(
+  options: {
+    now: Date;
+    credentialGeneration: number;
+    inventoryRevision: number;
+  },
+  checkId: string,
+  reason: string,
+): StoredCheck {
+  return {
+    checkId,
+    componentKey: null,
+    status: "fail",
+    reason,
+    hostGeneration: options.credentialGeneration,
+    inventoryRevision: options.inventoryRevision,
+    expiresAt: new Date(options.now.getTime() + 1000),
+  };
+}
+
+function noAgentEnabledChecks(options: {
+  now: Date;
+  credentialGeneration: number;
+  inventoryRevision: number;
+  agents?: readonly HostAgentState[];
+}): StoredCheck[] {
+  const agents = options.agents ?? [];
+  if (agents.length === 0 || agents.some((agent) => agent.enabled)) return [];
+  return [
+    syntheticFailure(
+      options,
+      NO_AGENT_ENABLED_CHECK_ID,
+      NO_AGENT_ENABLED_REASON,
+    ),
+  ];
+}
+
+function agentCapabilityChecks(options: {
+  now: Date;
+  credentialGeneration: number;
+  inventoryRevision: number;
+  agents?: readonly HostAgentState[];
+}): StoredCheck[] {
+  const checks: StoredCheck[] = [];
+  for (const agent of options.agents ?? []) {
+    const capability = harnessCapability(agent.agentKey);
+    if (!isHarnessCapability(capability)) continue;
+    const checkId = `${CAPABILITY_CHECK_PREFIX}${capability}`;
+    if (!agent.enabled) {
+      checks.push(syntheticFailure(options, checkId, AGENT_TURNED_OFF_REASON));
+    } else if (agent.signIn === "signed_out") {
+      checks.push(syntheticFailure(options, checkId, AGENT_SIGN_IN_REASON));
+    }
+  }
+  return checks;
+}
+
+export async function loadHostAgentStates(
+  transaction: Pick<PgTransactionClient, "query">,
+  workerHostId: string,
+): Promise<HostAgentState[]> {
+  const rows = await transaction.query<{
+    agent_key: string;
+    enabled: boolean;
+    sign_in_state: string | null;
+  }>(
+    `select setting.agent_key, setting.enabled, installed.sign_in_state
+       from bakery.worker_agent_settings setting
+       join bakery.worker_components installed
+         on installed.organization_id = setting.organization_id
+        and installed.worker_host_id = setting.worker_host_id
+        and installed.agent_key = setting.agent_key
+      where setting.worker_host_id = $1
+        and setting.agent_key not like 'acp:%'
+      order by setting.agent_key asc`,
+    [workerHostId],
+  );
+  return rows.rows.map((row) => ({
+    agentKey: row.agent_key,
+    enabled: row.enabled,
+    signIn: row.sign_in_state,
+  }));
+}
+
 /**
  * Server-derived readiness used by the safe projection and the claim gate.
  * Absence of checks is `checking`, never a false ready; a fresh failure is
@@ -750,6 +849,7 @@ export function evaluateReadiness(options: {
   credentialGeneration: number;
   inventoryRevision: number;
   checks: readonly StoredCheck[];
+  agents?: readonly HostAgentState[];
 }): ReadinessEvaluation {
   if (options.status === "revoked" || options.desiredMode === "revoked") {
     return { state: "needs_attention", reason: "revoked", failedCheckIds: [] };
@@ -761,7 +861,7 @@ export function evaluateReadiness(options: {
     now: options.now,
     credentialGeneration: options.credentialGeneration,
     inventoryRevision: options.inventoryRevision,
-    checks: options.checks,
+    checks: [...options.checks, ...noAgentEnabledChecks(options)],
   });
   if (blocking.failedCheckIds.length > 0) {
     return {
@@ -820,11 +920,17 @@ export function dispatchGate(options: {
   credentialGeneration: number;
   inventoryRevision: number;
   checks: readonly StoredCheck[];
+  agents?: readonly HostAgentState[];
 }): DispatchGate {
-  const blocking = blockingChecks(options);
+  const allChecks = [
+    ...options.checks,
+    ...agentCapabilityChecks(options),
+    ...noAgentEnabledChecks(options),
+  ];
+  const blocking = blockingChecks({ ...options, checks: allChecks });
   const readiness = evaluateReadiness(options);
   const reasons = new Map<string, string | null>();
-  for (const check of options.checks) {
+  for (const check of allChecks) {
     if (
       isFreshCheck(check, options) &&
       isBlockingCheck(check) &&
