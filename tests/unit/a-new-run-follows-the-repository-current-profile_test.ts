@@ -163,7 +163,10 @@ test("a profile that is not the repository's active one is still refused", async
     StandardError,
   );
   assertEquals(error.params?.reason, "repository_profile_mismatch");
-  assertEquals(JSON.stringify(error.params?.issues).includes(pinnedProfileId), true);
+  assertEquals(
+    JSON.stringify(error.params?.issues).includes(pinnedProfileId),
+    true,
+  );
   assertEquals(taskUpdates.length, 0);
 });
 
@@ -236,7 +239,10 @@ test("a wrong profile is refused at once, names the pinned profile and never wai
   );
   assertEquals(error.code, "STATE_CONFLICT");
   assertEquals(error.params?.reason, "repository_profile_mismatch");
-  assertEquals(JSON.stringify(error.params?.issues).includes(pinnedProfileId), true);
+  assertEquals(
+    JSON.stringify(error.params?.issues).includes(pinnedProfileId),
+    true,
+  );
   assertEquals(refreshes, 0);
 });
 
