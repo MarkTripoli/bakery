@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
+import { shortTempRoot } from "../helpers/short-temp-root.ts";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -40,7 +40,7 @@ const REPOSITORY = "0b6f2c1e-7a3d-4c5b-8e9f-1a2b3c4d5e6f";
 const OTHER_REPOSITORY = "9c8d7e6f-5a4b-4c3d-8e2f-0a1b2c3d4e5f";
 
 function temporary(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), prefix));
+  return mkdtempSync(join(shortTempRoot(), prefix));
 }
 
 const baseInput = {
@@ -476,7 +476,7 @@ function sessionFixture(hosts: readonly string[]): Session {
 }
 
 function realTemporary(prefix: string): string {
-  return mkdtempSync(join(tmpdir(), prefix));
+  return mkdtempSync(join(shortTempRoot(), prefix));
 }
 
 const stubLaunchers = {
