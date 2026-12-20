@@ -28,8 +28,18 @@ const JOBS_BODY = {
       conclusion: "failure",
       html_url: "https://github.com/acme/widgets/actions/runs/1/job/1",
       steps: [
-        { name: "Set up job", number: 1, status: "completed", conclusion: "success" },
-        { name: "Run tests", number: 2, status: "completed", conclusion: "failure" },
+        {
+          name: "Set up job",
+          number: 1,
+          status: "completed",
+          conclusion: "success",
+        },
+        {
+          name: "Run tests",
+          number: 2,
+          status: "completed",
+          conclusion: "failure",
+        },
       ],
     },
     {
@@ -163,7 +173,10 @@ test("a rate-limited log read still throws rate_limited", async () => {
   const { client } = clientWith(() =>
     new Response("{}", {
       status: 403,
-      headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "9999999999" },
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "9999999999",
+      },
     })
   );
   const error = await assertRejects(() =>

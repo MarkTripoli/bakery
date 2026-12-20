@@ -951,7 +951,9 @@ const GitHubActionsJobPageSchema = z.object({
   jobs: z.array(GitHubActionsJobSchema).max(100).describe(
     "One page of jobs of the run.",
   ),
-}).describe("One page of GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs.");
+}).describe(
+  "One page of GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs.",
+);
 
 /**
  * What one job log read found. `refused` means GitHub did not grant the
