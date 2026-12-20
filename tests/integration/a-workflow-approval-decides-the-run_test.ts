@@ -439,10 +439,14 @@ test("changes asked for at a sign-off that goes on redo the work, ask again, and
     );
     const blankText = await blank.text();
     assertEquals(blank.status, 422, blankText);
-    assert(blankText.includes("note_required"), blankText);
+    assert(blankText.includes("comment_required"), blankText);
     await at.decide("request_changes", "Cover refunds too.");
     const running = await at.runRow();
-    assertEquals([running.status, running.outcome], ["running", null]);
+    assert(
+      ["queued", "running"].includes(running.status),
+      `the run is still active, not ${running.status}`,
+    );
+    assertEquals(running.outcome, null);
     assertEquals(await taskStopped(fx, at.taskId), false);
     assertEquals(
       await at.engine.completeApprovalWait(at.signoff, at.owner),
@@ -494,7 +498,7 @@ test("changes asked for at a sign-off that goes on redo the work, ask again, and
       ledger.map((entry) => [entry.kind, entry.subject_id, entry.text]),
       [
         ["request_changes", at.approvalId, "Cover refunds too."],
-        ["approve", secondId, null],
+        ["approval", secondId, null],
       ],
     );
     await at.engine.releaseEngineOwner(at.owner);

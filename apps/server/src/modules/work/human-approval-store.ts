@@ -665,19 +665,6 @@ export async function decideHumanApproval(
     input.handoff,
   );
   if (refusal !== null) throw unprocessable(["handoff"], refusal);
-  const continuesOnChanges = input.decision === "request_changes" &&
-    row.run_id !== null &&
-    await stepContinuesOnRequestChanges(transaction, {
-      organizationId: input.organizationId,
-      runId: row.run_id,
-      approvalId: input.approvalId,
-    });
-  if (
-    continuesOnChanges &&
-    (input.note === undefined || input.note.trim() === "")
-  ) {
-    throw unprocessable(["note"], "note_required");
-  }
 
   const swapped = await transaction.query<{ version: number }>(
     `update bakery.questions
@@ -716,7 +703,13 @@ export async function decideHumanApproval(
     "handled",
   );
 
-  const outcome = continuesOnChanges
+  const outcome = input.decision === "request_changes" &&
+      row.run_id !== null &&
+      await stepContinuesOnRequestChanges(transaction, {
+        organizationId: input.organizationId,
+        runId: row.run_id,
+        approvalId: input.approvalId,
+      })
     ? null
     : outcomeForDecision(input.decision);
   // The ledger kind is the decision's own word, so a reader filters on the same
