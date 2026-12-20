@@ -987,6 +987,7 @@ test("the audit names each gap with its design reference and what stands in for 
 const RUN_TIME_VALUES: ReadonlyMap<string, string> = new Map([
   ["$input.repositoryId", "6f0e0c52-2f55-4f7b-9d53-3c1f7a2b9e10"],
   ["$delivery.headSha", "a".repeat(40)],
+  ["$delivery.baseSha", "b".repeat(40)],
 ]);
 
 test("every freeform step of a built-in template fits the input its worker action accepts (#429)", () => {
