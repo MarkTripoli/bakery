@@ -26,6 +26,10 @@ import {
   resolve as resolvePath,
 } from "node:path";
 import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
+import {
+  linkPackageManagerShims,
+  pathWithToolBin,
+} from "./check-package-manager.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -3045,6 +3049,7 @@ export type RepairFormatterRun = (
 export type RepairFormatting = {
   readonly request: RepairRequest;
   readonly formatted: boolean;
+  readonly failure?: string;
 };
 
 async function worktreeIsDirty(worktree: string): Promise<boolean> {
@@ -3062,22 +3067,31 @@ export async function formatRepairWorktree(
   signal: AbortSignal,
   run?: RepairFormatterRun,
 ): Promise<RepairFormatting> {
-  const unchanged = { request: repair, formatted: false };
   const fixes = repair.failedChecks.flatMap((check) => {
     const argv = formatFixArgv(check);
     return argv === undefined ? [] : [argv];
   });
-  if (fixes.length === 0 || signal.aborted) return unchanged;
+  if (fixes.length === 0 || signal.aborted) {
+    return { request: repair, formatted: false };
+  }
   const home = run === undefined
     ? await mkdtemp(joinPath(tmpdir(), "bakery-format-"))
     : "";
   try {
     const execute: RepairFormatterRun = run ?? (async (argv, cwd) => {
+      const shims = await linkPackageManagerShims(
+        joinPath(home, "bin"),
+        process.execPath,
+      );
+      const toolPath = pathWithToolBin(shims, process.env.PATH);
       const probe = await probeHarnessCommand({
         executable: argv[0]!,
         args: argv.slice(1),
         cwd,
-        environment: { HOME: home },
+        environment: {
+          HOME: home,
+          ...(toolPath === undefined ? {} : { PATH: toolPath }),
+        },
         signal,
         waitMs: FORMAT_FIX_WAIT_MS,
         keepFirstLine: false,
@@ -3085,18 +3099,38 @@ export async function formatRepairWorktree(
       return probe.code;
     });
     for (const argv of fixes) {
+      const command = argv.join(" ");
       let code: number | null;
       try {
         code = await execute(argv, worktree);
       } catch {
-        return await resetFailedFormatter(repair, worktree);
+        return await resetFailedFormatter(
+          repair,
+          worktree,
+          `The formatter command "${command}" could not be started.`,
+        );
       }
-      if (code !== 0) return await resetFailedFormatter(repair, worktree);
+      if (code !== 0) {
+        return await resetFailedFormatter(
+          repair,
+          worktree,
+          `The formatter command "${command}" exited with ${
+            code === null ? "no status" : `status ${code}`
+          }.`,
+        );
+      }
     }
   } finally {
     if (home !== "") await rm(home, { recursive: true, force: true });
   }
-  if (!await worktreeIsDirty(worktree)) return unchanged;
+  if (!await worktreeIsDirty(worktree)) {
+    return {
+      request: repair,
+      formatted: false,
+      failure:
+        "The formatter ran but changed no file, so the failing format check cannot be fixed by formatting.",
+    };
+  }
   const remaining = repair.failedChecks.filter((check) =>
     !isFormatCheck(check)
   );
@@ -3110,8 +3144,22 @@ export async function publishFormatterOnlyRepair(
   formatting: RepairFormatting | undefined,
   options: HarnessPatchPublicationOptions,
 ): Promise<ExecutionOutcome | undefined> {
+  if (formatting === undefined) return undefined;
+  const onlyFormat = formatting.request.failedChecks.length > 0 &&
+    formatting.request.failedChecks.every(isFormatCheck) &&
+    !formatting.request.findings.some((finding) => finding.blocking) &&
+    formatting.request.verification !== true;
+  if (formatting.failure !== undefined && onlyFormat) {
+    return harnessFault(
+      `${options.gitFailurePrefix ?? "HARNESS"}_FORMAT_FAILED`,
+      formatting.failure,
+      422,
+      false,
+      options.faultTitle,
+    );
+  }
   if (
-    formatting === undefined || !formatting.formatted ||
+    !formatting.formatted ||
     formatting.request.failedChecks.length > 0 ||
     formatting.request.findings.some((finding) => finding.blocking)
   ) return undefined;
@@ -3134,10 +3182,11 @@ export async function publishFormatterOnlyRepair(
 async function resetFailedFormatter(
   repair: RepairRequest,
   worktree: string,
+  failure: string,
 ): Promise<RepairFormatting> {
   await runHarnessGit(worktree, ["checkout", "--", "."]);
   await runHarnessGit(worktree, ["clean", "-fd"]);
-  return { request: repair, formatted: false };
+  return { request: repair, formatted: false, failure };
 }
 
 const NO_CHANGE_MESSAGE_MAX_CHARS = 600;

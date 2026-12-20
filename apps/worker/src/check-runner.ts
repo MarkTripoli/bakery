@@ -85,6 +85,11 @@ import {
   prepareCheckCache,
 } from "./check-network.ts";
 import {
+  formatFilesReport,
+  formatListArgv,
+  listedFormatFiles,
+} from "./check-format-files.ts";
+import {
   linkPackageManagerShims,
   pathWithToolBin,
 } from "./check-package-manager.ts";
@@ -1130,6 +1135,32 @@ async function executeCheck(
                   ...extraObserved,
                   durationMs: observed.durationMs + extraObserved.durationMs,
                 };
+              }
+            }
+            const listArgv = observed.result === "failed" &&
+                observed.reason === "exit_nonzero" && remainingMs() > 0
+              ? formatListArgv(planned.checkId, argv)
+              : undefined;
+            if (listArgv !== undefined) {
+              const listing = await runOnce(listArgv, undefined);
+              if (listing.kind === "aborted") {
+                return harnessCanceledOutcome(listing.teardown);
+              }
+              if (listing.kind === "finished" && listing.breach === null) {
+                const report = new TextEncoder().encode(
+                  formatFilesReport(
+                    listedFormatFiles(
+                      new TextDecoder().decode(listing.stdout.bytes()),
+                    ),
+                  ),
+                );
+                if (report.byteLength > 0) {
+                  await output?.write("stdout", report);
+                  const stdout = observed.stdout ??
+                    new TailBuffer(limits.evidenceStreamBytes);
+                  stdout.push(report);
+                  observed = { ...observed, stdout };
+                }
               }
             }
             const browserSelection = lane === undefined ||

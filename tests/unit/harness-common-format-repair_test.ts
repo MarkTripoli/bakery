@@ -3,6 +3,7 @@ import {
   buildRepairPrompt,
   formatFixArgv,
   formatRepairWorktree,
+  publishFormatterOnlyRepair,
   type RepairFailedCheck,
   type RepairRequest,
 } from "../../apps/worker/src/harness-common.ts";
@@ -143,6 +144,36 @@ test("a formatter that throws rolls back its partial change", async () => {
   assertFalse(result.formatted);
   assertEquals(result.request, original);
   assertFalse(await present(join(repository.dir, "half-formatted.txt")));
+});
+
+test("a format-only request whose formatter fails ends with a named fault", async () => {
+  const repository = await prepareScratchRepository("format-only-fault-");
+  const formatting = await formatRepairWorktree(
+    request([FORMAT]),
+    repository.dir,
+    new AbortController().signal,
+    () => Promise.resolve(1),
+  );
+  assertFalse(formatting.formatted);
+  assert(formatting.failure?.includes("deno fmt"));
+  const outcome = await publishFormatterOnlyRepair(formatting, {
+    gitFailurePrefix: "TEST_HARNESS",
+  } as never);
+  assertEquals(outcome?.status, "failed");
+});
+
+test("a mixed failure whose formatter fails still goes to the agent", async () => {
+  const repository = await prepareScratchRepository("format-mixed-fault-");
+  const formatting = await formatRepairWorktree(
+    request([FORMAT, LINT]),
+    repository.dir,
+    new AbortController().signal,
+    () => Promise.resolve(1),
+  );
+  assertEquals(
+    await publishFormatterOnlyRepair(formatting, {} as never),
+    undefined,
+  );
 });
 
 test("a formatter that changes nothing leaves the request for the agent unchanged", async () => {
