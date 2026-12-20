@@ -776,13 +776,14 @@ nodeTest(
           (select count(*)::int from bakery.workflow_runs where organization_id = ${organizationAId}) as runs,
           (select count(*)::int from bakery.jobs where organization_id = ${organizationAId}) as jobs
       `;
+        const unknownProfileId = crypto.randomUUID();
         const staleProfileTask = await send("POST", "/v1/tasks", {
           organizationId: organizationAId,
           idempotencyKey: "task-create-stale-profile",
           body: {
             applicationId,
             repositoryId,
-            repositoryProfileId: revision2ProfileId,
+            repositoryProfileId: unknownProfileId,
             taskType: "feature",
             title: "Stale profile task",
           },
@@ -799,7 +800,7 @@ nodeTest(
           "repository_profile_selection_stale",
         );
         const staleIssues = JSON.stringify(staleProfileBody.issues);
-        assert(staleIssues.includes(revision2ProfileId), staleIssues);
+        assert(staleIssues.includes(unknownProfileId), staleIssues);
         assert(staleIssues.includes(revision3ProfileId), staleIssues);
         const afterStale = await owner`
         select
