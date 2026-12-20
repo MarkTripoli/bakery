@@ -369,6 +369,144 @@ for (
   });
 }
 
+const revisableSpec = {
+  ...spec,
+  name: "revisable-sign-off",
+  steps: [
+    { id: "first", uses: "workflow.noop", with: {} },
+    {
+      id: "signoff",
+      uses: "human.approval",
+      with: { prompt: "Approve the plan?", onRequestChanges: "continue" },
+    },
+    {
+      id: "revise",
+      needs: ["signoff"],
+      repeat: {
+        max: 3,
+        seed: {
+          currentCandidate: {
+            decision: "$step.signoff.decision",
+            note: "$step.signoff.note",
+          },
+        },
+        until: '$repeat.currentCandidate.decision != "request_changes"',
+        steps: [
+          { id: "rewrite", uses: "workflow.noop", with: {} },
+          {
+            id: "approve_again",
+            needs: ["rewrite"],
+            uses: "human.approval",
+            with: {
+              prompt: "Approve the new plan?",
+              onRequestChanges: "continue",
+            },
+          },
+        ],
+        outputs: {
+          currentCandidate: {
+            decision: "$step.revise.approve_again.decision",
+            note: "$step.revise.approve_again.note",
+          },
+        },
+      },
+    },
+    { id: "after", needs: ["revise"], uses: "workflow.noop", with: {} },
+  ],
+};
+
+test("changes asked for at a sign-off that goes on redo the work, ask again, and keep both decisions in order (#1985)", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(
+      revisableSpec,
+    );
+    const at = await startAtTheSignOff(fx, workflowVersionId);
+    const listed = await at.call(
+      "GET",
+      `/v1/approvals?taskId=${at.taskId}&limit=100`,
+    );
+    const first = (JSON.parse(await listed.text()) as { items: Approval[] })
+      .items.find((item) => item.id === at.approvalId)!;
+    const blank = await at.call(
+      "POST",
+      `/v1/approvals/${at.approvalId}/decision`,
+      {
+        decision: "request_changes",
+        expectedVersion: first.version,
+        comment: "   ",
+      },
+    );
+    const blankText = await blank.text();
+    assertEquals(blank.status, 422, blankText);
+    assert(blankText.includes("comment_required"), blankText);
+    await at.decide("request_changes", "Cover refunds too.");
+    const running = await at.runRow();
+    assert(
+      ["queued", "running"].includes(running.status),
+      `the run is still active, not ${running.status}`,
+    );
+    assertEquals(running.outcome, null);
+    assertEquals(await taskStopped(fx, at.taskId), false);
+    assertEquals(
+      await at.engine.completeApprovalWait(at.signoff, at.owner),
+      true,
+    );
+    const rewrite = await at.engine.findNext(at.run.id, at.owner);
+    assert(rewrite, "the run redoes the work after changes are asked for");
+    assertEquals(rewrite.stepKey, "revise@1.rewrite");
+    await fx.owner`
+      update bakery.run_steps
+         set status = 'completed', output = '{}'::jsonb, finished_at = now()
+       where organization_id = ${fx.organizationId} and run_id = ${at.run.id}
+         and step_key = ${rewrite.stepKey}`;
+    const again = await at.engine.findNext(at.run.id, at.owner);
+    assert(again, "the redone work comes back for sign-off");
+    assertEquals(again.stepKey, "revise@1.approve_again");
+    const waiting = await fx.owner`
+      select status, dispatch #>> '{wait,approvalId}' as approval_id
+        from bakery.run_steps
+       where organization_id = ${fx.organizationId} and run_id = ${at.run.id}
+         and step_key = ${again.stepKey}`;
+    assertEquals(waiting[0].status, "waiting");
+    const secondId = waiting[0].approval_id as string;
+    assert(secondId !== at.approvalId, "the second sign-off is its own");
+    const relisted = await at.call(
+      "GET",
+      `/v1/approvals?taskId=${at.taskId}&limit=100`,
+    );
+    const second = (JSON.parse(await relisted.text()) as { items: Approval[] })
+      .items.find((item) => item.id === secondId);
+    assert(second, "the second sign-off is in the task's approvals");
+    assertEquals(second.status, "open");
+    const approved = await at.call(
+      "POST",
+      `/v1/approvals/${secondId}/decision`,
+      { decision: "approve", expectedVersion: second.version },
+    );
+    assertEquals(approved.status, 200, await approved.text());
+    assertEquals(await at.engine.completeApprovalWait(again, at.owner), true);
+    const next = await at.engine.findNext(at.run.id, at.owner);
+    assert(next, "the run goes on once the redone work is approved");
+    assertEquals(next.stepKey, "after");
+    const ledger = await fx.owner`
+      select kind, subject_id, text from bakery.decisions_ledger
+       where organization_id = ${fx.organizationId} and run_id = ${at.run.id}
+         and subject_id in (${at.approvalId}, ${secondId})
+       order by created_at, id`;
+    assertEquals(
+      ledger.map((entry) => [entry.kind, entry.subject_id, entry.text]),
+      [
+        ["request_changes", at.approvalId, "Cover refunds too."],
+        ["approval", secondId, null],
+      ],
+    );
+    await at.engine.releaseEngineOwner(at.owner);
+  } finally {
+    await fx.close();
+  }
+});
+
 test("a task whose run a workflow stop ended can start a new run (#429)", async () => {
   const fx = await openCoordinationFixture();
   try {

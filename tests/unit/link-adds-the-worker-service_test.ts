@@ -486,14 +486,7 @@ test("Linux link names the program a run needs that the machine lacks", async ()
       LinkStepFailed,
     );
     assert(error.message.startsWith(`${path} is missing`), error.message);
-    assert(
-      error.message.includes(
-        path === "/usr/bin/node"
-          ? "Install Node.js 24 or newer system-wide"
-          : "Install the",
-      ),
-      error.message,
-    );
+    assert(error.message.includes("Install the"), error.message);
   }
   assert(
     script.indexOf("test -x /usr/bin/true") < script.indexOf("setpriv"),

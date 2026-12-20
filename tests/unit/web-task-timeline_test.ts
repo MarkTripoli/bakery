@@ -989,6 +989,44 @@ test("a lapsed Deliver sign-off names what it was for, and the lapsed step drops
   assertEquals([row.reason, row.status], [undefined, "failed"]);
 });
 
+test("a plan or outline written again is signed off under the same name and says it will be redone (#1985)", () => {
+  const english = createTranslator({ locale: "en", surface: "unit" });
+  const rounds = [
+    ["plan_signoff.approve", "plan_signoff.revise@2.approve_again", 2],
+    ["outline_signoff.approve", "outline_signoff.revise@1.approve_again", 1],
+  ] as const;
+  const said = rounds.map(([first, again]) => [first, again]).map((keys) =>
+    keys.map((stepKey) => {
+      const copy = approvalCopy(
+        english,
+        "build",
+        stepPhrase(english, { stepKey }),
+        stepKey,
+      );
+      return [stepTitle(english, { stepKey }), copy.title, copy.redo];
+    })
+  );
+  said.forEach(([first, again], index) => {
+    assertEquals(again!.slice(1), first!.slice(1));
+    assertEquals(again![0], `${first![0]} · ${rounds[index]![2]}`);
+  });
+  assertEquals(
+    stepTitle(english, { stepKey: "plan_signoff.revise@1.rewrite" }),
+    `${stepTitle(english, { stepKey: "plan" })} · 1`,
+  );
+  assertEquals(said.map(([first]) => first![2]), [
+    "The plan will be redone with your note.",
+    "The outline will be redone with your note.",
+  ]);
+  const design = approvalCopy(
+    english,
+    "build",
+    stepPhrase(english, { stepKey: "design_signoff.approve" }),
+    "design_signoff.approve",
+  );
+  assertEquals(design.redo, undefined);
+});
+
 test("a Deliver sign-off is named for what it approves, never for its step key (#429)", () => {
   const english = createTranslator({ locale: "en", surface: "unit" });
   const said = [

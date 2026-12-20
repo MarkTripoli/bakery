@@ -3,7 +3,6 @@ export const NATIVE_RUNTIME_DEPENDENCY_TOOL = "/usr/bin/ldd";
 export const NATIVE_RUNTIME_TOOL_EXECUTABLES = [
   "/bin/sh",
   "/usr/bin/git",
-  "/usr/bin/node",
   "/usr/bin/true",
 ] as const;
 
