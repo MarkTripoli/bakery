@@ -122,6 +122,7 @@ test("a configured affected-tests command that exits non-zero fails the check", 
       { id: "test", argv: [...sh("echo suite ran"), "tests/unit/"] },
       {
         id: "affected",
+        mode: "guide",
         argv: [...sh('echo "affected ran $*"; exit 7'), "sh"],
       },
     ],
@@ -161,6 +162,24 @@ test("an affected unit test selected by the runner is merged into the run and it
     assertEquals(evidence.result, "failed");
     assertEquals(evidence.exitCode, 3);
     assert(evidence.stdout.includes("not ok tests/unit/covers_test.ts"));
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a configured affected-tests command id missing from the policy stops the test check instead of passing", async () => {
+  const scratch = await committedScratch({ "src/code.ts": "export {};\n" });
+  const run = await runCheckExecutor({
+    scratch,
+    checks: ["test"],
+    affectedTestsCommandId: "absent",
+    commands: [{ id: "test", argv: [...sh("echo suite ran"), "tests/unit/"] }],
+  });
+  try {
+    const result = completedResult(run.outcome);
+    assertEquals(result.allRequired, false);
+    const test = result.observations.find((entry) => entry.checkId === "test");
+    assertEquals(test?.reason, "command_missing");
   } finally {
     await disposeRun(run);
   }

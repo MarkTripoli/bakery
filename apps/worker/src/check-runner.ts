@@ -977,6 +977,16 @@ async function executeCheck(
         await isGonePnpmScript(planned.argv!, scriptPresence)
       ) {
         observed = notRun("command_missing");
+      } else if (
+        affectedCommandId !== undefined && affectedCommandArgv === null &&
+        await changedTestLane(
+            planned.checkId,
+            planned.argv!,
+            layout.worktree,
+          ) !==
+          undefined
+      ) {
+        observed = notRun("command_missing");
       } else {
         const argv = planned.argv!;
         const lane = await changedTestLane(

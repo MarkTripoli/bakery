@@ -185,7 +185,9 @@ const RepositoryProfileBaseConfigSchema = z.object({
     kind: z.literal("fixed").describe(
       "Fixed workflow; no toolchain discovery.",
     ),
-    affectedTestsCommandId: z.string().min(1).max(100).optional().describe(
+    affectedTestsCommandId: z.string().min(1).max(100).describe(
+      "Id of a fixed policy command that runs the affected unit tests.",
+    ).optional().describe(
       "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
     ),
   }).strict().describe("Workflow selection."),
