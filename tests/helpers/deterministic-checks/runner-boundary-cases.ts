@@ -11,6 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { makeTempDir } from "../temp.ts";
+import { shortTempRoot } from "../short-temp-root.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -83,7 +84,10 @@ async function modeOf(path: string): Promise<number> {
 
 /** A directory outside the state tree that a symlink in a worktree points at. */
 async function outsideDirectory(): Promise<string> {
-  const outside = await makeTempDir({ prefix: "bakery-check-outside-" });
+  const outside = await makeTempDir({
+    dir: shortTempRoot(),
+    prefix: "bakery-check-outside-",
+  });
   await writeFile(join(outside, "keep.txt"), "keep\n");
   await chmod(outside, 0o500);
   return outside;

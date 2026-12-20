@@ -3,6 +3,7 @@ import type { Stats } from "node:fs";
 import { isNotFound } from "../fs-errors.ts";
 import { chmod, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../temp.ts";
+import { shortTempRoot } from "../short-temp-root.ts";
 import { assertEquals } from "../assert.ts";
 import { join } from "node:path";
 import { effectivePolicyDigest } from "../../../packages/contracts/src/check-evidence.ts";
@@ -304,7 +305,10 @@ export async function committedScratch(
     baseSha,
     revision: await gitText(scratch.dir, ["rev-parse", "HEAD"]),
     markers: markers ??
-      await makeTempDir({ prefix: "bakery-check-markers-" }),
+      await makeTempDir({
+        dir: shortTempRoot(),
+        prefix: "bakery-check-markers-",
+      }),
   };
 }
 

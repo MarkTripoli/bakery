@@ -72,6 +72,7 @@ import { registerRunnerHostCases } from "./runner-host-cases.ts";
 import { test } from "node:test";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { makeTempDir } from "../temp.ts";
+import { shortTempRoot } from "../short-temp-root.ts";
 
 /**
  * Runner cases for the worker `quality.check` executor. Phase 1 pins the
@@ -863,6 +864,7 @@ export function registerRunnerCases(): void {
     "a text-search checker bound to a magic rule is unavailable/unsupported_checker and never runs",
     async () => {
       const markers = await makeTempDir({
+        dir: shortTempRoot(),
         prefix: "bakery-check-markers-",
       });
       const ran = join(markers, "ran");
