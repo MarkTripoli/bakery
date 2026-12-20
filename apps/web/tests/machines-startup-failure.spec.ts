@@ -9,7 +9,8 @@ const FAILURE = {
   code: "NATIVE_RUNTIME_CLOSURE_UNAVAILABLE",
   path: "/usr/bin/node",
   message: "realpath '/usr/bin/node' ENOENT",
-  fixStep: "Install Node at /usr/bin/node, or fix the path, then restart the worker.",
+  fixStep:
+    "Install Node at /usr/bin/node, or fix the path, then restart the worker.",
   reportedAt: "2026-01-01T00:00:00.000Z",
 };
 const json = (body: unknown, status = 200) => ({
@@ -49,7 +50,8 @@ async function open(
           enrollmentToken: "fixture-setup-code-0001",
           expiresAt: options.expiresAt,
           linkCode: "ABCD-2345",
-          command: "npx -y http://127.0.0.1/v1/worker/link.tgz link --code ABCD-2345",
+          command:
+            "npx -y http://127.0.0.1/v1/worker/link.tgz link --code ABCD-2345",
           workerReleaseState: "published",
           workerRelease: "0.1.0-rc.1",
         }, 201));

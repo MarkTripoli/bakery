@@ -1,7 +1,11 @@
 import { iso } from "./shared.ts";
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARACTERS =/[\u0000-\u001F\u007F-\u009F]/g;
+const isControlCode = (code: number): boolean =>
+  code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+
+const replaceControlCharacters = (value: string): string =>
+  Array.from(value, (char) => isControlCode(char.charCodeAt(0)) ? " " : char)
+    .join("");
 
 export type StartupFailureColumns = {
   startup_failure_code: string | null;
@@ -16,7 +20,7 @@ export const STARTUP_FAILURE_COLUMNS =
    startup_failure_fix_step, startup_failure_reported_at`;
 
 export function cleanReportedText(value: string): string {
-  return value.replace(CONTROL_CHARACTERS, " ").trim();
+  return replaceControlCharacters(value).trim();
 }
 
 export function startupFixStep(code: string, path: string | null): string {

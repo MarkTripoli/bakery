@@ -152,5 +152,8 @@ test("unknown, expired and oversized reports are refused", () =>
       ...REPORT,
     });
     assertEquals(expired.status, 409);
-    assertEquals((await status(fixture, enrollment.enrollmentId)).state, "expired");
+    assertEquals(
+      (await status(fixture, enrollment.enrollmentId)).state,
+      "expired",
+    );
   }));

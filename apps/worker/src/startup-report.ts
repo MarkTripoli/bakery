@@ -56,10 +56,13 @@ export async function reportStartupFailure(input: {
   const setupCode = setupCodeOf(input.config);
   if (!setupCode || !REASON_PATTERN.test(input.reason)) return "skipped";
   const path = missingPathFromDiagnostic(input.diagnostic);
-  const message = (input.diagnostic ?? input.reason)
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
-    .slice(0, MESSAGE_LIMIT);
+  const message = Array.from(
+    input.diagnostic ?? input.reason,
+    (char) => {
+      const code = char.charCodeAt(0);
+      return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? " " : char;
+    },
+  ).join("").slice(0, MESSAGE_LIMIT);
   const fetcher: ReportFetcher = input.fetcher ?? fetch;
   try {
     const response = await fetcher(
