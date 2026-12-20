@@ -271,7 +271,9 @@ test("AC: a delivered note is never read as undelivered, and a note without a de
           stepKey: firstKey,
         }),
     );
-    assertEquals(unread, [{ id: pending.rows[0].id, body: "Not yet." }]);
+    assertEquals(unread.map(({ id, body }) => ({ id, body })), [
+      { id: pending.rows[0].id, body: "Not yet." },
+    ]);
   }));
 
 test("AC: a job whose stepNotes were not delivered to it is refused at admission", () =>

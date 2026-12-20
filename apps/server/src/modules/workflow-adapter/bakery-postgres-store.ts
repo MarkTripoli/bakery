@@ -149,11 +149,13 @@ import { chooseSeatMemory, seatOfStepKey } from "../knowledge/seat-memory.ts";
 import { type AuthoritativeState, decideResume } from "./resume-decision.ts";
 import {
   carriesPlanNotes,
+  inCreationOrder,
   MAX_NOTES_PER_STEP,
   PLAN_STEP_KEY,
   planStepNotes,
   recordNotesDelivered,
   recordPlanSignOffNote,
+  type StepNote,
   undeliveredStepNotes,
 } from "../execution/step-notes.ts";
 import { countRetiredAttempts } from "../execution/step-retry.ts";
@@ -3601,15 +3603,12 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const input = profileContext.success
           ? { ...value, repositoryProfile: profileContext.data }
           : value;
-        // Notes left for this step before it started (#412) travel with the
-        // job's input; they are marked delivered below, only once the job
-        // exists. The budget digest is taken over `input`, without the notes.
         const ownNotes = await undeliveredStepNotes(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
           stepKey: row.stepKey,
         });
-        let carriedNotes: { id: string; body: string }[] = [];
+        let carriedNotes: StepNote[] = [];
         if (carriesPlanNotes(action) && row.stepKey !== PLAN_STEP_KEY) {
           await recordPlanSignOffNote(transaction, {
             organizationId: row.organizationId,
@@ -3621,30 +3620,13 @@ export function createBakeryPostgresWorkflowRepository(options: {
           });
         }
         const carriedIds = new Set(carriedNotes.map((note) => note.id));
-        const mergedNotes = [
+        const stepNotes = inCreationOrder([
           ...carriedNotes,
           ...ownNotes.filter((note) => !carriedIds.has(note.id)),
-        ];
-        const noteOrder = mergedNotes.length < 2
-          ? []
-          : (await transaction.query<{ id: string }>(
-            `select id from bakery.run_step_notes
-              where organization_id = $1 and id = any($2::uuid[])
-              order by created_at, id`,
-            [row.organizationId, mergedNotes.map((note) => note.id)],
-          )).rows.map((found) => found.id);
-        const noteRank = new Map(noteOrder.map((id, index) => [id, index]));
-        const stepNotes = (noteOrder.length === 0
-          ? mergedNotes
-          : [...mergedNotes].sort((a, b) =>
-            (noteRank.get(a.id) ?? 0) - (noteRank.get(b.id) ?? 0)
-          )).slice(0, MAX_NOTES_PER_STEP);
-        const notedInput = stepNotes.length === 0 ? input : {
-          ...input,
-          stepNotes: stepNotes.map((note) =>
-            note.body
-          ),
-        };
+        ]).slice(0, MAX_NOTES_PER_STEP);
+        const notedInput = stepNotes.length === 0
+          ? input
+          : { ...input, stepNotes: stepNotes.map((note) => note.body) };
         const jobInput = withRunIdentity(notedInput, {
           action,
           startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,

@@ -50,6 +50,18 @@ export function acceptsLateNote(stepKey: string, status: string): boolean {
   return stepKey === PLAN_STEP_KEY && status === "completed";
 }
 
+export type StepNote = { id: string; body: string; created_key: string };
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export function inCreationOrder(notes: StepNote[]): StepNote[] {
+  return [...notes].sort((a, b) =>
+    compareText(a.created_key, b.created_key) || compareText(a.id, b.id)
+  );
+}
+
 export function carriesPlanNotes(action: string): boolean {
   return CARRYING_ACTIONS.has(action);
 }
@@ -242,9 +254,11 @@ export async function createRunStepNote(
 export async function undeliveredStepNotes(
   transaction: PgTransactionClient,
   input: { organizationId: string; runId: string; stepKey: string },
-): Promise<{ id: string; body: string }[]> {
-  const result = await transaction.query<{ id: string; body: string }>(
-    `select note.id, note.body
+): Promise<StepNote[]> {
+  const result = await transaction.query<StepNote>(
+    `select note.id, note.body,
+            to_char(note.created_at at time zone 'UTC',
+              'YYYYMMDDHH24MISSUS') as created_key
        from bakery.run_step_notes note
       where note.organization_id = $1 and note.run_id = $2
         and note.step_key = $3
@@ -305,9 +319,11 @@ export async function recordPlanSignOffNote(
 export async function planStepNotes(
   transaction: PgTransactionClient,
   input: { organizationId: string; runId: string },
-): Promise<{ id: string; body: string }[]> {
-  const result = await transaction.query<{ id: string; body: string }>(
-    `select note.id, note.body
+): Promise<StepNote[]> {
+  const result = await transaction.query<StepNote>(
+    `select note.id, note.body,
+            to_char(note.created_at at time zone 'UTC',
+              'YYYYMMDDHH24MISSUS') as created_key
        from bakery.run_step_notes note
       where note.organization_id = $1 and note.run_id = $2
         and note.step_key = $3
