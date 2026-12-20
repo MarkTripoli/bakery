@@ -222203,6 +222203,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -225458,6 +225467,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -227651,6 +227669,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -229843,6 +229870,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -232092,6 +232128,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -234445,6 +234490,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -236666,6 +236720,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -238908,6 +238971,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -241240,6 +241312,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -243436,6 +243517,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -245628,6 +245718,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -247958,6 +248057,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -250144,6 +250252,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "additionalProperties": false,
@@ -252371,6 +252488,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -254629,6 +254755,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -256880,6 +257015,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -259086,6 +259230,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -261336,6 +261489,15 @@
                         "baseSha"
                       ],
                       "additionalProperties": false
+                    },
+                    "stepNotes": {
+                      "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "One note a person left for the step before it started."
+                      }
                     }
                   },
                   "required": [
@@ -496532,6 +496694,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -499787,6 +499958,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -501980,6 +502160,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -504172,6 +504361,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -506421,6 +506619,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -508774,6 +508981,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -510995,6 +511211,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -513237,6 +513462,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -515569,6 +515803,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -517765,6 +518008,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -519957,6 +520209,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -522287,6 +522548,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -524473,6 +524743,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "additionalProperties": false,
@@ -526700,6 +526979,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -528958,6 +529246,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -531209,6 +531506,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -533415,6 +533721,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
@@ -535665,6 +535980,15 @@
                     "baseSha"
                   ],
                   "additionalProperties": false
+                },
+                "stepNotes": {
+                  "description": "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "One note a person left for the step before it started."
+                  }
                 }
               },
               "required": [
