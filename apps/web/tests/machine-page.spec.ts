@@ -1287,7 +1287,7 @@ test.describe("machine page: mode and Retire", () => {
     expect(f.patches[0]!.postDataJSON()).toEqual({ status: "draining" });
   });
 
-  test("a draining machine shows Draining with its runs left and a Resume button", async ({ page }) => {
+  test("a draining machine shows Draining with its tasks left and a Resume button", async ({ page }) => {
     await open(
       page,
       fixture({
@@ -1299,7 +1299,7 @@ test.describe("machine page: mode and Retire", () => {
     const badge = page.getByTestId("machine-detail-page").locator(
       '[data-ui-component="badge"]',
     );
-    await expect(badge.filter({ hasText: "Draining · 2 runs left" }))
+    await expect(badge.filter({ hasText: "Draining · 2 tasks left" }))
       .toHaveCount(1);
     await expect(banner(page).getByRole("button", { name: "Resume" }))
       .toBeVisible();
@@ -1307,12 +1307,12 @@ test.describe("machine page: mode and Retire", () => {
 
   for (
     const [left, text] of [
-      [2, "Draining · 2 runs left"],
-      [1, "Draining · 1 run left"],
+      [2, "Draining · 2 tasks left"],
+      [1, "Draining · 1 task left"],
       [0, "Drained"],
     ] as const
   ) {
-    test(`a draining machine with ${left} runs left reads "${text}" on the page and in the list`, async ({ page }) => {
+    test(`a draining machine with ${left} tasks left reads "${text}" on the page and in the list`, async ({ page }) => {
       const f = fixture({
         desiredMode: "draining",
         status: "draining",

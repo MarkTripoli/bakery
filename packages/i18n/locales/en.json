@@ -5626,7 +5626,7 @@
   "machines.badge.needsAttention": "Needs attention",
   "machines.badge.paused": "Paused",
   "machines.badge.finishing": "Draining",
-  "machines.badge.drainingLeft": "Draining · {count, plural, one {# run} other {# runs}} left",
+  "machines.badge.drainingLeft": "Draining · {count, plural, one {# task} other {# tasks}} left",
   "machines.badge.drained": "Drained",
   "machines.badge.checking": "Checking",
   "machines.badge.ready": "Ready",

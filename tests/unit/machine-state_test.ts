@@ -45,7 +45,7 @@ test("the composer counts no machine online when none is connected", () => {
   assertEquals(machines.filter(machineHeard).length, 0);
 });
 
-test("a draining machine's chip counts the runs left and updates as they drop", () => {
+test("a draining machine's chip counts the tasks left and updates as they drop", () => {
   const draining = machine({ desiredMode: "draining", status: "draining" });
   assertEquals(machineChip(draining), { key: "machines.badge.finishing" });
   assertEquals(machineChip({ ...draining, unsettledAttemptCount: 2 }), {
