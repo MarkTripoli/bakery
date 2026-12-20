@@ -1886,11 +1886,7 @@ async function executeClaudeHarness(
       parser.state.signInExpired === true && !parser.state.contradictory &&
       parser.state.terminal !== "success"
     ) {
-      try {
-        options.onSignInExpired?.();
-      } catch {
-        void 0;
-      }
+      options.onSignInExpired?.();
       return claudeHarnessFault(
         "login_expired",
         "Claude Code needs sign-in on this machine.",
