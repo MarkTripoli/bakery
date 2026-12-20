@@ -858,7 +858,6 @@ test("Claude reports a signed-out result as login_expired and re-detects once", 
     ]
   ) {
     let detections = 0;
-    // A signed-out exit without an init record still reports login_expired.
     for (const stream of [[QUOTA_INIT, signedOut(text)], [signedOut(text)]]) {
       const { outcome } = await runClaudeStream(
         "bakery-claude-signed-out-",
@@ -873,8 +872,6 @@ test("Claude reports a signed-out result as login_expired and re-detects once", 
     }
     assertEquals(detections, 2);
   }
-  // Negative cases: other failure text, and a successful result that mentions
-  // the phrase, do not report login_expired or trigger detection.
   let detections = 0;
   const other = await runClaudeStream(
     "bakery-claude-signed-out-other-",

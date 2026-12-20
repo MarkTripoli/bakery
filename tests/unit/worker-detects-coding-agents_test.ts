@@ -247,7 +247,6 @@ test("a sign-in change is reported on the next scheduled tick", async () => {
   const claude = () => byKey(agents.inventoryComponents())["harness.claude"];
   await agents.detectWhenDue();
   assertEquals(claude()?.signIn, "signed_in");
-  // The user signs out; nothing changes until the next tick is due.
   answers["claude_code:auth,status"] = exited(1);
   clock.value += AGENT_DETECTION_INTERVAL_MS - 1;
   assertEquals(agents.detectWhenDue(), null);
@@ -256,7 +255,6 @@ test("a sign-in change is reported on the next scheduled tick", async () => {
   await agents.detectWhenDue();
   assertEquals(claude()?.signIn, "signed_out");
   assertEquals(claude()?.detectionTrigger, "schedule");
-  // Signing back in is reported on the tick after that.
   answers["claude_code:auth,status"] = exited(0);
   clock.value += AGENT_DETECTION_INTERVAL_MS + AGENT_DETECTION_JITTER_MS;
   await agents.detectWhenDue();
@@ -277,7 +275,6 @@ test("a sign-in change or a fifteen-minute bucket changes the reported component
   const status = componentStatus(base);
   assertEquals(componentStatus({ ...base }), status);
   assert(componentStatus({ ...base, signIn: "signed_out" }) !== status);
-  // Within the same bucket the status holds; the next bucket re-reports.
   assertEquals(
     componentStatus({ ...base, observedAt: "2026-11-28T12:14:00.000Z" }),
     status,

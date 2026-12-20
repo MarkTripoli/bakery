@@ -472,7 +472,6 @@ test("the claim gate reads agent sign-in from storage and recovers after an inve
   assertEquals(blocked.blockedCapabilities, ["harness:claude_code"]);
   assertEquals(blocked.failedChecks[0]?.reason, "sign_in");
   assert(queries.some((sql) => sql.includes("worker_agent_settings")));
-  // The worker reports signed in on a later inventory update: claims reopen.
   stored.signIn = "signed_in";
   assertEquals((await repository.readinessGate()).blockedCapabilities, []);
   stored.enabled = false;

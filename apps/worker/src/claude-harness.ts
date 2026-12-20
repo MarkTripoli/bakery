@@ -238,10 +238,6 @@ export type ClaudeHarnessOptions = {
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
   readonly readModelKey?: ReadModelKey;
-  /**
-   * Called once when a run ends with a login_expired fault, so the worker can
-   * re-detect its agents now instead of at the next interval.
-   */
   readonly onSignInExpired?: () => void;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
@@ -1876,7 +1872,7 @@ async function executeClaudeHarness(
       try {
         options.onSignInExpired?.();
       } catch {
-        // Re-detection is best effort; the fault below is still returned.
+        void 0;
       }
       return claudeHarnessFault(
         "login_expired",
