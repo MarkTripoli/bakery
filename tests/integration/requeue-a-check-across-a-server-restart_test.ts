@@ -5,6 +5,7 @@ import {
   claimAssignment,
   postWorkerResult,
   resultBody,
+  type WorkerAssignment,
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 import { readExecutionState } from "../helpers/worker-execution.ts";
@@ -24,49 +25,55 @@ function publishUnavailable() {
 
 test("a check cut off by a server restart is requeued and its retry saves the check result (#2018)", async () => {
   await withWorkerFixture(async (fixture) => {
-    const scenario = await seedCheckScenario(fixture);
-    const first = scenario.assignment;
-    const stepBefore = (await scenario.state()).step.status;
-    await fixture.pgDatabase.query(
-      `update bakery.jobs set max_attempts = 1
-        where organization_id = $1 and id = $2`,
-      [fixture.organizationId, scenario.job.jobId],
-    );
-
     const restarted = await openAuthFixture();
     try {
       const afterRestart = { ...fixture, app: restarted.app };
-      const failed = await postWorkerResult(
-        afterRestart,
-        scenario.worker,
-        first,
-        resultBody(first, { status: "failed", fault: publishUnavailable() }),
-        crypto.randomUUID(),
-      );
-      assertEquals(failed.status, 200, await failed.clone().text());
+      let first: WorkerAssignment | undefined;
+      const scenario = await seedCheckScenario(fixture, {
+        reclaim: async (claimed, worker) => {
+          first = claimed;
+          await fixture.pgDatabase.query(
+            `update bakery.jobs set max_attempts = 1
+              where organization_id = $1 and id = $2`,
+            [fixture.organizationId, claimed.jobId],
+          );
+          const stepBefore =
+            (await readExecutionState(fixture.pgDatabase, claimed.jobId))
+              .step.status;
 
-      const requeued = await readExecutionState(
-        fixture.pgDatabase,
-        scenario.job.jobId,
-      );
-      assertEquals(requeued.job.status, "queued");
-      assert(BigInt(requeued.job.currentFence) > BigInt(first.fence));
-      assertEquals(requeued.attempts.map((attempt) => attempt.status), [
-        "failed",
-      ]);
-      assertEquals(requeued.step.status, stepBefore);
-      assertEquals(await scenario.rows(), []);
+          const failed = await postWorkerResult(
+            afterRestart,
+            worker,
+            claimed,
+            resultBody(claimed, {
+              status: "failed",
+              fault: publishUnavailable(),
+            }),
+            crypto.randomUUID(),
+          );
+          assertEquals(failed.status, 200, await failed.clone().text());
 
-      const second = await claimAssignment(afterRestart, scenario.worker, {
-        supportedActions: ["quality.check"],
+          const requeued = await readExecutionState(
+            fixture.pgDatabase,
+            claimed.jobId,
+          );
+          assertEquals(requeued.job.status, "queued");
+          assert(BigInt(requeued.job.currentFence) > BigInt(claimed.fence));
+          assertEquals(requeued.attempts.map((attempt) => attempt.status), [
+            "failed",
+          ]);
+          assertEquals(requeued.step.status, stepBefore);
+
+          return await claimAssignment(afterRestart, worker, {
+            supportedActions: ["quality.check"],
+          });
+        },
       });
-      assertEquals(second.jobId, scenario.job.jobId);
+      assert(first !== undefined);
+      const second = scenario.assignment;
+      assert(second.attemptId !== first.attemptId);
       assert(BigInt(second.fence) > BigInt(first.fence));
-      await fixture.pgDatabase.query(
-        `update bakery.job_attempts set created_at = created_at - interval '1 hour'
-          where organization_id = $1 and id = $2`,
-        [fixture.organizationId, second.attemptId],
-      );
+      assertEquals(await scenario.rows(), []);
 
       const { report } = await scenario.honest();
       const completed = await postWorkerResult(
