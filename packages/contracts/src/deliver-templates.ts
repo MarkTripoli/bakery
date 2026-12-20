@@ -1,6 +1,7 @@
 import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import {
   MAX_DOCUMENT_PHASES,
+  PUBLISH_WITHOUT_ASKING_RULE,
   PULL_REQUEST_EVIDENCE_RULE,
   PULL_REQUEST_TITLE_LINE_RULE,
   VERDICT_LINE_RULE,
@@ -207,7 +208,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["brief"],
-            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS}`,
+            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
             [["brief", BRIEF_REF]],
             "plan",
             PLAN_BUDGET,
@@ -282,7 +283,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["outline"],
-            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS}`,
+            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
             [["brief", BRIEF_REF], ["outline", artifactOf("outline")], [
               "design",
               artifactOf("design"),
@@ -349,7 +350,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["tdd_signoff"],
-            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS}`,
+            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
             [["prd", artifactOf("prd")], ["tdd", artifactOf("tdd")]],
             "plan",
             RESEARCH_BUDGET,
