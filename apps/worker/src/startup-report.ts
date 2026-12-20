@@ -57,12 +57,15 @@ export async function reportStartupFailure(input: {
   if (!setupCode || !REASON_PATTERN.test(input.reason)) return "skipped";
   const path = missingPathFromDiagnostic(input.diagnostic);
   const message = (input.diagnostic ?? input.reason)
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .slice(0, MESSAGE_LIMIT);
   const fetcher: ReportFetcher = input.fetcher ?? fetch;
   try {
     const response = await fetcher(
-      `${input.config.serverUrl.replace(/\/+$/, "")}/v1/worker/startup-failures`,
+      `${
+        input.config.serverUrl.replace(/\/+$/, "")
+      }/v1/worker/startup-failures`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

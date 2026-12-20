@@ -2,15 +2,8 @@ import { type Context } from "hono";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { parseContract } from "./http.ts";
 import { noStoreJsonResponse } from "./machines.ts";
-import {
-  linkCodeHash,
-  normalizeShortCode,
-} from "./link-codes.ts";
-import {
-  linkRefusal,
-  requestSource,
-  spendLinkAttempt,
-} from "./link.ts";
+import { linkCodeHash, normalizeShortCode } from "./link-codes.ts";
+import { linkRefusal, requestSource, spendLinkAttempt } from "./link.ts";
 import {
   type ExecutionRouteOptions,
   sha256Hex,

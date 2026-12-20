@@ -1,6 +1,7 @@
 import { iso } from "./shared.ts";
 
-const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F]/g;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS =/[\u0000-\u001F\u007F-\u009F]/g;
 
 export type StartupFailureColumns = {
   startup_failure_code: string | null;

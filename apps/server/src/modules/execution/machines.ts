@@ -496,22 +496,24 @@ export async function listWorkerEnrollments(
         query.cursor,
         binding,
       );
-      const rows = await transaction.query<{
-        id: string;
-        name: string;
-        os: string;
-        architecture: string;
-        allowed_capabilities: unknown;
-        slots: number;
-        expires_at: Date | string;
-        consumed_at: Date | string | null;
-        canceled_at: Date | string | null;
-        worker_host_id: string | null;
-        replacement_of_id: string | null;
-        target_worker_host_id: string | null;
-        version: number;
-        created_at: string;
-      } & StartupFailureColumns>(
+      const rows = await transaction.query<
+        {
+          id: string;
+          name: string;
+          os: string;
+          architecture: string;
+          allowed_capabilities: unknown;
+          slots: number;
+          expires_at: Date | string;
+          consumed_at: Date | string | null;
+          canceled_at: Date | string | null;
+          worker_host_id: string | null;
+          replacement_of_id: string | null;
+          target_worker_host_id: string | null;
+          version: number;
+          created_at: string;
+        } & StartupFailureColumns
+      >(
         `select id, name, os, architecture, allowed_capabilities, slots,
                 expires_at, consumed_at, canceled_at, worker_host_id,
                 replacement_of_id, target_worker_host_id, version,
