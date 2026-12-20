@@ -14,6 +14,12 @@ import {
   readPullRequestDescription,
 } from "./pull-request-description.ts";
 import { structuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
+import { evidenceRefusal } from "@bakery/contracts/evidence-table";
+import {
+  evidenceInputOf,
+  ranChecksOf,
+  readVerificationEvidence,
+} from "./verification-evidence.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 import {
@@ -146,6 +152,29 @@ async function runOpen(
     const mismatch = descriptionMismatch(structured, parsed.data.headSha);
     if (mismatch !== null) {
       return failed("PULL_REQUEST_DESCRIPTION_REFUSED", mismatch);
+    }
+    if (parsed.data.headSha !== undefined && structured.evidenceSha !== undefined) {
+      const headSha = parsed.data.headSha;
+      const recorded = await withPgTransaction(
+        database,
+        async (transaction) =>
+          await readVerificationEvidence(transaction, {
+            organizationId: request.organizationId,
+            runId: request.runId,
+            revision: headSha,
+          }),
+      );
+      const refusal = evidenceRefusal(
+        structured.body,
+        evidenceInputOf(recorded),
+        ranChecksOf(recorded),
+      );
+      if (refusal !== null) {
+        return failed(
+          "PULL_REQUEST_DESCRIPTION_REFUSED",
+          `${refusal.reason}: ${refusal.message}`,
+        );
+      }
     }
     body = structured.body;
     title = structured.title;
