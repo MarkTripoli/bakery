@@ -2246,31 +2246,6 @@ async function mockAnsweringDefaults(page: Page) {
   return puts;
 }
 
-test("a chat whose answerer cannot answer points to Change instead of promising an answer", async ({ page }) => {
-  await page.route(
-    "**/v1/agent-defaults/options*",
-    (route) => route.fulfill({ json: { items: BAR_AGENTS, nextCursor: null } }),
-  );
-  await page.route("**/v1/agent-defaults", (route) =>
-    route.fulfill({
-      json: {
-        writer: BAR_AGENTS[2],
-        reviewer: null,
-        answering: null,
-        answerer: BAR_AGENTS[2],
-        version: 1,
-      },
-    }));
-  await open(page, world({ role: "admin" }));
-  await expect(
-    page.getByText(
-      "Codex agent can't answer here. Switch this chat to Claude Code with Change below",
-    ),
-  ).toBeVisible();
-  await expect(page.getByText("Codex agent answers")).toHaveCount(0);
-  await expect(page.getByText("claude_code harness")).toHaveCount(0);
-});
-
 test("a turn that no agent could answer lets an administrator choose one in the bar", async ({ page }) => {
   if ((page.viewportSize()?.width ?? 0) > 743) {
     await page.setViewportSize({ width: 1440, height: 900 });

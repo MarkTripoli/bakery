@@ -4585,16 +4585,18 @@ const answeringAgent = (
   suffix: string,
   name: string,
   state = "ready",
+  answersChat = true,
 ): AgentChoice => ({
   agentId: `00000000-0000-4000-8000-0000000004${suffix}`,
   name,
   state,
   model: state === "ready" ? "gpt-6.2-sol" : null,
-  answersChat: true,
+  answersChat,
 });
 const DRAFTING = answeringAgent("01", "Drafting agent");
 const EDITING = answeringAgent("02", "Editing agent");
 const OLD_DRAFTER = answeringAgent("03", "Old drafter", "turned_off");
+const CODEX = answeringAgent("04", "Codex agent", "ready", false);
 
 function sideChatWorld() {
   let sequence = 0;
@@ -5182,6 +5184,28 @@ test(
       .toBeVisible();
   },
 );
+
+test("a side chat whose answerer cannot answer says to switch with Change and does not offer it", async ({ page }) => {
+  const { panel } = await openChatTab(page, {
+    role: "admin",
+    answerer: CODEX,
+    agents: [DRAFTING, EDITING, OLD_DRAFTER, CODEX],
+  });
+  const footnote = panel.locator('[data-slot="chat-footnote"]');
+  await expect(footnote).toContainText(
+    "Only you see this chat. Codex agent can't answer here. Switch this chat to Claude Code with Change below",
+  );
+  await expect(footnote).not.toContainText("Codex agent answers");
+  await expect(footnote).not.toContainText("claude_code harness");
+  await windowStill(page, "task-chat-answerer-cannot-answer");
+  await footnote.getByRole("button", { name: "Change" }).click();
+  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  await expect(
+    choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
+  ).toBeAttached();
+  await expect(choice.getByRole("option", { name: /Codex agent/ }))
+    .toHaveCount(0);
+});
 
 test("the side chat shows a member who answers and no way to change it", async ({ page }) => {
   const { panel } = await openChatTab(page, { role: "member" });
