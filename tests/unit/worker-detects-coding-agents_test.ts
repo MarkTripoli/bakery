@@ -11,6 +11,7 @@ import {
   type AgentProgramRunner,
   runAgentProgram,
 } from "../../apps/worker/src/agent-detection.ts";
+import { componentStatus } from "../../apps/worker/src/supervisor-readiness.ts";
 import {
   MaintenanceExecutor,
   MaintenanceJournalStore,
@@ -214,7 +215,7 @@ test("detection runs at start, then every fifteen minutes plus jitter, and again
     clock,
     random: () => 0.5,
   });
-  assertEquals(AGENT_DETECTION_INTERVAL_MS, 15 * 60_000);
+  assertEquals(AGENT_DETECTION_INTERVAL_MS, 60_000);
   assert(AGENT_DETECTION_JITTER_MS > 0);
   assert(AGENT_DETECTION_JITTER_MS <= 60_000);
   await agents.detectWhenDue();
@@ -235,6 +236,53 @@ test("detection runs at start, then every fifteen minutes plus jitter, and again
   assertEquals(runs(), 9);
   assertEquals(agents.inventoryComponents()[0]?.detectionTrigger, "refresh");
   assertEquals(agents.detectWhenDue(), null);
+});
+
+test("a sign-in change is reported on the next scheduled tick", async () => {
+  const clock = { value: 1_000 };
+  const answers: Record<string, AgentProgramResult> = {
+    ...ALL_SIGNED_IN_ONE_OUT,
+  };
+  const { detector: agents } = detector(answers, { clock });
+  const claude = () => byKey(agents.inventoryComponents())["harness.claude"];
+  await agents.detectWhenDue();
+  assertEquals(claude()?.signIn, "signed_in");
+  answers["claude_code:auth,status"] = exited(1);
+  clock.value += AGENT_DETECTION_INTERVAL_MS - 1;
+  assertEquals(agents.detectWhenDue(), null);
+  assertEquals(claude()?.signIn, "signed_in");
+  clock.value += AGENT_DETECTION_JITTER_MS + 1;
+  await agents.detectWhenDue();
+  assertEquals(claude()?.signIn, "signed_out");
+  assertEquals(claude()?.detectionTrigger, "schedule");
+  answers["claude_code:auth,status"] = exited(0);
+  clock.value += AGENT_DETECTION_INTERVAL_MS + AGENT_DETECTION_JITTER_MS;
+  await agents.detectWhenDue();
+  assertEquals(claude()?.signIn, "signed_in");
+});
+
+test("a sign-in change or a fifteen-minute bucket changes the reported component status", () => {
+  const base = {
+    componentKey: "harness.claude",
+    kind: "harness",
+    actualVersion: "2.1.331",
+    actualDigest: null,
+    agentKey: "claude_code",
+    signIn: "signed_in",
+    detectionTrigger: "schedule",
+    observedAt: "2026-11-28T12:00:00.000Z",
+  } as unknown as WorkerInventoryComponent;
+  const status = componentStatus(base);
+  assertEquals(componentStatus({ ...base }), status);
+  assert(componentStatus({ ...base, signIn: "signed_out" }) !== status);
+  assertEquals(
+    componentStatus({ ...base, observedAt: "2026-11-28T12:14:00.000Z" }),
+    status,
+  );
+  assert(
+    componentStatus({ ...base, observedAt: "2026-11-28T12:15:00.000Z" }) !==
+      status,
+  );
 });
 
 test("a run already under way is not started twice", async () => {

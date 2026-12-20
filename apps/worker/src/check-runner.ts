@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   isNotFound,
@@ -82,6 +83,11 @@ import {
   selectChangedTests,
   withChangedTests,
 } from "./check-changed-tests.ts";
+import {
+  changesVisibleUi,
+  stillsDirectoryOf,
+  stillViewportsOf,
+} from "./browser-stills.ts";
 import {
   browserSpecsLaneFailedNotice,
   browserSpecsNotRunNotice,
@@ -976,6 +982,9 @@ async function executeCheck(
     let affectedCommandHandled = false;
     const affectedCommandId = profile.data.config.workflow
       .affectedTestsCommandId;
+    const stillViewports = stillViewportsOf(
+      profile.data.config.workflow.stills,
+    );
     const affectedCommandArgv = affectedCommandId === undefined
       ? null
       : policy.commands.find((command) => command.id === affectedCommandId)
@@ -1335,6 +1344,14 @@ async function executeCheck(
                 deadlineMs: Math.max(1, Math.floor(remainingMs())),
                 signal,
                 changedPaths: Array.isArray(changed) ? changed : [],
+                headSha: revision,
+                ...(stillViewports !== null && Array.isArray(changed) &&
+                    changesVisibleUi(changed)
+                  ? {
+                    stillsDir: stillsDirectoryOf(layout.worktree),
+                    stillsViewports: stillViewports,
+                  }
+                  : {}),
               });
             if (browser?.outcome === "aborted") {
               return provenCanceledOutcome();
@@ -1345,6 +1362,26 @@ async function executeCheck(
                 browser.report.trim(),
                 500,
               );
+            }
+            if (browser?.stills !== undefined && browser.stills.length > 0) {
+              const stillsDir = stillsDirectoryOf(layout.worktree);
+              for (const still of browser.stills) {
+                try {
+                  await publish({
+                    idempotencyKey:
+                      `still:${assignment.jobId}:${assignment.fence}:${still.file}`,
+                    artifactType: "other",
+                    mediaType: "image/png",
+                    name: still.file,
+                    bytes: await readFile(join(stillsDir, still.file)),
+                    subjectHeadSha: revision,
+                    subjectBaseSha: baseSha,
+                    metadata: { kind: "pr-evidence-still" },
+                  }, signal);
+                } catch (error) {
+                  return publishFailureOutcome(error, signal);
+                }
+              }
             }
             if (browserSpecs.length > 0) {
               const notice = browser !== null

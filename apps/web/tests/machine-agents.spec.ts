@@ -647,7 +647,7 @@ test.describe("the Coding agents rows", () => {
     await expect(row(page, "pi").getByRole("button")).toHaveCount(0);
     await expect(banner(page)).toHaveCount(1);
     await expect(banner(page)).toContainText(
-      "Codex is signed out on this machine.",
+      "Codex needs sign-in on this machine.",
     );
     await expect(banner(page)).toContainText(
       "Work that needs Codex is waiting. Other work continues.",
@@ -721,7 +721,7 @@ test.describe("the Coding agents rows", () => {
     // One problem, one banner: the agent's own, not the generic failed-checks one.
     await expect(banner(page)).toHaveCount(1);
     await expect(banner(page)).toContainText(
-      "Claude Code is signed out on this machine.",
+      "Claude Code needs sign-in on this machine.",
     );
     await expect(
       banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),

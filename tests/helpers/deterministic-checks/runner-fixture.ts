@@ -1,3 +1,4 @@
+import type { RepositoryStillsSettings } from "../../../packages/contracts/src/repository-profile-config.ts";
 import type { Stats } from "node:fs";
 import { isNotFound } from "../fs-errors.ts";
 import { chmod, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
@@ -101,6 +102,7 @@ export async function fixtureProfile(
     baseSha: string;
     rules?: readonly FixtureRule[];
     affectedTestsCommandId?: string;
+    stills?: RepositoryStillsSettings;
   },
 ): Promise<FixtureProfile> {
   const draft = {
@@ -130,6 +132,7 @@ export async function fixtureProfile(
       ...(options.affectedTestsCommandId === undefined
         ? {}
         : { affectedTestsCommandId: options.affectedTestsCommandId }),
+      ...(options.stills === undefined ? {} : { stills: options.stills }),
     },
     branches: { base: "main", allowedPatterns: ["feature/*"] },
     worktree: { root: ".bakery/worktrees" },
@@ -369,6 +372,7 @@ export type RunOptions = {
   readonly commands: readonly FixtureCommand[];
   readonly rules?: readonly FixtureRule[];
   readonly affectedTestsCommandId?: string;
+  readonly stills?: RepositoryStillsSettings;
   readonly checks?: readonly string[];
   readonly revision?: string;
   readonly profile?: unknown;
@@ -405,6 +409,7 @@ export async function runCheckExecutor(options: RunOptions): Promise<
     baseSha: options.scratch.baseSha,
     rules: options.rules,
     affectedTestsCommandId: options.affectedTestsCommandId,
+    stills: options.stills,
   });
   const executor = createCheckExecutor(
     options.inner ?? createDeterministicExecutor(),

@@ -10,6 +10,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CheckLaunch } from "./check-network.ts";
 import { tryLockExclusive } from "./os-file-lock.ts";
+import {
+  collectStills,
+  prepareStillsDirectory,
+  type StillFile,
+  STILL_VIEWPORTS,
+  type StillViewports,
+  stillsEnvironment,
+  stillsReport,
+} from "./browser-stills.ts";
 
 export const BROWSER_STACK_ENVIRONMENT_NAME = "BAKERY_WORKER_BROWSER_STACK";
 export const BROWSER_STACK_LOCK_PATH = "/var/tmp/bakery-browser-stack.lock";
@@ -80,9 +89,13 @@ export type BrowserSpecRun = {
   readonly failing: readonly string[];
   readonly report: string;
   readonly durationMs: number;
+  readonly stills?: readonly StillFile[];
 };
 
 export type BrowserSpecRequest = {
+  readonly stillsDir?: string;
+  readonly stillsViewports?: StillViewports;
+  readonly headSha?: string;
   readonly worktree: string;
   readonly specs: readonly string[];
   readonly environment: Readonly<Record<string, string>>;
@@ -509,7 +522,14 @@ export function createBrowserSpecRunner(
           ...withoutDockerAccess(request.environment),
           ...withoutDockerAccess(stackValues),
           BAKERY_REAL_API: "1",
+          ...(request.stillsDir === undefined ? {} : stillsEnvironment(
+            request.stillsDir,
+            request.stillsViewports ?? STILL_VIEWPORTS,
+          )),
         };
+        if (request.stillsDir !== undefined) {
+          await prepareStillsDirectory(request.stillsDir);
+        }
         const specBudget = budget();
         if (specBudget <= 0) {
           return unavailable(
@@ -539,13 +559,22 @@ export function createBrowserSpecRunner(
           : `[bakery] the browser specs failed (exit ${
             specs.code ?? "none"
           }) and Playwright named no spec.\n`;
+        const stills = request.stillsDir === undefined
+          ? undefined
+          : await collectStills(request.stillsDir);
+        const stillsNote = stills === undefined
+          ? ""
+          : stillsReport(request.headSha ?? "an unknown revision", stills);
         return {
           outcome: specs.code === 0 && !specs.timedOut ? "passed" : "failed",
           exitCode: specs.timedOut ? null : specs.code,
           timedOut: specs.timedOut,
           failing,
-          report: `${header}${withNewline(specs.output)}${verdict}`,
+          report: `${header}${
+            withNewline(specs.output)
+          }${verdict}${stillsNote}`,
           durationMs: elapsed(),
+          ...(stills === undefined ? {} : { stills }),
         };
       };
       try {

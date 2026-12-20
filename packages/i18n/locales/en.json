@@ -6456,7 +6456,7 @@
   "machines.agents.banner.notHeard.body": "Bakery has not heard from {agent} on this machine yet. You can sign in here when it has.",
   "machines.agents.banner.notSignedIn.body": "Sign in with a {agent} subscription on this machine so it can take {agent} work.",
   "machines.agents.banner.notSignedIn.bodyPerUse": "Sign in so this machine can take {agent} work.",
-  "machines.agents.banner.signedOut.title": "{agent} is signed out on this machine.",
+  "machines.agents.banner.signedOut.title": "{agent} needs sign-in on this machine.",
   "machines.agents.banner.signedOut.body": "Work that needs {agent} is waiting.",
   "machines.agents.banner.otherWork": "Other work continues.",
   "machines.agents.banner.signingIn.title": "A {agent} sign-in is in progress.",

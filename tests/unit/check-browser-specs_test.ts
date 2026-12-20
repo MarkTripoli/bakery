@@ -1,4 +1,4 @@
-import { mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -57,6 +57,8 @@ type Script = {
   readonly down?: number;
   readonly forcedDown?: number;
   readonly holdSpecs?: Promise<void>;
+  readonly stills?: readonly string[];
+  readonly specsThrow?: boolean;
 };
 
 function stepOf(argv: readonly string[]): string {
@@ -110,6 +112,13 @@ function scriptedProcess(
     }
     if (step === "down") return done(script.down ?? 0);
     await script.holdSpecs;
+    if (script.specsThrow === true) throw new Error("spawn exploded");
+    const stillsDir = options.environment.BAKERY_STILLS_DIR;
+    if (stillsDir !== undefined) {
+      for (const file of script.stills ?? []) {
+        await writeFile(join(stillsDir, file), `png ${file}`);
+      }
+    }
     return {
       code: 0,
       output: "1 passed",
@@ -523,6 +532,143 @@ test("waiting for a held machine lock ends at the check deadline", async () => {
   }
 });
 
+test("a stillsDir is prepared, handed to the specs and its stills are returned", async () => {
+  const stateDir = await scratch();
+  try {
+    const stillsDir = join(stateDir, "stills");
+    await mkdir(stillsDir, { recursive: true });
+    await writeFile(join(stillsDir, "stale-desktop-light.png"), "old");
+    const calls: Call[] = [];
+    const head = "b".repeat(40);
+    const run = await runner(stateDir, calls, {
+      stills: ["page-desktop-light.png", "page-phone-dark.png"],
+    }).run(request(stateDir, { stillsDir, headSha: head }));
+    assertEquals(run.outcome, "passed");
+    assertEquals(calls[2]!.environment.BAKERY_STILLS_DIR, stillsDir);
+    assertEquals(
+      calls[2]!.environment.BAKERY_STILLS_DESKTOP_VIEWPORT,
+      "1440x900",
+    );
+    assertEquals(calls[2]!.environment.BAKERY_STILLS_PHONE_VIEWPORT, "390x844");
+    assertEquals(
+      run.stills?.map((still) => still.file),
+      ["page-desktop-light.png", "page-phone-dark.png"],
+    );
+    assert(run.report.includes(`captured 2 stills at ${head}`));
+    assert(!run.report.includes("stale-desktop-light.png"));
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("without a stillsDir the specs get no stills variable and no stills come back", async () => {
+  const stateDir = await scratch();
+  try {
+    const calls: Call[] = [];
+    const run = await runner(stateDir, calls, {
+      stills: ["page-desktop-light.png"],
+    }).run(request(stateDir));
+    assertEquals(calls[2]!.environment.BAKERY_STILLS_DIR, undefined);
+    assertEquals(run.stills, undefined);
+    assert(!run.report.includes("stills"));
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("a run that captured no still says so", async () => {
+  const stateDir = await scratch();
+  try {
+    const run = await runner(stateDir, []).run(request(stateDir, {
+      stillsDir: join(stateDir, "stills"),
+      headSha: "c".repeat(40),
+    }));
+    assertEquals(run.stills, []);
+    assert(run.report.includes("no still was captured"));
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("the spec exit code is in the run and its report", async () => {
+  const stateDir = await scratch();
+  try {
+    const run = await runner(stateDir, [], {
+      specs: { code: 3, output: "boom" },
+    }).run(request(stateDir));
+    assertEquals(run.exitCode, 3);
+    assert(run.report.includes("failed (exit 3)"));
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("the stack is taken down and the lock released after success, failure and timeout", async () => {
+  for (
+    const specs of [
+      { code: 0 },
+      { code: 1, output: PLAYWRIGHT_FAILURE },
+      { code: null, output: "", timedOut: true },
+    ]
+  ) {
+    const stateDir = await scratch();
+    try {
+      const calls: Call[] = [];
+      await runner(stateDir, calls, { specs }).run(request(stateDir));
+      assertEquals(calls.map((call) => call.step).slice(-2), ["specs", "down"]);
+      assertEquals(await lockIsFree(join(stateDir, "machine.lock")), true);
+    } finally {
+      await rm(stateDir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("an abort during the specs still takes the stack down and frees the lock", async () => {
+  const stateDir = await scratch();
+  try {
+    const calls: Call[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const controller = new AbortController();
+    const pending = runner(stateDir, calls, { holdSpecs: held }).run(
+      request(stateDir, { signal: controller.signal }),
+    );
+    while (!calls.some((call) => call.step === "specs")) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    controller.abort();
+    release();
+    const run = await pending;
+    assertEquals(run.outcome, "aborted");
+    assertEquals(calls.map((call) => call.step).slice(-2), ["specs", "down"]);
+    assertEquals(await lockIsFree(join(stateDir, "machine.lock")), true);
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("a crash while running the specs still takes the stack down and frees the lock", async () => {
+  const stateDir = await scratch();
+  try {
+    const calls: Call[] = [];
+    let thrown = false;
+    try {
+      await runner(stateDir, calls, { specsThrow: true }).run(
+        request(stateDir),
+      );
+    } catch {
+      thrown = true;
+    }
+    assert(thrown);
+    assertEquals(calls.map((call) => call.step).slice(-2), ["specs", "down"]);
+    assertEquals(await lockIsFree(join(stateDir, "machine.lock")), true);
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
 const SUITE = [...sh('echo "suite ran"'), "tests/unit/"];
 const FAILING_SUITE = [...sh('echo "suite ran"; exit 1'), "tests/unit/"];
 
@@ -695,6 +841,172 @@ test("specs past the limit are named as not run in the check output", async () =
         "2 more changed browser specs not run: a check runs at most 50",
       ),
     );
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+function recordingRunner(
+  requests: Parameters<BrowserSpecRunner["run"]>[0][],
+): BrowserSpecRunner {
+  return {
+    run: (request) => {
+      requests.push(request);
+      return Promise.resolve({
+        outcome: "passed",
+        exitCode: 0,
+        timedOut: false,
+        failing: [],
+        report: "[bakery] the changed browser specs passed.\n",
+        durationMs: 0,
+      });
+    },
+  };
+}
+
+test("a check passes a stills directory only when the change touches visible UI", async () => {
+  for (
+    const [files, expectStills] of [
+      [{
+        "apps/web/tests/tasks.spec.ts": "spec\n",
+        "apps/web/src/pages/Tasks.tsx": "export {};\n",
+      }, true],
+      [{ "apps/web/tests/tasks.spec.ts": "spec\n" }, false],
+    ] as const
+  ) {
+    const scratchRepo = await committedScratch({ ...files });
+    const requests: Parameters<BrowserSpecRunner["run"]>[0][] = [];
+    const run = await runCheckExecutor({
+      scratch: scratchRepo,
+      commands: [{ id: "test", argv: SUITE }],
+      browserSpecs: recordingRunner(requests),
+    });
+    try {
+      assertEquals(requests.length, 1);
+      const sent = requests[0]!;
+      if (expectStills) {
+        assert(sent.stillsDir?.endsWith("artifacts/ui-baseline/stills"));
+        assert((sent.headSha ?? "") !== "");
+      } else {
+        assertEquals(sent.stillsDir, undefined);
+      }
+    } finally {
+      await disposeRun(run);
+    }
+  }
+});
+
+test("a repository that turns stills off gets no stills directory on a UI change", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+    "apps/web/src/pages/Tasks.tsx": "export {};\n",
+  });
+  const requests: Parameters<BrowserSpecRunner["run"]>[0][] = [];
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    stills: { enabled: false },
+    browserSpecs: recordingRunner(requests),
+  });
+  try {
+    assertEquals(requests.length, 1);
+    assertEquals(requests[0]!.stillsDir, undefined);
+    assertEquals(requests[0]!.stillsViewports, undefined);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a repository's still viewports reach the browser run", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+    "apps/web/src/pages/Tasks.tsx": "export {};\n",
+  });
+  const requests: Parameters<BrowserSpecRunner["run"]>[0][] = [];
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    stills: { enabled: true, desktop: { width: 1920, height: 1080 } },
+    browserSpecs: recordingRunner(requests),
+  });
+  try {
+    assertEquals(requests[0]!.stillsViewports, {
+      desktop: { width: 1920, height: 1080 },
+      phone: { width: 390, height: 844 },
+    });
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("the stills a browser run took are published as PNG artifacts at the head", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+    "apps/web/src/pages/Tasks.tsx": "export {};\n",
+  });
+  const file = "tasks-desktop-light.png";
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    browserSpecs: {
+      run: async (request) => {
+        await mkdir(request.stillsDir!, { recursive: true });
+        await writeFile(join(request.stillsDir!, file), png);
+        return {
+          outcome: "passed",
+          exitCode: 0,
+          timedOut: false,
+          failing: [],
+          report: "",
+          durationMs: 0,
+          stills: [{
+            file,
+            name: "tasks",
+            viewport: "desktop",
+            scheme: "light",
+            sha256: "0".repeat(64),
+            bytes: png.byteLength,
+          }],
+        };
+      },
+    },
+  });
+  try {
+    const stills = run.publications.filter((publication) =>
+      publication.request.mediaType === "image/png"
+    );
+    assertEquals(stills.length, 1);
+    const request = stills[0]!.request;
+    assertEquals(request.name, file);
+    assertEquals(request.artifactType, "other");
+    assertEquals(request.subjectHeadSha, scratchRepo.revision);
+    assertEquals(Array.from(request.bytes), Array.from(png));
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a browser spec exit code with no named spec reaches the check evidence", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+  });
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    browserSpecs: fakeRunner({
+      outcome: "failed",
+      exitCode: 7,
+      failing: [],
+      report:
+        "[bakery] the browser specs failed (exit 7) and Playwright named no spec.\n",
+      durationMs: 5,
+    }, []),
+  });
+  try {
+    const evidence = evidenceOf(run.publications, "test");
+    assertEquals(evidence.reason, "browser_spec_failed");
+    assert(evidence.stdout.includes("failed (exit 7)"));
   } finally {
     await disposeRun(run);
   }
