@@ -270,6 +270,29 @@ test("a worker behind the server takes no claim from learning of the build until
   }
 });
 
+// The gate is per worker: each updater asks only its own host whether it is
+// idle. No deployment-wide "no unfinished runs" check exists anywhere in the
+// update path, so a busy worker never holds back an idle one.
+test("an idle worker updates while another worker on the same server build is busy", async () => {
+  const busy = await fixture();
+  const idle = await fixture();
+  try {
+    busy.idle.value = false;
+    idle.idle.value = true;
+    const busyUpdate = await updater(busy);
+    const idleUpdate = await updater(idle);
+    await busyUpdate.accept(busy.build);
+    await idleUpdate.accept(idle.build);
+    assertEquals(busyUpdate.report().state, "waiting_for_idle");
+    assertEquals(busy.restarts, { begun: 0, restarted: 0 });
+    assertEquals(idleUpdate.report().state, "restarting");
+    assertEquals(idle.restarts, { begun: 1, restarted: 1 });
+  } finally {
+    await rm(busy.root, { recursive: true, force: true });
+    await rm(idle.root, { recursive: true, force: true });
+  }
+});
+
 test("without a pin written at link time nothing is downloaded and the machine reports needs_relink", async () => {
   const f = await fixture();
   try {

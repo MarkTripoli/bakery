@@ -60,6 +60,8 @@ type Fixture = {
   changeRefusal: number | null;
   maintenanceReads: number;
   maintenanceReadFails: boolean;
+  /** Worker build facts: a machine behind the server and what it waits for. */
+  workerBuild?: Record<string, unknown>;
 };
 
 function fixture(
@@ -420,6 +422,7 @@ function worker(f: Fixture) {
     credentialGeneration: 1,
     archivedAt: null,
     cleanup: { state: "not_requested", requestedAt: null, confirmedAt: null },
+    ...(f.workerBuild ?? {}),
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     version: f.facts.version,
@@ -1374,6 +1377,29 @@ test.describe("machine page: mode and Retire", () => {
       });
     });
   }
+
+  test("a busy machine behind the server says it is waiting to update and names the runs", async ({ page }) => {
+    await open(
+      page,
+      fixture({ unsettledAttemptCount: 2 }, {
+        workerBuild: {
+          workerVersion: "1.0.0",
+          serverWorkerVersion: "1.1.0",
+          workerUpdate: {
+            state: "waiting_for_idle",
+            targetVersion: "1.1.0",
+            detail: null,
+            reason: null,
+            reportedAt: "2026-01-01T00:00:00.000Z",
+          },
+          waitingRunNames: ["Fix login", "Add export"],
+        },
+      }),
+    );
+    await expect(page.getByTestId("machine-about")).toContainText(
+      "Waiting to update: Fix login, Add export",
+    );
+  });
 
   test("retiring a machine with unfinished tasks says they are cut off", async ({ page }) => {
     await open(page, fixture({ unsettledAttemptCount: 2 }));
