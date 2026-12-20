@@ -3497,8 +3497,9 @@ export async function formatRepairWorktree(
         installed = await execute(installArgv, worktree);
       } catch {
         installed = null;
-        installFailure =
-          `The offline install "${installArgv.join(" ")}" could not be started.`;
+        installFailure = `The offline install "${
+          installArgv.join(" ")
+        }" could not be started.`;
       }
       installedModules = true;
       const installCode = installed === null || typeof installed === "number"
@@ -3516,7 +3517,9 @@ export async function formatRepairWorktree(
               `The offline install "${installArgv.join(" ")}" exited with ${
                 installCode === null ? "no status" : `status ${installCode}`
               }.`
-          }${output}${prepared.problem === undefined ? "" : `\n\n${prepared.problem}`}`,
+          }${output}${
+            prepared.problem === undefined ? "" : `\n\n${prepared.problem}`
+          }`,
         );
       }
     }

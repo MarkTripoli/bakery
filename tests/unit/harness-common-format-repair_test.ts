@@ -346,7 +346,10 @@ test("the repair formatter runs offline and pnpm does not install first", async 
 
 test("the offline install runs before the formatter and its failure shows its output", async () => {
   const repository = await prepareScratchRepository("format-install-");
-  await writeFile(join(repository.dir, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
   const bin = await makeTempDir({ prefix: "format-fake-pnpm-" });
   await writeFile(
     join(bin, "pnpm"),
@@ -370,6 +373,57 @@ test("the offline install runs before the formatter and its failure shows its ou
     if (inherited === undefined) delete process.env.PATH;
     else process.env.PATH = inherited;
   }
+});
+
+test("the offline install succeeds, the formatter runs with the check cache and node_modules is removed", async () => {
+  const repository = await prepareScratchRepository("format-install-ok-");
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  const bin = await makeTempDir({ prefix: "format-fake-pnpm-ok-" });
+  const log = join(bin, "calls.log");
+  await writeFile(
+    join(bin, "pnpm"),
+    `#!/bin/sh\nprintf 'pnpm %s|%s|%s|%s\\n' "$*" "$COREPACK_HOME" "$npm_config_store_dir" "$COREPACK_ENABLE_NETWORK" >> "${log}"\nmkdir -p "$PWD/node_modules"\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  await writeFile(
+    join(bin, "dprint"),
+    `#!/bin/sh\nprintf 'dprint %s|%s|%s|%s|%s\\n' "$*" "$COREPACK_HOME" "$npm_config_store_dir" "$COREPACK_ENABLE_NETWORK" "$(ls -d "$PWD/node_modules" 2>/dev/null)" >> "${log}"\necho formatted > "$PWD/formatted.txt"\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  const scope = await cacheScope();
+  const expected = (await cacheFor(scope)).environment;
+  assertEquals((await cacheFor(scope)).environment, expected);
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["dprint", "check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      scope,
+    );
+    assert(formatting.formatted);
+    assertEquals(formatting.request.failedChecks, []);
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+  const calls = (await readFile(log, "utf8")).trim().split("\n");
+  const shared = `${expected.COREPACK_HOME}|${expected.npm_config_store_dir}|0`;
+  assertEquals(calls.length, 2);
+  assertEquals(
+    calls[0],
+    `pnpm install --offline --frozen-lockfile|${shared}`,
+  );
+  assertEquals(
+    calls[1],
+    `dprint fmt|${shared}|${join(repository.dir, "node_modules")}`,
+  );
+  assertFalse(await present(join(repository.dir, "node_modules")));
 });
 
 test("a formatter that exits non-zero keeps its output in the step error", async () => {
