@@ -3486,7 +3486,7 @@ export async function formatRepairWorktree(
     if (
       run === undefined &&
       await pathExists(joinPath(worktree, "pnpm-lock.yaml")) &&
-      !await pathExists(modulesPath)
+      !await pathExists(joinPath(modulesPath, ".modules.yaml"))
     ) {
       const installArgv = ["pnpm", "install", "--offline", "--frozen-lockfile"];
       let installed: number | null | RepairFormatterOutput;

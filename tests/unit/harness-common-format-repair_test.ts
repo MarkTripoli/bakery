@@ -14,7 +14,14 @@ import { prepareCheckCache } from "../../apps/worker/src/check-network.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
 import { makeTempDir } from "../helpers/temp.ts";
-import { access, readFile, readlink, rm, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  readFile,
+  readlink,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -385,7 +392,7 @@ test("the offline install succeeds, the formatter runs with the check cache and 
   const log = join(bin, "calls.log");
   await writeFile(
     join(bin, "pnpm"),
-    `#!/bin/sh\nprintf 'pnpm %s|%s|%s|%s\\n' "$*" "$COREPACK_HOME" "$npm_config_store_dir" "$COREPACK_ENABLE_NETWORK" >> "${log}"\nmkdir -p "$PWD/node_modules"\nexit 0\n`,
+    `#!/bin/sh\nprintf 'pnpm %s|%s|%s|%s\\n' "$*" "$COREPACK_HOME" "$npm_config_store_dir" "$COREPACK_ENABLE_NETWORK" >> "${log}"\nmkdir -p "$PWD/node_modules" && touch "$PWD/node_modules/.modules.yaml"\nexit 0\n`,
     { mode: 0o755 },
   );
   await writeFile(
@@ -435,12 +442,12 @@ const OFFLINE_AWARE_PNPM = [
   'if [ "$1" = "install" ]; then',
   '  case " $* " in *" --offline "*) ;; *) ' + NO_NETWORK + " ;; esac",
   '  [ -f "$npm_config_store_dir/seeded" ] || { echo "ERR_PNPM_NO_OFFLINE_TARBALL" >&2; exit 1; }',
-  '  mkdir -p "$PWD/node_modules"',
+  '  mkdir -p "$PWD/node_modules" && touch "$PWD/node_modules/.modules.yaml"',
   "  exit 0",
   "fi",
   'if [ "$pnpm_config_verify_deps_before_run" != "false" ]; then ' +
   NO_NETWORK + "; fi",
-  '[ -d "$PWD/node_modules" ] || { echo "dprint: not found" >&2; exit 1; }',
+  '[ -f "$PWD/node_modules/.modules.yaml" ] || { echo "dprint: not found" >&2; exit 1; }',
   'echo "formatted $*" > "$PWD/formatted.txt"',
   "exit 0",
   "",
@@ -479,6 +486,78 @@ test("the format repair passes with no network, from the check's corepack home a
     "formatted fmt\n",
   );
   assertFalse(await present(join(repository.dir, "node_modules")));
+});
+
+async function noNetworkRepair(
+  prefix: string,
+  prepare: (dir: string) => Promise<void>,
+): Promise<{ dir: string; installs: number }> {
+  const repository = await prepareScratchRepository(prefix);
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  await prepare(repository.dir);
+  const scope = await cacheScope();
+  const cache = (await cacheFor(scope)).environment;
+  await writeFile(join(cache.COREPACK_HOME!, "pnpm-ready"), "");
+  await writeFile(join(cache.npm_config_store_dir!, "seeded"), "");
+  const bin = await makeTempDir({ prefix: `${prefix}bin-` });
+  const log = join(bin, "installs.log");
+  await writeFile(
+    join(bin, "pnpm"),
+    OFFLINE_AWARE_PNPM.replace(
+      'if [ "$1" = "install" ]; then',
+      `if [ "$1" = "install" ]; then echo install >> "${log}"`,
+    ),
+    { mode: 0o755 },
+  );
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["pnpm", "fmt:check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      scope,
+    );
+    assertEquals(formatting.failure, undefined);
+    assert(formatting.formatted);
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+  const installs = await present(log)
+    ? (await readFile(log, "utf8")).trim().split("\n").length
+    : 0;
+  return { dir: repository.dir, installs };
+}
+
+test("a node_modules folder with no finished install still gets the offline install", async () => {
+  const { installs } = await noNetworkRepair(
+    "format-stale-modules-",
+    async (dir) => {
+      await mkdir(join(dir, "node_modules", ".cache"), { recursive: true });
+      await writeFile(
+        join(dir, "node_modules", ".pnpm-workspace-state-v1.json"),
+        "{}",
+      );
+    },
+  );
+  assertEquals(installs, 1);
+});
+
+test("a finished install is reused and kept", async () => {
+  const { dir, installs } = await noNetworkRepair(
+    "format-installed-modules-",
+    async (dir) => {
+      await mkdir(join(dir, "node_modules"), { recursive: true });
+      await writeFile(join(dir, "node_modules", ".modules.yaml"), "");
+    },
+  );
+  assertEquals(installs, 0);
+  assert(await present(join(dir, "node_modules", ".modules.yaml")));
 });
 
 test("a formatter that exits non-zero keeps its output in the step error", async () => {
