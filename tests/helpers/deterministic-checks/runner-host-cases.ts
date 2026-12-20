@@ -343,7 +343,7 @@ export function registerRunnerHostCases(): void {
       const scratch = await committedScratch();
       const state = await stateWithCredentials();
       const printEnvironment = sh(
-        'echo "$npm_config_cache|$XDG_CACHE_HOME|$DENO_DIR|$npm_config_store_dir" > "$npm_config_cache/seen" && echo kept >> "$npm_config_cache/persisted"',
+        'echo "$npm_config_cache|$XDG_CACHE_HOME|$DENO_DIR|$pnpm_config_store_dir" > "$npm_config_cache/seen" && echo kept >> "$npm_config_cache/persisted"',
       );
       const profile = await fixtureProfile(
         [{ id: "install", argv: printEnvironment }],
@@ -493,7 +493,7 @@ export function registerRunnerHostCases(): void {
             "npm_config_cache",
             "XDG_CACHE_HOME",
             "DENO_DIR",
-            "npm_config_store_dir",
+            "pnpm_config_store_dir",
           ]
         ) assertStringIncludes(environment[name]!, "check-caches");
         for (const value of Object.values(environment)) {

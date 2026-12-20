@@ -126,7 +126,7 @@ export function checkCacheEnvironment(
     npm_config_cache: join(directory, CACHE_PARTS.npm),
     XDG_CACHE_HOME: join(directory, CACHE_PARTS.xdg),
     DENO_DIR: join(directory, CACHE_PARTS.deno),
-    npm_config_store_dir: join(directory, CACHE_PARTS.pnpmStore),
+    pnpm_config_store_dir: join(directory, CACHE_PARTS.pnpmStore),
     COREPACK_HOME: join(directory, CACHE_PARTS.corepack),
   });
 }

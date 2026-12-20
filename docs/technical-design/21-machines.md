@@ -1286,7 +1286,7 @@ no profile digest or pin.
   folder used in the last six hours is never removed, so a second attempt
   running at once keeps its cache. A cache is emptied when it passes 8 GiB or 2 million entries. Only that check's
   sandbox can write to its folder. `npm_config_cache`, `XDG_CACHE_HOME`,
-  `DENO_DIR`, `npm_config_store_dir` and `COREPACK_HOME` point into it, so
+  `DENO_DIR`, `pnpm_config_store_dir` and `COREPACK_HOME` point into it, so
   installs are not repeated for each check of one commit; no home-level
   credential file is placed there.
 
