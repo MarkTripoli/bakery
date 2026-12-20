@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "2b6a68902d1ed354777556d5fc9b090594b202da"
+    "03a085d208dbd0419c0a3030c2298d03ca641056"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e",
-  "reason": "Every agent default choice now says whether it can answer a live chat turn, so AgentDefaultChoice gains the required answersChat field (#2012), onto main 2b6a6890. The earlier approval for 338d7eef is displaced.",
+  "reason": "Every agent default choice now says whether it can answer a live chat turn, so AgentDefaultChoice gains the required answersChat field (#2012), onto main 03a085d2. The earlier approval for 2b6a6890 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "2b6a68902d1ed354777556d5fc9b090594b202da"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e",
+      "reason": "Every agent default choice now says whether it can answer a live chat turn, so AgentDefaultChoice gains the required answersChat field (#2012), onto main 2b6a6890. The earlier approval for 338d7eef is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

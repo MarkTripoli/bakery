@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "2b6a68902d1ed354777556d5fc9b090594b202da",
+    "03a085d208dbd0419c0a3030c2298d03ca641056",
   ];
+  const answersChatOn2b6aBase = "2b6a68902d1ed354777556d5fc9b090594b202da";
+  const answersChatOn2b6aDigest =
+    "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e";
   const secretRotationOn338dBase = "338d7eef62fecefe875922a4aa1f6e868ac3240a";
   const secretRotationOn338dDigest =
     "sha256:4762300a32f659c0a104180810f7f84d61c6ab468623fb03c2f14d581dee0846";
@@ -1576,6 +1579,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    answersChatOn2b6a,
     secretRotationOn338d,
     restoreReadOn58be,
     answeringOn5166,
@@ -1661,6 +1665,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      answersChatOn2b6a,
       secretRotationOn338d,
       restoreReadOn58be,
       answeringOn5166,
@@ -1749,6 +1754,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[answersChatOn2b6aBase], answersChatOn2b6aDigest],
       [[secretRotationOn338dBase], secretRotationOn338dDigest],
       [[restoreReadOn58beBase], restoreReadOn58beDigest],
       [[answeringOn5166Base], answeringOn5166Digest],
