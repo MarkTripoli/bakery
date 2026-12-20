@@ -607,6 +607,7 @@ export async function openLoopWorld(
     );
     return host.rows[0].principal_id;
   };
+  let commitHolder: RegisteredWorker | undefined;
   const harnessResult = async (
     stepId: string,
     action: string,
@@ -614,8 +615,7 @@ export async function openLoopWorld(
     host?: RegisteredWorker,
     claimed: Record<string, unknown> = {},
   ) => {
-    // A host that can implement and also review, so one host may do both.
-    const worker = host ?? await registeredWorker(fixture, {
+    const worker = host ?? commitHolder ?? await registeredWorker(fixture, {
       name: `loop-${action}-${crypto.randomUUID().slice(0, 6)}`,
       capabilities: reviewerCapabilities,
     });
@@ -641,6 +641,7 @@ export async function openLoopWorld(
       crypto.randomUUID(),
     );
     assertEquals(response.status, 200, await response.clone().text());
+    commitHolder = worker;
     return {
       sessionId,
       worker,
@@ -831,7 +832,8 @@ export async function openLoopWorld(
     async failStep(key, iteration) {
       await admit(key, iteration);
       const action = key === "repair" ? "harness.repair" : "quality.check";
-      const worker = await registeredWorker(fixture, {
+      const holdsCommits = key === "repair" ? commitHolder : undefined;
+      const worker = holdsCommits ?? await registeredWorker(fixture, {
         name: `loop-fail-${crypto.randomUUID().slice(0, 6)}`,
         capabilities: reviewerCapabilities,
       });
