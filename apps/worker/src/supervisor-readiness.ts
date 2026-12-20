@@ -68,7 +68,7 @@ function statusesOf(
 
 const AGENT_REREPORT_MS = 900_000;
 
-function componentStatus(component: WorkerInventoryComponent): string {
+export function componentStatus(component: WorkerInventoryComponent): string {
   const release = `${component.actualDigest ?? ""}@${component.actualVersion}`;
   return component.agentKey === undefined
     ? release

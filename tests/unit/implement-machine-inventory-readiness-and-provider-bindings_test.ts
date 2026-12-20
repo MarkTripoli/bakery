@@ -1,7 +1,9 @@
 // Machine readiness unit suite: pure readiness/blocking rules and connectivity math
 // in packages/persistence/src/machine-readiness.ts. No database is involved.
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import type { PgTransactionClient } from "@bakery/persistence";
+import { createClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import {
   blockingChecks,
   CAPABILITY_CHECK_PREFIX,
@@ -418,6 +420,61 @@ test("dispatchGate recovers when the agent reports signed in again", () => {
   });
   assertEquals(out.blockedCapabilities, ["harness:claude_code"]);
   assertEquals(back.blockedCapabilities, []);
+});
+
+test("the claim gate reads agent sign-in from storage and recovers after an inventory update", async () => {
+  const stored = { signIn: "signed_out", enabled: true };
+  const queries: string[] = [];
+  const transaction = {
+    query: (sql: string) => {
+      queries.push(sql);
+      if (sql.includes("clock_timestamp")) {
+        return Promise.resolve({ rows: [{ now: NOW }] });
+      }
+      if (sql.includes("bakery.worker_checks")) {
+        return Promise.resolve({
+          rows: [{
+            check_id: "capability:model",
+            status: "pass",
+            reason: null,
+            host_generation: 3,
+            inventory_revision: 7,
+            expires_at: ISO(WORKER_CHECK_EXPIRY_SECONDS),
+          }],
+        });
+      }
+      if (sql.includes("worker_agent_settings")) {
+        return Promise.resolve({
+          rows: [{
+            agent_key: "claude_code",
+            enabled: stored.enabled,
+            sign_in_state: stored.signIn,
+          }],
+        });
+      }
+      return Promise.resolve({ rows: [{ open: false }] });
+    },
+  } as unknown as PgTransactionClient;
+  const repository = createClaimsRepository(transaction, {
+    host: {
+      id: "00000000-0000-4000-8000-0000000000a1",
+      status: "online",
+      desiredMode: "accepting",
+      credentialGeneration: 3,
+      inventoryRevision: 7,
+      lastHeartbeatAt: NOW,
+    },
+  } as unknown as Parameters<typeof createClaimsRepository>[1]);
+  const blocked = await repository.readinessGate();
+  assertEquals(blocked.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(blocked.failedChecks[0]?.reason, "sign_in");
+  assert(queries.some((sql) => sql.includes("worker_agent_settings")));
+  // The worker reports signed in on a later inventory update: claims reopen.
+  stored.signIn = "signed_in";
+  assertEquals((await repository.readinessGate()).blockedCapabilities, []);
+  stored.enabled = false;
+  const off = await repository.readinessGate();
+  assertEquals(off.failedChecks[0]?.reason, "agent_turned_off");
 });
 
 test("dispatchGate blocks a turned-off agent's harness", () => {

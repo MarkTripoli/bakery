@@ -238,6 +238,11 @@ export type ClaudeHarnessOptions = {
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
   readonly readModelKey?: ReadModelKey;
+  /**
+   * Called once when a run ends with a login_expired fault, so the worker can
+   * re-detect its agents now instead of at the next interval.
+   */
+  readonly onSignInExpired?: () => void;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
   readonly groupKillExecutable?: string;
@@ -883,7 +888,8 @@ export class ClaudeStreamParser {
   }
 }
 
-const SIGNED_OUT_RESULT = /not logged in|please run \/login|invalid authentication credentials/i;
+const SIGNED_OUT_RESULT =
+  /not logged in|please run \/login|invalid authentication credentials/i;
 
 const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
   "error_during_execution",
@@ -1867,6 +1873,11 @@ async function executeClaudeHarness(
       parser.state.signInExpired === true && !parser.state.contradictory &&
       parser.state.terminal !== "success"
     ) {
+      try {
+        options.onSignInExpired?.();
+      } catch {
+        // Re-detection is best effort; the fault below is still returned.
+      }
       return claudeHarnessFault(
         "login_expired",
         "Claude Code needs sign-in on this machine.",
