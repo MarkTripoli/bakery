@@ -162,11 +162,21 @@ const VERIFY_ONLY_PHASE_TITLE =
 const FILE_PATH_TOKEN =
   /(?:^|[\s\x60"'(])\.?(?:apps|packages|tests|docs|scripts|src|lib|bin|github|infra|deploy)\/[\w@.\/-]*\w|\b[\w@-][\w@.-]*\.(?:tsx?|jsx?|mjs|cjs|json|md|mdx|ya?ml|toml|sql|css|scss|html|sh|py|rs|go|txt|lock)\b/i;
 
+const CHANGE_WORD =
+  /\b(?:add|adds|change|changes|create|creates|delete|deletes|edit|edits|extend|extends|fix|fixes|implement|implements|introduce|introduces|modify|modifies|move|moves|refactor|refactors|remove|removes|rename|renames|reorder|reorders|replace|replaces|rewrite|rewrites|update|updates|write|writes)\b|^\s*(?:\*\*|#+\s*)?files(?:\s+(?:to\s+change|changed|touched))?\s*:?\s*(?:\*\*)?\s*:?\s*$/i;
+
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
 function phaseNamesFile(phase: DocumentPhase): boolean {
   const text = (phase as Partial<DocumentPhaseSection>).text;
   if (text === undefined) return false;
-  const body = text.split("\n").slice(1).join("\n");
-  return FILE_PATH_TOKEN.test(body);
+  let lead = "";
+  return text.split("\n").slice(1).some((line) => {
+    if (line.trim() !== "" && !LIST_ITEM.test(line)) lead = line;
+    if (!FILE_PATH_TOKEN.test(line)) return false;
+    return CHANGE_WORD.test(line) ||
+      (LIST_ITEM.test(line) && CHANGE_WORD.test(lead));
+  });
 }
 
 export function verifyOnlyPhases(

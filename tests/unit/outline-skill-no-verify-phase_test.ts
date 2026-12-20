@@ -71,6 +71,21 @@ test("a directory path with no extension counts as naming a file", () => {
   assertEquals(findings, []);
 });
 
+test("a check phase that only runs a test file is still refused", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Allow no-change phases\n\nEdit harness-common.ts.\n\n## Phase 2: Run the checks\n\nRun `deno test tests/unit/phase_test.ts` and read `package.json`.\n",
+  );
+  assertEquals(refusesArtifactKindPublication(findings), true);
+  assert(findings[0]!.message.includes("Phase 2: Run the checks"));
+});
+
+test("a Review phase whose files sit in a list under a change line is accepted", () => {
+  const findings = publish(
+    "# Outline\n\n## Phase 1: Review each fix head\n\nFiles:\n\n- `packages/contracts/src/deliver-templates.ts`\n- `tests/unit/deliver_test.ts`\n",
+  );
+  assertEquals(findings, []);
+});
+
 test("verify-only titles are told apart from phases that change files", () => {
   const titles = [
     "Verify the change",
