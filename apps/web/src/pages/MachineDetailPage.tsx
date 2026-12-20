@@ -498,6 +498,9 @@ export function MachineDetailPage(
     : "checking";
   const updating = isUnderway(softwareChange.card) &&
     (headerBadge === "ready" || headerBadge === "checking");
+  const headerChip = headerBadge === "finishing" && workerData
+    ? machineChip(workerData)
+    : { key: `machines.badge.${headerBadge}`, values: undefined };
   const changeMode = async (mode: MachineMode): Promise<boolean> => {
     if (!organizationId || !workerData) return false;
     setModeBusy(true);
@@ -624,23 +627,6 @@ export function MachineDetailPage(
             {message(translate, "machines.mode.help")}
           </HelpTip>
         </div>
-        <Button
-          data-testid="machine-drain-toggle"
-          variant="outline"
-          disabled={modeBusy || offline}
-          className="self-start pointer-coarse:h-11"
-          onClick={() =>
-            void changeMode(
-              currentMode === "draining" ? "accepting" : "draining",
-            )}
-        >
-          {message(
-            translate,
-            currentMode === "draining"
-              ? "machines.mode.resume"
-              : "machines.mode.drain",
-          )}
-        </Button>
         <ToggleGroup
           aria-label={message(translate, "machines.mode.label")}
           data-name="machine-mode"
@@ -810,13 +796,7 @@ export function MachineDetailPage(
                     ? message(translate, "machines.badge.updating")
                     : signingInBadge
                     ? message(translate, "machines.badge.signingIn")
-                    : headerBadge === "finishing"
-                    ? message(
-                      translate,
-                      machineChip(workerData).key,
-                      machineChip(workerData).values,
-                    )
-                    : message(translate, `machines.badge.${headerBadge}`)}
+                    : message(translate, headerChip.key, headerChip.values)}
                 </ToneBadge>
               )
               : null}

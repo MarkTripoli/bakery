@@ -451,7 +451,7 @@ test.describe("machine page: states", () => {
     await context.setOffline(true);
     await expect(page.getByText(/You are offline\. Last updated /))
       .toBeVisible();
-    for (const mode of ["Taking work", "Paused", "Finish and stop"]) {
+    for (const mode of ["Taking work", "Paused", "Drain"]) {
       await expect(page.getByRole("radio", { name: mode })).toBeDisabled();
     }
     await expect(
@@ -471,7 +471,7 @@ test.describe("machine page: states", () => {
     await expect(dialog).not.toContainText("You are offline.");
     await context.setOffline(true);
     await expect(dialog).toContainText("You are offline.");
-    for (const name of ["Retire now", "Finish and stop instead"]) {
+    for (const name of ["Retire now", "Drain instead"]) {
       await expect(dialog.getByRole("button", { name })).toBeDisabled();
     }
     await expect(dialog.getByRole("button", { name: "Cancel" }))
@@ -615,7 +615,7 @@ test.describe("machine page: the one banner", () => {
       facts: { status: "offline", desiredMode: "paused" },
       title: "It takes no new work until someone resumes it.",
       body: "It keeps the work it has.",
-      fix: "Take work again",
+      fix: "Resume",
       tone: "information",
     },
     {
@@ -623,7 +623,7 @@ test.describe("machine page: the one banner", () => {
       facts: { status: "draining", desiredMode: "draining" },
       title: "It takes no new work and stops once its current work is done.",
       body: null,
-      fix: "Take work again",
+      fix: "Resume",
       tone: "information",
     },
   ];
@@ -1013,7 +1013,7 @@ test.describe("machine page: every check and who retired it", () => {
 });
 
 test.describe("machine page: mode and Retire", () => {
-  test("an administrator changes the mode, and Take work again resumes it", async ({ page }) => {
+  test("an administrator changes the mode, and Resume resumes it", async ({ page }) => {
     const f = fixture();
     await open(page, f);
     const mode = page.getByTestId("machine-mode");
@@ -1031,7 +1031,7 @@ test.describe("machine page: mode and Retire", () => {
       "It takes no new work until someone resumes it.",
     );
     await shot(page, "machine-page-mode");
-    await banner(page).getByRole("button", { name: "Take work again" }).click();
+    await banner(page).getByRole("button", { name: "Resume" }).click();
     await expect(banner(page)).toHaveCount(0);
     expect(f.patches).toHaveLength(2);
     expect(f.patches[1]!.postDataJSON()).toEqual({ status: "online" });
@@ -1047,7 +1047,7 @@ test.describe("machine page: mode and Retire", () => {
     f.refuseWith = 412;
     await open(page, f);
     const mode = page.getByTestId("machine-mode");
-    await mode.getByRole("radio", { name: "Finish and stop" }).click({
+    await mode.getByRole("radio", { name: "Drain" }).click({
       force: true,
     });
     await expect(page.getByTestId("machine-mode-note")).toHaveText(
@@ -1075,11 +1075,11 @@ test.describe("machine page: mode and Retire", () => {
       'If it is running tasks, retiring now cuts them off. Bakery marks each one "Lost contact" when its time runs out.',
     );
     await expect(dialog).toContainText(
-      "To let them finish first, choose Finish and stop.",
+      "To let them finish first, choose Drain.",
     );
     await expect(dialog.getByRole("button")).toHaveText([
       "Cancel",
-      "Finish and stop instead",
+      "Drain instead",
       "Retire now",
     ]);
     await shot(page, "machine-page-retire", [], { windowOnly: true });
@@ -1099,13 +1099,13 @@ test.describe("machine page: mode and Retire", () => {
     await expect(page.getByTestId("machine-retire")).toHaveCount(0);
   });
 
-  test("Finish and stop instead sets the mode, closes the dialog and retires nothing", async ({ page }) => {
+  test("Drain instead sets the mode, closes the dialog and retires nothing", async ({ page }) => {
     const f = fixture();
     await open(page, f);
     await page.getByRole("button", { name: "Retire this machine" }).first()
       .click();
     await page.getByRole("alertdialog").getByRole("button", {
-      name: "Finish and stop instead",
+      name: "Drain instead",
     }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(banner(page)).toContainText(
@@ -1278,10 +1278,11 @@ test.describe("machine page: mode and Retire", () => {
     });
   }
 
-  test("Drain sets the draining mode and the button becomes Resume", async ({ page }) => {
+  test("Drain sets the draining mode", async ({ page }) => {
     const f = fixture();
     await open(page, f);
-    await page.getByTestId("machine-drain-toggle").click();
+    await page.getByTestId("machine-mode").getByRole("radio", { name: "Drain" })
+      .click();
     await expect.poll(() => f.patches.length).toBe(1);
     expect(f.patches[0]!.postDataJSON()).toEqual({ status: "draining" });
   });
@@ -1300,43 +1301,44 @@ test.describe("machine page: mode and Retire", () => {
     );
     await expect(badge.filter({ hasText: "Draining · 2 runs left" }))
       .toHaveCount(1);
-    await expect(page.getByTestId("machine-drain-toggle")).toHaveText("Resume");
+    await expect(banner(page).getByRole("button", { name: "Resume" }))
+      .toBeVisible();
   });
 
-  test("the Draining chip follows the runs left on the page and in the list, down to Drained", async ({ page }) => {
-    const f = fixture({
-      desiredMode: "draining",
-      status: "draining",
-      unsettledAttemptCount: 2,
-    });
-    await open(page, f);
-    await page.route(
-      (url) => url.pathname === "/v1/workers",
-      (route) => route.fulfill(json({ items: [worker(f)], nextCursor: null })),
-    );
-    const badge = page.getByTestId("machine-detail-page").locator(
-      '[data-ui-component="badge"]',
-    );
-    const rowChip = page.locator('[data-slot="machine-row-summary"]');
-    for (
-      const [left, text] of [
-        [2, "Draining · 2 runs left"],
-        [1, "Draining · 1 run left"],
-        [0, "Drained"],
-      ] as const
-    ) {
-      f.facts = { ...f.facts, unsettledAttemptCount: left };
-      await page.goto(`/machines/${MACHINE_ID}`);
-      await expect(badge.filter({ hasText: text })).toHaveCount(1);
+  for (
+    const [left, text] of [
+      [2, "Draining · 2 runs left"],
+      [1, "Draining · 1 run left"],
+      [0, "Drained"],
+    ] as const
+  ) {
+    test(`a draining machine with ${left} runs left reads "${text}" on the page and in the list`, async ({ page }) => {
+      const f = fixture({
+        desiredMode: "draining",
+        status: "draining",
+        unsettledAttemptCount: left,
+      });
+      await open(page, f);
+      await page.route(
+        (url) => url.pathname === "/v1/workers",
+        (route) =>
+          route.fulfill(json({ items: [worker(f)], nextCursor: null })),
+      );
+      await expect(
+        page.getByTestId("machine-detail-page").locator(
+          '[data-ui-component="badge"]',
+        ).filter({ hasText: text }),
+      ).toHaveCount(1);
       await page.goto("/machines");
-      await expect(rowChip).toContainText(text);
-    }
-  });
+      await expect(page.locator('[data-slot="machine-row-summary"]'))
+        .toContainText(text);
+    });
+  }
 
   test("Resume asks for the accepting mode", async ({ page }) => {
     const f = fixture({ desiredMode: "draining", status: "draining" });
     await open(page, f);
-    await page.getByTestId("machine-drain-toggle").click();
+    await banner(page).getByRole("button", { name: "Resume" }).click();
     await expect.poll(() => f.patches.length).toBe(1);
     expect(f.patches[0]!.postDataJSON()).toEqual({ status: "online" });
   });
@@ -1355,7 +1357,7 @@ test.describe("machine page: mode and Retire", () => {
         .click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Retire fixture-host?");
-      await expect(dialog).not.toContainText("choose Finish and stop");
+      await expect(dialog).not.toContainText("choose Drain");
       await expect(dialog.getByRole("button")).toHaveText([
         "Cancel",
         "Retire now",

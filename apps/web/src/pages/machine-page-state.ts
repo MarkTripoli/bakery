@@ -16,7 +16,6 @@ export const MACHINE_MODES: readonly MachineMode[] = [
   "draining",
 ];
 
-/** The `status` an update writes for a mode: Taking work, Paused, Finish and stop. */
 export function modeStatus(mode: MachineMode): WorkerUpdate["status"] {
   switch (mode) {
     case "accepting":
