@@ -483,7 +483,9 @@ test("a start with no profile id uses the profile the check just made", async ()
     false,
     resolveBinding,
   ).catch(() => undefined);
-  const repin = queries.find((query) => query.sql.includes("update bakery.tasks"));
+  const repin = queries.find((query) =>
+    query.sql.includes("update bakery.tasks")
+  );
   assertEquals(repin?.values[2], "61dea828-0000-4000-8000-000000000070");
   assertEquals(repin?.values[3], 70);
 });
@@ -510,7 +512,9 @@ test("a start with no profile id and no current profile still needs a profile", 
   );
   assertEquals(error.code, "UNPROCESSABLE");
   assertEquals(
-    JSON.stringify(error.params?.issues).includes("repository_profile_required"),
+    JSON.stringify(error.params?.issues).includes(
+      "repository_profile_required",
+    ),
     true,
   );
 });
