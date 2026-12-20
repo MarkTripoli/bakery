@@ -16,6 +16,7 @@ import type {
 } from "../../apps/worker/src/supervisor-state.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import {
+  CLAUDE_START_UNAVAILABLE_REASON,
   claudeAuthSourceAvailable,
   createClaudeHarnessExecutor,
 } from "../../apps/worker/src/claude-harness.ts";
@@ -57,7 +58,14 @@ import {
   supervisorConfig,
   WorkerApiClient,
 } from "../helpers/worker-execution/recovery-support.ts";
-import { chmod, rm, writeFile, symlink, mkdir } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import process from "node:process";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
@@ -117,6 +125,74 @@ test("claude auth predicate: an unreadable directory is unavailable, not a throw
     assertFalse(await claudeAuthSourceAvailable(inner));
   }));
 
+async function stubClaude(
+  directory: string,
+  body: string,
+): Promise<string> {
+  const executable = `${directory}/stub-claude`;
+  await writeFile(executable, `#!/bin/sh\n${body}\n`);
+  await chmod(executable, 0o700);
+  return executable;
+}
+
+const HEALTHY_CLAUDE = `printf '%s\\n' "$@" >> "$(dirname "$0")/calls.txt"
+if [ "\${1:-}" = "--version" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi
+exit 9`;
+
+test("claude harness fails capability:model with the start reason when claude exits non-zero", () =>
+  withDirectory(async (directory) => {
+    await writeFile(`${directory}/.credentials.json`, "{}");
+    const executor = createClaudeHarnessExecutor({
+      publishFor: () => {
+        throw new Error("UNUSED");
+      },
+      repositoryFor: () => directory,
+      authSourceDir: directory,
+      claudeExecutable: await stubClaude(directory, "exit 1"),
+    });
+    const [model] = await executor.readinessChecks!();
+    assertEquals(model.checkId, "capability:model");
+    assertEquals(model.status, "fail");
+    assertEquals(model.reason, CLAUDE_START_UNAVAILABLE_REASON);
+    assertFalse((model.reason ?? "").includes(directory));
+  }));
+
+test("claude harness start check passes for a healthy binary and sends only --version", () =>
+  withDirectory(async (directory) => {
+    await writeFile(`${directory}/.credentials.json`, "{}");
+    const executor = createClaudeHarnessExecutor({
+      publishFor: () => {
+        throw new Error("UNUSED");
+      },
+      repositoryFor: () => directory,
+      authSourceDir: directory,
+      claudeExecutable: await stubClaude(directory, HEALTHY_CLAUDE),
+    });
+    const [model] = await executor.readinessChecks!();
+    assertEquals(model.status, "pass");
+    assertEquals(model.reason, undefined);
+    assertEquals(
+      (await readFile(`${directory}/calls.txt`, "utf8")).trim(),
+      "--version",
+    );
+  }));
+
+test("claude harness start check fails when the binary cannot be spawned", () =>
+  withDirectory(async (directory) => {
+    await writeFile(`${directory}/.credentials.json`, "{}");
+    const executor = createClaudeHarnessExecutor({
+      publishFor: () => {
+        throw new Error("UNUSED");
+      },
+      repositoryFor: () => directory,
+      authSourceDir: directory,
+      claudeExecutable: `${directory}/no-such-claude`,
+    });
+    const [model] = await executor.readinessChecks!();
+    assertEquals(model.status, "fail");
+    assertEquals(model.reason, CLAUDE_START_UNAVAILABLE_REASON);
+  }));
+
 test("claude harness reports capability:model from the auth predicate with a path-free reason", () =>
   withDirectory(async (directory) => {
     const executor = createClaudeHarnessExecutor({
@@ -125,6 +201,7 @@ test("claude harness reports capability:model from the auth predicate with a pat
       },
       repositoryFor: () => directory,
       authSourceDir: directory,
+      claudeExecutable: await stubClaude(directory, HEALTHY_CLAUDE),
     });
     const missing = await executor.readinessChecks!();
     assertEquals(missing.length, 1);
@@ -470,6 +547,33 @@ test("supervisor re-bases on STATE_CONFLICT using the next heartbeat revision", 
         .length,
       2,
     );
+  }));
+
+test("a machine whose Claude start check fails reports the start reason and is not asked for model work", () =>
+  withDirectory(async (directory) => {
+    await writeFile(`${directory}/.credentials.json`, "{}");
+    const claude = createClaudeHarnessExecutor({
+      publishFor: () => {
+        throw new Error("UNUSED");
+      },
+      repositoryFor: () => directory,
+      authSourceDir: directory,
+      claudeExecutable: await stubClaude(directory, "exit 1"),
+    });
+    const harness = await startHarness(directory, {
+      checks: () => claude.readinessChecks!(),
+      revision: () => 1,
+      inventory: () => receipt(1),
+      capabilities: ["git", "model"],
+      stopWhen: (state) => state.claims.length >= 1,
+    });
+    const [model] = capabilityChecks(
+      harness.reports[0].checks as WorkerInventoryCheck[],
+    );
+    assertEquals(model.checkId, "capability:model");
+    assertEquals(model.status, "fail");
+    assertEquals(model.reason, CLAUDE_START_UNAVAILABLE_REASON);
+    assertEquals(harness.claims[0].capabilities, ["git"]);
   }));
 
 test("a dirty harness clone reports a needs-attention git check and drops git from claims", () =>
