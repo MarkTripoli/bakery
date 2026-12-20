@@ -286,7 +286,7 @@ test.describe("add a machine by hand", () => {
     await expect(settings).not.toContainText(/CLAUDE|CODEX|BAKERY_PI_/);
     await expect(
       page.getByText(
-        "Change BAKERY_WORKER_AGENT_WORKSPACE to the folder of the Git repository the coding agents work in on this machine.",
+        "Change BAKERY_WORKER_AGENT_WORKSPACE to the folder of the Git repository the coding agents work in on this machine. The folder must already exist and be a git clone of the repository.",
       ),
     ).toBeVisible();
     await expect(settings).not.toContainText(SETUP_CODE);
