@@ -1152,6 +1152,24 @@ async function requireEngineOwner(
     throw new EngineOwnerLostError();
   }
 }
+async function runEndedAndReleased(
+  transaction: PgTransactionClient,
+  runId: string,
+  owner?: EngineOwner,
+): Promise<boolean> {
+  if (!owner) return false;
+  if (await assertEngineOwner(transaction, runId, owner)) return false;
+  const result = await transaction.query(
+    `select 1
+       from bakery.workflow_runs
+      where id = $1
+        and engine_owner_token is null
+        and status in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
+    [runId],
+  );
+  return result.rows.length > 0;
+}
+
 function requireOwnerValue(owner: EngineOwner | undefined): EngineOwner {
   if (!owner) throw new EngineOwnerLostError();
   return owner;
@@ -3094,6 +3112,9 @@ export function createBakeryPostgresWorkflowRepository(options: {
     },
     async findNext(runId, owner) {
       return await withPgTransaction(options.database, async (transaction) => {
+        if (await runEndedAndReleased(transaction, runId, owner)) {
+          return undefined;
+        }
         await requireEngineOwner(transaction, runId, owner);
         const planKeys = await findNextPlanKeys(
           transaction,
@@ -3106,6 +3127,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
     },
     async findNextSet(runId, owner) {
       return await withPgTransaction(options.database, async (transaction) => {
+        if (await runEndedAndReleased(transaction, runId, owner)) return [];
         await requireEngineOwner(transaction, runId, owner);
         const planKeys = await findNextPlanKeys(
           transaction,
