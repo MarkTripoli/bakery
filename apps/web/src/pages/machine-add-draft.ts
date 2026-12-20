@@ -21,7 +21,9 @@ function parseAnswers(raw: string | null): AddAnswers | null {
 
 function loadAnswers(): AddAnswers {
   try {
-    return parseAnswers(globalThis.sessionStorage?.getItem(STORAGE_KEY) ?? null) ??
+    return parseAnswers(
+      globalThis.sessionStorage?.getItem(STORAGE_KEY) ?? null,
+    ) ??
       initialAddAnswers;
   } catch {
     return initialAddAnswers;
