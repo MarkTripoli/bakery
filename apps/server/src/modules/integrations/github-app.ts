@@ -907,7 +907,6 @@ const GitHubCheckRunPageSchema = z.object({
   ),
 }).describe("One page of GET /repos/{owner}/{repo}/commits/{sha}/check-runs.");
 
-/** One step of a workflow job; only its position, name and result are kept. */
 const GitHubActionsStepSchema = z.object({
   number: z.number().int().nonnegative().describe(
     "Position of the step within its job, counted from 1.",
@@ -941,7 +940,6 @@ const GitHubActionsJobSchema = z.object({
     conclusion: step.conclusion ?? null,
   })),
 })).describe("Workflow job id, name, status, conclusion and step results.");
-/** One job of a workflow run, with the result of each of its steps. */
 export type GitHubActionsJob = z.output<typeof GitHubActionsJobSchema>;
 
 const GitHubActionsJobPageSchema = z.object({
@@ -955,19 +953,11 @@ const GitHubActionsJobPageSchema = z.object({
   "One page of GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs.",
 );
 
-/**
- * What one job log read found. `refused` means GitHub did not grant the
- * installation the Actions read permission (or refused the token): the caller
- * says so and carries on without the log. `gone` is a job or log GitHub no
- * longer holds (expired logs). `droppedBytes` is how much of the front of an
- * over-large log was cut by the byte cap.
- */
 export type GitHubJobLogOutcome =
   | { kind: "read"; text: string; droppedBytes: number }
   | { kind: "permission_refused" }
   | { kind: "gone" };
 
-/** Cap on the log bytes kept for one job. */
 const MAX_JOB_LOG_BYTES = 8_388_608;
 
 const GitHubRepositoryIdentitySchema = z.object({
@@ -1734,11 +1724,6 @@ export type GitHubAppClient = {
     hasNext: boolean;
     totalCount: number;
   }>;
-  /**
-   * One page of up to 100 jobs of a workflow run, latest attempt only
-   * (`GET /repos/{owner}/{repo}/actions/runs/{runId}/jobs`). Needs the Actions
-   * read permission: a refusal throws GitHubReadFailure kind `forbidden`.
-   */
   listActionsRunJobs(
     request: {
       token: string;
@@ -1752,13 +1737,6 @@ export type GitHubAppClient = {
     hasNext: boolean;
     totalCount: number;
   }>;
-  /**
-   * The plain-text log of one job
-   * (`GET /repos/{owner}/{repo}/actions/jobs/{jobId}/logs`), reached through
-   * GitHub's single redirect. A refusal for want of the Actions read
-   * permission is the value `permission_refused`, never a throw; rate limits
-   * and outages still throw.
-   */
   readActionsJobLogs(
     request: { token: string; fullName: string; jobId: number },
     signal: AbortSignal,

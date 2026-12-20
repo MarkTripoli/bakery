@@ -12,10 +12,6 @@ import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { claimAt } from "../helpers/claim-plan-step.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 
-// #2204. The real plan-step dispatch (claim, admission, job input) runs with
-// the real reader over recorded GitHub Actions responses: the plan job's prompt
-// carries the failing job and its lines, or a plain refusal statement.
-
 const withFixture = <T>(work: Parameters<typeof withWorkerFixture<T>>[0]) =>
   withWorkerFixture(work, { env: presetBudgetEnv });
 
@@ -31,7 +27,6 @@ const LOG = [
   "2026-12-20T01:00:00.0000000Z ##[error]Process completed with exit code 1.",
 ].join("\n");
 
-/** The reader's own reads, answered from recorded rows, and a recorded GitHub. */
 function recordedReader(mint: "token" | "refused") {
   const query = (sql: string) => {
     let rows: unknown[] = [];

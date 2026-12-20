@@ -108,11 +108,6 @@ function classifyFailure(
   return null;
 }
 
-/**
- * True only for the hosts GitHub redirects an Actions log download to: its
- * pipelines host and the signed blob storage behind it, over https with no
- * credentials and no custom port.
- */
 export function isGitHubLogDownloadUrl(value: string): boolean {
   let url: URL;
   try {
@@ -129,18 +124,8 @@ export function isGitHubLogDownloadUrl(value: string): boolean {
     url.hostname.endsWith(".blob.core.windows.net");
 }
 
-/** Default cap on the log bytes one text read keeps. */
 const MAX_TEXT_BYTES = 8_388_608;
 
-/**
- * One bounded text read that follows a single redirect (the Actions log
- * download). The API call carries the credential; the redirect target is
- * checked with `isGitHubLogDownloadUrl` and fetched without it. When the body
- * is longer than `maxBytes`, the last `maxBytes` bytes are kept (a failing
- * step sits at the end of a log) and `droppedBytes` says how many were cut
- * from the front. `status` 404 or 410 reads as absent, a 403 or 401 on the
- * API call as a classified failure, and a rate limit as `rate_limited`.
- */
 export async function readText(
   transport: Transport,
   url: string,

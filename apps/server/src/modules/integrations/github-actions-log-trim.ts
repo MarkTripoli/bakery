@@ -1,33 +1,16 @@
 import type { GitHubActionsJob } from "./github-app.ts";
 
-/**
- * Trims one GitHub Actions job log to the lines of its failing steps and says
- * plainly what was cut. A log that fits the budget is returned whole, so the
- * trim only changes what a reader sees when the log is too large.
- */
-
-/**
- * Default budget, in bytes, for the log text of one job in a plan step's
- * input. The step input limit is not fixed in one place, so callers that know
- * the real limit pass it in; this default keeps a single job well inside it.
- */
 export const DEFAULT_JOB_LOG_TRIM_BYTES = 64 * 1024;
 
 export type JobLogTrimOptions = {
-  /** Most bytes of log text to return, not counting the cut statement. */
   maxBytes?: number;
 };
 
 export type JobLogTrim = {
-  /** The text to carry: the kept lines, led by the cut statement if any. */
   text: string;
-  /** True when lines were left out and `text` says so. */
   cut: boolean;
-  /** Names of the steps whose lines were kept as failing. */
   failingSteps: string[];
-  /** Lines left out of the original log. */
   omittedLines: number;
-  /** Bytes left out of the original log. */
   omittedBytes: number;
 };
 
@@ -45,7 +28,6 @@ function bytes(text: string): number {
   return Buffer.byteLength(text);
 }
 
-/** Splits a log into sections that each start at a `##[group]` line. */
 function sections(lines: string[]): Section[] {
   const out: Section[] = [{ title: null, lines: [] }];
   for (const line of lines) {
@@ -60,18 +42,14 @@ function normal(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** Whether a log group title belongs to a step that failed. */
 function titleMatchesStep(title: string, stepName: string): boolean {
   const a = normal(title);
   const b = normal(stepName);
   if (a === b) return true;
-  // A `run:` step is logged as "Run <command>", and named by its own `name:`
-  // or by that same text; compare on the first line of the command.
   return a.startsWith("run ") && b.startsWith("run ") &&
     a.split("\n")[0] === b.split("\n")[0];
 }
 
-/** Names of the steps the jobs list says failed. */
 export function failingStepNames(job: GitHubActionsJob): string[] {
   return job.steps
     .filter((step) => step.conclusion === "failure")
@@ -95,7 +73,6 @@ function failingLines(lines: string[], failing: string[]): {
   if (matched.length > 0) {
     return { kept: matched.flatMap((s) => s.lines), steps: [...steps] };
   }
-  // No group names a failing step: fall back to the error lines themselves.
   const errors = lines.filter((line) => ERROR_LINE.test(line));
   return { kept: errors, steps: failing };
 }
@@ -131,8 +108,6 @@ export function trimJobLog(
 
   const lines = log.split("\n");
   if (failing.length === 0) {
-    // Nothing says which step failed: keep the end of the log, where the
-    // failure usually sits, and state the cut.
     const tail = takeTail(lines, maxBytes);
     const omittedLines = lines.length - tail.length;
     const omittedBytes = totalBytes - bytes(tail.join("\n"));
@@ -168,7 +143,6 @@ export function trimJobLog(
   };
 }
 
-/** The last lines that fit in `maxBytes`, always at least the final line cut to fit. */
 function takeTail(lines: string[], maxBytes: number): string[] {
   const out: string[] = [];
   let used = 0;

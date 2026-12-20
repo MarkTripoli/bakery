@@ -5,6 +5,7 @@ import {
   mintInstallationToken,
 } from "../integrations/fact-reads.ts";
 import {
+  FAILING_CONTEXT_TOTAL_BYTES,
   linkedActionsRuns,
   readFailingJobsContext,
 } from "../integrations/failing-actions-context.ts";
@@ -19,18 +20,12 @@ import {
 export type { FailingRunContextReader };
 
 const READ_DEADLINE_MS = 20_000;
-/** The permissions the token is minted with: read-only, Actions logs only. */
+const MAX_RUNS_READ = 2;
 export const ACTIONS_PERMISSIONS = {
   metadata: "read",
   actions: "read",
 } as const;
 
-/**
- * Reads text for the plan step's input about the failing GitHub Actions run the
- * task links, or undefined when it links none this run can read. Never throws
- * for a GitHub refusal or outage: those become a plain statement in the text.
- * Database reads run in a short transaction that closes before any HTTP call.
- */
 export function createFailingRunContextReader(
   registration: ReconcileDependencies,
   database: PgDatabase = registration.database,
@@ -84,7 +79,6 @@ export function createFailingRunContextReader(
       links[0]!.runId
     }: the logs could not be read. Continuing without them.`;
     if ("failed" in prepared) return unread;
-    // The token is narrowed to the run's repository, so only its runs are read.
     const own = links.filter((link) =>
       link.fullName.toLowerCase() ===
         prepared.authority.displayName.toLowerCase()
@@ -107,11 +101,16 @@ export function createFailingRunContextReader(
           "Actions read permission. Continuing without them.";
       }
       const texts: string[] = [];
-      for (const link of own.slice(0, 2)) {
+      const runsToRead = own.slice(0, MAX_RUNS_READ);
+      const bytesPerRun = Math.floor(
+        FAILING_CONTEXT_TOTAL_BYTES / runsToRead.length,
+      );
+      for (const link of runsToRead) {
         const result = await readFailingJobsContext(registration.github, {
           token: token.token,
           run: link,
           signal,
+          totalBytes: bytesPerRun,
         });
         if (result.kind === "refused") {
           forgetFailedToken(

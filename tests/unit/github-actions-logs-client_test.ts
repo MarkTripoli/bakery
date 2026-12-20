@@ -6,12 +6,6 @@ import {
   GitHubReadFailure,
 } from "../../apps/server/src/modules/integrations/github-app.ts";
 
-/**
- * The Actions logs client against recorded GitHub answers: the jobs of a run,
- * a log reached through GitHub's one redirect, and the refusal an installation
- * without the Actions read permission gets.
- */
-
 const FULL_NAME = "acme/widgets";
 const RUN_ID = 50616089064;
 const JOB_ID = 61000000001;

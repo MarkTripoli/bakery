@@ -4,11 +4,8 @@ import {
   ACTIONS_PERMISSIONS,
   createFailingRunContextReader,
 } from "../../apps/server/src/modules/delivery/failing-run-context.ts";
+import { FAILING_CONTEXT_TOTAL_BYTES } from "../../apps/server/src/modules/integrations/failing-actions-context.ts";
 import { GitHubReadFailure } from "../../apps/server/src/modules/integrations/github-transport.ts";
-
-// #2204. The reader finds the linked run in the task, keeps only runs of the
-// run's own repository, mints an Actions-read token, and turns every refusal
-// or outage into plain text instead of throwing.
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const TASK = "00000000-0000-4000-8000-000000000002";
@@ -29,6 +26,8 @@ type Options = {
   mint?: "token" | "refused";
   jobs?: "fail" | "ok";
   logs?: "read" | "permission_refused" | "throws";
+  failingJobs?: number;
+  log?: string;
 };
 
 function setup(options: Options) {
@@ -107,16 +106,17 @@ function setup(options: Options) {
         if (options.jobs === "fail") {
           return Promise.reject(new GitHubReadFailure("rejected", null));
         }
+        const count = options.failingJobs ?? 1;
         return Promise.resolve({
-          jobs: [{
-            id: 11,
-            name: "unit",
+          jobs: Array.from({ length: count }, (_, index) => ({
+            id: 11 + index,
+            name: index === 0 ? "unit" : `unit-${index}`,
             status: "completed",
             conclusion: "failure",
             steps: [{ number: 1, name: "Run tests", conclusion: "failure" }],
-          }],
+          })),
           hasNext: false,
-          totalCount: 1,
+          totalCount: count,
         });
       },
       readActionsJobLogs: (request: unknown) => {
@@ -127,7 +127,11 @@ function setup(options: Options) {
         return Promise.resolve(
           options.logs === "permission_refused"
             ? { kind: "permission_refused" as const }
-            : { kind: "read" as const, text: LOG, droppedBytes: 0 },
+            : {
+              kind: "read" as const,
+              text: options.log ?? LOG,
+              droppedBytes: 0,
+            },
         );
       },
     },
@@ -193,4 +197,31 @@ test("a successful read returns the failing job and its lines", async () => {
     ACTIONS_PERMISSIONS,
   );
   assertEquals(forgotten, []);
+});
+
+test("two linked runs share one log budget instead of each taking it", async () => {
+  const bigLog = [
+    "2026-12-20T01:00:00.0000000Z ##[group]Run tests",
+    ...Array.from(
+      { length: 4000 },
+      (_, index) =>
+        `2026-12-20T01:00:00.0000000Z not ok ${index} - nightly sync`,
+    ),
+    "2026-12-20T01:00:00.0000000Z ##[error]Process completed with exit code 1.",
+  ].join("\n");
+  const { read, logCalls } = setup({
+    description:
+      `${URL_OWN} and https://github.com/adyton/bakery/actions/runs/778`,
+    failingJobs: 5,
+    log: bigLog,
+  });
+  const text = await read();
+  assert(text !== undefined);
+  assertEquals(logCalls.length, 10);
+  assert(text.includes("adyton/bakery#778"));
+  const bytes = new TextEncoder().encode(text).length;
+  assert(
+    bytes < FAILING_CONTEXT_TOTAL_BYTES + 8 * 1024,
+    `expected about ${FAILING_CONTEXT_TOTAL_BYTES} bytes in total, got ${bytes}`,
+  );
 });

@@ -287,11 +287,6 @@ export async function pushRunBranch(
   } catch {
     return { kind: "unavailable" };
   } finally {
-    await rm(root, {
-      recursive: true,
-      force: true,
-      maxRetries: 5,
-      retryDelay: 50,
-    }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
   }
 }

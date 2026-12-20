@@ -3,10 +3,6 @@ import { assertEquals } from "../helpers/assert.ts";
 import { withFailingRunContext } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { PLAN_STEP_KEY } from "../../apps/server/src/modules/execution/step-notes.ts";
 
-// #2204. The plan step's prompt carries the failing-run text; other steps are
-// untouched; an absent or empty text (no link, a link to another repository)
-// changes nothing; a refusal arrives as plain text and is carried as given.
-
 function fake() {
   const queries: { sql: string; params: unknown[] }[] = [];
   const transaction = {
@@ -58,7 +54,3 @@ test("a refused token mint gives the plain statement in the prompt", async () =>
   const { result } = run(PLAN_STEP_KEY, statement);
   assertEquals((await result).prompt, `Plan it.\n\n${statement}`);
 });
-
-// The dispatch wiring (the reader runs for the plan step's admission, success
-// and refused cases, over recorded Actions responses) is covered by
-// tests/integration/failing-run-context-reaches-the-plan-job_test.ts.
