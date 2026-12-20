@@ -126,6 +126,7 @@ export class WorkerSupervisor {
   isIdleForUpdate(): boolean {
     const state = this.state;
     return !state.draining && !state.stopping && state.active.size === 0 &&
+      state.inFlightClaimController === null &&
       state.spool.peek() === null && state.maintenance?.busy?.() !== true &&
       state.maintenance?.claimsClosed() !== true;
   }

@@ -232,6 +232,44 @@ test("a newer server build is verified, self-checked and staged, and the switch 
   }
 });
 
+test("a worker behind the server takes no claim from learning of the build until it restarts", async () => {
+  const f = await fixture();
+  try {
+    const closedAt: boolean[] = [];
+    let update: Awaited<ReturnType<typeof updater>> | null = null;
+    const made = await createWorkerUpdater(environment(f), {
+      isIdle: () => {
+        closedAt.push(update?.claimsClosed() === true);
+        return f.idle.value;
+      },
+      beginRestart: () => {
+        closedAt.push(update?.claimsClosed() === true);
+        return Promise.resolve(true);
+      },
+      restart: () => {},
+    });
+    assert(made !== null);
+    update = made;
+    // Busy: the build is accepted but the last run is still going.
+    f.idle.value = false;
+    const first = update.accept(f.build);
+    // Closed at once, before any check has settled.
+    assertEquals(update.claimsClosed(), true);
+    await first;
+    assertEquals(update.report().state, "waiting_for_idle");
+    assertEquals(update.claimsClosed(), true);
+    // The last run ends: claims stay closed through the update start.
+    f.idle.value = true;
+    await update.accept(f.build);
+    assertEquals(update.report().state, "restarting");
+    assertEquals(update.claimsClosed(), true);
+    assert(closedAt.length >= 2);
+    assert(closedAt.every((closed) => closed));
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 test("without a pin written at link time nothing is downloaded and the machine reports needs_relink", async () => {
   const f = await fixture();
   try {

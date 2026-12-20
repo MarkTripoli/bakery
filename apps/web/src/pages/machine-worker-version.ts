@@ -4,7 +4,7 @@ import type { WorkerResponse } from "../api/client.ts";
 type WorkerVersionFields = Pick<
   WorkerResponse,
   "workerVersion" | "serverWorkerVersion" | "workerUpdate"
->;
+>;;
 
 function updateTextKey(update: WorkerVersionFields["workerUpdate"]): string {
   return update?.state === "rolled_back" && update.reason === "integrity"
