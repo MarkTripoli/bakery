@@ -864,7 +864,7 @@ test("a no-change fix round shows the agent's message and the failing lines on t
 
 test("a fix round whose failing test is outside the change says so on the run page (#2209)", () => {
   const detail =
-    "The failed check(s) unit fail in src/network_test.ts, which this change did not touch.";
+    "The unit check fails in src/network_test.ts, which this change did not touch.";
   const failed = step("f", {
     stepKey: "fix",
     status: "failed",

@@ -3875,12 +3875,31 @@ export async function repairFailureOutsideChange(
       return undefined;
     }
   }
-  const checks = repair.failedChecks.map(({ checkId }) => checkId).join(", ");
-  return `The failed check(s) ${checks} fail in ${
-    files.join(", ")
-  }, which this change did not touch and which import none of the files it changed (${
+  return `${
+    failureOutsideChangeLead(
+      repair.failedChecks.map(({ checkId }) => checkId),
+      files,
+    )
+  } and which ${
+    files.length === 1 ? "imports" : "import"
+  } none of the files it changed (${
     changed.join(", ")
   }). The failure is not this change's fault, so the fix step changed nothing and the run stops here. Fix or skip those tests on the base branch, then retry.`;
+}
+
+export function joinWithAnd(names: readonly string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function failureOutsideChangeLead(
+  checks: readonly string[],
+  files: readonly string[],
+): string {
+  const subject = checks.length === 1
+    ? `The ${checks[0]} check fails`
+    : `The ${joinWithAnd(checks)} checks fail`;
+  return `${subject} in ${joinWithAnd(files)}, which this change did not touch`;
 }
 
 export function repairCommitMessage(revision: string): string {

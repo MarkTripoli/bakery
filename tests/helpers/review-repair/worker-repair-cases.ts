@@ -15,6 +15,7 @@ import {
   applyRepairMoves,
   buildRepairPrompt,
   buildUntouchedFindingsPrompt,
+  failureOutsideChangeLead,
   readRepairInput,
   repairCommitMessage,
   repairDisputeResult,
@@ -908,9 +909,31 @@ export function registerWorkerRepairCases(): void {
         );
         assertEquals(fault.code, `${adapter.prefix}_FAILURE_OUTSIDE_CHANGE`);
         assertEquals(fault.retryable, false);
-        assertStringIncludes(String(fault.detail), "src/network_test.ts");
+        assertStringIncludes(
+          String(fault.detail),
+          "The unit check fails in src/network_test.ts, which this change did not touch and which imports none of the files it changed",
+        );
         assertStringIncludes(String(fault.detail), "not this change's fault");
         assertEquals(head, revision);
+      },
+    );
+
+    repairTest(
+      `${adapter.name} names several outside checks and files in plain words`,
+      () => {
+        assertEquals(
+          failureOutsideChangeLead(["unit", "lint"], ["a.ts", "b.ts"]),
+          "The unit and lint checks fail in a.ts and b.ts, which this change did not touch",
+        );
+        assertEquals(
+          failureOutsideChangeLead(["unit", "lint", "types"], [
+            "a.ts",
+            "b.ts",
+            "c.ts",
+          ]),
+          "The unit, lint and types checks fail in a.ts, b.ts and c.ts, which this change did not touch",
+        );
+        return Promise.resolve();
       },
     );
 
