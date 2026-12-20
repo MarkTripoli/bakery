@@ -5,6 +5,11 @@ import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { createExecutionRoutes } from "../../apps/server/src/modules/execution/routes.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import {
+  requeueRetryableAttemptFailure,
+  STEP_FAULT_RETRY_LIMIT,
+} from "../../packages/persistence/src/attempts.ts";
+import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
+import {
   WorkerApiClient,
   WorkerRequestError,
 } from "../../apps/worker/src/client.ts";
@@ -748,6 +753,81 @@ test("a worker request deadline fault is retryable and other faults are not", ()
     "SKILL_CACHE_COMMIT_INVALID",
   ) as Record<string, unknown>;
   assertEquals(skillCache.retryable, false);
+});
+
+test("a failed worker request deadline is requeued within the step retry budget, then the run fails", async () => {
+  const fault = errorFault(
+    "WORKER_EXECUTION_FAILED",
+    "The worker executor failed: WORKER_REQUEST_DEADLINE.",
+    undefined,
+    "WORKER_REQUEST_DEADLINE",
+  ) as Record<string, unknown>;
+  const result = contractSchemas.WorkerResult.parse({
+    leaseToken: "lease-token-for-a-failed-attempt",
+    fence: "1",
+    localSeq: "1",
+    status: "failed",
+    fault,
+  });
+  const mayRequeue = result.status === "failed" &&
+    result.fault?.retryable === true;
+  assertEquals(mayRequeue, true);
+  const jobFor = (failedAttempts: number) => {
+    const updates: unknown[][] = [];
+    const respond = (rows: Record<string, unknown>[]) =>
+      Promise.resolve({ rows, rowCount: rows.length });
+    const transaction = {
+      query(sql: string, params: readonly unknown[] = []) {
+        if (
+          sql.includes('max_attempts as "maxAttempts"') &&
+          !sql.includes("step.run_id")
+        ) {
+          return respond([{
+            status: "running",
+            action: "agent.freeform",
+            runStepId: "step-deadline",
+            cancelRequestedAt: null,
+            currentFence: String(failedAttempts),
+            maxAttempts: failedAttempts,
+          }]);
+        }
+        if (sql.includes("as terminal")) {
+          return respond([{ terminal: String(failedAttempts), live: "0" }]);
+        }
+        if (sql.includes("as spent")) {
+          return respond([{ spent: String(failedAttempts) }]);
+        }
+        if (sql.includes("step.run_id")) return respond([]);
+        if (sql.includes("update bakery.jobs")) {
+          updates.push([...params]);
+          return respond([{ version: 2 }]);
+        }
+        return respond([{ sequence: "1", id: "event-1" }]);
+      },
+    } as unknown as PgTransactionClient;
+    return { transaction, updates };
+  };
+  const requeue = (job: ReturnType<typeof jobFor>, fence: string) =>
+    requeueRetryableAttemptFailure(job.transaction, {
+      organizationId: "373d1c7d-15be-46e2-b0ec-db8ba09c3312",
+      jobId: "0b3b2074-5d9c-4e5c-b579-8c2a0201126b",
+      attemptId: "7fd78500-e6fc-4a15-8e99-42d3f5524f34",
+      fence,
+      metadata: { requestId: "request", traceId: "trace" },
+      usageRecorded: false,
+    });
+  const retried = jobFor(STEP_FAULT_RETRY_LIMIT);
+  assertEquals(
+    await requeue(retried, String(STEP_FAULT_RETRY_LIMIT)),
+    true,
+  );
+  assertEquals(retried.updates.length, 1);
+  const spent = jobFor(STEP_FAULT_RETRY_LIMIT + 1);
+  assertEquals(
+    await requeue(spent, String(STEP_FAULT_RETRY_LIMIT + 1)),
+    false,
+  );
+  assertEquals(spent.updates.length, 0);
 });
 
 test("recovery removes only exact stale owners and preserves active or unknown foreign supervisor state", async () => {
