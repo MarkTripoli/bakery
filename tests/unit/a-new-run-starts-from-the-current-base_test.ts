@@ -115,6 +115,22 @@ test("a run whose base refresh is refused fails to start instead of using the ol
   assertEquals(error.params?.outcome, "check_refused");
 });
 
+test("a slow check start cannot use up the request deadline and answers retryable", async () => {
+  const refresh = createRunStartBase({
+    transact: transactAnswering(observedAnswers(() => observed)),
+    connected: readingHead(moved),
+    budgetMs: 200,
+    reserveMs: 100,
+    startCheck: () => new Promise(() => undefined),
+  });
+  const error = await assertRejects(
+    () => refreshBaseForRun(refresh, scope, live()),
+    StandardError,
+  );
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.retryAfterSeconds, 15);
+});
+
 type Pins = Awaited<ReturnType<ResolveBinding>>;
 
 test("after main moved, the refresh lands a new base and the run resolves to it as baseSha", async () => {
