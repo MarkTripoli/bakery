@@ -417,6 +417,30 @@ test("a busy worker reports the runs it is waiting for", async () => {
   }
 });
 
+test("a worker that turns busy after staging still reports the runs it is waiting for", async () => {
+  const f = await fixture();
+  try {
+    const made = await createWorkerUpdater(environment(f), {
+      isIdle: () => true,
+      activeRuns: () => ["run-3"],
+      beginRestart: () => Promise.resolve(false),
+      restart: () => {
+        f.restarts.restarted += 1;
+      },
+    });
+    assert(made !== null);
+    await made.accept(f.build);
+    assertEquals(made.report(), {
+      state: "waiting_for_idle",
+      targetVersion: NEW,
+      detail: "run-3",
+    });
+    assertEquals(f.restarts.restarted, 0);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 test("an idle worker updates while another worker on the same server is still busy", async () => {
   const busy = await fixture();
   const idle = await fixture();

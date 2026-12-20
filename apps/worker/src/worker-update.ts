@@ -503,7 +503,12 @@ export async function createWorkerUpdater(
         throw new UpdateRefused("The new release failed its self-check");
       }
       if (!(await host.beginRestart())) {
-        settle({ state: "waiting_for_idle", targetVersion: target });
+        const busyRuns = (host.activeRuns?.() ?? []).join(",").slice(0, 200);
+        settle({
+          state: "waiting_for_idle",
+          targetVersion: target,
+          ...(busyRuns === "" ? {} : { detail: busyRuns }),
+        });
         return;
       }
       const requestPath = join(env.stateDir, UPDATE_REQUEST_FILE);
