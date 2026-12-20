@@ -124,6 +124,12 @@ case "$mode" in
     cd "$root"
     exec pnpm --filter @bakery/server storage-purges
     ;;
+  trace-retention)
+    [[ -n "${DATABASE_URL:-}" ]] || fail 'DATABASE_URL_REQUIRED'
+    [[ -n "${BAKERY_INNGEST_DATABASE_URL:-}" ]] || fail 'BAKERY_INNGEST_DATABASE_URL_REQUIRED'
+    cd "$root"
+    exec pnpm --filter @bakery/server trace-retention
+    ;;
   agent-releases)
     [[ -n "${DATABASE_URL:-}" ]] || fail 'DATABASE_URL_REQUIRED'
     cd "$root"
@@ -138,6 +144,6 @@ case "$mode" in
     envcheck "$@"
     ;;
   *)
-    fail 'Usage: server-entrypoint.sh api|dispatch|predeploy|storage-purges|agent-releases|createsuperuser|envcheck' 64
+    fail 'Usage: server-entrypoint.sh api|dispatch|predeploy|storage-purges|trace-retention|agent-releases|createsuperuser|envcheck' 64
     ;;
 esac
