@@ -1059,11 +1059,16 @@ async function executeCheck(
           selection === null ? undefined : changedTestsReport(selection),
           affected === null ? undefined : affectedTestsReport(affected),
         ].filter((part) => part !== undefined).join("") || undefined;
+        const selectedOnly = runFiles.length > 0;
         const preamble = changed === "unavailable"
           ? changedTestsUnavailableNotice()
-          : extraArgv === null
+          : extraArgv === null || selectedOnly
           ? extraPreamble
           : undefined;
+        const primaryArgv = selectedOnly
+          ? withChangedTests(argv, runFiles)
+          : argv;
+        const followUpArgv = selectedOnly ? null : extraArgv;
         const left = Math.max(1, Math.floor(remainingMs()));
         let session: CheckNetworkSession | undefined;
         try {
@@ -1109,7 +1114,7 @@ async function executeCheck(
                 }
                 : {};
             const runOnce = async (
-              runArgv: readonly string[] = argv,
+              runArgv: readonly string[] = primaryArgv,
               runPreamble: string | undefined = preamble,
             ) => {
               await linkPackageManagerShims(shimDirectory, nodePath);
@@ -1167,7 +1172,7 @@ async function executeCheck(
               ? withBlockedHosts(observedFrom(run), hosts)
               : notRun("tool_missing");
             if (
-              extraArgv !== null && run.kind === "finished" &&
+              followUpArgv !== null && run.kind === "finished" &&
               observed.result === "passed" && remainingMs() <= 0
             ) {
               await output?.write(
@@ -1178,10 +1183,10 @@ async function executeCheck(
               );
             }
             if (
-              extraArgv !== null && run.kind === "finished" &&
+              followUpArgv !== null && run.kind === "finished" &&
               observed.result === "passed" && remainingMs() > 0
             ) {
-              const extra = await runOnce(extraArgv, extraPreamble);
+              const extra = await runOnce(followUpArgv, extraPreamble);
               if (extra.kind === "aborted") {
                 return harnessCanceledOutcome(extra.teardown);
               }

@@ -58,7 +58,7 @@ async function scriptBody(
   }
 }
 
-const TEST_CHECK_ID = /(?:^|[-_:.])(?:tests?|specs?)(?:$|[-_:.])/i;
+const TEST_CHECK_ID = /(?:^|[-_:.])(?:tests?|specs?|unit)(?:$|[-_:.])/i;
 
 const TEST_SCRIPT_NAME = /^(?:tests?|specs?)(?:$|[-_:.])/i;
 
@@ -179,7 +179,7 @@ export function changedTestsReport(
     lines.push(
       `[bakery] running ${selection.run.length} changed test file${
         selection.run.length === 1 ? "" : "s"
-      } after the full suite:`,
+      }:`,
       ...selection.run.map((file) => `  ${file}`),
     );
   }

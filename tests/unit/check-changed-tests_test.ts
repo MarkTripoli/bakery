@@ -225,8 +225,41 @@ test("a pnpm script lane is read from the checkout's package.json", async () => 
   }
 });
 
-test("when time runs out after the full suite the skipped pass is logged and the suite result stands", async (context) => {
-  const scratch = await committedScratch({ "tests/unit/a_test.ts": "PASS\n" });
+test("a change with selected tests runs only those files, never the full suite", async () => {
+  const scratch = await committedScratch({
+    "src/code.ts": "export {};\n",
+    "tests/unit/covers_test.ts": 'import "../../src/code.ts";\n',
+    "tests/unit/added_test.ts": "PASS\n",
+  });
+  const run = await runCheckExecutor({
+    scratch,
+    commands: [{
+      id: "unit",
+      argv: [
+        ...sh(
+          'if [ "$#" -eq 0 ]; then echo "suite ran"; exit 1; fi; echo "ran $*"',
+        ),
+        "tests/unit/",
+      ],
+    }],
+  });
+  try {
+    const evidence = evidenceOf(run.publications, "unit");
+    assertEquals(completedResult(run.outcome).allRequired, true);
+    assertEquals(evidence.result, "passed");
+    assert(!/^suite ran$/m.test(evidence.stdout));
+    assert(
+      evidence.stdout.includes(
+        "ran tests/unit/added_test.ts tests/unit/covers_test.ts",
+      ),
+    );
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("when time runs out after the full suite the skipped affected command is logged and the suite result stands", async (context) => {
+  const scratch = await committedScratch({ "src/code.ts": "export {};\n" });
   const marker = join(scratch.markers, "suite-done");
   const realNow = performance.now.bind(performance);
   context.mock.method(
@@ -237,6 +270,8 @@ test("when time runs out after the full suite the skipped pass is logged and the
   const logged: string[] = [];
   const run = await runCheckExecutor({
     scratch,
+    checks: ["test"],
+    affectedTestsCommandId: "affected",
     output: {
       write: (_channel, chunk) => {
         logged.push(new TextDecoder().decode(chunk));
@@ -244,22 +279,24 @@ test("when time runs out after the full suite the skipped pass is logged and the
       },
       sourceLost: () => Promise.resolve(),
     },
-    commands: [{
-      id: "test",
-      argv: [
-        ...sh(
-          `if [ "$#" -eq 0 ]; then echo suite ran; : > '${marker}'; else echo "changed $*"; fi`,
-        ),
-        "tests/unit/",
-      ],
-    }],
+    commands: [
+      {
+        id: "test",
+        argv: [...sh(`echo suite ran; : > '${marker}'`), "tests/unit/"],
+      },
+      {
+        id: "affected",
+        mode: "guide",
+        argv: [...sh('echo "affected ran $*"'), "sh"],
+      },
+    ],
   });
   try {
     assertEquals(completedResult(run.outcome).allRequired, true);
     const evidence = evidenceOf(run.publications, "test");
     assertEquals(evidence.result, "passed");
     assert(evidence.stdout.includes("suite ran"));
-    assert(!evidence.stdout.includes("changed tests/unit/a_test.ts"));
+    assert(!evidence.stdout.includes("affected ran"));
     assert(
       logged.join("").includes(
         "changed-test pass was skipped for 1 changed test file",

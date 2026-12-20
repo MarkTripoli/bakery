@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { shortTempRoot } from "../helpers/short-temp-root.ts";
 import { join } from "node:path";
 import { connect, createServer, type Server, Socket } from "node:net";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -161,7 +161,7 @@ type Harness = {
 };
 
 async function harness(idleMs = 5_000): Promise<Harness> {
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const socketPath = join(directory, "s");
   const dialed: string[] = [];
   const echo = createServer((socket) => {
@@ -266,7 +266,7 @@ test("only the holder of the relay nonce can register, and a later registration 
 });
 
 test("a relay started without a nonce accepts no registration", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const socketPath = join(directory, "s");
   const relay = serveOuterRelay(
     socketPath,
@@ -369,7 +369,7 @@ test("a registered token still cannot ask for another port, an address or a wild
 });
 
 test("a relay that was not given the gateway endpoint closes a gateway request", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const socketPath = join(directory, "s");
   const relay = serveOuterRelay(socketPath, parseEgressList("a.example:443"));
   await new Promise<void>((resolve) =>
@@ -473,7 +473,7 @@ test("an idle connection through the gateway is closed", async () => {
 async function lineServer(
   reply: (socket: Socket) => void,
 ): Promise<{ path: string; close: () => void }> {
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const path = join(directory, "g");
   const server = createServer((socket) => {
     socket.on("data", () => reply(socket));
@@ -605,7 +605,7 @@ async function farEnd(
   serve: (socket: Socket) => void,
   allowHalfOpen = false,
 ): Promise<{ path: string; directory: string; server: Server }> {
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const path = join(directory, "f");
   const server = createServer({ allowHalfOpen }, (socket) => {
     socket.on("error", () => socket.destroy());
@@ -619,7 +619,7 @@ async function plainRelay(
   dial: () => Socket | Promise<Socket>,
   halfCloseMs?: number,
 ): Promise<{ socketPath: string; relay: Server; directory: string }> {
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const socketPath = join(directory, "s");
   const relay = serveOuterRelay(socketPath, parseEgressList("a.example:443"), {
     dial,
@@ -635,7 +635,7 @@ test("a tunnel whose far side ends closes and frees its gateway slot", async () 
   const far = await farEnd((socket) =>
     socket.once("data", () => socket.end("bye"))
   );
-  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const directory = mkdtempSync(join(shortTempRoot(), "bakery-gateway-"));
   const socketPath = join(directory, "s");
   const relay = serveOuterRelay(
     socketPath,
