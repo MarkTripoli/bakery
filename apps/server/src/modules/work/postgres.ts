@@ -447,10 +447,18 @@ export const createTaskCommand = async (
     activeBinding.repositoryProfileId !== value.repositoryProfileId &&
     chosenBranchBinding === null
   ) {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "repository_profile_selection_stale" },
-    });
+    const earlier = await transaction.query<{ id: string }>(
+      `select id from bakery.repository_profiles
+        where organization_id = $1 and application_id = $2
+          and repository_id = $3 and id = $4`,
+      [organizationId, applicationId, repositoryId, value.repositoryProfileId],
+    );
+    if (earlier.rows.length === 0) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "repository_profile_selection_stale" },
+      });
+    }
   }
   const binding = chosenBranchBinding ?? activeBinding;
   // Absent policy stores null: the legacy policy where the plan stage is
