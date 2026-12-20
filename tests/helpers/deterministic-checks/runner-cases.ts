@@ -298,6 +298,41 @@ export function registerRunnerCases(): void {
     },
   );
 
+  test(
+    "a failed format check reruns in list mode and its evidence names the files, not the compile lines",
+    async () => {
+      const scratch = await committedScratch();
+      const script = [
+        'echo "Compiling https://plugins.dprint.dev/typescript-0.96.1.wasm" >&2;',
+        'case "$*" in',
+        '*--list-different*) printf "apps/a.ts\\npackages/b.json\\n"; exit 20;;',
+        "esac;",
+        'echo "Found 2 not formatted files." >&2;',
+        "exit 20",
+      ].join(" ");
+      const run = await runCheckExecutor({
+        scratch,
+        commands: [{ id: "format", argv: [...sh(script), "dprint", "check"] }],
+      });
+      try {
+        const [observation] = completedResult(run.outcome).observations;
+        assertEquals(
+          [observation.result, observation.reason, observation.exitCode],
+          ["failed", "exit_nonzero", 20],
+        );
+        const evidence = evidenceOf(run.publications, "format");
+        assertStringIncludes(
+          evidence.stdout,
+          "Files that need formatting (2):\napps/a.ts\npackages/b.json",
+        );
+        assertEquals(/compiling/i.test(evidence.stdout), false);
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
   test("death by signal is failed/signal with no exit code", async () => {
     const scratch = await committedScratch();
     const run = await runCheckExecutor({

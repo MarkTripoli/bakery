@@ -32,6 +32,7 @@ async function choice(
     name: verdict.name,
     state: verdict.state,
     model: verdict.model,
+    answersChat: verdict.answersChat,
   };
 }
 
@@ -49,6 +50,7 @@ export async function defaultChoices(
         name: verdict.name,
         state: verdict.state,
         model: verdict.model,
+        answersChat: verdict.answersChat,
       });
     }
   }
@@ -96,12 +98,16 @@ async function assertNewChoiceUsable(
   organizationId: string,
   field: string,
   agentId: string,
+  answersChat = false,
 ): Promise<void> {
   const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
   const path = [field];
   if (verdict === null) throw unprocessable(path, "agent_unknown");
   if (verdict.state !== "ready") {
     throw unprocessable(path, `agent_${verdict.state}`);
+  }
+  if (answersChat && !verdict.answersChat) {
+    throw unprocessable(path, "agent_cannot_answer_chat");
   }
 }
 
@@ -151,6 +157,7 @@ export async function putAgentDefaults(
       organizationId,
       "answeringAgentId",
       answering,
+      true,
     );
   }
   const saved = await transaction.query<{ version: number }>(
