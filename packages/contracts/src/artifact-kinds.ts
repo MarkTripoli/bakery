@@ -159,11 +159,21 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
 const VERIFY_ONLY_PHASE_TITLE =
   /^(?:verify|validate|confirm|review|re-?check|run\s+(?:the\s+|all\s+)?(?:checks|tests|gates)|final\s+(?:check|checks|verification|review))\b/i;
 
+const FILE_PATH_TOKEN =
+  /(?:[\w@.-]+\/)+[\w@.-]*\w|\b[\w@-][\w@.-]*\.(?:tsx?|jsx?|mjs|cjs|json|md|mdx|ya?ml|toml|sql|css|scss|html|sh|py|rs|go|txt|lock)\b/i;
+
+function phaseNamesFile(phase: DocumentPhase): boolean {
+  const text = (phase as Partial<DocumentPhaseSection>).text;
+  if (text === undefined) return false;
+  const body = text.split("\n").slice(1).join("\n");
+  return FILE_PATH_TOKEN.test(body);
+}
+
 export function verifyOnlyPhases(
-  phases: readonly DocumentPhase[],
+  phases: readonly (DocumentPhase | DocumentPhaseSection)[],
 ): readonly DocumentPhase[] {
-  return phases.filter(({ title }) =>
-    VERIFY_ONLY_PHASE_TITLE.test(title.trim())
+  return phases.filter((phase) =>
+    VERIFY_ONLY_PHASE_TITLE.test(phase.title.trim()) && !phaseNamesFile(phase)
   );
 }
 
@@ -1023,8 +1033,16 @@ function applyRule(
         }.`,
       );
     }
-    const verifyOnly = verifyOnlyPhases(phases);
-    return verifyOnly.length === 0 ? null : defect(
+    const verifyOnly = verifyOnlyPhases(documentPhaseSections(text) ?? phases);
+    if (verifyOnly.length === 0) return null;
+    if (phases.length === 1) {
+      return defect(
+        `Every phase must change at least one file; the checks run after every phase. The only phase, "Phase 1: ${
+          phases[0]!.title
+        }", reads as verify-only. Retitle it to describe the change it makes, and name the files it changes in its body.`,
+      );
+    }
+    return defect(
       `Every phase must change at least one file; the checks run after every phase. Fold these verify-only phases into the phases they check: ${
         verifyOnly.map(({ number, title }) => `Phase ${number}: ${title}`)
           .join(", ")
