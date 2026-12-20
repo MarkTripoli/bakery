@@ -456,7 +456,15 @@ export const createTaskCommand = async (
     if (earlier.rows.length === 0) {
       throw new StandardError({
         code: "STATE_CONFLICT",
-        params: { reason: "repository_profile_selection_stale" },
+        params: {
+          reason: "repository_profile_selection_stale",
+          issues: [{
+            path: ["repositoryProfileId"],
+            code: "repository_profile_selection_stale",
+            message:
+              `repositoryProfileId ${value.repositoryProfileId} is not a profile of this repository. Send repositoryProfileId ${activeBinding.repositoryProfileId}, or omit the field to use the active profile.`,
+          }],
+        },
       });
     }
   }

@@ -501,6 +501,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         checks={checks}
         openHref={hostId === null ? null : `/machines/${hostId}`}
         started={enrollmentId !== null}
+        startupFailure={status.data?.startupFailure ?? null}
         translate={translate}
         doneEnabled={canFinish(progress) && hostId !== null}
         onDone={() => openMachine({})}
