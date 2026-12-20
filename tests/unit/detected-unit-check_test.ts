@@ -192,7 +192,8 @@ test("the derived policy carries the detected unit check as a required, pinned c
   );
   // A required decision left out of the admitted checks is refused.
   await assertRejects(
-    async () => await enforceWorkerFixedPolicy(await admission(config, ["lint"])),
+    async () =>
+      await enforceWorkerFixedPolicy(await admission(config, ["lint"])),
     NativeExecutorError,
     "FIXED_REPOSITORY_POLICY_REJECTED",
   );
@@ -236,9 +237,12 @@ test("the verifier's evidence input carries the passing unit check", () => {
     }],
     review: null,
   };
-  assertEquals(verificationEvidenceGaps(evidence).filter((gap) =>
-    gap.includes(DETECTED_UNIT_CHECK_ID)
-  ), []);
+  assertEquals(
+    verificationEvidenceGaps(evidence).filter((gap) =>
+      gap.includes(DETECTED_UNIT_CHECK_ID)
+    ),
+    [],
+  );
   assertEquals(evidenceInputOf(evidence).checks, [{
     checkId: DETECTED_UNIT_CHECK_ID,
     command: "pnpm test:unit",
