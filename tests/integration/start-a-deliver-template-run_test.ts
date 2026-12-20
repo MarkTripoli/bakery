@@ -283,7 +283,10 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
     try {
       const stop = await engine.findNext(tooBig.run.id, tooBig.owner);
       assertEquals(stop?.stepKey, "plan_size.offer_outlined_change");
-      await engine.admit(stop!, tooBig.owner);
+      assertEquals(
+        await engine.completeApprovalWait(stop!, tooBig.owner),
+        false,
+      );
       const offer = (await database.query<{
         status: string;
         dispatch: { kind: string };
@@ -399,7 +402,6 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
     try {
       const stop = await engine.findNext(declined.run.id, declined.owner);
       assertEquals(stop?.stepKey, "plan_size.offer_outlined_change");
-      await engine.admit(stop!, declined.owner);
       const before = await expectJson<{ status: string }>(
         await apiCall(fixture, fixture, "GET", `/v1/runs/${declined.run.id}`),
         200,

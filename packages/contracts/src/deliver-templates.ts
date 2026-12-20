@@ -112,6 +112,8 @@ export const OUTLINED_CHANGE_OFFER_PROMPT =
 export const OUTLINED_CHANGE_OFFER_CONTINUE = "Continue as outlined change";
 export const OUTLINED_CHANGE_OFFER_STOP = "Stop the run";
 
+export const OUTLINED_CHANGE_OFFER_STEP = "plan_size.offer_outlined_change";
+
 function onePhaseOnly(planStep: string): Json {
   return Object.freeze({
     id: "plan_size",
