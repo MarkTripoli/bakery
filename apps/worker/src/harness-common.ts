@@ -3370,8 +3370,6 @@ async function formatterCacheEnvironment(
   }
 }
 
-// The repair formatter has no network: corepack must not try to download
-// pnpm, and pnpm must not install before running the formatter script.
 const OFFLINE_FORMATTER_ENVIRONMENT: Readonly<Record<string, string>> = {
   COREPACK_ENABLE_NETWORK: "0",
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
