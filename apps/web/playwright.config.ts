@@ -66,6 +66,27 @@ const webServerCommand = useBuiltPreview
   ? `env NODE_ENV=development pnpm exec vite build --mode test --outDir ${quotedOutDir} --emptyOutDir && ` +
     `pnpm exec vite preview --outDir ${quotedOutDir} --host 127.0.0.1 --port ${webPort} --strictPort`
   : `pnpm dev --host 127.0.0.1 --port ${webPort}`;
+const viewportFromEnvironment = (
+  value: string | undefined,
+  fallback: { width: number; height: number },
+) => {
+  const match = /^(\d{3,4})x(\d{3,4})$/.exec(value ?? "");
+  return match === null
+    ? fallback
+    : { width: Number(match[1]), height: Number(match[2]) };
+};
+const stillViewport = (
+  name: "DESKTOP" | "PHONE",
+  fallback: { width: number; height: number },
+) =>
+  process.env.BAKERY_STILLS_DIR
+    ? {
+      viewport: viewportFromEnvironment(
+        process.env[`BAKERY_STILLS_${name}_VIEWPORT`],
+        fallback,
+      ),
+    }
+    : {};
 const authSpec = "**/auth-journey.spec.ts";
 const reachabilitySpec = "**/reachability.spec.ts";
 
@@ -212,7 +233,10 @@ const fullConfig = defineConfig({
     }]),
     {
       name: "desktop",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        ...stillViewport("DESKTOP", { width: 1440, height: 900 }),
+      },
       testIgnore: [
         ...SHARED_ADMIN_SPECS,
         ...REAL_API_SPECS,
@@ -230,7 +254,11 @@ const fullConfig = defineConfig({
     },
     {
       name: "mobile",
-      use: { ...devices["iPhone 13"], browserName: "chromium" },
+      use: {
+        ...devices["iPhone 13"],
+        browserName: "chromium",
+        ...stillViewport("PHONE", { width: 390, height: 844 }),
+      },
       testIgnore: [
         ...SHARED_ADMIN_SPECS,
         ...REAL_API_SPECS,

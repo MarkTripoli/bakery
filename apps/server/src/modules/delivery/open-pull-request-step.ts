@@ -1,7 +1,6 @@
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
-import type { ReconcileDependencies } from "../integrations/reconcile.ts";
 import { deterministicWorkflowFailure } from "../workflow-adapter/bakery-postgres-store.ts";
 import type {
   EngineStepRequest,
@@ -23,7 +22,10 @@ import {
   readVerificationEvidence,
 } from "./verification-evidence.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
-import { openPullRequestForRun } from "./pull-request-registration.ts";
+import {
+  openPullRequestForRun,
+  type PullRequestRegistrationDependencies,
+} from "./pull-request-registration.ts";
 import {
   describeChanges,
   type PullRequestChange,
@@ -74,7 +76,7 @@ const NO_RECORDED_EVIDENCE: EvidenceInput = { checks: [], review: null };
 
 async function runOpen(
   database: PgDatabase,
-  dependencies: ReconcileDependencies,
+  dependencies: PullRequestRegistrationDependencies,
   request: EngineStepRequest,
   open: typeof openPullRequestForRun = openPullRequestForRun,
 ): Promise<EngineStepResult> {
@@ -235,7 +237,7 @@ async function runOpen(
 export function createOpenPullRequestStepRunner(
   deps: Readonly<{
     database: PgDatabase;
-    registration: ReconcileDependencies;
+    registration: PullRequestRegistrationDependencies;
     open?: typeof openPullRequestForRun;
   }>,
 ): EngineStepRunner {

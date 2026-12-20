@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { isGitBranchName } from "@bakery/contracts/continued-pull-request";
 import { StandardError } from "@bakery/contracts/http";
 import {
@@ -711,6 +712,38 @@ export type GitHubOpenOutcome =
 export type GitHubUpdateOutcome =
   | { kind: "updated" }
   | { kind: "refused"; status: number };
+
+export type GitHubCommitFileOutcome =
+  | { kind: "committed"; commitSha: string }
+  | { kind: "refused"; status: number };
+
+const GitHubCommittedFileSchema = z.object({
+  commit: z.object({
+    sha: z.string().regex(/^[0-9a-f]{40}$/).describe(
+      "Commit GitHub created for the written file.",
+    ),
+  }).describe("The commit GitHub created for the write."),
+}).describe(
+  "The part of PUT /repos/{owner}/{repo}/contents/{path} Bakery reads.",
+);
+
+const GitHubExistingFileSchema = z.object({
+  content: z.string().max(10_000_000).describe(
+    "Base64 content of the existing file, with line breaks.",
+  ),
+}).describe(
+  "The part of GET /repos/{owner}/{repo}/contents/{path} Bakery reads.",
+);
+
+const GitHubFileCommitListSchema = z.array(
+  z.object({
+    sha: z.string().regex(/^[0-9a-f]{40}$/).describe(
+      "Commit that last touched the file.",
+    ),
+  }).describe("One commit of the file's history."),
+).max(1).describe(
+  "The newest commit of GET /repos/{owner}/{repo}/commits for one path and branch.",
+);
 
 const GitHubOpenedPullRequestSchema = z.object({
   number: z.number().int().positive().describe(
@@ -1596,6 +1629,17 @@ export type GitHubAppClient = {
     request: { token: string; fullName: string; head: string; base: string },
     signal: AbortSignal,
   ): Promise<number | null>;
+  commitNewFile(
+    request: {
+      token: string;
+      fullName: string;
+      branch: string;
+      path: string;
+      message: string;
+      content: Uint8Array;
+    },
+    signal: AbortSignal,
+  ): Promise<GitHubCommitFileOutcome>;
   updatePullRequest(
     request: {
       token: string;
@@ -2559,6 +2603,92 @@ export function createFetchGitHubAppClient(
         signal,
       );
       return parsed(GitHubOpenPullRequestListSchema, body)[0]?.number ?? null;
+    },
+    async commitNewFile(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      if (!isGitBranchName(request.branch)) throw refused();
+      const segments = request.path.split("/");
+      if (
+        segments.length < 1 ||
+        segments.some((segment) =>
+          segment === "" || segment === "." || segment === ".."
+        )
+      ) throw refused();
+      const { status, body } = await readJson(
+        transport,
+        `${GITHUB_API_ORIGIN}${path}/contents/${
+          segments.map(encodeURIComponent).join("/")
+        }`,
+        {
+          method: "PUT",
+          expectedStatus: 201,
+          absentStatuses: [403, 404, 409, 422],
+          classify: "token",
+          authorization,
+          body: {
+            message: request.message,
+            branch: request.branch,
+            content: Buffer.from(request.content).toString("base64"),
+          },
+          maxBytes: MAX_SINGLE_READ_BYTES,
+        },
+        signal,
+      );
+      if (status === 201) {
+        return {
+          kind: "committed",
+          commitSha: parsed(GitHubCommittedFileSchema, body).commit.sha,
+        };
+      }
+      if (status !== 422) return { kind: "refused", status };
+      const fileUrl = `${GITHUB_API_ORIGIN}${path}/contents/${
+        segments.map(encodeURIComponent).join("/")
+      }`;
+      const existing = await readJson(
+        transport,
+        `${fileUrl}?ref=${encodeURIComponent(request.branch)}`,
+        {
+          method: "GET",
+          expectedStatus: 200,
+          absentStatuses: [403, 404, 422],
+          classify: "token",
+          authorization,
+          maxBytes: MAX_SINGLE_READ_BYTES,
+        },
+        signal,
+      );
+      if (existing.status !== 200) return { kind: "refused", status };
+      const existingContent = Buffer.from(
+        parsed(GitHubExistingFileSchema, existing.body).content.replace(
+          /\s/g,
+          "",
+        ),
+        "base64",
+      );
+      if (!existingContent.equals(Buffer.from(request.content))) {
+        return { kind: "refused", status };
+      }
+      const history = await readJson(
+        transport,
+        `${GITHUB_API_ORIGIN}${path}/commits?sha=${
+          encodeURIComponent(request.branch)
+        }&path=${encodeURIComponent(request.path)}&per_page=1`,
+        {
+          method: "GET",
+          expectedStatus: 200,
+          absentStatuses: [403, 404, 422],
+          classify: "token",
+          authorization,
+          maxBytes: MAX_SINGLE_READ_BYTES,
+        },
+        signal,
+      );
+      if (history.status !== 200) return { kind: "refused", status };
+      const commit = parsed(GitHubFileCommitListSchema, history.body)[0];
+      return commit === undefined
+        ? { kind: "refused", status }
+        : { kind: "committed", commitSha: commit.sha };
     },
     async updatePullRequest(request, signal) {
       const authorization = bearer(request.token);

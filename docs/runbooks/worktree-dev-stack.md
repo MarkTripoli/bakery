@@ -113,6 +113,25 @@ files (`0-trace.network`, `1-trace.network`) list every request with its
 status, which shows an endpoint a fixture forgot to stub (it reaches the real API
 with no session cookie and answers 401).
 
+### Evidence stills
+
+When a change touches visible UI (a path under `apps/web/src` that is not a
+test, story or `.d.ts` file), the check step runs the changed specs with
+`BAKERY_STILLS_DIR` set to `artifacts/ui-baseline/stills` in the worktree. The
+directory is emptied first. `apps/web/tests/helpers/stills.ts` writes
+`<name>-<desktop|phone>-<light|dark>.png` there, and `playwright.config.ts`
+sizes the `desktop` project 1440x900 and the `mobile` project 390x844 while the
+variable is set. The check output lists each PNG with its sha256 at the head
+commit. By hand: `BAKERY_STILLS_DIR=$PWD/artifacts/ui-baseline/stills` before the
+command in section 5.
+
+The PNGs are hosted on the orphan branch `pr-evidence` under
+`pr-<PR number>/<short head sha>/` (a new commit, never a force-push, never
+`main`). The PR description's Evidence section links each one as a
+`raw.githubusercontent.com` URL pinned to the full sha of that `pr-evidence`
+commit; `stillsEvidenceSection` in
+`apps/server/src/modules/delivery/pr-evidence-stills.ts` builds it.
+
 ### Image thumbnails and video posters
 
 The probe makes a thumbnail for each image it describes, by running
