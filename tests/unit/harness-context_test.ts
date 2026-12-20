@@ -279,7 +279,7 @@ test("a read that hits the deadline is retried and the step proceeds", async () 
   }
 });
 
-test("a read that times out on every attempt fails only after the retries", async () => {
+test("a read that times out on every attempt fails after one retry, so step-level retries do not multiply it further", async () => {
   const root = await scratch();
   try {
     const plan = await pinned("plan", "plan.md", "# The plan");
@@ -289,7 +289,6 @@ test("a read that times out on every attempt fails only after the retries", asyn
       attemptRoot: root,
       goal: "Implement the plan.",
       workDir: "/work",
-      readRetry: { attempts: 3, backoffMs: 10 },
       sleep: () => Promise.resolve(),
       readAttemptContext: () => {
         reads++;
@@ -299,8 +298,9 @@ test("a read that times out on every attempt fails only after the retries", asyn
     assertFalse(result.ok);
     if (result.ok) throw new Error("unreachable");
     assertEquals(result.code, "CONTEXT_UNREADABLE");
-    assertEquals(reads, 3);
-    assert(result.detail.includes("after 3 attempts"));
+    assertEquals(reads, 2);
+    assert(result.detail.includes("after 2 attempts"));
+    assertEquals(result.retryable, true);
   } finally {
     await rm(root, { recursive: true });
   }

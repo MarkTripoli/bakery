@@ -158,7 +158,6 @@ test("a context read waits max(requestTimeoutMs, 60s) while other requests keep 
     for (let i = 0; i < 10; i++) await Promise.resolve();
   };
 
-  // A short request timeout is raised to the 60s context-read deadline.
   const short = hangingClient(1_000);
   const context = short.attemptContext(ATTEMPT, proof);
   const contextOutcome = await settle(context);
@@ -171,7 +170,6 @@ test("a context read waits max(requestTimeoutMs, 60s) while other requests keep 
     "WORKER_REQUEST_DEADLINE",
   );
 
-  // Other requests on the same client keep requestTimeoutMs.
   const range = short.attemptContextRange(ATTEMPT, proof, {
     versionId: served.inputs[0].artifactVersionId,
     offset: 0,
@@ -187,7 +185,6 @@ test("a context read waits max(requestTimeoutMs, 60s) while other requests keep 
     "WORKER_REQUEST_DEADLINE",
   );
 
-  // A request timeout above 60s is kept for the context read.
   const long = hangingClient(90_000);
   const longContext = long.attemptContext(ATTEMPT, proof);
   const longOutcome = await settle(longContext);

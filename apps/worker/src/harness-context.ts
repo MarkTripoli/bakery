@@ -211,7 +211,7 @@ export type ContextReadRetry = Readonly<{
 }>;
 
 export const DEFAULT_CONTEXT_READ_RETRY: ContextReadRetry = {
-  attempts: 3,
+  attempts: 2,
   backoffMs: 2_000,
 };
 
