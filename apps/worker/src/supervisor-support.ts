@@ -372,8 +372,8 @@ export function errorFault(
     code,
     ...(failureKind === undefined ? {} : { failureKind }),
     requestId: crypto.randomUUID(),
-    retryable:
-      executorCode !== undefined && RETRYABLE_EXECUTOR_CODES.has(executorCode),
+    retryable: executorCode !== undefined &&
+      RETRYABLE_EXECUTOR_CODES.has(executorCode),
   };
 }
 
