@@ -66,6 +66,7 @@ async function runOpen(
   database: PgDatabase,
   dependencies: ReconcileDependencies,
   request: EngineStepRequest,
+  open: typeof openPullRequestForRun = openPullRequestForRun,
 ): Promise<EngineStepResult> {
   const parsed = contractSchemas.OpenPullRequestInput.safeParse(request.input);
   if (!parsed.success) {
@@ -150,7 +151,7 @@ async function runOpen(
     title = structured.title;
   }
   try {
-    const pullRequest = await openPullRequestForRun(database, dependencies, {
+    const pullRequest = await open(database, dependencies, {
       organizationId: request.organizationId,
       taskId: request.taskId,
       runId: request.runId,
@@ -202,10 +203,12 @@ export function createOpenPullRequestStepRunner(
   deps: Readonly<{
     database: PgDatabase;
     registration: ReconcileDependencies;
+    open?: typeof openPullRequestForRun;
   }>,
 ): EngineStepRunner {
   return {
     handles: (action) => action === OPEN_PULL_REQUEST_STEP,
-    run: (request) => runOpen(deps.database, deps.registration, request),
+    run: (request) =>
+      runOpen(deps.database, deps.registration, request, deps.open),
   };
 }

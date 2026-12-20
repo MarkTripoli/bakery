@@ -1,9 +1,19 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { unexpectedFailureReason } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
+import {
+  createOpenPullRequestStepRunner,
+  unexpectedFailureReason,
+} from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
+import type { openPullRequestForRun } from "../../apps/server/src/modules/delivery/pull-request-registration.ts";
+
+type PullRequestOutput = Awaited<ReturnType<typeof openPullRequestForRun>>;
+import type { ReconcileDependencies } from "../../apps/server/src/modules/integrations/reconcile.ts";
 import { registerPullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
 import { stepFaultOf } from "../../apps/web/src/pages/task-run-wait/run-wait.ts";
-import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
+import type {
+  PgDatabase,
+  PgTransactionClient,
+} from "../../apps/server/src/platform/database.ts";
 
 const ORG = "00000000-0000-4000-8000-0000000000a1";
 const TASK = "00000000-0000-4000-8000-0000000000b1";
@@ -108,7 +118,10 @@ test("a denied pull request update surfaces as an error the step reports", async
     message = unexpectedFailureReason(error, "bakery/run-earlier", PUSHED);
   }
   assertEquals(message.includes("permission denied for table"), true);
-  assertEquals(message.includes(`The push landed: bakery/run-earlier is at ${PUSHED}`), true);
+  assertEquals(
+    message.includes(`The push landed: bakery/run-earlier is at ${PUSHED}`),
+    true,
+  );
   assertEquals(message.includes("retry this step"), true);
 });
 
@@ -118,8 +131,58 @@ test("the stored push landed reason is the message the run page failure card sho
     "bakery/run-earlier",
     undefined,
   );
-  const fault = stepFaultOf({ code: "OPEN_PULL_REQUEST_FAILED", message: reason });
+  const fault = stepFaultOf({
+    code: "OPEN_PULL_REQUEST_FAILED",
+    message: reason,
+  });
   assertEquals(fault.code, "OPEN_PULL_REQUEST_FAILED");
   assertEquals(fault.message, reason);
   assertEquals(reason.includes("push to bakery/run-earlier landed"), true);
+});
+
+test("the open step fails with the push landed reason when recording throws, and completes otherwise", async () => {
+  const output = { runId: NEXT_RUN, providerNumber: 2046 };
+  let fail = true;
+  const runner = createOpenPullRequestStepRunner({
+    database: {} as unknown as PgDatabase,
+    registration: {} as unknown as ReconcileDependencies,
+    open: () =>
+      fail
+        ? Promise.reject(
+          Object.assign(
+            new Error("permission denied for table pull_requests"),
+            { code: "42501" },
+          ),
+        )
+        : Promise.resolve(output as unknown as PullRequestOutput),
+  });
+  const step = {
+    organizationId: ORG,
+    runId: NEXT_RUN,
+    taskId: TASK,
+    repositoryId: REPOSITORY,
+    requestedBy: "00000000-0000-4000-8000-0000000000e1",
+    traceId: "0".repeat(32),
+    stepKey: "deliver.open",
+    iteration: 1,
+    action: "delivery.open_pull_request",
+    input: { headBranch: "bakery/run-earlier", headSha: PUSHED },
+  };
+  const failure = await runner.run(step);
+  assertEquals(failure.kind, "failed");
+  const failed = failure as { code: string; message: string };
+  assertEquals(failed.code, "OPEN_PULL_REQUEST_FAILED");
+  assertEquals(
+    failed.message,
+    unexpectedFailureReason(
+      new Error("permission denied for table pull_requests"),
+      "bakery/run-earlier",
+      PUSHED,
+    ),
+  );
+  assertEquals(failed.message.includes("The push landed:"), true);
+  fail = false;
+  const success = await runner.run(step);
+  assertEquals(success.kind, "completed");
+  assertEquals((success as { output: unknown }).output, output);
 });
