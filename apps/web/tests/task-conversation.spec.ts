@@ -2122,8 +2122,8 @@ const staleFailure = () =>
       type: "about:blank",
       title: "Failed",
       status: 500,
-      detail: "Live coordinator turns run on the claude_code harness only",
-      code: "coordinator_unavailable",
+      detail: "Switch this chat to Claude Code with Change below",
+      code: "coordinator_harness_unsupported",
       requestId: "00000000-0000-4000-8000-000000000110",
       traceId: "00000000-0000-4000-8000-000000000111",
       retryable: false,
@@ -2145,10 +2145,17 @@ test("a failed turn newer than the run still shows its failure", async ({ page }
   });
   await expect(page.getByText("The last agent turn failed")).toBeVisible();
   await expect(
-    page.getByText(
-      "Live coordinator turns run on the claude_code harness only",
-    ),
+    page.getByText("Switch this chat to Claude Code with Change below"),
   ).toBeVisible();
+  await expect(page.getByText("claude_code harness")).toHaveCount(0);
+});
+
+test("a refused turn shows the switch guidance in the chat too", async ({ page }) => {
+  await open(page, world({ turns: [staleFailure()] }));
+  await expect(
+    page.getByText("Switch this chat to Claude Code with Change below").first(),
+  ).toBeVisible();
+  await expect(page.getByText("claude_code harness")).toHaveCount(0);
 });
 
 test("a successful turn after a failed one clears the failure line", async ({ page }) => {
@@ -2189,12 +2196,21 @@ const BAR_AGENTS = [
     name: "Drafting agent",
     state: "ready",
     model: "gpt-6.2-sol",
+    answersChat: true,
   },
   {
     agentId: "00000000-0000-4000-8000-000000000402",
     name: "Old drafter",
     state: "turned_off",
     model: null,
+    answersChat: false,
+  },
+  {
+    agentId: "00000000-0000-4000-8000-000000000403",
+    name: "Codex agent",
+    state: "ready",
+    model: "gpt-6-luna",
+    answersChat: false,
   },
 ];
 
@@ -2251,6 +2267,8 @@ test("a turn that no agent could answer lets an administrator choose one in the 
     choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
   )
     .toBeAttached();
+  await expect(choice.getByRole("option", { name: /Codex agent/ }))
+    .toHaveCount(0);
   await choice.selectOption(BAR_AGENTS[0].agentId);
   if ((page.viewportSize()?.width ?? 0) > 743) {
     await expect(page.getByRole("dialog", { name: "Answering agent" }))
@@ -4623,6 +4641,7 @@ async function seedSideChat(page: Page) {
           name: "Drafting agent",
           state: "ready",
           model: "gpt-6.2-sol",
+          answersChat: true,
         },
         version: 1,
       },

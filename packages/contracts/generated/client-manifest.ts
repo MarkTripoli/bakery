@@ -52434,12 +52434,17 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "answersChat": {
+                "type": "boolean",
+                "description": "Whether the agent's active version runs on a harness that can answer a live chat turn; false while it is turned off, has no active version, or runs on a harness such as Codex that cannot answer chat."
               }
             },
             "required": [
               "agentId",
               "name",
-              "state"
+              "state",
+              "answersChat"
             ],
             "additionalProperties": false,
             "description": "One chosen default agent and whether it can run a model step now."
@@ -146598,12 +146603,17 @@ export const clientManifest = {
                       "description": "Null indicates that the value is unavailable."
                     }
                   ]
+                },
+                "answersChat": {
+                  "type": "boolean",
+                  "description": "Whether the agent's active version runs on a harness that can answer a live chat turn; false while it is turned off, has no active version, or runs on a harness such as Codex that cannot answer chat."
                 }
               },
               "required": [
                 "agentId",
                 "name",
-                "state"
+                "state",
+                "answersChat"
               ],
               "additionalProperties": false,
               "description": "Chosen writing agent, or null when none is chosen."
@@ -146653,12 +146663,17 @@ export const clientManifest = {
                       "description": "Null indicates that the value is unavailable."
                     }
                   ]
+                },
+                "answersChat": {
+                  "type": "boolean",
+                  "description": "Whether the agent's active version runs on a harness that can answer a live chat turn; false while it is turned off, has no active version, or runs on a harness such as Codex that cannot answer chat."
                 }
               },
               "required": [
                 "agentId",
                 "name",
-                "state"
+                "state",
+                "answersChat"
               ],
               "additionalProperties": false,
               "description": "Chosen reviewing agent, or null when none is chosen."
@@ -146708,12 +146723,17 @@ export const clientManifest = {
                       "description": "Null indicates that the value is unavailable."
                     }
                   ]
+                },
+                "answersChat": {
+                  "type": "boolean",
+                  "description": "Whether the agent's active version runs on a harness that can answer a live chat turn; false while it is turned off, has no active version, or runs on a harness such as Codex that cannot answer chat."
                 }
               },
               "required": [
                 "agentId",
                 "name",
-                "state"
+                "state",
+                "answersChat"
               ],
               "additionalProperties": false,
               "description": "Chosen answering agent, or null when none is chosen."
@@ -146763,12 +146783,17 @@ export const clientManifest = {
                       "description": "Null indicates that the value is unavailable."
                     }
                   ]
+                },
+                "answersChat": {
+                  "type": "boolean",
+                  "description": "Whether the agent's active version runs on a harness that can answer a live chat turn; false while it is turned off, has no active version, or runs on a harness such as Codex that cannot answer chat."
                 }
               },
               "required": [
                 "agentId",
                 "name",
-                "state"
+                "state",
+                "answersChat"
               ],
               "additionalProperties": false,
               "description": "Agent that answers chat questions now: the chosen answering agent, else the coordinator agent, else the writing agent, each only while it is turned on; null when none can answer."
