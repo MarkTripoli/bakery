@@ -253,6 +253,29 @@ for (const action of ["build", "fix"] as const) {
     }));
 }
 
+for (const action of ["build", "fix"] as const) {
+  test(`AC: a plan note, the sign-off note and the ${action} step's own note are admitted in creation order`, () =>
+    withFixture(async (fixture) => {
+      const after = await runAfterPlan(fixture, action);
+      await note(fixture, after.run.id, "plan", "Use the helper.");
+      await note(fixture, after.run.id, action, "Mind the tests.");
+      await seedSignOff(fixture, {
+        run: { runId: after.run.id },
+        task: after.task,
+      }, {
+        stepKey: "plan_signoff.revise.1",
+        comment: "Keep the old API.",
+      });
+      const admitted = await admitLast(fixture, after);
+      assertEquals(admitted.stepNotes, [
+        "Use the helper.",
+        "Mind the tests.",
+        "Plan sign-off decision: Keep the old API.",
+      ]);
+      assertEquals(admitted.delivered, 3);
+    }));
+}
+
 test("AC: plan notes carried to a job are capped at the per-step limit", () =>
   withFixture(async (fixture) => {
     const after = await runAfterPlan(fixture, "build");

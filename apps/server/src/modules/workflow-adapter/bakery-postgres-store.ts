@@ -3621,10 +3621,26 @@ export function createBakeryPostgresWorkflowRepository(options: {
           });
         }
         const carriedIds = new Set(carriedNotes.map((note) => note.id));
-        const stepNotes = [
+        const mergedNotes = [
           ...carriedNotes,
           ...ownNotes.filter((note) => !carriedIds.has(note.id)),
-        ].slice(0, MAX_NOTES_PER_STEP);
+        ];
+        // Admission verifies stepNotes against the delivery records in
+        // created_at, id order, so the merged list is put in that order.
+        const noteOrder = mergedNotes.length < 2
+          ? []
+          : (await transaction.query<{ id: string }>(
+            `select id from bakery.run_step_notes
+              where organization_id = $1 and id = any($2::uuid[])
+              order by created_at, id`,
+            [row.organizationId, mergedNotes.map((note) => note.id)],
+          )).rows.map((found) => found.id);
+        const noteRank = new Map(noteOrder.map((id, index) => [id, index]));
+        const stepNotes = (noteOrder.length === 0
+          ? mergedNotes
+          : [...mergedNotes].sort((a, b) =>
+            (noteRank.get(a.id) ?? 0) - (noteRank.get(b.id) ?? 0)
+          )).slice(0, MAX_NOTES_PER_STEP);
         const notedInput = stepNotes.length === 0
           ? input
           : { ...input, stepNotes: stepNotes.map((note) => note.body) };
