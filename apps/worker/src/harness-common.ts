@@ -2757,9 +2757,7 @@ export function buildRepairPrompt(request: RepairRequest): string {
       : []),
     ...(request.formatterRan
       ? [
-        request.failedChecks.length === 0 && request.findings.length === 0
-          ? "Bakery already ran the repository formatter and it fixed the only failing check. The working tree now holds that formatting change. Leave it in place, run the formatter's check command once to confirm it passes, and change nothing else."
-          : "Bakery already ran the repository formatter, so any format failure is fixed and the working tree holds that change. Leave it in place and fix only what the data block still lists.",
+        "Bakery already ran the repository formatter, so any format failure is fixed and the working tree holds that change. Leave it in place and fix only what the data block still lists.",
       ]
       : []),
     "Do not commit, push, publish, or contact external services other than the model provider itself. Bakery commits your change, reruns the listed checks and starts a fresh independent review.",
@@ -2995,17 +2993,48 @@ export function isFormatCheck(check: Pick<RepairFailedCheck, "checkId">) {
   return FORMAT_CHECK_ID.test(check.checkId);
 }
 
-export function isFormatOnlyRepair(repair: RepairRequest): boolean {
-  return repair.verification !== true && repair.findings.length === 0 &&
-    repair.failedChecks.length > 0 && repair.failedChecks.every(isFormatCheck);
+const FORMAT_SCRIPT_CHECK = /^(fmt|format)[:-]check$/;
+const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn", "bun"]);
+
+function isPrettier(argv: readonly string[]): boolean {
+  return argv.some((argument) => /(?:^|\/)prettier$/.test(argument));
+}
+
+function withoutCheckFlag(
+  argv: readonly string[],
+): readonly string[] | undefined {
+  if (!argv.includes("--check")) return undefined;
+  if (isPrettier(argv)) {
+    return argv.map((argument) =>
+      argument === "--check" ? "--write" : argument
+    );
+  }
+  const fix = argv.filter((argument) => argument !== "--check");
+  return fix.length > 0 ? fix : undefined;
+}
+
+function dprintFix(argv: readonly string[]): readonly string[] | undefined {
+  const at = argv.findIndex((argument) => /(?:^|\/)dprint$/.test(argument));
+  if (at < 0 || argv[at + 1] !== "check") return undefined;
+  return [...argv.slice(0, at + 1), "fmt", ...argv.slice(at + 2)];
+}
+
+function packageScriptFix(
+  argv: readonly string[],
+): readonly string[] | undefined {
+  if (!PACKAGE_MANAGERS.has(argv[0] ?? "")) return undefined;
+  const at = argv.findIndex((argument) => FORMAT_SCRIPT_CHECK.test(argument));
+  if (at < 1) return undefined;
+  const script = argv[at]!.replace(FORMAT_SCRIPT_CHECK, "$1");
+  return [...argv.slice(0, at), script, ...argv.slice(at + 1)];
 }
 
 export function formatFixArgv(
   check: Pick<RepairFailedCheck, "checkId" | "argv">,
 ): readonly string[] | undefined {
   if (!isFormatCheck(check) || check.argv === null) return undefined;
-  const fix = check.argv.filter((argument) => argument !== "--check");
-  return fix.length > 0 && fix.length < check.argv.length ? fix : undefined;
+  return withoutCheckFlag(check.argv) ?? dprintFix(check.argv) ??
+    packageScriptFix(check.argv);
 }
 
 export type RepairFormatterRun = (
@@ -3060,7 +3089,7 @@ export async function formatRepairWorktree(
       try {
         code = await execute(argv, worktree);
       } catch {
-        return unchanged;
+        return await resetFailedFormatter(repair, worktree);
       }
       if (code !== 0) return await resetFailedFormatter(repair, worktree);
     }
@@ -3098,10 +3127,7 @@ export async function publishFormatterOnlyRepair(
       headSha: publication.headSha,
       sessionId: options.assignment.agentSessionId!,
       artifacts: publication.artifacts,
-    } as unknown as Extract<
-      ExecutionOutcome,
-      { status: "completed" }
-    >["result"],
+    },
   };
 }
 

@@ -3,12 +3,11 @@ import {
   buildRepairPrompt,
   formatFixArgv,
   formatRepairWorktree,
-  isFormatOnlyRepair,
   type RepairFailedCheck,
   type RepairRequest,
 } from "../../apps/worker/src/harness-common.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
-import { writeFile } from "node:fs/promises";
+import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -30,14 +29,17 @@ function request(failedChecks: RepairFailedCheck[]): RepairRequest {
   return { revision: "a".repeat(40), findings: [], failedChecks };
 }
 
+async function present(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const FORMAT = failedCheck("format", ["deno", "fmt", "--check"]);
 const LINT = failedCheck("lint", ["deno", "lint"]);
-
-test("a repair that fails only on format is format-only", () => {
-  assert(isFormatOnlyRepair(request([FORMAT])));
-  assertFalse(isFormatOnlyRepair(request([FORMAT, LINT])));
-  assertFalse(isFormatOnlyRepair(request([LINT])));
-});
 
 test("the fix command is the check command without its check flag", () => {
   assertEquals(formatFixArgv(FORMAT), ["deno", "fmt"]);
@@ -45,6 +47,29 @@ test("the fix command is the check command without its check flag", () => {
   assertEquals(formatFixArgv(failedCheck("format", null)), undefined);
   assertEquals(
     formatFixArgv(failedCheck("format", ["deno", "fmt"])),
+    undefined,
+  );
+});
+
+test("the fix command covers dprint, prettier and package scripts", () => {
+  assertEquals(formatFixArgv(failedCheck("format", ["dprint", "check"])), [
+    "dprint",
+    "fmt",
+  ]);
+  assertEquals(
+    formatFixArgv(failedCheck("fmt", ["npx", "prettier", "--check", "."])),
+    ["npx", "prettier", "--write", "."],
+  );
+  assertEquals(formatFixArgv(failedCheck("format", ["pnpm", "fmt:check"])), [
+    "pnpm",
+    "fmt",
+  ]);
+  assertEquals(
+    formatFixArgv(failedCheck("format", ["npm", "run", "format-check"])),
+    ["npm", "run", "format"],
+  );
+  assertEquals(
+    formatFixArgv(failedCheck("format", ["make", "fmt:check"])),
     undefined,
   );
 });
@@ -94,12 +119,30 @@ test("a formatter that fails leaves the request for the agent unchanged", async 
     repository.dir,
     new AbortController().signal,
     async (_argv, cwd) => {
-      await writeFile(join(cwd, "notes.txt"), "half formatted\n");
+      await writeFile(join(cwd, "half-formatted.txt"), "half\n");
       return 1;
     },
   );
   assertFalse(result.formatted);
   assertEquals(result.request, original);
+  assertFalse(await present(join(repository.dir, "half-formatted.txt")));
+});
+
+test("a formatter that throws rolls back its partial change", async () => {
+  const repository = await prepareScratchRepository("format-throws-");
+  const original = request([FORMAT]);
+  const result = await formatRepairWorktree(
+    original,
+    repository.dir,
+    new AbortController().signal,
+    async (_argv, cwd) => {
+      await writeFile(join(cwd, "half-formatted.txt"), "half\n");
+      throw new Error("formatter crashed");
+    },
+  );
+  assertFalse(result.formatted);
+  assertEquals(result.request, original);
+  assertFalse(await present(join(repository.dir, "half-formatted.txt")));
 });
 
 test("a formatter that changes nothing leaves the request for the agent unchanged", async () => {
