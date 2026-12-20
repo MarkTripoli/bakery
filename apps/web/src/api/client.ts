@@ -1,5 +1,8 @@
 import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
-import { SOURCE_UNAVAILABLE_REASONS } from "@bakery/contracts/source-reasons";
+import {
+  REPOSITORY_CHECK_IN_PROGRESS,
+  SOURCE_UNAVAILABLE_REASONS,
+} from "@bakery/contracts/source-reasons";
 import {
   type ApiProblem,
   ApiProblemError,
@@ -42,6 +45,7 @@ export type SafeProblem = Readonly<{
    */
   reason?: string;
   existingResourceId?: string;
+  retryAfterSeconds?: number;
   /** Stable issue codes of a 422, such as a storage probe outcome. */
   issueCodes?: readonly string[];
   /** A 422's field paths (JSON Pointers) and plain messages. */
@@ -3827,10 +3831,17 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
         problem.code === "DEPENDENCY_UNAVAILABLE" &&
           typeof problem.reason === "string" &&
           (SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
+            problem.reason === REPOSITORY_CHECK_IN_PROGRESS ||
             problem.reason === SKILL_FILE_STORAGE_UNCONFIGURED) ||
         problem.code === "AUTH_FORBIDDEN" &&
           FORBIDDEN_REASONS.has(problem.reason)
       ? { reason: String(problem.reason) }
+      : {}),
+    ...(problem.code === "DEPENDENCY_UNAVAILABLE" &&
+        typeof problem.retryAfterSeconds === "number" &&
+        Number.isInteger(problem.retryAfterSeconds) &&
+        problem.retryAfterSeconds >= 1 && problem.retryAfterSeconds <= 3600
+      ? { retryAfterSeconds: problem.retryAfterSeconds }
       : {}),
     ...(problem.code === "STATE_CONFLICT" &&
         typeof problem.existingResourceId === "string"

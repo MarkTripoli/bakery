@@ -2299,6 +2299,7 @@
   "tasks.startRun.workflowsNone": "No workflows yet.",
   "tasks.startRun.budgetInvalid": "Enter an amount from 0 to 200.",
   "tasks.startRun.starting": "Starting run…",
+  "tasks.startRun.checking": "Checking the repository…",
   "tasks.startRun.noProfile": "This task has no repository profile, so a run cannot start.",
   "tasks.startRun.unknown": "The server did not confirm the run. Retry to replay the same request; no second run is created.",
   "tasks.startRun.conflict": "The server did not admit the run. Check the setup below, then start the run again.",

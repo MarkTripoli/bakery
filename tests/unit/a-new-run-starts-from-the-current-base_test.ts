@@ -19,6 +19,7 @@ import type {
   ActionContext,
 } from "../../packages/contracts/src/action-registry.ts";
 import {
+  loadRunProfile,
   refreshBaseForRun,
   type ResolveBinding,
   repinTaskToCurrentBase,
@@ -370,8 +371,8 @@ test("after main moved, the run waits for the readiness check and starts on the 
   assertEquals(harness.events.at(-2), `create run on ${moved}`);
 });
 
-test("a readiness check still running after the wait starts the run on the pinned base and records why", async () => {
-  let prepared: unknown;
+test("a readiness check still running after the wait gives a retryable answer that names the check", async () => {
+  let created = false;
   const runStartBase = createRunStartBase({
     transact: transactAnswering(checkFinishingAfter(1_000_000, () => {})),
     connected: readingHead(moved),
@@ -379,16 +380,159 @@ test("a readiness check still running after the wait starts the run on the pinne
     waitMs: 5,
     pollMs: 1,
   });
-  const harness = runStartHarness("check_started", runStartBase, (context) => {
-    prepared = context.prepared;
+  const harness = runStartHarness("check_started", runStartBase, () => {
+    created = true;
     return "create run";
   });
-  await harness.execute().catch(() => undefined);
-  assertEquals(prepared, { runBase: "check_pending" });
+  const error = await assertRejects(() => harness.execute(), StandardError);
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_in_progress");
+  assertEquals(error.params?.retryAfterSeconds, 15);
+  assertEquals(created, false);
   assertEquals(
     runCreateAuditDetails("queued", null, null, "check_pending"),
     { status: "queued", reason: null, startedOnPinnedBase: "check_pending" },
   );
+});
+
+test("a refused check that is already running is waited for, not failed", async () => {
+  let recorded = observed;
+  const refresh = createRunStartBase({
+    transact: transactAnswering(checkFinishingAfter(2, () => {
+      recorded = moved;
+    })),
+    connected: readingHead(moved),
+    startCheck: () =>
+      Promise.reject(
+        new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "check_already_running" },
+        }),
+      ),
+    pollMs: 1,
+  });
+  assertEquals(await refreshBaseForRun(refresh, scope, live()), {
+    outcome: "check_refused",
+    check: "settled",
+  });
+  assertEquals(recorded, moved);
+});
+
+test("a refused check that is still running at the bound gives the retryable answer", async () => {
+  const refresh = createRunStartBase({
+    transact: transactAnswering(checkFinishingAfter(1_000_000, () => {})),
+    connected: readingHead(moved),
+    startCheck: () =>
+      Promise.reject(
+        new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "check_already_running" },
+        }),
+      ),
+    waitMs: 5,
+    pollMs: 1,
+  });
+  const error = await assertRejects(
+    () => refreshBaseForRun(refresh, scope, live()),
+    StandardError,
+  );
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_in_progress");
+  assertEquals(error.params?.retryAfterSeconds, 15);
+});
+
+type ProfileQuery = { sql: string; values: unknown[] };
+
+function profileTransaction(queries: ProfileQuery[]) {
+  return {
+    query: (sql: string, values: unknown[]) => {
+      queries.push({ sql, values });
+      return Promise.resolve({ rows: [] });
+    },
+  } as unknown as PgTransactionClient;
+}
+
+const profileTask = {
+  id: "task-1",
+  application_id: "app-1",
+  repository_id: scope.repositoryId,
+  status: "draft",
+  current_run_id: null,
+  repository_profile_id: "profile-1",
+  repository_profile_revision: 69,
+  repository_profile_digest: "digest-1",
+  base_revision: observed,
+} as unknown as Parameters<typeof loadRunProfile>[2];
+
+test("a start with no profile id uses the profile the check just made", async () => {
+  const queries: ProfileQuery[] = [];
+  const resolveBinding: ResolveBinding = () =>
+    Promise.resolve({
+      repositoryProfileId: "61DEA828-0000-4000-8000-000000000070",
+      repositoryProfileRevision: 70,
+      repositoryProfileDigest: "digest-70",
+      observationId: "observation-70",
+      observationDigest: "observation-digest-70",
+      baseSha: moved,
+    } as Pins);
+  await loadRunProfile(
+    profileTransaction(queries),
+    scope.organizationId,
+    { ...profileTask },
+    undefined,
+    false,
+    resolveBinding,
+  ).catch(() => undefined);
+  const repin = queries.find((query) => query.sql.includes("update bakery.tasks"));
+  assertEquals(repin?.values[2], "61dea828-0000-4000-8000-000000000070");
+  assertEquals(repin?.values[3], 70);
+});
+
+test("a start with no profile id and no current profile still needs a profile", async () => {
+  const resolveBinding: ResolveBinding = () =>
+    Promise.reject(
+      new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "no_active_profile" },
+      }),
+    );
+  const error = await assertRejects(
+    () =>
+      loadRunProfile(
+        profileTransaction([]),
+        scope.organizationId,
+        { ...profileTask },
+        undefined,
+        false,
+        resolveBinding,
+      ),
+    StandardError,
+  );
+  assertEquals(error.code, "UNPROCESSABLE");
+  assertEquals(
+    JSON.stringify(error.params?.issues).includes("repository_profile_required"),
+    true,
+  );
+});
+
+test("an explicit profile id that is not current is still refused", async () => {
+  const resolveBinding: ResolveBinding = () =>
+    Promise.resolve({
+      repositoryProfileId: "61dea828-0000-4000-8000-000000000070",
+    } as Pins);
+  const error = await assertRejects(
+    () =>
+      loadRunProfile(
+        profileTransaction([]),
+        scope.organizationId,
+        { ...profileTask },
+        "aaaaaaaa-0000-4000-8000-000000000001",
+        false,
+        resolveBinding,
+      ),
+    StandardError,
+  );
+  assertEquals(error.params?.reason, "repository_profile_mismatch");
 });
 
 test("waiting for the readiness check stops when the request is aborted", async () => {
