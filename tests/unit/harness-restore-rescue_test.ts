@@ -3,6 +3,7 @@ import { assertEquals } from "../helpers/assert.ts";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  adoptRescuedWork,
   harnessFault,
   harnessRestoreMarkerPath,
   recordHarnessRestoreTarget,
@@ -331,6 +332,121 @@ test("a thrown run names where its work was saved", async () => {
     assertEquals(
       failure,
       "boom Recover work from refs/bakery/rescued/job-throw-1.",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a retry of the same job starts from the work its failed attempt rescued", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-retry-");
+  const jobId = "6f1c2d3e-0000-4000-8000-000000000001";
+  try {
+    await writeFile(repo.notesPath, "regenerated before the failed publish\n");
+    await withHarnessRestore(
+      (target) => {
+        target.worktree = repo.dir;
+        target.baseSha = repo.baseSha;
+        target.secrets = [];
+        return Promise.resolve(
+          harnessFault("TEST_FAILED", "failed", 500, false),
+        );
+      },
+      undefined,
+      { jobId, fence: "1" },
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+
+    const retry = { jobId, fence: "2", worktree: repo.dir, baseSha: repo.baseSha };
+    const adopted = await adoptRescuedWork(retry);
+    assertEquals(adopted, `refs/bakery/rescued/${jobId}-1`);
+    assertEquals(
+      await readFile(repo.notesPath, "utf8"),
+      "regenerated before the failed publish\n",
+    );
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", "HEAD^"]),
+      repo.baseSha,
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a retry ignores a rescued ref of another job, of another base, or holding a secret", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-ignore-");
+  const jobId = "6f1c2d3e-0000-4000-8000-000000000002";
+  const secret = "top-secret-value-67890";
+  try {
+    await writeFile(repo.notesPath, "someone else's work\n");
+    await withHarnessRestore(
+      (target) => {
+        target.worktree = repo.dir;
+        target.baseSha = repo.baseSha;
+        target.secrets = [];
+        return Promise.resolve(
+          harnessFault("TEST_FAILED", "failed", 500, false),
+        );
+      },
+      undefined,
+      { jobId: "6f1c2d3e-0000-4000-8000-0000000000ff", fence: "1" },
+    );
+    assertEquals(
+      await adoptRescuedWork({
+        jobId,
+        fence: "2",
+        worktree: repo.dir,
+        baseSha: repo.baseSha,
+      }),
+      null,
+    );
+
+    await writeFile(repo.notesPath, `leaked ${secret}\n`);
+    await withHarnessRestore(
+      (target) => {
+        target.worktree = repo.dir;
+        target.baseSha = repo.baseSha;
+        target.secrets = [];
+        return Promise.resolve(
+          harnessFault("TEST_FAILED", "failed", 500, false),
+        );
+      },
+      undefined,
+      { jobId, fence: "1" },
+    );
+    assertEquals(
+      await adoptRescuedWork({
+        jobId,
+        fence: "2",
+        worktree: repo.dir,
+        baseSha: repo.baseSha,
+        secrets: [secret],
+      }),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+
+    await writeFile(`${repo.dir}/moved.txt`, "a newer base\n");
+    await gitText(repo.dir, ["add", "-A"]);
+    await gitText(repo.dir, [
+      "-c",
+      "user.email=a@bakery.local",
+      "-c",
+      "user.name=A",
+      "commit",
+      "-q",
+      "-m",
+      "newer base",
+    ]);
+    const newerBase = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    assertEquals(
+      await adoptRescuedWork({
+        jobId,
+        fence: "2",
+        worktree: repo.dir,
+        baseSha: newerBase,
+      }),
+      null,
     );
   } finally {
     await rm(repo.dir, { recursive: true });

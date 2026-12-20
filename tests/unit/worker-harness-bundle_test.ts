@@ -8,7 +8,7 @@ import {
 import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/catalog-literals.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
-import { writeFile, rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 
@@ -172,6 +172,112 @@ test("a secret held only by an earlier commit of the run stops the publication",
     } finally {
       await rm(repo.dir, { recursive: true });
     }
+  }
+});
+
+function repeatedJson(bytes: number): string {
+  const row = `{"name":"Contract","fields":["id","title","status"]},\n`;
+  return `[${row.repeat(Math.ceil(bytes / row.length))}{}]\n`;
+}
+
+function randomBytes(bytes: number): Uint8Array {
+  const buffer = new Uint8Array(bytes);
+  for (let offset = 0; offset < bytes; offset += 65_536) {
+    crypto.getRandomValues(buffer.subarray(offset, offset + 65_536));
+  }
+  return buffer;
+}
+
+for (const secrets of [[], ["unrelated-secret-value-0001"]]) {
+  test(`a regenerated file over the artifact limit lands through the bundle (${secrets.length} secrets)`, async () => {
+    const repo = await prepareScratchRepository("harness-bundle-large-");
+    const clone = await makeTempDir({ prefix: "harness-bundle-clone-" });
+    try {
+      const contents = repeatedJson(MAX_ARTIFACT_BYTES + 1_024);
+      await writeFile(`${repo.dir}/contracts.json`, contents);
+      await writeFile(`${repo.dir}/small.txt`, "small change");
+      const { result, published } = await publishFrom(
+        repo.dir,
+        repo.baseSha,
+        false,
+        secrets,
+      );
+      assert("headSha" in result);
+      const patch = published.find((item) => item.artifactType === "patch");
+      assert(patch !== undefined);
+      assert(patch.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+      const bundle = published.find((item) =>
+        item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+      );
+      assert(bundle !== undefined);
+      assert(bundle.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+
+      const file = `${clone}/run.bundle`;
+      await writeFile(file, bundle.bytes);
+      await gitText(clone, ["init", "-q", "-b", "main", "repo"]);
+      const target = `${clone}/repo`;
+      await gitText(target, ["fetch", "-q", repo.dir, repo.baseSha]);
+      await gitText(target, [
+        "fetch",
+        "-q",
+        file,
+        "refs/bakery/candidate:refs/heads/run",
+      ]);
+      await gitText(target, ["checkout", "-q", "run"]);
+      assertEquals(
+        await readFile(`${target}/contracts.json`, "utf8"),
+        contents,
+      );
+      assertEquals(
+        await readFile(`${target}/small.txt`, "utf8"),
+        "small change",
+      );
+    } finally {
+      await rm(repo.dir, { recursive: true });
+      await rm(clone, { recursive: true });
+    }
+  });
+}
+
+test("an oversized file whose bundle also exceeds the limit is a retryable fault", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-huge-");
+  try {
+    await writeFile(
+      `${repo.dir}/contracts.json`,
+      randomBytes(MAX_ARTIFACT_BYTES + 1_024),
+    );
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_BUNDLE_TOO_LARGE");
+    assertEquals(result.fault.retryable, true);
+    assert(result.fault.detail.includes("contracts.json"));
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a secret inside an oversized file still stops the publication", async () => {
+  const secret = "ghs_secretInsideTheLargeFile0123456789";
+  const repo = await prepareScratchRepository("harness-bundle-large-secret-");
+  try {
+    await writeFile(
+      `${repo.dir}/contracts.json`,
+      `${repeatedJson(MAX_ARTIFACT_BYTES + 1_024)}${secret}\n`,
+    );
+    const { result, published } = await publishFrom(
+      repo.dir,
+      repo.baseSha,
+      false,
+      [secret],
+    );
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_PATCH_SECRET_DETECTED");
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
   }
 });
 

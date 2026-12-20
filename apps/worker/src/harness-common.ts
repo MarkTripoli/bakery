@@ -2300,7 +2300,7 @@ async function scanHarnessPatchForSecrets(
   patch: Uint8Array,
   needles: readonly string[],
   prefix: string,
-): Promise<"clean" | "secret" | { readonly tooLarge: string }> {
+): Promise<"clean" | "secret"> {
   const encoder = new TextEncoder();
   const encoded = needles.map((needle) => encoder.encode(needle));
   if (containsNeedle(patch, encoded)) return "secret";
@@ -2334,14 +2334,7 @@ async function scanHarnessPatchForSecrets(
       if (path) published.push({ spec: `${commit}:${path}`, path });
     }
   }
-  let tooLarge: string | undefined;
-  for (const { spec, path } of published) {
-    const size = Number(
-      new TextDecoder().decode(
-        await requireHarnessGit(repository, ["cat-file", "-s", spec], prefix),
-      ).trim(),
-    );
-    if (!Number.isFinite(size) || size > MAX_ARTIFACT_BYTES) tooLarge ??= path;
+  for (const { spec } of published) {
     const blob = await requireHarnessGit(
       repository,
       ["cat-file", "blob", spec],
@@ -2349,7 +2342,127 @@ async function scanHarnessPatchForSecrets(
     );
     if (containsNeedle(blob, encoded)) secret = true;
   }
-  return secret ? "secret" : tooLarge ? { tooLarge } : "clean";
+  return secret ? "secret" : "clean";
+}
+
+type OversizedPath = { readonly path: string; readonly size: number };
+
+async function findOversizedPaths(
+  repository: string,
+  baseSha: string,
+  headSha: string,
+  prefix: string,
+): Promise<OversizedPath[]> {
+  const raw = new TextDecoder().decode(
+    await requireHarnessGit(repository, [
+      "diff",
+      "--raw",
+      "-z",
+      "--no-abbrev",
+      "--no-renames",
+      "--no-ext-diff",
+      "--diff-filter=d",
+      `${baseSha}..${headSha}`,
+    ], prefix),
+  ).split("\0");
+  const found: OversizedPath[] = [];
+  for (let index = 0; index + 1 < raw.length; index += 2) {
+    const fields = raw[index]!.split(" ");
+    const blob = fields[3];
+    const path = raw[index + 1]!;
+    if (!blob || !path) continue;
+    const size = Number(
+      new TextDecoder().decode(
+        await requireHarnessGit(repository, ["cat-file", "-s", blob], prefix),
+      ).trim(),
+    );
+    if (!Number.isFinite(size) || size > MAX_ARTIFACT_BYTES) {
+      found.push({ path, size });
+    }
+  }
+  return found.sort((left, right) => right.size - left.size);
+}
+
+const RESCUED_REF_PREFIX = "refs/bakery/rescued/";
+
+export async function adoptRescuedWork(
+  target: HarnessRestoreTarget,
+): Promise<string | null> {
+  const { worktree, baseSha, jobId, fence } = target;
+  if (!worktree || !baseSha || !jobId || !fence || target.rescueDisabled) {
+    return null;
+  }
+  if (!/^\d+$/.test(fence)) return null;
+  const listed = await runHarnessGit(worktree, [
+    "for-each-ref",
+    "--format=%(refname)",
+    `${RESCUED_REF_PREFIX}${jobId}-*`,
+  ]);
+  if (listed.code !== 0) return null;
+  const own = `${RESCUED_REF_PREFIX}${jobId}-`;
+  const candidates = new TextDecoder().decode(listed.stdout).split("\n")
+    .filter((ref) =>
+      ref.startsWith(own) && /^\d+$/.test(ref.slice(own.length)) &&
+      ref.slice(own.length) !== fence
+    )
+    .sort((left, right) => {
+      const a = BigInt(left.slice(own.length));
+      const b = BigInt(right.slice(own.length));
+      return a < b ? 1 : a > b ? -1 : 0;
+    });
+  for (const ref of candidates) {
+    const parent = await runHarnessGit(worktree, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^1`,
+    ]);
+    const second = await runHarnessGit(worktree, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^2`,
+    ]);
+    const head = await runHarnessGit(worktree, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^{commit}`,
+    ]);
+    if (
+      parent.code !== 0 || second.code === 0 || head.code !== 0 ||
+      gitLine(parent) !== baseSha
+    ) continue;
+    const rescued = gitLine(head);
+    const patch = await runHarnessGit(worktree, [
+      "diff",
+      "--binary",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      `${baseSha}..${rescued}`,
+    ]);
+    if (patch.code !== 0) continue;
+    const scan = await scanHarnessPatchForSecrets(
+      worktree,
+      baseSha,
+      rescued,
+      patch.stdout,
+      secretNeedleVariants(target.secrets ?? []),
+      "HARNESS_RESCUE",
+    ).catch(() => "secret" as const);
+    if (scan !== "clean") continue;
+    const moved = await runHarnessGit(worktree, ["reset", "--hard", rescued]);
+    if (moved.code !== 0) {
+      await runRestoreStep(worktree, ["reset", "--hard", baseSha]);
+      continue;
+    }
+    console.warn(JSON.stringify({ event: "harness.rescued_work_adopted", ref }));
+    return ref;
+  }
+  return null;
 }
 
 export type HarnessPatchPublication =
@@ -2457,11 +2570,55 @@ export async function publishHarnessPatch(
         options.faultTitle,
       );
     }
-    if (typeof scan === "object") {
-      const limitMiB = MAX_ARTIFACT_BYTES / (1024 * 1024);
+  }
+  const limitMiB = MAX_ARTIFACT_BYTES / (1024 * 1024);
+  const oversized = await findOversizedPaths(
+    options.repository,
+    options.baseSha,
+    headSha,
+    prefix,
+  );
+  let rendered = patch;
+  let renderedBundle: Uint8Array | undefined;
+  if (oversized.length > 0) {
+    renderedBundle = await renderHarnessBundle(
+      options.repository,
+      options.baseSha,
+      headSha,
+      prefix,
+    );
+    if (!harnessBundleFits(renderedBundle.byteLength)) {
+      return harnessFault(
+        `${prefix}_BUNDLE_TOO_LARGE`,
+        `${oversized[0]!.path} is larger than the ${limitMiB} MiB artifact limit and the change does not fit one bundle, so nothing was published.`,
+        422,
+        true,
+        options.faultTitle,
+      );
+    }
+  }
+  if (patch.byteLength > MAX_ARTIFACT_BYTES) {
+    rendered = await requireHarnessGit(
+      options.repository,
+      [
+        "diff",
+        "--binary",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        `${options.baseSha}..${headSha}`,
+        "--",
+        ".",
+        ...oversized.map(({ path }) => `:(exclude,literal)${path}`),
+      ],
+      options.gitFailurePrefix,
+    );
+    if (rendered.byteLength > MAX_ARTIFACT_BYTES) {
       return harnessFault(
         `${prefix}_PATCH_TOO_LARGE`,
-        `${scan.tooLarge} is larger than the ${limitMiB} MiB artifact limit, so nothing was published.`,
+        `The change is larger than the ${limitMiB} MiB artifact limit, so nothing was published.`,
         422,
         false,
         options.faultTitle,
@@ -2476,7 +2633,7 @@ export async function publishHarnessPatch(
       artifactType: "patch",
       mediaType: "text/x-diff",
       name: options.artifactName,
-      bytes: patch,
+      bytes: rendered,
       subjectHeadSha: headSha,
       subjectBaseSha: options.baseSha,
       metadata: { source: options.source, immutable: true },
@@ -2484,7 +2641,7 @@ export async function publishHarnessPatch(
   } catch (error) {
     return publishFailureOutcome(error, options.signal);
   }
-  if (artifact.sha256 !== await sha256Hex(patch)) {
+  if (artifact.sha256 !== await sha256Hex(rendered)) {
     return harnessFault(
       options.digestMismatchCode,
       "The published patch digest differs from the rendered bytes.",
@@ -2494,7 +2651,7 @@ export async function publishHarnessPatch(
     );
   }
   artifacts.push(artifact);
-  const bundle = await publishHarnessBundle(options, headSha);
+  const bundle = await publishHarnessBundle(options, headSha, renderedBundle);
   if ("status" in bundle) return bundle;
   if (bundle.artifact !== null) artifacts.push(bundle.artifact);
   return { headSha, artifacts };
@@ -2571,9 +2728,10 @@ async function renderHarnessBundle(
 async function publishHarnessBundle(
   options: HarnessPatchPublicationOptions,
   headSha: string,
+  rendered?: Uint8Array,
 ): Promise<{ readonly artifact: ArtifactRef | null } | ExecutionOutcome> {
   const prefix = options.gitFailurePrefix ?? "HARNESS";
-  const bytes = await renderHarnessBundle(
+  const bytes = rendered ?? await renderHarnessBundle(
     options.repository,
     options.baseSha,
     headSha,

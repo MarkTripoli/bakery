@@ -70,6 +70,7 @@ import {
   probeHarnessVersion,
   publishHarnessPatch,
   readRepairInput,
+  adoptRescuedWork,
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
@@ -1626,6 +1627,7 @@ async function executeClaudeHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
+  await adoptRescuedWork(restore);
   const formatting = repair === undefined
     ? undefined
     : await formatRepairWorktree(repair, worktree, signal);
