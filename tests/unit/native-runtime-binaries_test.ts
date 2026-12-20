@@ -28,7 +28,10 @@ function probeOf(
     stat: (path) => {
       const entry = entries[path];
       return entry
-        ? Promise.resolve({ isFile: entry.file ?? true, mode: entry.mode ?? 0o755 })
+        ? Promise.resolve({
+          isFile: entry.file ?? true,
+          mode: entry.mode ?? 0o755,
+        })
         : Promise.reject(new Error("ENOENT"));
     },
     isExecutable: (path) => Promise.resolve(entries[path]?.executable ?? true),
@@ -83,7 +86,9 @@ test("Node under a home directory works with no /usr/bin/node", async () => {
 });
 
 test("a missing Node names the setting that fixes it", async () => {
-  const error = await failure(resolveNativeNode({ PATH: "/usr/bin" }, probeOf({})));
+  const error = await failure(
+    resolveNativeNode({ PATH: "/usr/bin" }, probeOf({})),
+  );
   assertEquals(error.setting, "BAKERY_NODE");
   assert(error.message.includes("BAKERY_NODE"));
 });
@@ -177,7 +182,7 @@ test("the launcher keeps an operator Bubblewrap path and passes the Node setting
     new URL("../../apps/worker/scripts/run-worker.sh", import.meta.url),
     "utf8",
   );
-  assert(script.includes('worker_bwrap=${BAKERY_WORKER_BWRAP}'));
+  assert(script.includes("worker_bwrap=${BAKERY_WORKER_BWRAP}"));
   assert(script.includes("worker_bwrap_chosen=1"));
   assert(script.includes('export BAKERY_WORKER_BWRAP="${worker_bwrap}"'));
   assert(/worker_environment_names='[^']*\bBAKERY_NODE\b/.test(script));
