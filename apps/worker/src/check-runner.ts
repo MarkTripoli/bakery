@@ -1012,14 +1012,12 @@ async function executeCheck(
           ? affected.argv
           : null;
         if (affectedCommand !== null) affectedCommandHandled = true;
-        const runFiles = affectedCommand !== null
-          ? []
-          : [
-            ...new Set([
-              ...(selection?.run ?? []),
-              ...(affected?.kind === "tests" ? affected.files : []),
-            ]),
-          ].sort();
+        const runFiles = affectedCommand !== null ? [] : [
+          ...new Set([
+            ...(selection?.run ?? []),
+            ...(affected?.kind === "tests" ? affected.files : []),
+          ]),
+        ].sort();
         const extraArgv = runFiles.length > 0
           ? withChangedTests(argv, runFiles)
           : affectedCommand;

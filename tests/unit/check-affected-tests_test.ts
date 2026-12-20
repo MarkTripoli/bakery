@@ -1,13 +1,22 @@
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   affectedTestsReport,
   selectAffectedTests,
 } from "../../apps/worker/src/check-affected-tests.ts";
+import {
+  committedScratch,
+  completedResult,
+  disposeRun,
+  evidenceOf,
+  runCheckExecutor,
+  sh,
+} from "../helpers/deterministic-checks/runner-fixture.ts";
 
-const PINNED_LIST_TEST = "tests/unit/implement-local-skill-catalog-publication_test.ts";
+const PINNED_LIST_TEST =
+  "tests/unit/implement-local-skill-catalog-publication_test.ts";
 const PINNED_LIST_TEXT = [
-  'const pinned = [',
+  "const pinned = [",
   '  "0456_run_step_dispatch_update_grant",',
   '  "0457_job_attempt_claim_actions",',
   "];",
@@ -29,7 +38,11 @@ test("a migration added without updating the pinned list selects the pinned-list
     ],
     tests: TESTS,
   });
-  assertEquals(selection, { kind: "tests", files: [PINNED_LIST_TEST], overflow: 0 });
+  assertEquals(selection, {
+    kind: "tests",
+    files: [PINNED_LIST_TEST],
+    overflow: 0,
+  });
 });
 
 test("a changed source file selects the tests that import it", () => {
@@ -86,11 +99,69 @@ test("a change no test covers selects no file and says so", () => {
 
 test("the report names the selected files and the configured command", () => {
   assertEquals(
-    affectedTestsReport({ kind: "tests", files: [PINNED_LIST_TEST], overflow: 0 }),
+    affectedTestsReport({
+      kind: "tests",
+      files: [PINNED_LIST_TEST],
+      overflow: 0,
+    }),
     `[bakery] affected tests: running 1 unit test file covering the changed files:\n  ${PINNED_LIST_TEST}\n`,
   );
   assertEquals(
     affectedTestsReport({ kind: "command", argv: ["pnpm", "t"] }),
     "[bakery] affected tests: running the configured command: pnpm t\n",
   );
+});
+
+test("a configured affected-tests command that exits non-zero fails the check", async () => {
+  const scratch = await committedScratch({ "src/code.ts": "export {};\n" });
+  const run = await runCheckExecutor({
+    scratch,
+    checks: ["test"],
+    affectedTestsCommandId: "affected",
+    commands: [
+      { id: "test", argv: [...sh("echo suite ran"), "tests/unit/"] },
+      {
+        id: "affected",
+        argv: [...sh('echo "affected ran $*"; exit 7'), "sh"],
+      },
+    ],
+  });
+  try {
+    assertEquals(completedResult(run.outcome).allRequired, false);
+    const evidence = evidenceOf(run.publications, "test");
+    assertEquals(evidence.result, "failed");
+    assertEquals(evidence.exitCode, 7);
+    assert(evidence.stdout.includes("affected ran src/code.ts"));
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("an affected unit test selected by the runner is merged into the run and its failure fails the check", async () => {
+  const scratch = await committedScratch({
+    "src/code.ts": "export {};\n",
+    "tests/unit/covers_test.ts": 'import "../../src/code.ts"; // FAIL\n',
+  });
+  const run = await runCheckExecutor({
+    scratch,
+    commands: [{
+      id: "test",
+      argv: [
+        ...sh(
+          'for file in "$@"; do if grep -q FAIL "$file"; then echo "not ok $file"; exit 3; fi; echo "ok $file"; done',
+        ),
+        "sh",
+        "tests/unit/",
+      ],
+    }],
+  });
+  try {
+    assertEquals(completedResult(run.outcome).allRequired, false);
+    const evidence = evidenceOf(run.publications, "test");
+    assertEquals(evidence.result, "failed");
+    assertEquals(evidence.exitCode, 3);
+    assert(evidence.stdout.includes("not ok tests/unit/covers_test.ts"));
+  } finally {
+    await disposeRun(run);
+  }
 });
