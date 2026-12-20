@@ -1563,6 +1563,14 @@ function objectBounded(
   return bounded(schema, { maxBytes }, name);
 }
 
+export const MAX_NOTES_PER_STEP = 20;
+
+const StepNotesSchema = z.array(
+  z.string().describe("One note a person left for the step before it started."),
+).max(MAX_NOTES_PER_STEP).describe(
+  `Notes left for a workflow step before it started, at most ${MAX_NOTES_PER_STEP}, in the order they were written.`,
+);
+
 function withRepositoryContext(input: Schema): Schema {
   if (!(input instanceof z.ZodObject)) {
     throw new Error("worker action input must be an object");
@@ -1570,6 +1578,9 @@ function withRepositoryContext(input: Schema): Schema {
   return input.safeExtend({
     repositoryProfile: RepositoryExecutionContextSchema.optional().describe(
       "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
+    ),
+    stepNotes: StepNotesSchema.optional().describe(
+      "Server-admitted notes left for a workflow step before it started, handed to the step once with its input; absent when no note was left.",
     ),
   }).describe(
     input.description ??
@@ -1618,12 +1629,6 @@ const FUNDED_MODEL_ASSIGNMENT_FIELDS: readonly string[] = [
   "installationReservationId",
 ];
 
-const stepNotesSchema = z.array(
-  z.string().describe("One step note body left by a person."),
-).max(100).describe(
-  "Step notes written into the job input of a step that had not started.",
-);
-
 function refineJobAssignment(
   schema: Schema,
   source: JsonObject,
@@ -1642,19 +1647,7 @@ function refineJobAssignment(
       return;
     }
     const expectedInput = workerActionInputSchema(actionName, source);
-    let actionInput: unknown = assignment.input;
-    if (record(actionInput) && "stepNotes" in actionInput) {
-      const { stepNotes, ...rest } = actionInput;
-      if (!stepNotesSchema.safeParse(stepNotes).success) {
-        context.addIssue({
-          code: "custom",
-          path: ["input"],
-          message: "input stepNotes must be a bounded list of note texts",
-        });
-      }
-      actionInput = rest;
-    }
-    if (!expectedInput?.safeParse(actionInput).success) {
+    if (!expectedInput?.safeParse(assignment.input).success) {
       context.addIssue({
         code: "custom",
         path: ["input"],

@@ -1,6 +1,9 @@
 import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
-import { contractSchemas } from "@bakery/contracts/contracts";
+import {
+  contractSchemas,
+  MAX_NOTES_PER_STEP,
+} from "@bakery/contracts/contracts";
 import { isStorableDecisionText } from "@bakery/contracts/human-approval";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
 import {
@@ -32,8 +35,7 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
  * is only ever text: it adds no tool, grant, skill or role.
  */
 
-/** The most notes one admission hands a step, so its input stays bounded. */
-export const MAX_NOTES_PER_STEP = 20;
+export { MAX_NOTES_PER_STEP };
 
 type NoteRow = {
   id: string;

@@ -384,8 +384,6 @@ test("a rejected payload fails only its own job and task, and leaves that task r
       return { task: task.rows[0], run: run.rows[0]?.status };
     };
 
-    // The rejected job's task ends failed with its run failed and still current:
-    // the exact state a task must be in to be started again.
     const rejected = await taskStates(malformed.taskId, malformed.runId);
     assertEquals(rejected.task?.status, "failed");
     assertEquals(rejected.task?.currentRunId, malformed.runId);
@@ -400,7 +398,6 @@ test("a rejected payload fails only its own job and task, and leaves that task r
         "Queued assignment payload is invalid. Rejected: input. Retry the task after correcting it.",
     });
 
-    // The other job, and its task and run, are untouched by the rejection.
     const untouched = await taskStates(valid.taskId, valid.runId);
     assert(untouched.task?.status !== "failed");
     assert(untouched.run !== "failed");

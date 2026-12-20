@@ -113,6 +113,15 @@ test("step notes that are not a list of texts are refused on the input", () => {
   assertEquals(result.error.issues.map((issue) => issue.path), [["input"]]);
 });
 
+test("more step notes than one step may hold are refused on the input", () => {
+  const payload = validPayload("quality.check");
+  payload.input = {
+    ...(payload.input as Record<string, unknown>),
+    stepNotes: Array.from({ length: 21 }, (_, index) => `note ${index}`),
+  };
+  assertEquals(jobAssignmentPayloadSchema.safeParse(payload).success, false);
+});
+
 test("an unknown input key is still refused next to step notes", () => {
   const payload = validPayload("quality.check");
   payload.input = {
