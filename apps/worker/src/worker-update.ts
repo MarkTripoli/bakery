@@ -44,6 +44,7 @@ export const SELF_CHECK_CANDIDATE = CANDIDATE_FILE;
 export const ROLLED_BACK_INTEGRITY_DETAIL =
   "The new release failed its integrity check";
 export const SELF_CHECK_TIMEOUT_MS = 60_000;
+export const UPDATE_RETRY_AFTER_MS = 5 * 60_000;
 export const KEY_CHANGED_MESSAGE =
   "The Bakery server signing key changed: link this machine again to get updates";
 
@@ -417,6 +418,7 @@ export async function createWorkerUpdater(
   let busy = false;
   let confirmed = false;
   let failedVersion: string | null = null;
+  let failedAt = 0;
   let keyChangedFor: string | null = null;
 
   const settle = (next: WorkerUpdateReport) => {
@@ -451,7 +453,10 @@ export async function createWorkerUpdater(
     if (rolledBack !== null) {
       await rm(join(env.stateDir, UPDATE_ROLLED_BACK_FILE), { force: true });
     }
-    if (failedVersion === target) return;
+    if (failedVersion === target) {
+      if (env.now().getTime() - failedAt < UPDATE_RETRY_AFTER_MS) return;
+      failedVersion = null;
+    }
     const trust = await readBuildTrustFile(
       env.buildTrustFile ?? buildTrustPath(managed.root),
     );
@@ -510,6 +515,7 @@ export async function createWorkerUpdater(
       } catch (error) {
         await rm(requestPath, { force: true });
         failedVersion = target;
+        failedAt = env.now().getTime();
         settle({
           state: "failed",
           targetVersion: target,
@@ -520,6 +526,7 @@ export async function createWorkerUpdater(
       }
     } catch (error) {
       failedVersion = target;
+      failedAt = env.now().getTime();
       settle({
         state: "failed",
         targetVersion: target,

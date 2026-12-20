@@ -21,6 +21,7 @@ import {
   ROOT_SETUP_FILE,
   type ServerWorkerBuild,
   UPDATE_REQUEST_FILE,
+  UPDATE_RETRY_AFTER_MS,
   UPDATE_ROLLED_BACK_FILE,
   UPDATE_TRIAL_FILE,
   type WorkerUpdateEnvironment,
@@ -426,6 +427,47 @@ test("a release that fails its self-check is not switched to and is not retried 
     assertEquals(f.served.requests.length, requests);
   } finally {
     await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a failed update is tried again for the same version after the retry pause", async () => {
+  const f = await fixture();
+  try {
+    let clock = Date.now();
+    f.selfCheck.pass = false;
+    const update = await updater(f, { now: () => new Date(clock) });
+    await update.accept(f.build);
+    assertEquals(update.report().state, "failed");
+    clock += UPDATE_RETRY_AFTER_MS - 1;
+    await update.accept(f.build);
+    assertEquals(f.selfCheck.ran.length, 1);
+    f.selfCheck.pass = true;
+    clock += 1;
+    await update.accept(f.build);
+    assertEquals(update.report().state, "restarting");
+    assertEquals(f.restarts.restarted, 1);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("an idle worker updates while other runs stay open, and a busy worker updates once its attempt ends", async () => {
+  const idle = await fixture();
+  const busy = await fixture();
+  try {
+    busy.idle.value = false;
+    const idleUpdate = await updater(idle);
+    const busyUpdate = await updater(busy);
+    await idleUpdate.accept(idle.build);
+    await busyUpdate.accept(busy.build);
+    assertEquals(idleUpdate.report().state, "restarting");
+    assertEquals(busyUpdate.report().state, "waiting_for_idle");
+    busy.idle.value = true;
+    await busyUpdate.accept(busy.build);
+    assertEquals(busyUpdate.report().state, "restarting");
+  } finally {
+    await rm(idle.root, { recursive: true, force: true });
+    await rm(busy.root, { recursive: true, force: true });
   }
 });
 
