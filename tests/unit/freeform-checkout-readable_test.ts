@@ -50,14 +50,13 @@ test("a checkout with nothing readable fails with the unreadable fault before an
   const repo = await prepareScratchRepository("freeform-unreadable-r-");
   const state = await mkdtemp(join(tmpdir(), "freeform-unreadable-s-"));
   try {
-    await gitText(repo.dir, [
-      "commit",
-      "--quiet",
-      "--allow-empty",
+    const emptyTree = await gitText(repo.dir, ["mktree"]);
+    const base = await gitText(repo.dir, [
+      "commit-tree",
+      emptyTree.trim(),
       "-m",
       "empty",
     ]);
-    const base = await gitText(repo.dir, ["rev-parse", "HEAD"]);
     for (const step of READING_STEPS) {
       let started = false;
       const outcome = await withFreeformWorkspace(
