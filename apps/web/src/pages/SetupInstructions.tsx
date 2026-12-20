@@ -7,9 +7,11 @@ import {
   minutesLeft,
   saveSetupCodeCommand,
   startWorkerCommand,
+  WORKER_BWRAP_PROFILE_PATH,
   WORKER_NODE_MAJOR,
   WORKER_NODE_PATH,
   workerEnvironment,
+  WORKER_SANDBOX_NOTE_KEYS,
   workerSandboxCommand,
 } from "./machine-wizard.ts";
 import { useCopiedFlash } from "../app/use-copied-flash.ts";
@@ -130,6 +132,13 @@ export function SetupInstructions(
         label={translate("machines.wizard.install.sandbox")}
         translate={translate}
       />
+      <ul className="m-0 list-disc pl-5 text-muted-foreground">
+        {WORKER_SANDBOX_NOTE_KEYS.map((key) => (
+          <li key={key}>
+            {translate(key, { path: WORKER_BWRAP_PROFILE_PATH })}
+          </li>
+        ))}
+      </ul>
       <p className="m-0 text-muted-foreground">
         {translate("machines.wizard.install.sandboxHint", {
           version: WORKER_NODE_MAJOR,

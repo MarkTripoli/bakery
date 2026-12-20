@@ -330,6 +330,17 @@ settings for every other program as they were. It adds:
 - `bakery-worker-bwrap.service` and `bakery-worker-bwrap.path`, which copy
   `/usr/bin/bwrap` again at boot and whenever an update replaces it
 
+The profile exists so that only the worker's copy of Bubblewrap may create user
+namespaces. Loading it needs `sudo` once. It must load again at every boot:
+`apparmor.service` loads `/etc/apparmor.d`, including on non-Ubuntu hosts that
+use AppArmor. At start the worker runs its copy with
+`--unshare-user --ro-bind / / true`; it does not read the kernel's list of
+loaded profiles, which only root can read. If that fails the worker exits 71
+with `WORKER_SANDBOX_UNAVAILABLE`. To recover, run
+`sudo apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap` and restart the
+worker. A worker that keeps exiting never reports checks, so its machine
+shows as not ready once its checks expire.
+
 The worker starts its boundary with that copy when it can run it, and the
 sandboxes it makes for each step still use `/usr/bin/bwrap`. To remove all of
 it, stop the worker service and run

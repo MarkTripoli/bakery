@@ -498,6 +498,22 @@ test("evaluateReadiness: revoked and offline states dominate checks", () => {
   );
 });
 
+test("evaluateReadiness: a crash-looping worker that stopped reporting is not ready and says why", () => {
+  const checks = [check({ checkId: "capability:git", status: "pass" })];
+  for (const connectivity of ["stale", "offline"] as const) {
+    assertEquals(
+      evaluateReadiness({
+        ...FRESH_IDENTITY,
+        connectivity,
+        status: "online",
+        desiredMode: "accepting",
+        checks,
+      }),
+      { state: "needs_attention", reason: connectivity, failedCheckIds: [] },
+    );
+  }
+});
+
 test("evaluateReadiness: fresh failures repaint needs_attention with reasons", () => {
   const failing = check({ checkId: "credential_isolation", status: "fail" });
   assertEquals(

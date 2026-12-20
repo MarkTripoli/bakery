@@ -1,3 +1,4 @@
+import type { MessageKey } from "@bakery/i18n";
 import {
   defaultSystemRow,
   isSupportedSystem,
@@ -169,6 +170,13 @@ export function workerSandboxCommand(): string {
     `sudo apparmor_parser -r -W ${WORKER_BWRAP_PROFILE_PATH}`,
   ].join("\n");
 }
+
+export const WORKER_SANDBOX_NOTE_KEYS: readonly MessageKey[] = [
+  "machines.wizard.install.sandboxNotePurpose",
+  "machines.wizard.install.sandboxNoteSudo",
+  "machines.wizard.install.sandboxNoteBoot",
+  "machines.wizard.install.sandboxNoteRecover",
+];
 
 /** The command that starts a Linux worker as its service; none is known for macOS. */
 export function startWorkerCommand(os: MachineSystem): string | null {

@@ -375,6 +375,13 @@ test.describe("add a machine by hand", () => {
       "Every machine also needs Node 24. The worker uses the file named by BAKERY_NODE, then the node on PATH, then /usr/bin/node.",
     );
     await expect(sandboxStep).toContainText("BAKERY_WORKER_BWRAP");
+    await expect(sandboxStep).toContainText("Loading it needs sudo once.");
+    await expect(sandboxStep).toContainText(
+      "apparmor.service loads /etc/apparmor.d, including on non-Ubuntu hosts",
+    );
+    await expect(sandboxStep).toContainText(
+      "If the worker exits with WORKER_SANDBOX_UNAVAILABLE, run sudo apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap and restart the worker.",
+    );
     await expect(steps(page).nth(4)).toContainText("Start the Bakery worker");
     await still(page, "ubuntu-setup-steps", undefined, {
       scrollTo: sandboxStep,
