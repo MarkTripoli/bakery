@@ -3641,9 +3641,12 @@ export function createBakeryPostgresWorkflowRepository(options: {
           : [...mergedNotes].sort((a, b) =>
             (noteRank.get(a.id) ?? 0) - (noteRank.get(b.id) ?? 0)
           )).slice(0, MAX_NOTES_PER_STEP);
-        const notedInput = stepNotes.length === 0
-          ? input
-          : { ...input, stepNotes: stepNotes.map((note) => note.body) };
+        const notedInput = stepNotes.length === 0 ? input : {
+          ...input,
+          stepNotes: stepNotes.map((note) =>
+            note.body
+          ),
+        };
         const jobInput = withRunIdentity(notedInput, {
           action,
           startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,
