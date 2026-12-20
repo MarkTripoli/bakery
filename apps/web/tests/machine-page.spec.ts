@@ -1278,6 +1278,39 @@ test.describe("machine page: mode and Retire", () => {
     });
   }
 
+  test("Drain sets the draining mode and the button becomes Resume", async ({ page }) => {
+    const f = fixture();
+    await open(page, f);
+    await page.getByTestId("machine-drain-toggle").click();
+    await expect.poll(() => f.patches.length).toBe(1);
+    expect(f.patches[0]!.postDataJSON()).toEqual({ status: "draining" });
+  });
+
+  test("a draining machine shows Draining with its runs left and a Resume button", async ({ page }) => {
+    await open(
+      page,
+      fixture({
+        desiredMode: "draining",
+        status: "draining",
+        unsettledAttemptCount: 2,
+      }),
+    );
+    const badge = page.getByTestId("machine-detail-page").locator(
+      '[data-ui-component="badge"]',
+    );
+    await expect(badge.filter({ hasText: "Draining · 2 runs left" }))
+      .toHaveCount(1);
+    await expect(page.getByTestId("machine-drain-toggle")).toHaveText("Resume");
+  });
+
+  test("Resume asks for the accepting mode", async ({ page }) => {
+    const f = fixture({ desiredMode: "draining", status: "draining" });
+    await open(page, f);
+    await page.getByTestId("machine-drain-toggle").click();
+    await expect.poll(() => f.patches.length).toBe(1);
+    expect(f.patches[0]!.postDataJSON()).toEqual({ status: "online" });
+  });
+
   for (const unsettled of [0, 2]) {
     test(`retiring a finishing machine with ${unsettled} tasks does not offer to finish`, async ({ page }) => {
       await open(

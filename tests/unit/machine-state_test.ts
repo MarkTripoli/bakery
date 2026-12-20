@@ -5,6 +5,7 @@ import {
   codingAgents,
   machineBadge,
   machineBadgeTone,
+  machineChip,
   machineHeard,
   machineLastSeen,
   machineMatchesFilter,
@@ -42,6 +43,23 @@ test("the composer counts no machine online when none is connected", () => {
     machine({ desiredMode: "revoked", status: "revoked" }),
   ];
   assertEquals(machines.filter(machineHeard).length, 0);
+});
+
+test("a draining machine's chip counts the runs left and updates as they drop", () => {
+  const draining = machine({ desiredMode: "draining", status: "draining" });
+  assertEquals(machineChip(draining), { key: "machines.badge.finishing" });
+  assertEquals(machineChip({ ...draining, unsettledAttemptCount: 2 }), {
+    key: "machines.badge.drainingLeft",
+    values: { count: 2 },
+  });
+  assertEquals(machineChip({ ...draining, unsettledAttemptCount: 1 }), {
+    key: "machines.badge.drainingLeft",
+    values: { count: 1 },
+  });
+  assertEquals(machineChip({ ...draining, unsettledAttemptCount: 0 }), {
+    key: "machines.badge.drained",
+  });
+  assertEquals(machineChip(machine()), { key: "machines.badge.ready" });
 });
 
 test("each state of a machine has exactly one badge, in the design's order", () => {

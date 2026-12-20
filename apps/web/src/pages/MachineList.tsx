@@ -8,6 +8,7 @@ import {
   type CodingAgent,
   codingAgents,
   machineBadge,
+  machineChip,
   machineLastSeen,
   type MachineReason,
   machineReason,
@@ -243,11 +244,12 @@ export function MachineList(
                   data-tone={tone}
                 >
                   <StatusDot tone={DOT_TONE[tone]}>
-                    {translate(
-                      (missing
-                        ? "machines.badge.noAgents"
-                        : `machines.badge.${badge}`) as never,
-                    )}
+                    {missing
+                      ? translate("machines.badge.noAgents" as never)
+                      : translate(
+                        machineChip(row).key as never,
+                        machineChip(row).values as never,
+                      )}
                   </StatusDot>
                 </span>
                 {missing || machineRowAction(row) === "fix"

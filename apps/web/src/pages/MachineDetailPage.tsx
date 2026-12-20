@@ -99,6 +99,7 @@ import {
   hasReportedInventory,
   machineBadge,
   machineBadgeTone,
+  machineChip,
   machineReason,
   requestedMode,
 } from "./machine-state.ts";
@@ -623,6 +624,21 @@ export function MachineDetailPage(
             {message(translate, "machines.mode.help")}
           </HelpTip>
         </div>
+        <Button
+          data-testid="machine-drain-toggle"
+          variant="outline"
+          disabled={modeBusy || offline}
+          className="self-start pointer-coarse:h-11"
+          onClick={() =>
+            void changeMode(currentMode === "draining" ? "accepting" : "draining")}
+        >
+          {message(
+            translate,
+            currentMode === "draining"
+              ? "machines.mode.resume"
+              : "machines.mode.drain",
+          )}
+        </Button>
         <ToggleGroup
           aria-label={message(translate, "machines.mode.label")}
           data-name="machine-mode"
@@ -788,14 +804,17 @@ export function MachineDetailPage(
                     ? "neutral"
                     : machineBadgeTone(headerBadge)}
                 >
-                  {message(
-                    translate,
-                    updating
-                      ? "machines.badge.updating"
-                      : signingInBadge
-                      ? "machines.badge.signingIn"
-                      : `machines.badge.${headerBadge}`,
-                  )}
+                  {updating
+                    ? message(translate, "machines.badge.updating")
+                    : signingInBadge
+                    ? message(translate, "machines.badge.signingIn")
+                    : headerBadge === "finishing"
+                    ? message(
+                      translate,
+                      machineChip(workerData).key,
+                      machineChip(workerData).values,
+                    )
+                    : message(translate, `machines.badge.${headerBadge}`)}
                 </ToneBadge>
               )
               : null}
