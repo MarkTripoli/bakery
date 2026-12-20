@@ -317,8 +317,133 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
       )).rows[0];
       assert(definition, "the Deliver template is materialized");
       assertEquals(read.workflowName, definition.name);
+
+      const planned = (await database.query<{ status: string; n: string }>(
+        `select status, count(*)::text as n from bakery.run_steps
+          where run_id = $1 and step_key = 'plan' group by status`,
+        [tooBig.run.id],
+      )).rows;
+      assertEquals(planned, [{ status: "completed", n: "1" }]);
+
+      const decide = async (
+        decision: "approve" | "reject",
+      ) => {
+        const approvalId = (await database.query<
+          { dispatch: { wait?: { approvalId?: string } } }
+        >(
+          `select dispatch from bakery.run_steps
+            where run_id = $1 and step_key = 'plan_size.offer_outlined_change'`,
+          [tooBig.run.id],
+        )).rows[0].dispatch.wait?.approvalId;
+        assert(approvalId, "the offer pins the approval it waits on");
+        const listed = await expectJson<
+          {
+            items: {
+              id: string;
+              version: number;
+              status: string;
+              prompt?: string;
+            }[];
+          }
+        >(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/approvals?taskId=${tooBig.task.id}&limit=100`,
+          ),
+          200,
+        );
+        const card = listed.items.find((item) => item.id === approvalId);
+        assert(card, "the offer is in the task's approvals");
+        assertEquals(card.status, "open");
+        assert(
+          JSON.stringify(card).includes("Deliver: outlined change"),
+          "the card offers Deliver: outlined change",
+        );
+        const decided = await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/approvals/${approvalId}/decision`,
+          { body: { decision, expectedVersion: card.version } },
+        );
+        assertEquals(decided.status, 200, await decided.clone().text());
+      };
+
+      await decide("approve");
+      assertEquals(
+        await engine.completeApprovalWait(stop!, tooBig.owner),
+        true,
+      );
+      const next = await engine.findNext(tooBig.run.id, tooBig.owner);
+      assertEquals(
+        next?.stepKey,
+        "plan_signoff.approve",
+        await failureOf(tooBig.run.id),
+      );
+      const replanned = await database.query<{ n: string }>(
+        `select count(*)::text as n from bakery.run_steps
+          where run_id = $1 and step_key = 'plan'`,
+        [tooBig.run.id],
+      );
+      assertEquals(replanned.rows[0].n, "1");
     } finally {
       await engine.releaseEngineOwner(tooBig.owner);
+    }
+
+    const declined = await startedAtThePlan(
+      { presetId: "deliver-oneshot" },
+      TWO_PHASE_PLAN,
+    );
+    try {
+      const stop = await engine.findNext(declined.run.id, declined.owner);
+      assertEquals(stop?.stepKey, "plan_size.offer_outlined_change");
+      await engine.admit(stop!, declined.owner);
+      const before = await expectJson<{ status: string }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${declined.run.id}`),
+        200,
+      );
+      assert(before.status !== "canceled", "not cancelled before declining");
+      const approvalId = (await database.query<
+        { dispatch: { wait?: { approvalId?: string } } }
+      >(
+        `select dispatch from bakery.run_steps
+          where run_id = $1 and step_key = 'plan_size.offer_outlined_change'`,
+        [declined.run.id],
+      )).rows[0].dispatch.wait?.approvalId;
+      assert(approvalId);
+      const listed = await expectJson<
+        { items: { id: string; version: number }[] }
+      >(
+        await apiCall(
+          fixture,
+          fixture,
+          "GET",
+          `/v1/approvals?taskId=${declined.task.id}&limit=100`,
+        ),
+        200,
+      );
+      const card = listed.items.find((item) => item.id === approvalId);
+      assert(card);
+      const decided = await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/approvals/${approvalId}/decision`,
+        { body: { decision: "reject", expectedVersion: card.version } },
+      );
+      assertEquals(decided.status, 200, await decided.clone().text());
+      const after = await database.query<{ status: string; outcome: string }>(
+        `select status, outcome from bakery.workflow_runs where id = $1`,
+        [declined.run.id],
+      );
+      assertEquals(
+        [after.rows[0].status, after.rows[0].outcome],
+        ["canceled", "rejected"],
+      );
+    } finally {
+      await engine.releaseEngineOwner(declined.owner);
     }
 
     const gated = await startedAtThePlan({ presetId: "deliver-oneshot" });
