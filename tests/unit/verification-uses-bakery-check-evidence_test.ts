@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
+  evidenceRefusal,
+  evidenceTableRows,
+  renderEvidenceTable,
+} from "../../packages/contracts/src/evidence-table.ts";
+import {
+  evidenceInputOf,
   type VerificationEvidence,
   verificationEvidenceGaps,
   pullRequestEvidencePrompt,
@@ -227,5 +233,166 @@ test("the pull request writer's evidence leaves out the routine checks its rules
     assert(!prompt.includes(routine), routine);
   }
   assert(prompt.includes("out of the Evidence section"));
-  assert(!prompt.includes("verdict"));
+  assert(!prompt.includes("| install |"));
+});
+
+test("the pull request writer's input carries each shown check's command, exit code and result and the review link", () => {
+  const evidence: VerificationEvidence = {
+    ...passing(),
+    checks: [
+      {
+        checkId: "unit-tests",
+        command: "deno task test",
+        mode: "require",
+        status: "passed",
+        reason: "passed",
+        exitCode: 0,
+        blocking: false,
+      },
+    ],
+    review: {
+      headSha: HEAD,
+      status: "approved",
+      blockingFindings: 0,
+      notedFindings: 0,
+      link: "/v1/runs/run-1/reviews#cycle-1",
+    },
+  };
+  assertEquals(evidenceInputOf(evidence), {
+    checks: [
+      {
+        checkId: "unit-tests",
+        command: "deno task test",
+        exitCode: 0,
+        result: "passed",
+      },
+    ],
+    review: {
+      verdict: "approved",
+      link: "/v1/runs/run-1/reviews#cycle-1",
+    },
+  });
+  const prompt = pullRequestEvidencePrompt(evidence);
+  assert(
+    prompt.includes(
+      "| unit-tests | `deno task test` | 0 | passed | [approved](/v1/runs/run-1/reviews#cycle-1) |",
+    ),
+  );
+});
+
+test("the evidence table has one row per check with the values copied exactly", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 0, result: "passed" },
+      { checkId: "b", command: "deno task b", exitCode: 1, result: "failed" },
+    ],
+    review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
+  };
+  assertEquals(evidenceTableRows(input), [
+    "| a | `deno task a` | 0 | passed | [approved](/v1/runs/r/reviews#c) |",
+    "| b | `deno task b` | 1 | failed | [approved](/v1/runs/r/reviews#c) |",
+  ]);
+});
+
+test("a body whose evidence table is the recorded table is accepted", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 0, result: "passed" },
+    ],
+    review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
+  };
+  const body = `## Purpose\n\nx\n\n## Evidence @ abcdef1\n\n${
+    renderEvidenceTable(input)
+  }\n\nPreview check pending.\n\n## Verification\n\n- [ ] x`;
+  assertEquals(evidenceRefusal(body, input), null);
+});
+
+test("a body that edits a row of the evidence table is refused", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 1, result: "failed" },
+    ],
+    review: null,
+  };
+  const body = `## Evidence @ abcdef1\n\n${
+    renderEvidenceTable(input).replace("failed", "passed")
+  }`;
+  assertEquals(
+    evidenceRefusal(body, input)?.reason,
+    "description_evidence_table_mismatch",
+  );
+});
+
+test("a body that claims a pass with no matching result is refused", () => {
+  const none = { checks: [], review: null };
+  assertEquals(
+    evidenceRefusal("## Evidence @ abcdef1\n\nRequired checks passed.", none)
+      ?.reason,
+    "description_claims_pass_without_result",
+  );
+  assertEquals(
+    evidenceRefusal(
+      "## Evidence @ abcdef1\n\nThe independent review approved.",
+      none,
+    )?.reason,
+    "description_claims_pass_without_result",
+  );
+});
+
+test("a pass claim followed by a negative word is still refused", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 1, result: "failed" },
+    ],
+    review: null,
+  };
+  const body = `## Evidence @ abcdef1\n\n${
+    renderEvidenceTable(input)
+  }\n\nAll checks passed with no failures.`;
+  assertEquals(
+    evidenceRefusal(body, input)?.reason,
+    "description_claims_pass_without_result",
+  );
+});
+
+test("a body that drops the recorded evidence table is refused", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 0, result: "passed" },
+    ],
+    review: null,
+  };
+  assertEquals(
+    evidenceRefusal("## Evidence @ abcdef1\n\nNothing to show.", input)
+      ?.reason,
+    "description_evidence_table_mismatch",
+  );
+});
+
+test("a run whose only checks are routine is not refused for missing checks", () => {
+  const evidence: VerificationEvidence = {
+    ...passing(),
+    checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
+      ...passing().checks[0],
+      checkId,
+    })),
+    review: null,
+  };
+  const input = evidenceInputOf(evidence);
+  assertEquals(input.checks, []);
+  assertEquals(
+    evidenceRefusal(
+      "## Evidence @ abcdef1\n\nNothing to show.",
+      input,
+    ),
+    null,
+  );
+});
+
+test("honest pending text is not a pass claim", () => {
+  const none = { checks: [], review: null };
+  assertEquals(
+    evidenceRefusal("## Evidence @ abcdef1\n\nPreview check pending.", none),
+    null,
+  );
 });

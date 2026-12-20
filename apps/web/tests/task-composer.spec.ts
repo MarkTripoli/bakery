@@ -966,14 +966,25 @@ test("the agent and the machine chosen on the form are sent with the run", async
     route.fulfill({
       json: {
         items: [
-          { agentId: writer, name: "Codex", state: "ready" },
+          {
+            agentId: writer,
+            name: "Codex",
+            state: "ready",
+            answersChat: false,
+          },
           {
             agentId: claudeWriter,
             name: "Writer",
             state: "ready",
             model: "claude-sonnet-4-5",
+            answersChat: true,
           },
-          { agentId: lazy, name: "Claude", state: "turned_off" },
+          {
+            agentId: lazy,
+            name: "Claude",
+            state: "turned_off",
+            answersChat: false,
+          },
         ],
         nextCursor: null,
       },
@@ -1186,7 +1197,12 @@ test("the chosen agent stays when the window crosses the phone width and back", 
   await page.route("**/v1/agent-defaults/options*", (route) =>
     route.fulfill({
       json: {
-        items: [{ agentId: writer, name: "Codex", state: "ready" }],
+        items: [{
+          agentId: writer,
+          name: "Codex",
+          state: "ready",
+          answersChat: false,
+        }],
         nextCursor: null,
       },
     }));
@@ -2362,6 +2378,7 @@ test("after the defaults are saved the composer never repeats the old reason (#4
     agentId: "00000000-0000-4000-8000-000000000401",
     name: "Drafting agent",
     state: "ready",
+    answersChat: true,
   };
   await page.route(
     "**/v1/agent-defaults/options*",
@@ -3432,6 +3449,7 @@ async function mockBranches(page: Page) {
           agentId: "00000000-0000-4000-8000-000000000411",
           name: "Codex",
           state: "ready",
+          answersChat: false,
         }],
         nextCursor: null,
       },

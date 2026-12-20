@@ -24,6 +24,10 @@ import {
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { enqueueWorkerControlCommand } from "../execution/coordination.ts";
 import { reserveCoordinatorTurn } from "../work/budget.ts";
+import {
+  canAnswerLiveTurn,
+  COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE,
+} from "./coordinator-harness.ts";
 import type {
   CoordinatorTurnExecutor,
   CoordinatorTurnInput,
@@ -458,10 +462,10 @@ export function createWorkerCoordinatorExecutor(
         "The pinned coordinator agent version has an invalid config",
       );
     }
-    if (config.data.harness !== "claude_code") {
+    if (!canAnswerLiveTurn(config.data.harness)) {
       return failure(
         "coordinator_harness_unsupported",
-        "Live coordinator turns run on the claude_code harness only",
+        COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE,
       );
     }
     const rawConfig = input.agentVersion.config as Record<string, unknown>;

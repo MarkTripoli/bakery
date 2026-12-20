@@ -84,6 +84,7 @@ export async function seedLive(
   options: {
     policy?: Record<string, unknown>;
     billing?: BillingConfig;
+    harness?: string;
   } = {},
 ): Promise<Live> {
   const scope = await seedConversation(
@@ -110,7 +111,7 @@ export async function seedLive(
       fx.organizationId,
       agentId,
       JSON.stringify({
-        harness: "claude_code",
+        harness: options.harness ?? "claude_code",
         billing,
         allowedCapabilities: ["model"],
       }),
