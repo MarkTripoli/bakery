@@ -2,11 +2,9 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   createOpenPullRequestStepRunner,
-  unexpectedFailureReason,
+  unrecordedPullRequestReason,
 } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 import type { openPullRequestForRun } from "../../apps/server/src/modules/delivery/pull-request-registration.ts";
-
-type PullRequestOutput = Awaited<ReturnType<typeof openPullRequestForRun>>;
 import type { ReconcileDependencies } from "../../apps/server/src/modules/integrations/reconcile.ts";
 import { registerPullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
 import { createTranslator } from "@bakery/i18n";
@@ -24,6 +22,8 @@ const PR_ROW = "00000000-0000-4000-8000-0000000000c1";
 const FIRST_RUN = "00000000-0000-4000-8000-0000000000d1";
 const NEXT_RUN = "00000000-0000-4000-8000-0000000000d2";
 const PUSHED = "a1995e5f5".padEnd(40, "0");
+
+type PullRequestOutput = Awaited<ReturnType<typeof openPullRequestForRun>>;
 
 function store(options: { denyUpdate: boolean }) {
   const row = {
@@ -109,28 +109,28 @@ test("retrying the completed continued pull request step changes nothing more", 
   assertEquals(updates(), 1);
 });
 
-test("a denied pull request update surfaces as an error the step reports", async () => {
-  const { transaction } = store({ denyUpdate: true });
-  let message = "";
-  try {
-    await registerPullRequest(transaction, registration, {
-      continuesEarlierRun: true,
-    });
-  } catch (error) {
-    message = unexpectedFailureReason(error, "bakery/run-earlier", PUSHED);
-  }
-  assertEquals(message.includes("permission denied for table"), true);
+test("the unrecorded pull request reason names the failure and where the push landed", () => {
+  const withHead = unrecordedPullRequestReason(
+    "WORKFLOW_DATABASE_PERMISSION_DENIED",
+    "bakery/run-earlier",
+    PUSHED,
+  );
   assertEquals(
-    message.includes(`The push landed: bakery/run-earlier is at ${PUSHED}`),
+    withHead,
+    `Bakery could not record the pull request (WORKFLOW_DATABASE_PERMISSION_DENIED). The push landed: bakery/run-earlier is at ${PUSHED}. Retry this step; do not re-run the task.`,
+  );
+  assertEquals(
+    unrecordedPullRequestReason("X", "bakery/run-earlier", undefined).includes(
+      "The push to bakery/run-earlier landed before this step failed.",
+    ),
     true,
   );
-  assertEquals(message.includes("retry this step"), true);
 });
 
 test("the run page failure card words OPEN_PULL_REQUEST_FAILED as a push that landed, and keeps the stored reason in its details", () => {
   const t = createTranslator({ locale: "en", surface: "unit" });
-  const reason = unexpectedFailureReason(
-    new Error("boom"),
+  const reason = unrecordedPullRequestReason(
+    "WORKFLOW_DATABASE_PERMISSION_DENIED",
     "bakery/run-earlier",
     undefined,
   );
@@ -150,52 +150,64 @@ test("the run page failure card words OPEN_PULL_REQUEST_FAILED as a push that la
   const fault = stepFaultOf(error);
   assertEquals(fault.code, "OPEN_PULL_REQUEST_FAILED");
   assertEquals(fault.message, reason);
-  assertEquals(reason.includes("push to bakery/run-earlier landed"), true);
 });
 
-test("the open step fails with the push landed reason when recording throws, and completes otherwise", async () => {
-  const output = { runId: NEXT_RUN, providerNumber: 2046 };
-  let fail = true;
-  const runner = createOpenPullRequestStepRunner({
+function runnerWith(open: () => Promise<unknown>) {
+  return createOpenPullRequestStepRunner({
     database: {} as unknown as PgDatabase,
     registration: {} as unknown as ReconcileDependencies,
-    open: () =>
-      fail
-        ? Promise.reject(
-          Object.assign(
-            new Error("permission denied for table pull_requests"),
-            { code: "42501" },
-          ),
-        )
-        : Promise.resolve(output as unknown as PullRequestOutput),
+    open: open as unknown as typeof openPullRequestForRun,
   });
-  const step = {
-    organizationId: ORG,
-    runId: NEXT_RUN,
-    taskId: TASK,
-    repositoryId: REPOSITORY,
-    requestedBy: "00000000-0000-4000-8000-0000000000e1",
-    traceId: "0".repeat(32),
-    stepKey: "deliver.open",
-    iteration: 1,
-    action: "delivery.open_pull_request",
-    input: { headBranch: "bakery/run-earlier", headSha: PUSHED },
-  };
-  const failure = await runner.run(step);
-  assertEquals(failure.kind, "failed");
-  const failed = failure as { code: string; message: string };
-  assertEquals(failed.code, "OPEN_PULL_REQUEST_FAILED");
-  assertEquals(
-    failed.message,
-    unexpectedFailureReason(
-      new Error("permission denied for table pull_requests"),
-      "bakery/run-earlier",
-      PUSHED,
-    ),
+}
+
+const step = {
+  organizationId: ORG,
+  runId: NEXT_RUN,
+  taskId: TASK,
+  repositoryId: REPOSITORY,
+  requestedBy: "00000000-0000-4000-8000-0000000000e1",
+  traceId: "0".repeat(32),
+  stepKey: "deliver.open",
+  iteration: 1,
+  action: "delivery.open_pull_request",
+  input: { headBranch: "bakery/run-earlier" },
+};
+
+test("the open step fails with the push landed reason when recording is denied, and completes on retry", async () => {
+  const output = { runId: NEXT_RUN, providerNumber: 2046 };
+  let deny = true;
+  const runner = runnerWith(() =>
+    deny
+      ? Promise.reject(
+        Object.assign(
+          new Error("permission denied for table pull_requests"),
+          { code: "42501" },
+        ),
+      )
+      : Promise.resolve(output as unknown as PullRequestOutput)
   );
-  assertEquals(failed.message.includes("The push landed:"), true);
-  fail = false;
-  const success = await runner.run(step);
-  assertEquals(success.kind, "completed");
-  assertEquals((success as { output: unknown }).output, output);
+  const failure = await runner.run(step);
+  assertEquals(failure, {
+    kind: "failed",
+    code: "OPEN_PULL_REQUEST_FAILED",
+    message: unrecordedPullRequestReason(
+      "WORKFLOW_DATABASE_PERMISSION_DENIED",
+      "bakery/run-earlier",
+      undefined,
+    ),
+  });
+  deny = false;
+  assertEquals(await runner.run(step), { kind: "completed", output });
+});
+
+test("the open step lets a transient recording error through so the engine retries it", async () => {
+  const transient = new Error("Connection terminated unexpectedly");
+  const runner = runnerWith(() => Promise.reject(transient));
+  let thrown: unknown;
+  try {
+    await runner.run(step);
+  } catch (error) {
+    thrown = error;
+  }
+  assertEquals(thrown, transient);
 });

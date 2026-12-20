@@ -2,6 +2,7 @@ import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
+import { deterministicWorkflowFailure } from "../workflow-adapter/bakery-postgres-store.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
@@ -43,16 +44,15 @@ function refusalReason(error: StandardError): string {
   return typeof issue === "string" ? issue : error.code;
 }
 
-export function unexpectedFailureReason(
-  error: unknown,
+export function unrecordedPullRequestReason(
+  failureCode: string,
   headBranch: string,
   headSha: string | undefined,
 ): string {
-  const detail = error instanceof Error ? error.message : String(error);
   const landed = headSha === undefined
     ? `The push to ${headBranch} landed before this step failed.`
     : `The push landed: ${headBranch} is at ${headSha}.`;
-  return `Recording the pull request failed: ${detail}. ${landed} The pull request already has the commit, so retry this step and do not re-run the task.`;
+  return `Bakery could not record the pull request (${failureCode}). ${landed} Retry this step; do not re-run the task.`;
 }
 
 function changesOf(error: StandardError): string | null {
@@ -172,10 +172,12 @@ async function runOpen(
     return { kind: "completed", output: pullRequest };
   } catch (error) {
     if (!(error instanceof StandardError)) {
+      const failureCode = deterministicWorkflowFailure(error);
+      if (failureCode === null) throw error;
       return failed(
         "OPEN_PULL_REQUEST_FAILED",
-        unexpectedFailureReason(
-          error,
+        unrecordedPullRequestReason(
+          failureCode,
           parsed.data.headBranch,
           parsed.data.headSha,
         ),
