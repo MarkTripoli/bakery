@@ -7,12 +7,14 @@ import {
   type HarnessPatchPublicationOptions,
   publishFormatterOnlyRepair,
   type RepairFailedCheck,
+  type RepairFormatterCache,
   type RepairRequest,
 } from "../../apps/worker/src/harness-common.ts";
+import { prepareCheckCache } from "../../apps/worker/src/check-network.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
 import { makeTempDir } from "../helpers/temp.ts";
-import { access, readlink, rm, writeFile } from "node:fs/promises";
+import { access, readFile, readlink, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -272,6 +274,94 @@ test("a format-only request whose formatter changes nothing ends with a named fa
   );
   assert(outcome?.status === "failed");
   assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
+});
+
+async function formatterScript(body: string): Promise<string> {
+  const directory = await makeTempDir({ prefix: "format-script-" });
+  const path = join(directory, "formatter.sh");
+  await writeFile(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  return path;
+}
+
+async function cacheFor(scope: RepairFormatterCache) {
+  return await prepareCheckCache(scope.stateDir, {
+    repositoryId: scope.repositoryId,
+    revision: scope.revision,
+    baseSha: scope.baseSha,
+  });
+}
+
+async function cacheScope(
+  secrets: string[] = [],
+): Promise<RepairFormatterCache> {
+  return {
+    stateDir: await makeTempDir({ prefix: "format-state-" }),
+    repositoryId: crypto.randomUUID(),
+    revision: "a".repeat(40),
+    baseSha: "b".repeat(40),
+    secrets,
+  };
+}
+
+test("the repair formatter runs with the cache and store the check used", async () => {
+  const repository = await prepareScratchRepository("format-cache-");
+  const scope = await cacheScope();
+  const expected = (await cacheFor(scope)).environment;
+  const script = await formatterScript(
+    'printf "%s|%s" "$npm_config_store_dir" "$COREPACK_HOME" > "$PWD/seen.txt"',
+  );
+  const result = await formatRepairWorktree(
+    request([failedCheck("format", [script, "--check"])]),
+    repository.dir,
+    new AbortController().signal,
+    undefined,
+    scope,
+  );
+  assert(result.formatted);
+  assertEquals(
+    await readFile(join(repository.dir, "seen.txt"), "utf8"),
+    `${expected.npm_config_store_dir}|${expected.COREPACK_HOME}`,
+  );
+});
+
+test("a formatter that exits non-zero keeps its output in the step error", async () => {
+  const repository = await prepareScratchRepository("format-output-");
+  const secret = "s3cr3t-token-value";
+  const scope = await cacheScope([secret]);
+  const script = await formatterScript(
+    `echo "stdout line ${secret}"\necho "stderr line" >&2\nexit 1`,
+  );
+  const formatting = await formatRepairWorktree(
+    request([failedCheck("format", [script, "--check"])]),
+    repository.dir,
+    new AbortController().signal,
+    undefined,
+    scope,
+  );
+  assertFalse(formatting.formatted);
+  assert(formatting.failure?.includes("exited with status 1"));
+  assert(formatting.failure?.includes("stdout line [redacted]"));
+  assert(formatting.failure?.includes("stderr line"));
+  assertFalse(formatting.failure?.includes(secret) ?? true);
+  const outcome = await publishFormatterOnlyRepair(
+    formatting,
+    publication(repository.dir, repository.baseSha),
+  );
+  assert(outcome?.status === "failed");
+  assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
+  assert(outcome.fault.detail.includes("stderr line"));
+});
+
+test("a formatter run reports output returned by an injected runner", async () => {
+  const repository = await prepareScratchRepository("format-injected-");
+  const formatting = await formatRepairWorktree(
+    request([FORMAT]),
+    repository.dir,
+    new AbortController().signal,
+    () => Promise.resolve({ code: 2, stderr: "bad quote" }),
+  );
+  assert(formatting.failure?.includes("status 2"));
+  assert(formatting.failure?.includes("bad quote"));
 });
 
 test("the formatter runs with the same package manager shims as the checks", async () => {
