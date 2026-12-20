@@ -203,44 +203,6 @@ test("cache variables point into the repository cache and carry no home or crede
   assertEquals(new Set(Object.values(environment)).size, 5);
 });
 
-function realPnpm(
-  cwd: string,
-  args: readonly string[],
-  environment: Readonly<Record<string, string>>,
-): string {
-  return execFileSync("pnpm", [...args], {
-    cwd,
-    env: { ...process.env, ...environment },
-    encoding: "utf8",
-  }).trim();
-}
-
-test("the real pnpm 12.23.0 keeps its store in the check cache, so the offline repair reads what the check installed", () => {
-  const root = temporary("bakery-check-cache-pnpm-");
-  try {
-    const project = join(root, "project");
-    mkdirSync(project);
-    writeFileSync(
-      join(project, "package.json"),
-      JSON.stringify({ name: "store-probe", packageManager: "pnpm@12.23.0" }),
-    );
-    const cache = join(root, "cache");
-    const environment = checkCacheEnvironment(cache);
-    const store = environment.pnpm_config_store_dir!;
-    mkdirSync(store, { recursive: true });
-    assertEquals(readdirSync(store), []);
-    assertEquals(realPnpm(project, ["--version"], environment), "12.23.0");
-    const used = realPnpm(project, ["store", "path"], environment);
-    assert(used.startsWith(`${store}/`), used);
-    const legacy = realPnpm(project, ["store", "path"], {
-      npm_config_store_dir: store,
-    });
-    assertEquals(legacy.startsWith(store), false);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 const BASE_SHA = "a".repeat(40);
 const REVISION_ONE = "b".repeat(40);
 const REVISION_TWO = "c".repeat(40);

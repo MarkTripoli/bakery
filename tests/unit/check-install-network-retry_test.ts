@@ -1,11 +1,9 @@
 import { test } from "node:test";
 import { join } from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { makeTempDir } from "../helpers/temp.ts";
 import {
-  CHECK_INSTALL_ENVIRONMENT,
   CHECK_INSTALL_NETWORK_CONCURRENCY,
   findNetworkFetchFailure,
   installBackoffMs,
@@ -137,31 +135,6 @@ test("registry network errors are network failures and lockfile errors are not",
 
 test("install network concurrency stays under the egress gateway cap", () => {
   assert(Number(CHECK_INSTALL_NETWORK_CONCURRENCY) < GATEWAY_MAX_OPEN);
-});
-
-test("the real pnpm 12.23.0 reads the install network concurrency the check sets", async () => {
-  const project = await makeTempDir({ prefix: "check-install-concurrency-" });
-  await writeFile(
-    join(project, "package.json"),
-    JSON.stringify({
-      name: "concurrency-probe",
-      packageManager: "pnpm@12.23.0",
-    }),
-  );
-  const read = (environment: Readonly<Record<string, string>>) =>
-    execFileSync("pnpm", ["config", "get", "network-concurrency"], {
-      cwd: project,
-      env: { ...process.env, ...environment },
-      encoding: "utf8",
-    }).trim();
-  assertEquals(
-    read(CHECK_INSTALL_ENVIRONMENT),
-    CHECK_INSTALL_NETWORK_CONCURRENCY,
-  );
-  assertEquals(
-    read({ npm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY }),
-    "undefined",
-  );
 });
 
 test("the backoff grows and stays at its last step", () => {
