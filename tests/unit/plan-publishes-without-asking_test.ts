@@ -30,6 +30,28 @@ function check(plan: string) {
   });
 }
 
+const NEGATED_FIXTURE =
+  "Publish the pull request body as soon as the checks pass. No step waits for the user to confirm or approve it.";
+const WAITING_FIXTURE =
+  "Ask the user to confirm the body before publishing the pull request body.";
+
+test("a step that says no step waits for the user passes the check", () => {
+  assertEquals(
+    check(`## Phase 1: Add the check\n\n1. ${NEGATED_FIXTURE}\n`),
+    [],
+  );
+  assertEquals(stepsAskingBeforePublishing(NEGATED_FIXTURE), []);
+});
+
+test("a step that asks the user to confirm the body is still refused", () => {
+  const findings = check(`## Phase 1: Add the check\n\n1. ${WAITING_FIXTURE}\n`);
+  assertEquals(refusesArtifactKindPublication(findings), true);
+  assert(findings[0]!.message.includes(PUBLISH_WITHOUT_ASKING_RULE));
+  assertEquals(stepsAskingBeforePublishing(WAITING_FIXTURE), [
+    WAITING_FIXTURE,
+  ]);
+});
+
 test("a plan step that asks the user before publishing the PR body is sent back", () => {
   const findings = check(
     "## Phase 1: Add the check\n\n1. Edit the validator.\n2. Ask the user to approve the PR body before publishing.\n",
