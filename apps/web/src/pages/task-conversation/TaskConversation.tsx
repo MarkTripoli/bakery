@@ -19,6 +19,7 @@ import {
   ChevronUpIcon,
   ListChecksIcon,
   LoaderCircleIcon,
+  SquarePenIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -1215,7 +1216,23 @@ export function TaskConversation(
                   : <div className="flex shrink-0">{statusBadge}</div>}
                 trailing={
                   <>
-                    {phone ? null : <Participants people={people} />}
+                    {phone
+                      ? (
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon-sm"
+                          className="pointer-coarse:size-11"
+                        >
+                          <Link
+                            to="/tasks/new"
+                            aria-label={t("tasks.queue.newTask")}
+                          >
+                            <SquarePenIcon aria-hidden="true" />
+                          </Link>
+                        </Button>
+                      )
+                      : <Participants people={people} />}
                     <ToolButtons tool={tool} onTool={setTool} />
                     <TaskMenu
                       taskId={task.id}
