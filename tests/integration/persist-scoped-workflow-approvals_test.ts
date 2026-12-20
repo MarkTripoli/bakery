@@ -126,6 +126,33 @@ test("double decide: first wins, identical replay acknowledges, conflicting or s
     );
   }));
 
+test("a decision sent twice in a row, and again after its run started, returns the recorded decision", () =>
+  withFixture(async (f) => {
+    const task = await f.newTask({ policy: HUMAN_APPROVAL });
+    await f.askAgent(task, [PLAN_EFFECT("Twice")]);
+    const [approval] = await f.approvalsFor(task.taskId);
+    const first = await f.decide(approval, "approve");
+    assertEquals(first.status, 200, await first.clone().text());
+    const second = await f.decide(approval, "approve");
+    assertEquals(second.status, 200, await second.clone().text());
+    const [firstBody, secondBody] = [
+      await first.json() as ApprovalView,
+      await second.json() as ApprovalView,
+    ];
+    assertEquals(secondBody.id, firstBody.id);
+    assertEquals(secondBody.decision, "approve");
+    assertEquals(secondBody.version, firstBody.version);
+    const started = await f.startRun(task.taskId, { approvalId: approval.id });
+    assertEquals(started.status, 201, await started.clone().text());
+    assertEquals((await f.getApproval(approval.id)).status, "consumed");
+    const afterStart = await f.decide(approval, "approve");
+    assertEquals(afterStart.status, 200, await afterStart.clone().text());
+    const replayed = await afterStart.json() as ApprovalView;
+    assertEquals([replayed.id, replayed.decision], [approval.id, "approve"]);
+    assertEquals(await f.runCount(task.taskId), 1);
+    assertEquals((await f.decide(approval, "reject")).status, 409);
+  }));
+
 test("stale expected version and missing comment are refused with no effect", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
