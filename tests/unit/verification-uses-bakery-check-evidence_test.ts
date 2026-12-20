@@ -275,7 +275,12 @@ test("the pull request writer's input carries each shown check's command, exit c
   const prompt = pullRequestEvidencePrompt(evidence);
   assert(
     prompt.includes(
-      "| unit-tests | `deno task test` | 0 | passed | [approved](/v1/runs/run-1/reviews#cycle-1) |",
+      "| unit-tests | `deno task test` | 0 | passed |",
+    ),
+  );
+  assert(
+    prompt.includes(
+      "| independent review | none | none | [approved](/v1/runs/run-1/reviews#cycle-1) |",
     ),
   );
 });
@@ -289,8 +294,9 @@ test("the evidence table has one row per check with the values copied exactly", 
     review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
   };
   assertEquals(evidenceTableRows(input), [
-    "| a | `deno task a` | 0 | passed | [approved](/v1/runs/r/reviews#c) |",
-    "| b | `deno task b` | 1 | failed | [approved](/v1/runs/r/reviews#c) |",
+    "| a | `deno task a` | 0 | passed |",
+    "| b | `deno task b` | 1 | failed |",
+    "| independent review | none | none | [approved](/v1/runs/r/reviews#c) |",
   ]);
 });
 
@@ -369,20 +375,29 @@ test("a body that drops the recorded evidence table is refused", () => {
   );
 });
 
-test("a run whose only checks are routine is not refused for missing checks", () => {
+test("a run whose only checks are routine shows only the review row and is refused without it", () => {
   const evidence: VerificationEvidence = {
     ...passing(),
     checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
       ...passing().checks[0],
       checkId,
     })),
-    review: null,
   };
   const input = evidenceInputOf(evidence);
   assertEquals(input.checks, []);
+  assert(input.review !== null);
+  assertEquals(evidenceTableRows(input).length, 1);
+  assert(evidenceTableRows(input)[0].startsWith("| independent review |"));
   assertEquals(
     evidenceRefusal(
       "## Evidence @ abcdef1\n\nNothing to show.",
+      input,
+    )?.reason,
+    "description_evidence_table_mismatch",
+  );
+  assertEquals(
+    evidenceRefusal(
+      `## Evidence @ abcdef1\n\n${renderEvidenceTable(input)}`,
       input,
     ),
     null,
