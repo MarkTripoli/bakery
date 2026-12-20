@@ -300,11 +300,12 @@ for (
         fixture.principalId,
         { maxAttempts: 1 },
       );
-      await fixture.pgDatabase.query(
-        `update bakery.jobs set action = $3
-          where organization_id = $1 and id = $2`,
-        [fixture.organizationId, job.jobId, action],
-      );
+      const setAction = async (name: string) =>
+        await fixture.pgDatabase.query(
+          `update bakery.jobs set action = $3
+            where organization_id = $1 and id = $2`,
+          [fixture.organizationId, job.jobId, name],
+        );
       const repository = createBakeryPostgresWorkflowRepository({
         database: fixture.pgDatabase,
         maxAttempts: 1,
@@ -320,8 +321,10 @@ for (
       const delays: number[] = [];
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         await readyNow(fixture, job.jobId);
+        await setAction("harness.implement");
         const assignment = await claimAssignment(fixture, worker);
         assertEquals(assignment.jobId, job.jobId);
+        await setAction(action);
         assertEquals(
           (await failAttempt(
             fixture,
