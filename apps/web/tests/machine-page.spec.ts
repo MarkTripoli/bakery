@@ -31,6 +31,7 @@ type Facts = {
   failedCheckIds: string[];
   version: number;
   unsettledAttemptCount?: number;
+  activeAttemptCount?: number;
 };
 
 type Fixture = {
@@ -414,7 +415,8 @@ function worker(f: Fixture) {
       ? {}
       : { unsettledAttemptCount: f.facts.unsettledAttemptCount }),
     lastHeartbeatAt: "2026-01-01T00:00:00.000Z",
-    activeAttemptCount: 0,
+    activeAttemptCount: f.facts.activeAttemptCount ??
+      Math.min(f.facts.unsettledAttemptCount ?? 0, 2),
     credentialGeneration: 1,
     archivedAt: null,
     cleanup: { state: "not_requested", requestedAt: null, confirmedAt: null },
@@ -1301,8 +1303,12 @@ test.describe("machine page: mode and Retire", () => {
     );
     await expect(badge.filter({ hasText: "Draining · 2 tasks left" }))
       .toHaveCount(1);
+    await expect(banner(page)).toContainText("It finishes 2 tasks");
+    await expect(page.locator('[data-ui-region="machine-readouts"]'))
+      .toContainText("2 of 2");
     await expect(banner(page).getByRole("button", { name: "Resume" }))
       .toBeVisible();
+    await shot(page, "detail-draining");
   });
 
   for (
@@ -1332,6 +1338,7 @@ test.describe("machine page: mode and Retire", () => {
       await page.goto("/machines");
       await expect(page.locator('[data-slot="machine-row-summary"]'))
         .toContainText(text);
+      if (left === 2) await shot(page, "list-draining");
     });
   }
 
