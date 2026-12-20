@@ -788,10 +788,19 @@ nodeTest(
           },
         });
         assertEquals(staleProfileTask.status, 409);
+        const staleProfileBody = await staleProfileTask.json() as {
+          code: string;
+          reason?: string;
+          issues?: unknown;
+        };
+        assertEquals(staleProfileBody.code, "STATE_CONFLICT");
         assertEquals(
-          (await staleProfileTask.json() as { code: string }).code,
-          "STATE_CONFLICT",
+          staleProfileBody.reason,
+          "repository_profile_selection_stale",
         );
+        const staleIssues = JSON.stringify(staleProfileBody.issues);
+        assert(staleIssues.includes(revision2ProfileId), staleIssues);
+        assert(staleIssues.includes(revision3ProfileId), staleIssues);
         const afterStale = await owner`
         select
           (select count(*)::int from bakery.conversations where organization_id = ${organizationAId}) as conversations,
