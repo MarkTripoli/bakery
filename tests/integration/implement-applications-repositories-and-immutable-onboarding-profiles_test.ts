@@ -5209,25 +5209,40 @@ test("Observed task/run/job pins survive reinspection and incapable authenticate
       for (const [key, value] of Object.entries(pins)) {
         assertEquals((edited as Record<string, unknown>)[key], value);
       }
-      const repin = await harness.memberRequest(
-        "POST",
-        `/v1/tasks/${staleTask.id}/runs`,
-        { ...runInput, repositoryProfileId: newer.profileId },
-      );
-      assertEquals(repin.status, 409);
-      assertEquals((await repin.json()).code, "STATE_CONFLICT");
-      const staleRun = await harness.memberRequest(
+      const repinnedStart = await harness.memberRequest(
         "POST",
         `/v1/tasks/${staleTask.id}/runs`,
         runInput,
       );
-      assertEquals(staleRun.status, 409);
-      assertEquals((await staleRun.json()).code, "STATE_CONFLICT");
+      assertEquals(
+        repinnedStart.status,
+        201,
+        await repinnedStart.clone().text(),
+      );
+      const repinnedRun = contractSchemas.Run.parse(await repinnedStart.json());
+      assertEquals(repinnedRun.repositoryProfileId, newer.profileId);
+      assertEquals(
+        repinnedRun.repositoryProfileRevision,
+        newer.payload.profileRevision,
+      );
+      const [repinnedTask] = await fixture.owner<
+        { repository_profile_id: string }[]
+      >`
+        select repository_profile_id from bakery.tasks
+         where id = ${staleTask.id}`;
+      assertEquals(repinnedTask.repository_profile_id, newer.profileId);
+      const secondStart = await harness.memberRequest(
+        "POST",
+        `/v1/tasks/${staleTask.id}/runs`,
+        { ...runInput, repositoryProfileId: newer.profileId },
+      );
+      assertEquals(secondStart.status, 409);
+      assertEquals((await secondStart.json()).code, "STATE_CONFLICT");
       assertEquals(
         (await fixture.owner`
           select id from bakery.workflow_runs
            where task_id = ${staleTask.id}`).length,
-        0,
+        1,
       );
       const replay = await harness.memberRequest(
         "POST",
@@ -5292,7 +5307,6 @@ test("Observed task/run/job pins survive reinspection and incapable authenticate
         await raceTaskResponse.json(),
       );
       assertEquals(raceTask.repositoryProfileId, newer.profileId);
-      const beforeRace = await taskDurableState(raceTask.id);
       const commitPublication = await preparePublish();
       let publicationPromise: ReturnType<typeof commitPublication> | undefined;
       let racePromise: Promise<Response> | undefined;
@@ -5386,12 +5400,21 @@ test("Observed task/run/job pins survive reinspection and incapable authenticate
       const raceResponse = await racePromise;
       assertEquals(
         raceResponse.status,
-        409,
+        201,
         `${await raceResponse.clone().text()} ${poolState()}`,
       );
-      assertEquals((await raceResponse.json()).code, "STATE_CONFLICT");
-      assertEquals(await taskDurableState(raceTask.id), beforeRace);
       assertEquals(racePublication.profileId === newer.profileId, false);
+      const raceRun = contractSchemas.Run.parse(await raceResponse.json());
+      assertEquals(raceRun.repositoryProfileId, racePublication.profileId);
+      const [raceTaskPin] = await fixture.owner<
+        { repository_profile_id: string }[]
+      >`
+        select repository_profile_id from bakery.tasks
+         where id = ${raceTask.id}`;
+      assertEquals(
+        raceTaskPin.repository_profile_id,
+        racePublication.profileId,
+      );
 
       // A task pinned while the trusted profile is current must not fall back
       // when the repository pointer is moved to an unobserved pending/invalid
@@ -7101,6 +7124,7 @@ test("a connected repository the size of Bakery finishes its readiness check and
         );
       }, { "docs-link.md": "README.md" });
       const onboarding = await harness.onboard(repository.repositoryId);
+      await harness.heartbeat();
       const assignment = await readInspectionAssignment(await harness.claim());
       assertEquals(assignment.jobId, onboarding.jobId);
       assertEquals(assignment.input.source.baseSha, snapshotSha);

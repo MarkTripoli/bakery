@@ -229,6 +229,17 @@ export async function openRepositoryInspectionHarness(
     registration,
     memberRequest,
     workerRequest,
+    async heartbeat() {
+      const response = await workerRequest("/v1/worker/heartbeat", {
+        workerHostId: registration.workerHostId,
+        observedAt: new Date().toISOString(),
+        load: 0,
+        activeAttemptIds: [],
+        ackCommandIds: [],
+        rejectedCommandIds: [],
+      });
+      assertEquals(response.status, 200, await response.clone().text());
+    },
     async createRepository(
       requireNode = false,
       options: {
