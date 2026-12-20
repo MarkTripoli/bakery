@@ -25,6 +25,7 @@ export function approvalCopy(
   };
   if (subject === "video") {
     return {
+      redo: undefined,
       title: t("tasks.stepApproval.video.title"),
       line: t("tasks.stepApproval.video.line"),
       review: t("tasks.stepApproval.video.review"),
@@ -43,6 +44,7 @@ export function approvalCopy(
   if (subject === "content") {
     return {
       ...changes,
+      redo: undefined,
       title: t("tasks.stepApproval.content.title"),
       line: t("tasks.stepApproval.content.line"),
       review: t("tasks.stepApproval.content.review"),
@@ -57,8 +59,14 @@ export function approvalCopy(
   const words = signOff === undefined
     ? stepWordsOf(t, step)
     : signOffWords(t, signOff);
+  const redo = signOff === "plan" || signOff === "outline"
+    ? t(`tasks.signOff.redo.${signOff}`)
+    : undefined;
   return {
     ...changes,
+    // A plan or outline sent back is written again, so the run goes on.
+    ...(redo === undefined ? {} : { changesBody: redo }),
+    redo,
     title: words.title,
     line: words.line,
     review: t("tasks.stepApproval.review", { step: words.noun }),

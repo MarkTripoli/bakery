@@ -137,6 +137,38 @@ test("a sign-off sent back for changes is still needed", async () => {
   assertEquals(signoff([PLAN, "completed", "request_changes"]), "needed");
 });
 
+test("a plan sent back and approved the second time reads approved (#1985)", async () => {
+  const signoff = await signoffRun("deliver-oneshot", "plan");
+  const again = "plan_signoff.revise.approve_again";
+  assertEquals(
+    signoff(
+      ["plan_signoff.revise.rewrite", "completed"],
+      [PLAN, "completed", "request_changes"],
+    ),
+    "needed",
+  );
+  assertEquals(
+    signoff(
+      [again, "waiting"],
+      ["plan_signoff.revise.rewrite", "completed"],
+      [PLAN, "completed", "request_changes"],
+    ),
+    "needed",
+  );
+  assertEquals(
+    signoff(
+      [again, "completed", "approve"],
+      ["plan_signoff.revise.rewrite", "completed"],
+      [PLAN, "completed", "request_changes"],
+    ),
+    "approved",
+  );
+  assertEquals(
+    signoff([BUILD, "running"], [PLAN, "completed", "approve"]),
+    "approved",
+  );
+});
+
 test("one of two plan sign-offs approved is still needed", async () => {
   const signoff = await signoffRun("deliver-full", "plan");
   assertEquals(signoff([DESIGN, "completed", "approve"]), "needed");

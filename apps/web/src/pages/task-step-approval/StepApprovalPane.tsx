@@ -165,7 +165,9 @@ export function StepApprovalPane(
     if (result !== "idle") return;
     onDecided(
       choice,
-      choice !== "request_changes" || shownCut === undefined
+      choice === "request_changes" && copy.redo !== undefined
+        ? t("tasks.stepApproval.announce.redo", { step: copy.redo })
+        : choice !== "request_changes" || shownCut === undefined
         ? null
         : lastRound
         ? t("tasks.video.recutStopped")
@@ -466,6 +468,13 @@ export function StepApprovalPane(
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {footerButtons}
         </div>
+        {copy.redo !== undefined && route === null
+          ? (
+            <p className="text-sm text-muted-foreground" data-redo-line>
+              {copy.redo}
+            </p>
+          )
+          : null}
         {approveBlocked && cutUnplayable
           ? (
             <p className="text-sm text-destructive" role="alert">

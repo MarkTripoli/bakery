@@ -32,7 +32,9 @@ const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
 
 const SIGN_OFF_STEPS = {
   "plan_signoff.approve": "plan",
+  "plan_signoff.revise.approve_again": "plan",
   "outline_signoff.approve": "outline",
+  "outline_signoff.revise.approve_again": "outline",
   "design_signoff.approve": "design",
   "prd_signoff.approve": "requirements",
   "tdd_signoff.approve": "technicalDesign",

@@ -80,14 +80,23 @@ export function planSignoffOf(
     step.status !== "skipped" && actions.get(step.id) === BUILD_ACTION
   );
   const unreachedApply = !building && !skippedSignoffsByChoice(snapshot);
-  const approved = ordered.slice(0, build)
-    .filter(([, action]) => action === SIGNOFF_ACTION)
-    .flatMap(([id]) => {
-      const latest = reached.find((step) => step.id === id);
-      if (latest === undefined) return unreachedApply ? [false] : [];
-      if (latest.status === "skipped") return [];
-      return [latest.status === "completed" && latest.decision === "approve"];
-    });
+  // A sign-off that sends the document back is followed, in the same group, by
+  // the approval of the document written again. The group stands or falls on
+  // its newest answer: the first approval's "request changes" is not the final
+  // word once the second one is approved, and an approval that was never needed
+  // is not a missing one.
+  const groupOf = (id: string) => id.split(".")[0]!;
+  const groups = new Map<string, string[]>();
+  for (const [id, action] of ordered.slice(0, build)) {
+    if (action !== SIGNOFF_ACTION) continue;
+    groups.set(groupOf(id), [...(groups.get(groupOf(id)) ?? []), id]);
+  }
+  const approved = [...groups.values()].flatMap((members) => {
+    const latest = reached.find((step) => members.includes(step.id));
+    if (latest === undefined) return unreachedApply ? [false] : [];
+    if (latest.status === "skipped") return [];
+    return [latest.status === "completed" && latest.decision === "approve"];
+  });
   if (approved.length === 0) return undefined;
   return approved.every(Boolean) ? "approved" : "needed";
 }
