@@ -1811,10 +1811,6 @@ async function executeClaudeHarness(
         "none",
         "--allowedTools",
         CLAUDE_FILE_TOOLS,
-        // Deny wins over the allow list: the model's file tools never open the
-        // attempt config dir that holds the auth copy. Gitignore-style `//`
-        // marks an absolute path; `config.path` is worker-owned, never data from
-        // the assignment.
         "--disallowedTools",
         ...claudeReadDenials(config.path),
         `Edit(/${resolve(config.path)}/**)`,
@@ -1863,10 +1859,6 @@ async function executeClaudeHarness(
         !parser.state.malformed && !parser.state.contradictory &&
         parser.state.terminal !== "success"
       ) {
-        // Lowercase on purpose: the public run reasonCode vocabulary is
-        // `quota_exceeded` and the server projects result.fault.code straight
-        // into it (apps/server/src/modules/execution/attempt-read-query.ts),
-        // so no mapping layer is needed. Not retryable: the quota stays gone.
         return claudeHarnessFault(
           "quota_exceeded",
           `The Claude Code provider reported exhausted quota or rate limit.${
@@ -1927,7 +1919,6 @@ async function executeClaudeHarness(
       }
       const changed = await changedContextFault(context, CLAUDE_FAULT_NAMING);
       if (changed) return changed;
-      // The child may have refreshed its token mid-run: scan for that too.
       let refreshedSecrets: readonly string[];
       try {
         refreshedSecrets = await harnessCredentialSecrets(

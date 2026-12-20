@@ -148,7 +148,7 @@ function editScript(behavior: Behavior, aux: string): string {
   if (behavior === "none" || behavior === "dispute") return turn;
   const touch = behavior === "miss"
     ? ""
-    : "\necho '// repaired' >> src/feature.ts";
+    : "\nmkdir -p src\necho '// repaired' >> src/feature.ts";
   return `${turn}\necho repaired > repaired.txt${touch}\ncp repaired.txt '${aux}/edit-proof'`;
 }
 
@@ -759,7 +759,7 @@ export function registerWorkerRepairCases(): void {
         withRepair(adapter, "none", async ({ repository, profile, driver }) => {
           const fault = faultOf(
             await driver.executor.execute(
-              repairAssignment(profile, inputFor(repository)),
+              repairAssignment(profile, inputFor(repository, { findings: [] })),
               new AbortController().signal,
             ),
           );
@@ -774,14 +774,46 @@ export function registerWorkerRepairCases(): void {
     );
 
     repairTest(
-      `${adapter.name} reports a findings-only repair that changed nothing as the unchanged revision`,
+      `${adapter.name} retries once then fails a findings-only repair that changed nothing`,
+      () =>
+        withRepair(adapter, "none", async ({ repository, profile, driver }) => {
+          const fault = faultOf(
+            await driver.executor.execute(
+              repairAssignment(
+                profile,
+                inputFor(repository, { failedChecks: [] }),
+              ),
+              new AbortController().signal,
+            ),
+          );
+          assertEquals(
+            fault.code,
+            `${adapter.prefix}_REPAIR_FIXED_FILE_UNTOUCHED`,
+          );
+          assertEquals(
+            (await readFile(join(repository.aux, "turns"), "utf8"))
+              .trim().split("\n").length,
+            2,
+          );
+          assertEquals(
+            await gitText(repository.dir, ["rev-parse", "HEAD"]),
+            repository.revision,
+          );
+        }),
+    );
+
+    repairTest(
+      `${adapter.name} reports a non-blocking findings-only repair that changed nothing as the unchanged revision`,
       () =>
         withRepair(adapter, "none", async ({ repository, profile, driver }) => {
           const result = completed(
             await driver.executor.execute(
               repairAssignment(
                 profile,
-                inputFor(repository, { failedChecks: [] }),
+                inputFor(repository, {
+                  findings: [finding({ severity: "minor" })],
+                  failedChecks: [],
+                }),
               ),
               new AbortController().signal,
             ),

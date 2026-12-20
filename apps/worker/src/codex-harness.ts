@@ -559,10 +559,6 @@ async function executeCodexHarness(
           "--skip-git-repo-check",
           "--sandbox",
           "workspace-write",
-          // Constrain workspace-write to the prepared worktree only: no extra
-          // writable roots, no inherited TMPDIR, no hard-coded /tmp. Codex writes
-          // its own session state under HOME outside this sandbox; that is the
-          // pinned CLI's own boundary and must not be widened for the model.
           "-c",
           "sandbox_workspace_write.writable_roots=[]",
           "-c",
@@ -615,7 +611,6 @@ async function executeCodexHarness(
 
       const changed = await changedContextFault(context, CODEX_FAULT_NAMING);
       if (changed) return changed;
-      // The child may have refreshed its token mid-run: scan for that too.
       let refreshedSecrets: readonly string[];
       try {
         refreshedSecrets = await harnessCredentialSecrets(
