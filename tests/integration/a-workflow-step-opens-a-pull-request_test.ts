@@ -910,7 +910,7 @@ async function seedHeadStill(
   );
   await fixture.pgDatabase.query(
     `insert into bakery.artifact_versions (organization_id, artifact_id,
-       task_id, revision, author_id, subject_head_sha, metadata, content,
+       task_id, revision, author_id, subject_revision, metadata, content,
        sha256, size_bytes, media_type, run_id, publication_status)
      values ($1, $2, $3, 1, $4, $5, '{"immutable":true}', $6, $7, $8,
        'image/png', $9, 'current')`,
@@ -1083,7 +1083,8 @@ test("a continued run's new head puts its stills into the rewritten description"
       secretsKey: fixture.secretsKey,
       broker: fixture.broker,
     };
-    const body = "## Evidence @ 18a0643a29\n\n## Verification\n\n- [ ] Tests cover (qa): y.";
+    const body =
+      "## Evidence @ 18a0643a29\n\n## Verification\n\n- [ ] Tests cover (qa): y.";
     const first = await openPullRequestForRun(
       fixture.runtimePgDatabase!,
       registration,

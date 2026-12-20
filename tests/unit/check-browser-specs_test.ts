@@ -57,7 +57,6 @@ type Script = {
   readonly down?: number;
   readonly forcedDown?: number;
   readonly holdSpecs?: Promise<void>;
-  /** Still files the specs write into BAKERY_STILLS_DIR when it is set. */
   readonly stills?: readonly string[];
   readonly specsThrow?: boolean;
 };

@@ -1,12 +1,3 @@
-/**
- * Stills in a pull request, hosted the way this repository already does by
- * hand: the PNGs are committed to the orphan branch `pr-evidence` under
- * `pr-<PR number>/<short head sha>/` (a new commit on top of the branch, never
- * a force-push, never a change to `main`) and the description's Evidence
- * section links each one as a raw.githubusercontent.com URL pinned to the full
- * sha of that pr-evidence commit, so the picture cannot change under the link.
- */
-
 export const PR_EVIDENCE_BRANCH = "pr-evidence";
 export const SHORT_SHA_LENGTH = 7;
 
@@ -16,7 +7,6 @@ const STILL_FILE =
   /^[A-Za-z0-9][A-Za-z0-9._-]*-(desktop|phone)-(light|dark)(-scrolled)?\.png$/;
 
 export type PrEvidenceStill = Readonly<{
-  /** `<name>-<desktop|phone>-<light|dark>.png`, as the specs write it. */
   file: string;
 }>;
 
@@ -24,9 +14,7 @@ export type PrEvidenceStillsInput = Readonly<{
   owner: string;
   repository: string;
   pullRequestNumber: number;
-  /** The head commit the stills were taken at. */
   headSha: string;
-  /** The commit on `pr-evidence` that holds the files. */
   evidenceCommitSha: string;
   stills: readonly PrEvidenceStill[];
 }>;
@@ -56,7 +44,6 @@ function assertInput(input: PrEvidenceStillsInput): void {
   }
 }
 
-/** Directory on `pr-evidence` that holds one head's stills. */
 export function prEvidenceDirectory(
   pullRequestNumber: number,
   headSha: string,
@@ -64,7 +51,6 @@ export function prEvidenceDirectory(
   return `pr-${pullRequestNumber}/${headSha.slice(0, SHORT_SHA_LENGTH)}`;
 }
 
-/** Repository path of one still on `pr-evidence`. */
 export function prEvidenceStillPath(
   pullRequestNumber: number,
   headSha: string,
@@ -73,7 +59,6 @@ export function prEvidenceStillPath(
   return `${prEvidenceDirectory(pullRequestNumber, headSha)}/${file}`;
 }
 
-/** Raw URL of one still, pinned to the pr-evidence commit. */
 export function prEvidenceStillUrl(
   input: PrEvidenceStillsInput,
   file: string,
@@ -95,11 +80,6 @@ function labelOf(file: string): string {
   }${match[3] === undefined ? "" : ", scrolled"}`;
 }
 
-/**
- * The Evidence lines for the stills. Returns an empty string when there are no
- * stills (the change touched no visible UI), so the caller omits the section.
- * Order is desktop before phone, light before dark, then by file name.
- */
 export function stillsEvidenceSection(input: PrEvidenceStillsInput): string {
   if (input.stills.length === 0) return "";
   assertInput(input);

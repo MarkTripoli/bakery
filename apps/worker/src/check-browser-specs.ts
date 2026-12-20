@@ -87,14 +87,11 @@ export type BrowserSpecRun = {
   readonly failing: readonly string[];
   readonly report: string;
   readonly durationMs: number;
-  /** Stills the run captured; present only when the request named a directory. */
   readonly stills?: readonly StillFile[];
 };
 
 export type BrowserSpecRequest = {
-  /** When set, the specs write evidence stills here (BAKERY_STILLS_DIR). */
   readonly stillsDir?: string;
-  /** The commit under test, named in the stills report. */
   readonly headSha?: string;
   readonly worktree: string;
   readonly specs: readonly string[];

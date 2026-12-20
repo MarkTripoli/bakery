@@ -731,7 +731,9 @@ const GitHubExistingFileSchema = z.object({
   content: z.string().max(10_000_000).describe(
     "Base64 content of the existing file, with line breaks.",
   ),
-}).describe("The part of GET /repos/{owner}/{repo}/contents/{path} Bakery reads.");
+}).describe(
+  "The part of GET /repos/{owner}/{repo}/contents/{path} Bakery reads.",
+);
 
 const GitHubFileCommitListSchema = z.array(
   z.object({
@@ -1627,11 +1629,6 @@ export type GitHubAppClient = {
     request: { token: string; fullName: string; head: string; base: string },
     signal: AbortSignal,
   ): Promise<number | null>;
-  /**
-   * Creates one new file on an existing branch as a new commit on top of it
-   * (`PUT /repos/{owner}/{repo}/contents/{path}`), never replacing a file and
-   * never moving any other branch. Returns the sha of the commit it made.
-   */
   commitNewFile(
     request: {
       token: string;
@@ -2645,8 +2642,6 @@ export function createFetchGitHubAppClient(
         };
       }
       if (status !== 422) return { kind: "refused", status };
-      // The path already exists (a retry or reconcile). An identical file is
-      // success: answer with the commit that last wrote it.
       const fileUrl = `${GITHUB_API_ORIGIN}${path}/contents/${
         segments.map(encodeURIComponent).join("/")
       }`;

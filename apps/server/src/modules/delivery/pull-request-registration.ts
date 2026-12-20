@@ -59,6 +59,7 @@ import {
   resolveRepositoryId,
 } from "../integrations/pull-requests.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { type RemoteFact, upsertFact } from "../integrations/remote-facts.ts";
 import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
@@ -442,7 +443,6 @@ const EVIDENCE_PERMISSIONS = {
   contents: "write",
 } as const;
 
-/** A token that may commit to `pr-evidence`; none is minted without stills. */
 async function evidenceToken(
   dependencies: ReconcileDependencies,
   authority: RegistrationAuthority,
@@ -1249,9 +1249,13 @@ export async function runActor(
   return actor as OrganizationActor;
 }
 
+export type PullRequestRegistrationDependencies =
+  & ReconcileDependencies
+  & Readonly<{ blobStore?: OrganizationBlobStore }>;
+
 export async function openPullRequestForRun(
   database: PgDatabase,
-  dependencies: ReconcileDependencies,
+  dependencies: PullRequestRegistrationDependencies,
   open: RunPullRequestOpen,
   signal: AbortSignal,
 ): Promise<PullRequestOutput> {
@@ -1297,6 +1301,7 @@ export async function openPullRequestForRun(
         taskId: open.taskId,
         headSha: open.headSha,
       },
+      dependencies.blobStore,
     ),
   }));
   const continues = read.continued !== null &&

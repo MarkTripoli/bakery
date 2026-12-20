@@ -1,5 +1,7 @@
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { readStoredVersionBytes } from "../knowledge/reads.ts";
 import type { GitHubAppClient } from "../integrations/github-app.ts";
 import {
   PR_EVIDENCE_BRANCH,
@@ -12,10 +14,6 @@ export type StillFile = Readonly<{ file: string; content: Uint8Array }>;
 const STILL_NAME =
   /^[A-Za-z0-9][A-Za-z0-9._-]*-(desktop|phone)-(light|dark)(-scrolled)?\.png$/;
 
-/**
- * The current PNG artifacts of the task that were taken at exactly this head
- * and are named like the specs name their stills.
- */
 export async function readHeadStills(
   transaction: PgTransactionClient,
   request: Readonly<{
@@ -23,35 +21,44 @@ export async function readHeadStills(
     taskId: string;
     headSha: string;
   }>,
+  blobStore?: OrganizationBlobStore,
 ): Promise<readonly StillFile[]> {
   const rows = (await transaction.query<{
     name: string;
-    content: Uint8Array;
+    content: Buffer | null;
+    blob_id: string | null;
+    sha256: string;
+    size_bytes: number;
   }>(
-    `select artifact.name, version.content
+    `select artifact.name, version.content, version.blob_id, version.sha256,
+            version.size_bytes::integer as size_bytes
        from bakery.artifact_versions version
        join bakery.artifacts artifact
          on artifact.organization_id = version.organization_id
         and artifact.id = version.artifact_id
       where version.organization_id = $1 and version.task_id = $2
-        and version.subject_head_sha = $3
+        and version.subject_revision = $3
         and version.publication_status = 'current'
         and version.media_type = 'image/png'
       order by artifact.name`,
     [request.organizationId, request.taskId, request.headSha],
   )).rows;
-  return rows.filter((row) => STILL_NAME.test(row.name)).map((row) => ({
-    file: row.name,
-    content: row.content,
-  }));
+  const stills: StillFile[] = [];
+  for (
+    const row of rows.filter((candidate) => STILL_NAME.test(candidate.name))
+  ) {
+    stills.push({
+      file: row.name,
+      content: await readStoredVersionBytes(
+        blobStore,
+        request.organizationId,
+        row,
+      ),
+    });
+  }
+  return stills;
 }
 
-/**
- * Commits the stills to `pr-evidence` under `pr-<number>/<short head sha>/` and
- * returns the Evidence section that links them pinned to the last of those
- * commits. Returns an empty string, and touches nothing, when there are no
- * stills.
- */
 export async function publishStills(
   github: Pick<GitHubAppClient, "commitNewFile">,
   request: Readonly<{
@@ -98,7 +105,6 @@ export async function publishStills(
   });
 }
 
-/** The description with the stills section after it, or unchanged without one. */
 export function withStillsSection(body: string, section: string): string {
   return section === "" ? body : `${body.trimEnd()}\n\n${section}\n`;
 }

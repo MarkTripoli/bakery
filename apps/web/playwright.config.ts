@@ -66,8 +66,6 @@ const webServerCommand = useBuiltPreview
   ? `env NODE_ENV=development pnpm exec vite build --mode test --outDir ${quotedOutDir} --emptyOutDir && ` +
     `pnpm exec vite preview --outDir ${quotedOutDir} --host 127.0.0.1 --port ${webPort} --strictPort`
   : `pnpm dev --host 127.0.0.1 --port ${webPort}`;
-// Evidence stills (BAKERY_STILLS_DIR) are taken at one desktop and one phone
-// size, whatever the device presets say. Without the variable nothing changes.
 const stillViewport = (viewport: { width: number; height: number }) =>
   process.env.BAKERY_STILLS_DIR ? { viewport } : {};
 const authSpec = "**/auth-journey.spec.ts";
