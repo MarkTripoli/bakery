@@ -817,8 +817,8 @@ function verificationFix(planRef: string): Json {
           with: Object.freeze({
             repositoryId: "$input.repositoryId",
             revision: "$repeat.currentCandidate.headSha",
-            findings: Object.freeze([]),
-            failedChecks: Object.freeze([]),
+            findings: "$delivery.blockingFindings",
+            failedChecks: "$delivery.failedChecks",
           }),
         }),
         checked(

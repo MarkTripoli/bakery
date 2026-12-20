@@ -541,7 +541,10 @@ function isJsonObject(
 
 async function runDeliver(
   statuses: readonly string[],
-  { builtHead = "head-0" }: { readonly builtHead?: string } = {},
+  { builtHead = "head-0", blockingFindings = [] }: {
+    readonly builtHead?: string;
+    readonly blockingFindings?: readonly JsonValue[];
+  } = {},
 ) {
   const { result } = await compileWorkflowDocumentDetailed(
     deliverTemplateDefinition("deliver-oneshot"),
@@ -625,7 +628,7 @@ async function runDeliver(
       delivery: {
         headSha: "head-0",
         checkIds: [],
-        blockingFindings: [],
+        blockingFindings: [...blockingFindings],
         failedChecks: [],
       },
       run: { decisions: [] },
@@ -659,6 +662,28 @@ test("a run whose verification asks for changes repairs on the same run and then
   assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
   assert(trace.includes("pr_description"));
   assert(trace.includes("open_pull_request"));
+});
+
+test("a verification fix is given the blocking findings of the last review, not an empty list (#2175)", async () => {
+  const finding = {
+    fingerprint: "f1",
+    severity: "blocker",
+    blocking: true,
+    path: "packages/contracts/src/workflow-presets.ts",
+    line: 550,
+    detail: "DELIVER_PRESET_DIGESTS still holds the revision-21 values.",
+  };
+  const { dispatched } = await runDeliver(["changes", "changes", "approve"], {
+    blockingFindings: [finding],
+  });
+  const repairs = dispatched.filter((step) =>
+    step.key.endsWith("fix_the_verification_findings")
+  ) as ActionDispatch[];
+  assertEquals(repairs.length, 2);
+  for (const repair of repairs) {
+    const given = repair.input as Record<string, unknown>;
+    assertEquals(given.findings, [finding]);
+  }
 });
 
 test("a phase that changed no file still has its checks and review run on the unchanged head (#2008)", async () => {

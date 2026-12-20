@@ -7,6 +7,14 @@ const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
     "4a63e08a69d0d7f2aefaea23a85646302f886d65c21f0fb8601d8275c9e6e1be",
   "fixed-coding-reviewed@2":
     "4d58f2ae7bf98aa4fa7a51b2e087266e0e4c6985baa785eb2bdb985e4908b4b2",
+  "deliver-oneshot@22":
+    "c9745b395ca376bbeb3182e45dacb3a877dfaaf14a06e2d15b37ffb27a7beee9",
+  "deliver-lean@22":
+    "57d0122803a3c58509b3b0ff93b881d14014c9fd21e3d9995f3167035aba6433",
+  "deliver-full@22":
+    "a4347059ebf46b0f73394902cdef6e19b8ea9a5f989eda3581157c497efe7b4e",
+  "deliver-prd@22":
+    "7ca439c410b80ab9a648310e01102c496f58b5b5fd44f3c6fc37b6a513ce6ae8",
   "deliver-oneshot@21":
     "10e4a114093c0f429e4d553ef54c530911bb60bfd039bd6883316453ab4c83c6",
   "deliver-lean@21":
