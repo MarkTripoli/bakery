@@ -28,7 +28,7 @@ function StateFrame(
         >
           {icon}
         </span>
-        <h3 className="mt-5 text-base font-medium">{title}</h3>
+        <h2 className="mt-5 text-base font-medium">{title}</h2>
         <p className="mt-1.5 max-w-88 text-sm text-subtle">{body}</p>
         {children
           ? (
