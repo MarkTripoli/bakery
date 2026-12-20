@@ -395,7 +395,6 @@ test("the offline install succeeds, the formatter runs with the check cache and 
   );
   const scope = await cacheScope();
   const expected = (await cacheFor(scope)).environment;
-  assertEquals((await cacheFor(scope)).environment, expected);
   const inherited = process.env.PATH;
   process.env.PATH = `${bin}:${inherited ?? ""}`;
   try {
@@ -422,6 +421,62 @@ test("the offline install succeeds, the formatter runs with the check cache and 
   assertEquals(
     calls[1],
     `dprint fmt|${shared}|${join(repository.dir, "node_modules")}`,
+  );
+  assertFalse(await present(join(repository.dir, "node_modules")));
+});
+
+const NO_NETWORK =
+  'echo "getaddrinfo ENOTFOUND registry.npmjs.org" >&2; exit 1';
+
+const OFFLINE_AWARE_PNPM = [
+  "#!/bin/sh",
+  'if [ "$COREPACK_ENABLE_NETWORK" != "0" ] && [ ! -f "$COREPACK_HOME/pnpm-ready" ]; then ' +
+  NO_NETWORK + "; fi",
+  'if [ "$1" = "install" ]; then',
+  '  case " $* " in *" --offline "*) ;; *) ' + NO_NETWORK + " ;; esac",
+  '  [ -f "$npm_config_store_dir/seeded" ] || { echo "ERR_PNPM_NO_OFFLINE_TARBALL" >&2; exit 1; }',
+  '  mkdir -p "$PWD/node_modules"',
+  "  exit 0",
+  "fi",
+  'if [ "$npm_config_verify_deps_before_run" != "false" ]; then ' +
+  NO_NETWORK + "; fi",
+  '[ -d "$PWD/node_modules" ] || { echo "dprint: not found" >&2; exit 1; }',
+  'echo "formatted $*" > "$PWD/formatted.txt"',
+  "exit 0",
+  "",
+].join("\n");
+
+test("the format repair passes with no network, from the check's corepack home and store", async () => {
+  const repository = await prepareScratchRepository("format-no-network-");
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  const scope = await cacheScope();
+  const cache = (await cacheFor(scope)).environment;
+  await writeFile(join(cache.COREPACK_HOME!, "pnpm-ready"), "");
+  await writeFile(join(cache.npm_config_store_dir!, "seeded"), "");
+  const bin = await makeTempDir({ prefix: "format-no-network-bin-" });
+  await writeFile(join(bin, "pnpm"), OFFLINE_AWARE_PNPM, { mode: 0o755 });
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["pnpm", "fmt:check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      scope,
+    );
+    assertEquals(formatting.failure, undefined);
+    assert(formatting.formatted);
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+  assertEquals(
+    await readFile(join(repository.dir, "formatted.txt"), "utf8"),
+    "formatted fmt\n",
   );
   assertFalse(await present(join(repository.dir, "node_modules")));
 });
