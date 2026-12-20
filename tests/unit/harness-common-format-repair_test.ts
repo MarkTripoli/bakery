@@ -1,0 +1,116 @@
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
+import {
+  buildRepairPrompt,
+  formatFixArgv,
+  formatRepairWorktree,
+  isFormatOnlyRepair,
+  type RepairFailedCheck,
+  type RepairRequest,
+} from "../../apps/worker/src/harness-common.ts";
+import { prepareScratchRepository } from "../helpers/harness.ts";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+
+function failedCheck(
+  checkId: string,
+  argv: readonly string[] | null,
+): RepairFailedCheck {
+  return {
+    checkRunId: `${checkId}-run`,
+    checkId,
+    result: "failed",
+    reason: "exit 1",
+    exitCode: 1,
+    argv,
+  };
+}
+
+function request(failedChecks: RepairFailedCheck[]): RepairRequest {
+  return { revision: "a".repeat(40), findings: [], failedChecks };
+}
+
+const FORMAT = failedCheck("format", ["deno", "fmt", "--check"]);
+const LINT = failedCheck("lint", ["deno", "lint"]);
+
+test("a repair that fails only on format is format-only", () => {
+  assert(isFormatOnlyRepair(request([FORMAT])));
+  assertFalse(isFormatOnlyRepair(request([FORMAT, LINT])));
+  assertFalse(isFormatOnlyRepair(request([LINT])));
+});
+
+test("the fix command is the check command without its check flag", () => {
+  assertEquals(formatFixArgv(FORMAT), ["deno", "fmt"]);
+  assertEquals(formatFixArgv(LINT), undefined);
+  assertEquals(formatFixArgv(failedCheck("format", null)), undefined);
+  assertEquals(
+    formatFixArgv(failedCheck("format", ["deno", "fmt"])),
+    undefined,
+  );
+});
+
+test("a format-only failure is fixed by the formatter before the agent", async () => {
+  const repository = await prepareScratchRepository("format-only-");
+  const ran: string[][] = [];
+  const result = await formatRepairWorktree(
+    request([FORMAT]),
+    repository.dir,
+    new AbortController().signal,
+    async (argv, cwd) => {
+      ran.push([...argv]);
+      await writeFile(join(cwd, "notes.txt"), "formatted\n");
+      return 0;
+    },
+  );
+  assertEquals(ran, [["deno", "fmt"]]);
+  assert(result.formatted);
+  assertEquals(result.request.failedChecks, []);
+  assert(buildRepairPrompt(result.request).includes("already ran"));
+});
+
+test("a failure with lint keeps the lint failure for the agent", async () => {
+  const repository = await prepareScratchRepository("format-and-lint-");
+  const result = await formatRepairWorktree(
+    request([FORMAT, LINT]),
+    repository.dir,
+    new AbortController().signal,
+    async (_argv, cwd) => {
+      await writeFile(join(cwd, "notes.txt"), "formatted\n");
+      return 0;
+    },
+  );
+  assert(result.formatted);
+  assertEquals(result.request.failedChecks.map(({ checkId }) => checkId), [
+    "lint",
+  ]);
+  assert(buildRepairPrompt(result.request).includes('"checkId": "lint"'));
+});
+
+test("a formatter that fails leaves the request for the agent unchanged", async () => {
+  const repository = await prepareScratchRepository("format-fails-");
+  const original = request([FORMAT]);
+  const result = await formatRepairWorktree(
+    original,
+    repository.dir,
+    new AbortController().signal,
+    async (_argv, cwd) => {
+      await writeFile(join(cwd, "notes.txt"), "half formatted\n");
+      return 1;
+    },
+  );
+  assertFalse(result.formatted);
+  assertEquals(result.request, original);
+});
+
+test("a formatter that changes nothing leaves the request for the agent unchanged", async () => {
+  const repository = await prepareScratchRepository("format-noop-");
+  const original = request([FORMAT]);
+  const result = await formatRepairWorktree(
+    original,
+    repository.dir,
+    new AbortController().signal,
+    () => Promise.resolve(0),
+  );
+  assertFalse(result.formatted);
+  assertEquals(result.request, original);
+});

@@ -48,6 +48,7 @@ import type { NativeOutputSink } from "./native-output.ts";
 import {
   applyRepairMoves,
   buildRepairPrompt,
+  formatRepairWorktree,
   repairMustChangeFiles,
   repairNoChangesDetail,
   claudeReadDenials,
@@ -1624,11 +1625,14 @@ async function executeClaudeHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
+  const formatting = repair === undefined
+    ? undefined
+    : await formatRepairWorktree(repair, worktree, signal);
   const prompt = withBaseNotMergedNote(
     repair !== undefined
       ? buildRepairPrompt(
         await withFailedCheckOutput(
-          repair,
+          formatting?.request ?? repair,
           assignment,
           options.readAttemptContext,
         ),
