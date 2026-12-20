@@ -3385,6 +3385,11 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
+async function finishedInstall(modulesPath: string): Promise<boolean> {
+  return await pathExists(joinPath(modulesPath, ".modules.yaml")) &&
+    await pathExists(joinPath(modulesPath, ".bin"));
+}
+
 const FORMATTER_OUTPUT_MAX_CHARS = 2_000;
 
 function formatterOutputDetail(
@@ -3486,7 +3491,7 @@ export async function formatRepairWorktree(
     if (
       run === undefined &&
       await pathExists(joinPath(worktree, "pnpm-lock.yaml")) &&
-      !await pathExists(joinPath(modulesPath, ".modules.yaml"))
+      !await finishedInstall(modulesPath)
     ) {
       const installArgv = ["pnpm", "install", "--offline", "--frozen-lockfile"];
       let installed: number | null | RepairFormatterOutput;
