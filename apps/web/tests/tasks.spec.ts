@@ -1575,6 +1575,24 @@ test("a failed run names the step that failed and stopped it (#2054)", async ({ 
   );
 });
 
+test("a run failed because its check could not run says so and that it can be retried (#2147)", async ({ page }) => {
+  await quietTaskReads(page);
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stepOf("implement", "failed")],
+    endReason: {
+      code: "check_not_run",
+      stepKey: "phases@1.build_the_phase",
+      stepOutcome: "failed",
+    },
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
+    "Why it failed: Implement could not run, so the run failed and can be retried from that step",
+  );
+});
+
 test("a canceled run names the step whose cancel stopped it (#2054)", async ({ page }) => {
   await quietTaskReads(page);
   await mockSession(page, {
