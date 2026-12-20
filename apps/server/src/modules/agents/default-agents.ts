@@ -49,7 +49,13 @@ export async function defaultChoices(
 ) {
   const choices = [];
   for (const { id } of rows) {
-    const verdict = await judgeDefaultAgent(transaction, organizationId, id);
+    const verdict = await judgeDefaultAgent(
+      transaction,
+      organizationId,
+      id,
+      ["model"],
+      true,
+    );
     if (verdict !== null) {
       choices.push({
         agentId: id,

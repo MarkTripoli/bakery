@@ -569,6 +569,15 @@ test("the answering agent is chosen apart from the writer and reviewer, kept whe
         422,
       )).includes("agent_cannot_run_model"),
     );
+    const listed = await options(fixture, 10);
+    assertEquals(
+      listed.find((option) => option.agentId === codex.agentId)?.state,
+      "cannot_run_model",
+    );
+    assertEquals(
+      listed.find((option) => option.agentId === answerer.agentId)?.state,
+      "ready",
+    );
     assertEquals(
       (await defaults(fixture)).answering?.agentId,
       answerer.agentId,

@@ -2150,6 +2150,14 @@ test("a failed turn newer than the run still shows its failure", async ({ page }
   await expect(page.getByText("claude_code harness")).toHaveCount(0);
 });
 
+test("a refused turn shows the switch guidance in the chat too", async ({ page }) => {
+  await open(page, world({ turns: [staleFailure()] }));
+  await expect(
+    page.getByText("Switch this chat to Claude Code with Change below").first(),
+  ).toBeVisible();
+  await expect(page.getByText("claude_code harness")).toHaveCount(0);
+});
+
 test("a successful turn after a failed one clears the failure line", async ({ page }) => {
   await open(
     page,
