@@ -19,7 +19,10 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { commandInput, nameRefusal as refusalOf } from "./machine-add.ts";
-import { useSharedAddAnswers } from "./machine-add-draft.ts";
+import {
+  clearSharedAddAnswers,
+  useSharedAddAnswers,
+} from "./machine-add-draft.ts";
 import {
   addChecks,
   canFinish,
@@ -72,7 +75,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const organization = useQuery(organizationQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
-  const [answers, setAnswers] = useSharedAddAnswers();
+  const [answers, setAnswers] = useSharedAddAnswers(organizationId);
   const [showProblems, setShowProblems] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
   const [enrollmentId, setEnrollmentId] = useState<string | null>(
@@ -188,7 +191,10 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     await afterCommand();
   };
 
-  const toList = () => void navigate({ to: "/machines" });
+  const toList = () => {
+    clearSharedAddAnswers();
+    void navigate({ to: "/machines" });
+  };
   const cancel = async () => {
     if (
       organizationId && enrollmentId !== null && status.data &&
@@ -206,6 +212,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   };
   const openMachine = (search: { signIn?: "claude" | "codex" | "pi" }) => {
     if (hostId === null) return;
+    clearSharedAddAnswers();
     void navigate({
       to: "/machines/$machineId",
       params: { machineId: hostId },

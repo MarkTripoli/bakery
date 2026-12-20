@@ -3,9 +3,11 @@ import { type AddAnswers, initialAddAnswers } from "./machine-add.ts";
 
 const STORAGE_KEY = "bakery.machine-add.answers";
 
+type Draft = { organizationId: string; answers: AddAnswers };
+
 const listeners = new Set<() => void>();
 
-function parseAnswers(raw: string | null): AddAnswers | null {
+function parseDraft(raw: string | null): Draft | null {
   if (raw === null) return null;
   let value: unknown;
   try {
@@ -14,32 +16,46 @@ function parseAnswers(raw: string | null): AddAnswers | null {
     return null;
   }
   if (typeof value !== "object" || value === null) return null;
-  const { name, slots } = value as Record<string, unknown>;
-  if (typeof name !== "string" || typeof slots !== "string") return null;
-  return { name, slots };
+  const { organizationId, name, slots } = value as Record<string, unknown>;
+  if (
+    typeof organizationId !== "string" || typeof name !== "string" ||
+    typeof slots !== "string"
+  ) return null;
+  return { organizationId, answers: { name, slots } };
 }
 
-function loadAnswers(): AddAnswers {
+function loadDraft(): Draft | null {
   try {
-    return parseAnswers(
-      globalThis.sessionStorage?.getItem(STORAGE_KEY) ?? null,
-    ) ??
-      initialAddAnswers;
+    return parseDraft(globalThis.sessionStorage?.getItem(STORAGE_KEY) ?? null);
   } catch {
-    return initialAddAnswers;
+    return null;
   }
 }
 
-function saveAnswers(answers: AddAnswers): boolean {
+function storeDraft(next: Draft | null): void {
   try {
-    globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify(answers));
-    return true;
+    if (next === null) globalThis.sessionStorage?.removeItem(STORAGE_KEY);
+    else {
+      globalThis.sessionStorage?.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          organizationId: next.organizationId,
+          ...next.answers,
+        }),
+      );
+    }
   } catch {
-    return false;
+    return;
   }
 }
 
-let sharedAnswers: AddAnswers = loadAnswers();
+let sharedDraft: Draft | null = loadDraft();
+
+function publish(next: Draft | null): void {
+  sharedDraft = next;
+  storeDraft(next);
+  for (const listener of [...listeners]) listener();
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -48,24 +64,24 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function readSharedAnswers(): AddAnswers {
-  return sharedAnswers;
+function answersFor(organizationId: string | null | undefined): AddAnswers {
+  return organizationId &&
+      sharedDraft?.organizationId === organizationId
+    ? sharedDraft.answers
+    : initialAddAnswers;
 }
 
-function writeSharedAnswers(next: AddAnswers): void {
-  sharedAnswers = next;
-  saveAnswers(next);
-  for (const listener of [...listeners]) listener();
+export function clearSharedAddAnswers(): void {
+  publish(null);
 }
 
-export function useSharedAddAnswers(): readonly [
-  AddAnswers,
-  (next: AddAnswers) => void,
-] {
-  const answers = useSyncExternalStore(
-    subscribe,
-    readSharedAnswers,
-    readSharedAnswers,
-  );
-  return [answers, writeSharedAnswers];
+export function useSharedAddAnswers(
+  organizationId: string | null | undefined,
+): readonly [AddAnswers, (next: AddAnswers) => void] {
+  const read = () => answersFor(organizationId);
+  const answers = useSyncExternalStore(subscribe, read, read);
+  const setAnswers = (next: AddAnswers) => {
+    if (organizationId) publish({ organizationId, answers: next });
+  };
+  return [answers, setAnswers];
 }

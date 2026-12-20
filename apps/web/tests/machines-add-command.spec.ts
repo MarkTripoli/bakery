@@ -422,10 +422,24 @@ test.describe("add a machine with one command", () => {
     await expect(page).toHaveURL(/\/machines\/new\/by-hand/);
     await expect(page.getByLabel("Name")).toHaveValue("build-box-01");
     await expect(page.getByLabel("Tasks at once")).toHaveValue("4");
+    await still(page, "add-by-hand-kept");
     await page.goBack();
     await expect(page).toHaveURL(/\/machines\/new$/);
     await expect(page.getByLabel("Name")).toHaveValue("build-box-01");
     await expect(page.getByLabel("Tasks at once")).toHaveValue("4");
+    await still(page, "add-command-kept");
+  });
+
+  test("Cancel forgets the typed Name and Tasks at once for the next machine", async ({ page }) => {
+    await open(page, fixture());
+    await page.getByLabel("Name").fill("build-box-02");
+    await page.getByLabel("Tasks at once").fill("3");
+    await getTheCommand(page);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/machines$/);
+    await page.goto("/machines/new");
+    await expect(page.getByLabel("Name")).not.toHaveValue("build-box-02");
+    await expect(page.getByLabel("Tasks at once")).not.toHaveValue("3");
   });
 
   test("the countdown reads minutes, then m:ss in the last minute", async ({ page }) => {
