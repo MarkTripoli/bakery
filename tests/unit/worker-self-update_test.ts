@@ -394,6 +394,46 @@ test("a running attempt closes claims and waits; nothing is downloaded until the
   }
 });
 
+test("an idle worker updates while another worker on the same server is still busy", async () => {
+  const busy = await fixture();
+  const idle = await fixture();
+  try {
+    busy.idle.value = false;
+    const busyUpdate = await updater(busy);
+    const idleUpdate = await updater(idle);
+    await busyUpdate.accept(busy.build);
+    await idleUpdate.accept(idle.build);
+    assertEquals(busyUpdate.report().state, "waiting_for_idle");
+    assertEquals(busyUpdate.claimsClosed(), true);
+    assertEquals(busy.served.requests, []);
+    assertEquals(idleUpdate.report().state, "restarting");
+    assertEquals(idle.restarts.restarted, 1);
+  } finally {
+    await rm(busy.root, { recursive: true, force: true });
+    await rm(idle.root, { recursive: true, force: true });
+  }
+});
+
+test("a busy worker keeps claims closed until its last run ends, then updates before claiming again", async () => {
+  const f = await fixture();
+  try {
+    f.idle.value = false;
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.claimsClosed(), true);
+    await update.accept(f.build);
+    assertEquals(update.claimsClosed(), true);
+    assertEquals(f.restarts.restarted, 0);
+    f.idle.value = true;
+    await update.accept(f.build);
+    assertEquals(update.report().state, "restarting");
+    assertEquals(update.claimsClosed(), true);
+    assertEquals(f.restarts.restarted, 1);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 test("a version the launcher rolled back is reported and not retried while the server still names it", async () => {
   const f = await fixture();
   try {
