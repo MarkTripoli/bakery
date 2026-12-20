@@ -718,7 +718,9 @@ export async function decideHumanApproval(
     "handled",
   );
 
-  const outcome = continuesOnChanges ? null : outcomeForDecision(input.decision);
+  const outcome = continuesOnChanges
+    ? null
+    : outcomeForDecision(input.decision);
   // The ledger kind is the decision's own word, so a reader filters on the same
   // vocabulary the approver saw.
   const kind: DecisionLedgerKind = input.decision === "approve"

@@ -574,9 +574,11 @@ test("Request changes at a plan sign-off says the plan will be redone, and the r
   });
   decideAs(state, "request_changes");
   await review(page, "Review the plan");
-  await expect(pane(page).first().getByText(
-    "The plan will be redone with your note.",
-  )).toBeVisible();
+  await expect(
+    pane(page).first().getByText(
+      "The plan will be redone with your note.",
+    ),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Request changes" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("The plan will be redone with your note.");
