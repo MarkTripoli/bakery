@@ -1174,6 +1174,7 @@
   "tasks.run.stepReason.pushCommitMismatch": "The saved commits don't match the commit this step names, so nothing was pushed.",
   "tasks.run.stepReason.pushBaseMissing": "GitHub doesn't have the commit this run started from, so nothing was pushed.",
   "tasks.run.stepReason.pushBranchExists": "This branch already exists on GitHub with other commits, so nothing was pushed.",
+  "tasks.run.stepReason.pullRequestNotRecorded": "The push landed on GitHub, but Bakery couldn't record the pull request. Retry this step; don't re-run the task.",
   "tasks.run.stepReason.publicationRefused": "The final check doesn't approve these commits, so no pull request was opened.",
   "tasks.run.stepReason.pullRequestDescriptionRefused": "Bakery couldn't use the pull request description, so no pull request was opened.",
   "tasks.run.stepReason.pullRequestBodyMismatch": "The pull request was opened, but its description on GitHub doesn't match what Bakery wrote, so the run didn't count it as delivered.",
