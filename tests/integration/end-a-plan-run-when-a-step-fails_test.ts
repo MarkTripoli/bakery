@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
+import { closeWorkerStep } from "../../apps/server/src/modules/execution/step-finalize.ts";
 import { endPlanRunAfterStepFailure } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { readRunEndReason } from "../../apps/server/src/modules/workflow-adapter/limit-stop.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -49,6 +50,34 @@ test("a failed build step ends the run at once and names the step as its reason"
     );
     assertEquals(reason?.code, "step_halted");
     assertEquals(reason?.stepKey, seeded.firstKey);
+  }));
+
+test("a worker reporting a failed step ends the plan run in the same transaction", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedPlanRun(fixture, await chain());
+    await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        closeWorkerStep(transaction, "agent.model", {
+          finished: {
+            organizationId: fixture.organizationId,
+            id: crypto.randomUUID(),
+            jobId: seeded.job.jobId,
+          },
+          status: "failed",
+          input: { fault: { code: "BUILD_FAILED", retryable: false } },
+          principalId: fixture.principalId,
+          metadata: {
+            requestId: crypto.randomUUID(),
+            traceId: crypto.randomUUID(),
+          },
+          runStepId: seeded.job.runStepId,
+        }),
+    );
+    const end = await state(fixture, seeded);
+    assertEquals(end.run.status, "failed");
+    assertEquals(end.task.status, "failed");
+    assertEquals(await audit(fixture, seeded), ["step_halted"]);
   }));
 
 test("a run that is already failed is left as it is when the fallback looks at it again", () =>

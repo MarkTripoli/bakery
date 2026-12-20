@@ -1457,6 +1457,14 @@ async function stopWhenStepRanOut(
   return false;
 }
 
+function haltDetailsOf(
+  answer: Readonly<{ outcome: string; key?: string | null }>,
+): Record<string, string> {
+  return answer.key === undefined || answer.key === null
+    ? { stepOutcome: answer.outcome }
+    : { stepOutcome: answer.outcome, stepKey: answer.key };
+}
+
 export async function endPlanRunAfterStepFailure(
   transaction: PgTransactionClient,
   runId: string,
@@ -1479,16 +1487,12 @@ export async function endPlanRunAfterStepFailure(
     ) {
       return false;
     }
-    const details: Record<string, string> = { stepOutcome: answer.outcome };
-    if (answer.key !== undefined && answer.key !== null) {
-      details.stepKey = answer.key;
-    }
     await endPlanRunFailed(
       transaction,
       context,
       undefined,
       PLAN_HALTED_CODE,
-      details,
+      haltDetailsOf(answer),
     );
     return true;
   } catch (error) {
@@ -1572,12 +1576,7 @@ async function findNextPlanKeys(
     return undefined;
   }
   if (answer.kind === "halted") {
-    const haltDetails: Record<string, string> = {
-      stepOutcome: answer.outcome,
-    };
-    if (answer.key !== undefined && answer.key !== null) {
-      haltDetails.stepKey = answer.key;
-    }
+    const haltDetails = haltDetailsOf(answer);
     if (answer.outcome === "needs_human") {
       await finishPlanRunIn(transaction, context, answer.outcome, activeOwner);
       return undefined;

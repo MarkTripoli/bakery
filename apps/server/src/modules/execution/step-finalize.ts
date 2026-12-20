@@ -17,6 +17,8 @@ import type { RequestMetadata } from "./shared.ts";
 
 const SELF_PUBLISHING_ACTION = "agent.freeform";
 
+const RUN_END_STATUSES: readonly string[] = ["completed", "failed", "canceled"];
+
 type FinishedAttempt = Readonly<
   { organizationId: string; id: string; jobId: string }
 >;
@@ -29,16 +31,6 @@ type StepResultInput = Readonly<{
   metadata: RequestMetadata;
   runStepId: string | null;
 }>;
-
-type FinalizedRun = Readonly<
-  {
-    organizationId: string;
-    taskId: string;
-    runId: string;
-    runStatus: string;
-    stepStatus: string;
-  }
->;
 
 type AnsweredFileVerdict =
   | Readonly<{ kind: "passed" }>
@@ -65,24 +57,15 @@ async function finalizeRunStep(
       : step.input,
     principalId: step.principalId,
     metadata: step.metadata,
-  }) as FinalizedRun;
-  if (
-    finalized.stepStatus === "failed" &&
-    !["completed", "failed", "canceled"].includes(finalized.runStatus) &&
-    await endPlanRunAfterStepFailure(
-      transaction,
-      finalized.runId,
-      readPlanHost,
-    )
-  ) {
-    await reconcileCoordinationForTerminalTask(transaction, {
-      organizationId: finalized.organizationId,
-      taskId: finalized.taskId,
-      traceId: step.metadata.traceId,
-    });
-    return;
-  }
-  if (["completed", "failed", "canceled"].includes(finalized.runStatus)) {
+  });
+  const ended = RUN_END_STATUSES.includes(finalized.runStatus) ||
+    (finalized.stepStatus === "failed" &&
+      await endPlanRunAfterStepFailure(
+        transaction,
+        finalized.runId,
+        readPlanHost,
+      ));
+  if (ended) {
     await reconcileCoordinationForTerminalTask(transaction, {
       organizationId: finalized.organizationId,
       taskId: finalized.taskId,
