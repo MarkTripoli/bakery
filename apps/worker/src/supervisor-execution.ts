@@ -1006,6 +1006,7 @@ export async function executeAssignment(
               ? "The worker executor failed."
               : `The worker executor failed: ${code}.`,
             executorFailureKind(error),
+            code,
           ),
         };
     } finally {

@@ -9,6 +9,7 @@ import {
   withWorkerFixture,
   type WorkerAssignment,
 } from "../helpers/worker-execution/scenarios.ts";
+import { errorFault } from "../../apps/worker/src/supervisor-support.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import {
   adminRequest,
@@ -777,4 +778,57 @@ test("a terminal retryable failure still closes the output stream", () =>
     // A close without finalization authority would lose the transcript and
     // record this failure; the terminal close must keep authority.
     assertEquals(stream?.archive_failure, null);
+  }));
+
+test("a worker request deadline on the only attempt of a verify step is retried within the step budget, then is terminal (#2153)", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "retry-worker-request-deadline",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      { maxAttempts: 1 },
+    );
+    const setAction = async (name: string) =>
+      await fixture.pgDatabase.query(
+        `update bakery.jobs set action = $3
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, job.jobId, name],
+      );
+    const statuses: string[] = [];
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      await readyNow(fixture, job.jobId);
+      await setAction("harness.implement");
+      const assignment = await claimAssignment(fixture, worker);
+      assertEquals(assignment.jobId, job.jobId);
+      await setAction("agent.freeform");
+      const response = await postWorkerResult(
+        fixture,
+        worker,
+        assignment,
+        resultBody(assignment, {
+          status: "failed",
+          fault: errorFault(
+            "WORKER_EXECUTION_FAILED",
+            "The worker executor failed: WORKER_REQUEST_DEADLINE.",
+            undefined,
+            "WORKER_REQUEST_DEADLINE",
+          ) as Record<string, unknown>,
+        }),
+        crypto.randomUUID(),
+      );
+      assertEquals(response.status, 200);
+      const now = await lifecycle(fixture, job);
+      statuses.push(now.jobStatus);
+      if (now.jobStatus === "queued") assertEquals(now.runStatus, "running");
+    }
+    assertEquals(statuses, ["queued", "queued", "failed"]);
+    const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    assertEquals(
+      (state.step.error as { code?: string }).code,
+      "WORKER_EXECUTION_FAILED",
+    );
+    assertEquals((await lifecycle(fixture, job)).runStatus, "failed");
   }));
