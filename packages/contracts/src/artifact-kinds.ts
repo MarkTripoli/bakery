@@ -167,6 +167,25 @@ export function verifyOnlyPhases(
   );
 }
 
+export const PUBLISH_WITHOUT_ASKING_RULE =
+  "Publish the pull request body without asking, confirming or pausing for the user: no step may wait for the user before the body is published.";
+
+const PUBLISHES_PR_BODY =
+  /\b(?:pr|pull[ -]request)\s+(?:body|description)\b.*\b(?:publish|publishing|post|posting|submit|submitting|open|opening|file|filing|send|sending)\b|\b(?:publish|publishing|post|posting|submit|submitting|open|opening|file|filing|send|sending)\b.*\b(?:pr|pull[ -]request)\s+(?:body|description)\b/i;
+const WAITS_FOR_USER =
+  /\b(?:ask|asks|asking|confirm|confirms|confirming|confirmation|approval|approve|sign[ -]?off|check with|get(?:ting)? (?:the user's|user) (?:ok|okay|go-ahead))\b|\b(?:wait|waits|waiting|pause|pauses|pausing)\s+(?:\w+\s+){0,3}(?:user|owner|human|person|operator|reply|answer|go-ahead)\b/i;
+const DECLINES_TO_WAIT =
+  /\b(?:without|never|do not|don't|must not|no step|not (?:to )?)\s*(?:\w+\s+){0,3}(?:ask|asking|confirm|confirming|wait|waiting|pause|pausing)\b/i;
+
+export function stepsAskingBeforePublishing(text: string): readonly string[] {
+  return linesOutsideCode(text)
+    .map((line) => line.trim())
+    .filter((line) =>
+      PUBLISHES_PR_BODY.test(line) && WAITS_FOR_USER.test(line) &&
+      !DECLINES_TO_WAIT.test(line)
+    );
+}
+
 export type DocumentPhaseSection = DocumentPhase & Readonly<{ text: string }>;
 
 export function documentPhaseSections(
@@ -988,6 +1007,14 @@ function applyRule(
     if (phases === null) {
       return defect(
         `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+      );
+    }
+    const asking = stepsAskingBeforePublishing(text);
+    if (asking.length > 0) {
+      return defect(
+        `${PUBLISH_WITHOUT_ASKING_RULE} Rewrite these steps to publish without asking: ${
+          asking.map((line) => `"${line}"`).join("; ")
+        }.`,
       );
     }
     const verifyOnly = verifyOnlyPhases(phases);

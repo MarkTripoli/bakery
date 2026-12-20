@@ -266,7 +266,11 @@ export async function markJobAssignmentPayloadInvalid(
   }
   const safeError = {
     code: INVALID_ASSIGNMENT_PAYLOAD_CODE,
-    message: INVALID_ASSIGNMENT_PAYLOAD_MESSAGE,
+    message: options.invalidFields.length === 0
+      ? INVALID_ASSIGNMENT_PAYLOAD_MESSAGE
+      : `${INVALID_ASSIGNMENT_PAYLOAD_MESSAGE} Rejected: ${
+        options.invalidFields.join(", ")
+      }. Retry the task after correcting it.`,
   };
   if (context) {
     await transaction.query(

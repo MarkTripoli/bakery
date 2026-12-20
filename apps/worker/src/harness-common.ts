@@ -13,6 +13,7 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1870,6 +1871,19 @@ export const HARNESS_WORKTREE_DIRTY_REASON =
 export const HARNESS_WORKTREE_UNREADABLE_REASON =
   "HARNESS_WORKTREE_UNREADABLE: git could not read the harness repository state.";
 
+export function missingWorkspaceReason(workspace: string): string {
+  return `The agent workspace folder ${workspace} does not exist. Clone the repository there, then check again.`;
+}
+
+export async function workspaceMissing(workspace: string): Promise<boolean> {
+  try {
+    await stat(workspace);
+    return false;
+  } catch (error) {
+    return isNotFound(error);
+  }
+}
+
 const HARNESS_BASE_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const HARNESS_STATUS_ARGS = [
   "status",
@@ -2073,6 +2087,14 @@ export async function harnessWorktreeCheck(
   }
   const pass = (async (): Promise<WorkerInventoryCheck> => {
     try {
+      if (await workspaceMissing(guard.repository)) {
+        return {
+          ...base,
+          status: "fail",
+          reason: missingWorkspaceReason(guard.repository),
+          observedAt: new Date().toISOString(),
+        };
+      }
       const state = await recoverHarnessWorktree(guard);
       const observedAt = new Date().toISOString();
       if (state === "dirty") {
@@ -2616,6 +2638,7 @@ export type RepairRequest = {
   readonly findings: readonly RepairFinding[];
   readonly failedChecks: readonly RepairFailedCheck[];
   readonly verification?: true;
+  readonly formatterRan?: true;
 };
 
 /** Fault naming of one adapter: `<prefix>_INPUT_INVALID` and its title. */
@@ -2720,7 +2743,9 @@ export function buildRepairPrompt(request: RepairRequest): string {
   };
   return [
     `Repair candidate revision ${request.revision} inside the current repository working tree.`,
-    "The working tree is clean at exactly that revision.",
+    request.formatterRan
+      ? "The working tree is at exactly that revision plus the formatter change described below."
+      : "The working tree is clean at exactly that revision.",
     request.verification
       ? "Edit files in place so that every gap the verification document names is fixed. Make the smallest change that fixes them and leave unrelated files alone."
       : "Edit files in place so that every blocking review finding and every failed check in the data block is fixed. Make the smallest change that fixes them and leave unrelated files alone.",
@@ -2728,6 +2753,11 @@ export function buildRepairPrompt(request: RepairRequest): string {
     ...(request.verification
       ? [
         "This is a verification round, not a review round. The verification document in the context inputs lists what the final check found missing. Fix every gap it names, such as an acceptance criterion with no test.",
+      ]
+      : []),
+    ...(request.formatterRan
+      ? [
+        "Bakery already ran the repository formatter, so any format failure is fixed and the working tree holds that change. Leave it in place and fix only what the data block still lists.",
       ]
       : []),
     "Do not commit, push, publish, or contact external services other than the model provider itself. Bakery commits your change, reruns the listed checks and starts a fresh independent review.",
@@ -2954,6 +2984,160 @@ export function repairMustChangeFiles(
     return !DocumentPhaseSchema.safeParse(input?.phase).success;
   }
   return repair.failedChecks.length > 0;
+}
+
+const FORMAT_CHECK_ID = /^(?:format|fmt)(?:[._:-].*)?$/;
+const FORMAT_FIX_WAIT_MS = 300_000;
+
+export function isFormatCheck(check: Pick<RepairFailedCheck, "checkId">) {
+  return FORMAT_CHECK_ID.test(check.checkId);
+}
+
+const FORMAT_SCRIPT_CHECK = /^(fmt|format)[:-]check$/;
+const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn", "bun"]);
+
+function isPrettier(argv: readonly string[]): boolean {
+  return argv.some((argument) => /(?:^|\/)prettier$/.test(argument));
+}
+
+function withoutCheckFlag(
+  argv: readonly string[],
+): readonly string[] | undefined {
+  if (!argv.includes("--check")) return undefined;
+  if (isPrettier(argv)) {
+    return argv.map((argument) =>
+      argument === "--check" ? "--write" : argument
+    );
+  }
+  const fix = argv.filter((argument) => argument !== "--check");
+  return fix.length > 0 ? fix : undefined;
+}
+
+function dprintFix(argv: readonly string[]): readonly string[] | undefined {
+  const at = argv.findIndex((argument) => /(?:^|\/)dprint$/.test(argument));
+  if (at < 0 || argv[at + 1] !== "check") return undefined;
+  return [...argv.slice(0, at + 1), "fmt", ...argv.slice(at + 2)];
+}
+
+function packageScriptFix(
+  argv: readonly string[],
+): readonly string[] | undefined {
+  if (!PACKAGE_MANAGERS.has(argv[0] ?? "")) return undefined;
+  const at = argv.findIndex((argument) => FORMAT_SCRIPT_CHECK.test(argument));
+  if (at < 1) return undefined;
+  const script = argv[at]!.replace(FORMAT_SCRIPT_CHECK, "$1");
+  return [...argv.slice(0, at), script, ...argv.slice(at + 1)];
+}
+
+export function formatFixArgv(
+  check: Pick<RepairFailedCheck, "checkId" | "argv">,
+): readonly string[] | undefined {
+  if (!isFormatCheck(check) || check.argv === null) return undefined;
+  return withoutCheckFlag(check.argv) ?? dprintFix(check.argv) ??
+    packageScriptFix(check.argv);
+}
+
+export type RepairFormatterRun = (
+  argv: readonly string[],
+  cwd: string,
+) => Promise<number | null>;
+
+export type RepairFormatting = {
+  readonly request: RepairRequest;
+  readonly formatted: boolean;
+};
+
+async function worktreeIsDirty(worktree: string): Promise<boolean> {
+  const status = await runHarnessGit(worktree, [
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+  ]);
+  return status.code === 0 && status.stdout.length > 0;
+}
+
+export async function formatRepairWorktree(
+  repair: RepairRequest,
+  worktree: string,
+  signal: AbortSignal,
+  run?: RepairFormatterRun,
+): Promise<RepairFormatting> {
+  const unchanged = { request: repair, formatted: false };
+  const fixes = repair.failedChecks.flatMap((check) => {
+    const argv = formatFixArgv(check);
+    return argv === undefined ? [] : [argv];
+  });
+  if (fixes.length === 0 || signal.aborted) return unchanged;
+  const home = run === undefined
+    ? await mkdtemp(joinPath(tmpdir(), "bakery-format-"))
+    : "";
+  try {
+    const execute: RepairFormatterRun = run ?? (async (argv, cwd) => {
+      const probe = await probeHarnessCommand({
+        executable: argv[0]!,
+        args: argv.slice(1),
+        cwd,
+        environment: { HOME: home },
+        signal,
+        waitMs: FORMAT_FIX_WAIT_MS,
+        keepFirstLine: false,
+      });
+      return probe.code;
+    });
+    for (const argv of fixes) {
+      let code: number | null;
+      try {
+        code = await execute(argv, worktree);
+      } catch {
+        return await resetFailedFormatter(repair, worktree);
+      }
+      if (code !== 0) return await resetFailedFormatter(repair, worktree);
+    }
+  } finally {
+    if (home !== "") await rm(home, { recursive: true, force: true });
+  }
+  if (!await worktreeIsDirty(worktree)) return unchanged;
+  const remaining = repair.failedChecks.filter((check) =>
+    !isFormatCheck(check)
+  );
+  return {
+    request: { ...repair, failedChecks: remaining, formatterRan: true },
+    formatted: true,
+  };
+}
+
+export async function publishFormatterOnlyRepair(
+  formatting: RepairFormatting | undefined,
+  options: HarnessPatchPublicationOptions,
+): Promise<ExecutionOutcome | undefined> {
+  if (
+    formatting === undefined || !formatting.formatted ||
+    formatting.request.failedChecks.length > 0 ||
+    formatting.request.findings.some((finding) => finding.blocking)
+  ) return undefined;
+  const publication = await publishHarnessPatch({
+    ...options,
+    requireChanges: true,
+  });
+  if ("status" in publication) return publication;
+  return {
+    status: "completed",
+    result: {
+      baseSha: options.baseSha,
+      headSha: publication.headSha,
+      sessionId: options.assignment.agentSessionId!,
+      artifacts: publication.artifacts,
+    },
+  };
+}
+
+async function resetFailedFormatter(
+  repair: RepairRequest,
+  worktree: string,
+): Promise<RepairFormatting> {
+  await runHarnessGit(worktree, ["checkout", "--", "."]);
+  await runHarnessGit(worktree, ["clean", "-fd"]);
+  return { request: repair, formatted: false };
 }
 
 const NO_CHANGE_MESSAGE_MAX_CHARS = 600;

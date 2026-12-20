@@ -63,6 +63,8 @@ import type { NativeOutputSink } from "./native-output.ts";
 import {
   applyRepairMoves,
   buildRepairPrompt,
+  formatRepairWorktree,
+  publishFormatterOnlyRepair,
   repairMustChangeFiles,
   repairNoChangesDetail,
   createHarnessBusyLatch,
@@ -390,12 +392,36 @@ async function executeCodexHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-
+  const formatting = repair === undefined
+    ? undefined
+    : await formatRepairWorktree(repair, worktree, signal);
+  const formatOnly = await publishFormatterOnlyRepair(formatting, {
+    assignment,
+    repository: worktree,
+    baseSha,
+    signal,
+    publish: options.publishFor(assignment),
+    commitMessage: repair === undefined
+      ? ""
+      : repairCommitMessage(repair.revision),
+    commitUserEmail: "bakery-harness@bakery.local",
+    commitUserName: "Bakery Codex Harness",
+    artifactName: `codex-patch-${assignment.jobId}-${assignment.fence}.diff`,
+    source: "codex-harness",
+    commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
+    digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+    gitFailurePrefix: "CODEX_HARNESS",
+    secrets: restore.secrets,
+    restoreTarget: restore,
+    restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+    faultTitle: "The Codex harness could not complete the bounded task",
+  });
+  if (formatOnly) return formatOnly;
   const prompt = withBaseNotMergedNote(
     repair !== undefined
       ? buildRepairPrompt(
         await withFailedCheckOutput(
-          repair,
+          formatting?.request ?? repair,
           assignment,
           options.readAttemptContext,
         ),

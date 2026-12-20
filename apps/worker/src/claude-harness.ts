@@ -48,6 +48,8 @@ import type { NativeOutputSink } from "./native-output.ts";
 import {
   applyRepairMoves,
   buildRepairPrompt,
+  formatRepairWorktree,
+  publishFormatterOnlyRepair,
   repairMustChangeFiles,
   repairNoChangesDetail,
   claudeReadDenials,
@@ -1624,11 +1626,36 @@ async function executeClaudeHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
+  const formatting = repair === undefined
+    ? undefined
+    : await formatRepairWorktree(repair, worktree, signal);
+  const formatOnly = await publishFormatterOnlyRepair(formatting, {
+    assignment,
+    repository: worktree,
+    baseSha,
+    signal,
+    publish: options.publishFor(assignment),
+    commitMessage: repair === undefined
+      ? ""
+      : repairCommitMessage(repair.revision),
+    commitUserEmail: "bakery-harness@bakery.local",
+    commitUserName: "Bakery Claude Code Harness",
+    artifactName: `claude-patch-${assignment.jobId}-${assignment.fence}.diff`,
+    source: "claude-harness",
+    commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
+    digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+    gitFailurePrefix: "CLAUDE_HARNESS",
+    secrets: restore.secrets,
+    restoreTarget: restore,
+    restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+    faultTitle: "The Claude Code harness could not complete the bounded task",
+  });
+  if (formatOnly) return formatOnly;
   const prompt = withBaseNotMergedNote(
     repair !== undefined
       ? buildRepairPrompt(
         await withFailedCheckOutput(
-          repair,
+          formatting?.request ?? repair,
           assignment,
           options.readAttemptContext,
         ),
