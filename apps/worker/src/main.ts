@@ -750,7 +750,6 @@ export async function main(
       log: (line) => console.warn(line),
     }, {
       isIdle: () => supervisor.isIdleForUpdate(),
-      activeRuns: () => supervisor.activeRunsForUpdate(),
       beginRestart: () => supervisor.beginRestartForUpdate(),
       restart: () => supervisor.restartForUpdate(),
     });

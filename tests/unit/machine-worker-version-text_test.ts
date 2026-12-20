@@ -26,27 +26,6 @@ function row(
   };
 }
 
-test("a worker waiting to update names the runs it is waiting for", () => {
-  const waiting = row(null);
-  waiting.workerUpdate = {
-    ...waiting.workerUpdate!,
-    state: "waiting_for_idle",
-    detail: "run-1,run-2",
-  };
-  const withRuns =
-    ((key: string, values: Record<string, string>) =>
-      `${key} ${values.target} ${values.runs}`) as never;
-  assertEquals(
-    workerUpdateText(waiting, withRuns),
-    "machines.worker.update.waiting_for_idle_runs 1.1.0 run-1, run-2",
-  );
-  waiting.workerUpdate = { ...waiting.workerUpdate!, detail: null };
-  assertEquals(
-    workerUpdateText(waiting, withRuns),
-    "machines.worker.update.waiting_for_idle 1.1.0 ",
-  );
-});
-
 test("a release that failed its integrity check reads differently from one that would not start", () => {
   assertEquals(
     workerUpdateText(
