@@ -577,6 +577,33 @@ test("a reviewer host whose CLI keeps failing stops requesting the reviewer capa
   assertEquals(claimed, ["model"]);
 });
 
+test("a reviewer host with a missing workspace folder names it instead of blaming Claude Code", async () => {
+  const rig = await reviewerRig();
+  try {
+    const fake = await fakeClaude(rig.repository.aux, [
+      initLine(),
+      resultLine({ structured_output: { findings: [] } }),
+    ]);
+    const absent = `${rig.repository.aux}/no-such-workspace`;
+    const reviewer = createReviewerExecutor({
+      inner: recordingInner(),
+      repository: absent,
+      stateDir: rig.stateDir,
+      claude: { authSourceDir: rig.authDir, claudeExecutable: fake.executable },
+      limits: { readinessFailMs: 0 },
+    });
+    const [check] = await reviewer.readinessChecks!();
+    assertEquals(check.status, "fail");
+    assertEquals(
+      check.reason,
+      `The agent workspace folder ${absent} does not exist. Clone the repository there, then check again.`,
+    );
+    assertFalse((check.reason ?? "").includes("not runnable"));
+  } finally {
+    await disposeRig(rig);
+  }
+});
+
 test("a hung reviewer probe plus one heartbeat interval stays under the stale limit", () => {
   assert(
     REVIEWER_LIMITS.probeWaitMs + MAX_HEARTBEAT_INTERVAL_MS <

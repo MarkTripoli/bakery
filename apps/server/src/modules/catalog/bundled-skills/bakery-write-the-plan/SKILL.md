@@ -25,6 +25,8 @@ you were given and where each one is. You need:
 4. Under each phase, write its goal, the edits by file, and the checks that
    prove it is done, each as a command or an observable result.
 5. Make the checks cover every acceptance criterion in the brief.
+6. Publish the pull request body without asking, confirming or pausing for the
+   user. No step may wait for the user before the body is published.
 
 ## Done
 
