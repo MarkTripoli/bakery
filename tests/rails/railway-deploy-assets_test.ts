@@ -508,7 +508,7 @@ test("production Caddy template and Vite proxy forward MCP and OAuth discovery",
   for (const path of ["/mcp", "/mcp/*", "/.well-known/oauth-*"]) {
     assert(tokens.includes(path), `production @api must include ${path}`);
   }
-  const vite = await read("apps/web/vite.config.ts");
+  const vite = await read("apps/web/server-proxy.ts");
   for (
     const prefix of [
       "/mcp",
