@@ -983,20 +983,19 @@ export async function repinTaskToCurrentBase(
   });
 }
 
-async function currentProfileId(
+async function currentBinding(
   transaction: PgTransactionClient,
   organizationId: string,
   task: TaskAdmissionRow,
   resolveBinding: ResolveBinding,
-): Promise<string> {
+): Promise<RepositoryExecutionPins> {
   try {
-    const current = await resolveBinding(
+    return await resolveBinding(
       transaction,
       organizationId,
       requireTaskApplication(task),
       task.repository_id as string,
     );
-    return current.repositoryProfileId.toLowerCase();
   } catch (error) {
     if (
       error instanceof StandardError && error.code === "STATE_CONFLICT" &&
@@ -1025,17 +1024,20 @@ export async function loadRunProfile(
       params: { reason: "repository_required" },
     });
   }
-  const profileId = requestedProfileId === undefined
-    ? await currentProfileId(transaction, organizationId, task, resolveBinding)
-    : requestedProfileId.toLowerCase();
+  const requestedCurrent = requestedProfileId === undefined
+    ? await currentBinding(transaction, organizationId, task, resolveBinding)
+    : undefined;
+  const profileId = (requestedCurrent?.repositoryProfileId ??
+    requestedProfileId ?? "").toLowerCase();
   if (profileId !== task.repository_profile_id) {
-    const current = await resolveBinding(
+    const resolved = requestedCurrent ?? await resolveBinding(
       transaction,
       organizationId,
       requireTaskApplication(task),
       task.repository_id,
     );
-    if (current.repositoryProfileId !== profileId) {
+    const current = { ...resolved, repositoryProfileId: profileId };
+    if (resolved.repositoryProfileId.toLowerCase() !== profileId) {
       throw new StandardError({
         code: "STATE_CONFLICT",
         params: { reason: "repository_profile_mismatch" },

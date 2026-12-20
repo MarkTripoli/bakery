@@ -64,6 +64,8 @@ import {
 } from "./run-admission-refusal.ts";
 
 const DEFAULT_PRESET_ID = "fixed-coding";
+const CHECK_RETRY_SECONDS = 15;
+const CHECK_RETRY_LIMIT = 8;
 
 type Phase =
   | "idle"
@@ -165,6 +167,7 @@ export function TaskStartRun(
   );
   const alive = useRef(true);
   const checkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const checkRetries = useRef(0);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -268,6 +271,7 @@ export function TaskStartRun(
     });
     if (!alive.current) return;
     if (result.ok) {
+      checkRetries.current = 0;
       keepRefusal(null);
       if (key !== null) clearIntent(store, key);
       record.current = null;
@@ -279,18 +283,21 @@ export function TaskStartRun(
     }
     if (
       result.error.kind === "problem" &&
-      result.error.problem.reason === REPOSITORY_CHECK_IN_PROGRESS
+      result.error.problem.reason === REPOSITORY_CHECK_IN_PROGRESS &&
+      checkRetries.current < CHECK_RETRY_LIMIT
     ) {
+      checkRetries.current += 1;
       setPhase("checking");
       clearTimeout(checkTimer.current);
       checkTimer.current = setTimeout(
         () => {
           if (alive.current) void send(current);
         },
-        (result.error.problem.retryAfterSeconds ?? 15) * 1000,
+        (result.error.problem.retryAfterSeconds ?? CHECK_RETRY_SECONDS) * 1000,
       );
       return;
     }
+    checkRetries.current = 0;
     const failure = classifyFailure(result.error);
     if (failure === "unknown") return setPhase("unknown");
     if (key !== null) clearIntent(store, key);
