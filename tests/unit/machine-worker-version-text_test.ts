@@ -38,10 +38,11 @@ test("a busy machine says it is waiting to update and names the runs", () => {
     },
     waitingRunNames: ["Fix login", "Add export"],
   };
-  const text = ((key: string, values: Record<string, string>) =>
-    key === "machines.worker.update.waiting_for_idle_runs"
-      ? `Waiting to update: ${values.runs}`
-      : key) as never;
+  const text =
+    ((key: string, values: Record<string, string>) =>
+      key === "machines.worker.update.waiting_for_idle_runs"
+        ? `Waiting to update: ${values.runs}`
+        : key) as never;
   assertEquals(
     workerUpdateText(waiting, text),
     "Waiting to update: Fix login, Add export",

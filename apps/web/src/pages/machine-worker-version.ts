@@ -1,10 +1,12 @@
 import type { Translator } from "@bakery/i18n";
 import type { WorkerResponse } from "../api/client.ts";
 
-type WorkerVersionFields = Pick<
-  WorkerResponse,
-  "workerVersion" | "serverWorkerVersion" | "workerUpdate"
-> & { waitingRunNames?: readonly string[] };
+type WorkerVersionFields =
+  & Pick<
+    WorkerResponse,
+    "workerVersion" | "serverWorkerVersion" | "workerUpdate"
+  >
+  & { waitingRunNames?: readonly string[] };
 
 function updateTextKey(
   update: WorkerVersionFields["workerUpdate"],
