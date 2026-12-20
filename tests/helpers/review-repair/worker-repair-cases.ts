@@ -52,6 +52,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -92,7 +93,7 @@ function repairTest(name: string, fn: () => Promise<void>): void {
   test(`repair: ${name}`, fn);
 }
 
-type Behavior = "edit" | "none" | "edit-then-fail" | "dispute";
+type Behavior = "edit" | "none" | "edit-then-fail" | "dispute" | "miss";
 
 /** What every adapter driver hands back for one repair run. */
 type Driver = {
@@ -143,9 +144,12 @@ async function writeExecutable(path: string, body: string): Promise<string> {
  * really happened before a restore took it away.
  */
 function editScript(behavior: Behavior, aux: string): string {
-  return behavior === "none" || behavior === "dispute"
-    ? ":"
-    : `echo repaired > repaired.txt\ncp repaired.txt '${aux}/edit-proof'`;
+  const turn = `echo turn >> '${aux}/turns'`;
+  if (behavior === "none" || behavior === "dispute") return turn;
+  const touch = behavior === "miss"
+    ? ""
+    : "\necho '// repaired' >> src/feature.ts";
+  return `${turn}\necho repaired > repaired.txt${touch}\ncp repaired.txt '${aux}/edit-proof'`;
 }
 
 const adapters: readonly Adapter[] = [
@@ -697,6 +701,59 @@ export function registerWorkerRepairCases(): void {
     );
 
     repairTest(
+      `${adapter.name} retries once then fails a fixed finding whose file is untouched`,
+      () =>
+        withRepair(adapter, "miss", async ({ repository, profile, driver }) => {
+          const fault = faultOf(
+            await driver.executor.execute(
+              repairAssignment(
+                profile,
+                inputFor(repository, { failedChecks: [] }),
+              ),
+              new AbortController().signal,
+            ),
+          );
+          assertEquals(
+            fault.code,
+            `${adapter.prefix}_REPAIR_FIXED_FILE_UNTOUCHED`,
+          );
+          assertStringIncludes(
+            String(fault.detail),
+            "A finding was marked fixed but the change does not touch its file",
+          );
+          assertEquals(
+            (await readFile(join(repository.aux, "turns"), "utf8"))
+              .trim().split("\n").length,
+            2,
+          );
+          assertEquals(
+            await gitText(repository.dir, ["rev-parse", "HEAD"]),
+            repository.revision,
+          );
+        }),
+    );
+
+    repairTest(
+      `${adapter.name} runs a single turn when the fixed finding's file is touched`,
+      () =>
+        withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
+          const outcome = await driver.executor.execute(
+            repairAssignment(
+              profile,
+              inputFor(repository, { failedChecks: [] }),
+            ),
+            new AbortController().signal,
+          );
+          completed(outcome);
+          assertEquals(
+            (await readFile(join(repository.aux, "turns"), "utf8"))
+              .trim().split("\n").length,
+            1,
+          );
+        }),
+    );
+
+    repairTest(
       `${adapter.name} stops a repair of a failed check that changed nothing`,
       () =>
         withRepair(adapter, "none", async ({ repository, profile, driver }) => {
@@ -1210,6 +1267,30 @@ export function registerWorkerRepairCases(): void {
         await rm(join(root, "src/pins.ts"));
         assertEquals(
           await untouchedFixedFindings(root, "Fixed.", untouchedRequest),
+          [],
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a finding whose file was moved counts as touched",
+    async () => {
+      const root = await untouchedRoot();
+      try {
+        await writeFile(join(root, "src/digests.ts"), "b\n");
+        await rename(
+          join(root, "src/pins.ts"),
+          join(root, "src/pins-new.ts"),
+        );
+        assertEquals(
+          await untouchedFixedFindings(
+            root,
+            "Fixed.\nmoved src/pins.ts -> src/pins-new.ts",
+            untouchedRequest,
+          ),
           [],
         );
       } finally {

@@ -1797,197 +1797,197 @@ async function executeClaudeHarness(
     let turnPrompt = `${prompt}${context.promptSection}`;
     let patchSecrets: string[] = [];
     for (;;) {
-    const args = [
-      "-p",
-      "--output-format",
-      "stream-json",
-      "--verbose",
-      "--restricted",
-      "--tools",
-      CLAUDE_FILE_TOOLS,
-      "--permission-mode",
-      "acceptEdits",
-      "--permission-prompts",
-      "none",
-      "--allowedTools",
-      CLAUDE_FILE_TOOLS,
-      // Deny wins over the allow list: the model's file tools never open the
-      // attempt config dir that holds the auth copy. Gitignore-style `//`
-      // marks an absolute path; `config.path` is worker-owned, never data from
-      // the assignment.
-      "--disallowedTools",
-      ...claudeReadDenials(config.path),
-      `Edit(/${resolve(config.path)}/**)`,
-      ...claudeSkillEditDenials(context.skillDirectories),
-      ...(options.model === undefined ? [] : ["--model", options.model]),
-      ...(options.effort === undefined ? [] : ["--effort", options.effort]),
-      ...(resumeSession ? ["--resume", resumeSession] : []),
-      ...claudeAddedDirectories(context),
-    ];
-    const claudeRun = runBoundedHarness({
-      executable: claudeExecutable,
-      cwd: worktree,
-      prompt: turnPrompt,
-      timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
-      signal,
-      output,
-      groupKillExecutable: options.groupKillExecutable,
-      environment: childEnvironment,
-      onOutput: (channel, chunk) => {
-        if (channel === "stdout") parser.feed(chunk);
-      },
-      args,
-    });
-    const run = await checkpointWhile(checkpoints, null, () => claudeRun);
-    parser.finish();
-    recordClaudeRun(parser.state, options.model);
-    const sessionId = parser.state.sessionId;
-    if (signal.aborted) return harnessCanceledOutcome(run.teardown);
-    if (run.timedOut) {
-      if (
-        run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
-      ) {
-        return harnessTeardownFault("CLAUDE", run.teardown);
-      }
-      return claudeHarnessFault(
-        "CLAUDE_HARNESS_TIMEOUT",
-        "The pinned Claude Code run exceeded its explicit time limit and was stopped.",
-        504,
-        true,
-        parser.state.apiRetryEvents,
-      );
-    }
-    const quota = parser.state.quota;
-    if (
-      quota !== undefined && parser.state.initialized &&
-      !parser.state.malformed && !parser.state.contradictory &&
-      parser.state.terminal !== "success"
-    ) {
-      // Lowercase on purpose: the public run reasonCode vocabulary is
-      // `quota_exceeded` and the server projects result.fault.code straight
-      // into it (apps/server/src/modules/execution/attempt-read-query.ts),
-      // so no mapping layer is needed. Not retryable: the quota stays gone.
-      return claudeHarnessFault(
-        "quota_exceeded",
-        `The Claude Code provider reported exhausted quota or rate limit.${
-          quota.rateLimitType ? ` rate_limit_type=${quota.rateLimitType}` : ""
-        }${quotaResetDetail(quota.resetsAt)}`,
-        429,
-        false,
-        parser.state.apiRetryEvents,
-      );
-    }
-    if (
-      parser.state.signInExpired === true && parser.state.initialized &&
-      !parser.state.malformed && !parser.state.contradictory &&
-      parser.state.terminal !== "success"
-    ) {
-      return claudeHarnessFault(
-        "login_expired",
-        "The Claude Code sign-in on this machine expired.",
-        401,
-        false,
-        parser.state.apiRetryEvents,
-      );
-    }
-    if (run.code !== 0) {
-      return claudeHarnessFault(
-        "CLAUDE_HARNESS_EXIT_NONZERO",
-        parser.state.oversizedLine === true
-          ? `claude exited with code ${run.code} after writing a line over the ${STREAM_LINE_LIMIT_TEXT}.`
-          : `claude exited with code ${run.code}.`,
-        502,
-        false,
-        parser.state.apiRetryEvents,
-      );
-    }
-    if (
-      parser.state.malformed || parser.state.truncated ||
-      parser.state.contradictory ||
-      !parser.state.initialized ||
-      parser.state.terminalRecords !== 1 ||
-      parser.state.terminal !== "success" ||
-      !parser.state.claudeCodeVersion ||
-      !sessionId || !UUID_PATTERN.test(sessionId) ||
-      (resumeSession !== undefined && sessionId !== resumeSession)
-    ) {
-      return claudeHarnessFault(
-        "CLAUDE_HARNESS_EXIT_NONZERO",
-        claudeStreamFaultDetail(parser.state, [
-          !parser.state.claudeCodeVersion && "no Claude Code version",
-          (!sessionId || !UUID_PATTERN.test(sessionId)) &&
-          "no valid session id",
-          resumeSession !== undefined && sessionId !== resumeSession &&
-          "a session other than the resumed one",
-        ]),
-        502,
-        false,
-        parser.state.apiRetryEvents,
-      );
-    }
-    const changed = await changedContextFault(context, CLAUDE_FAULT_NAMING);
-    if (changed) return changed;
-    // The child may have refreshed its token mid-run: scan for that too.
-    let refreshedSecrets: readonly string[];
-    try {
-      refreshedSecrets = await harnessCredentialSecrets(
-        join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
-      );
-    } catch {
-      return harnessCredentialUnavailable(
-        "CLAUDE",
-        "Claude Code",
-        "The Claude Code harness could not complete the bounded task",
-      );
-    }
-    await retainClaudeSessionState(
-      options,
-      assignment,
-      config.path,
-      sessionId,
-      checkpointToken(resumeCheckpoint ?? {}),
-      baseSha,
-      harnessVersion,
-    ).catch(() => undefined);
-
-    patchSecrets = [
-      assignment.leaseToken,
-      ...(assignment.sessionCredential === undefined
-        ? []
-        : [assignment.sessionCredential]),
-      ...(options.redactionSecrets ?? []),
-      ...credentialSecrets,
-      ...refreshedSecrets,
-    ];
-    restore.secrets = patchSecrets;
-    if (repair !== undefined) {
-      const stale = await applyRepairMoves(
-        worktree,
-        claudeFinalText(parser.state),
-        { prefix: "CLAUDE_HARNESS" },
-        repair,
-      );
-      if (stale) return stale;
-      const missed = await untouchedFixedFindings(
-        worktree,
-        claudeFinalText(parser.state),
-        repair,
-      );
-      if (missed.length > 0) {
-        if (retried) {
-          return untouchedFindingsFault(CLAUDE_FAULT_NAMING, missed);
+      const args = [
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--restricted",
+        "--tools",
+        CLAUDE_FILE_TOOLS,
+        "--permission-mode",
+        "acceptEdits",
+        "--permission-prompts",
+        "none",
+        "--allowedTools",
+        CLAUDE_FILE_TOOLS,
+        // Deny wins over the allow list: the model's file tools never open the
+        // attempt config dir that holds the auth copy. Gitignore-style `//`
+        // marks an absolute path; `config.path` is worker-owned, never data from
+        // the assignment.
+        "--disallowedTools",
+        ...claudeReadDenials(config.path),
+        `Edit(/${resolve(config.path)}/**)`,
+        ...claudeSkillEditDenials(context.skillDirectories),
+        ...(options.model === undefined ? [] : ["--model", options.model]),
+        ...(options.effort === undefined ? [] : ["--effort", options.effort]),
+        ...(resumeSession ? ["--resume", resumeSession] : []),
+        ...claudeAddedDirectories(context),
+      ];
+      const claudeRun = runBoundedHarness({
+        executable: claudeExecutable,
+        cwd: worktree,
+        prompt: turnPrompt,
+        timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        signal,
+        output,
+        groupKillExecutable: options.groupKillExecutable,
+        environment: childEnvironment,
+        onOutput: (channel, chunk) => {
+          if (channel === "stdout") parser.feed(chunk);
+        },
+        args,
+      });
+      const run = await checkpointWhile(checkpoints, null, () => claudeRun);
+      parser.finish();
+      recordClaudeRun(parser.state, options.model);
+      const sessionId = parser.state.sessionId;
+      if (signal.aborted) return harnessCanceledOutcome(run.teardown);
+      if (run.timedOut) {
+        if (
+          run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
+        ) {
+          return harnessTeardownFault("CLAUDE", run.teardown);
         }
-        retried = true;
-        turnPrompt = buildUntouchedFindingsPrompt(missed);
-        resumeSession = sessionId;
-        parser = new ClaudeStreamParser(
-          options.eventRecorder,
-          checkpoints.request,
+        return claudeHarnessFault(
+          "CLAUDE_HARNESS_TIMEOUT",
+          "The pinned Claude Code run exceeded its explicit time limit and was stopped.",
+          504,
+          true,
+          parser.state.apiRetryEvents,
         );
-        continue;
       }
-    }
-    break;
+      const quota = parser.state.quota;
+      if (
+        quota !== undefined && parser.state.initialized &&
+        !parser.state.malformed && !parser.state.contradictory &&
+        parser.state.terminal !== "success"
+      ) {
+        // Lowercase on purpose: the public run reasonCode vocabulary is
+        // `quota_exceeded` and the server projects result.fault.code straight
+        // into it (apps/server/src/modules/execution/attempt-read-query.ts),
+        // so no mapping layer is needed. Not retryable: the quota stays gone.
+        return claudeHarnessFault(
+          "quota_exceeded",
+          `The Claude Code provider reported exhausted quota or rate limit.${
+            quota.rateLimitType ? ` rate_limit_type=${quota.rateLimitType}` : ""
+          }${quotaResetDetail(quota.resetsAt)}`,
+          429,
+          false,
+          parser.state.apiRetryEvents,
+        );
+      }
+      if (
+        parser.state.signInExpired === true && parser.state.initialized &&
+        !parser.state.malformed && !parser.state.contradictory &&
+        parser.state.terminal !== "success"
+      ) {
+        return claudeHarnessFault(
+          "login_expired",
+          "The Claude Code sign-in on this machine expired.",
+          401,
+          false,
+          parser.state.apiRetryEvents,
+        );
+      }
+      if (run.code !== 0) {
+        return claudeHarnessFault(
+          "CLAUDE_HARNESS_EXIT_NONZERO",
+          parser.state.oversizedLine === true
+            ? `claude exited with code ${run.code} after writing a line over the ${STREAM_LINE_LIMIT_TEXT}.`
+            : `claude exited with code ${run.code}.`,
+          502,
+          false,
+          parser.state.apiRetryEvents,
+        );
+      }
+      if (
+        parser.state.malformed || parser.state.truncated ||
+        parser.state.contradictory ||
+        !parser.state.initialized ||
+        parser.state.terminalRecords !== 1 ||
+        parser.state.terminal !== "success" ||
+        !parser.state.claudeCodeVersion ||
+        !sessionId || !UUID_PATTERN.test(sessionId) ||
+        (resumeSession !== undefined && sessionId !== resumeSession)
+      ) {
+        return claudeHarnessFault(
+          "CLAUDE_HARNESS_EXIT_NONZERO",
+          claudeStreamFaultDetail(parser.state, [
+            !parser.state.claudeCodeVersion && "no Claude Code version",
+            (!sessionId || !UUID_PATTERN.test(sessionId)) &&
+            "no valid session id",
+            resumeSession !== undefined && sessionId !== resumeSession &&
+            "a session other than the resumed one",
+          ]),
+          502,
+          false,
+          parser.state.apiRetryEvents,
+        );
+      }
+      const changed = await changedContextFault(context, CLAUDE_FAULT_NAMING);
+      if (changed) return changed;
+      // The child may have refreshed its token mid-run: scan for that too.
+      let refreshedSecrets: readonly string[];
+      try {
+        refreshedSecrets = await harnessCredentialSecrets(
+          join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
+        );
+      } catch {
+        return harnessCredentialUnavailable(
+          "CLAUDE",
+          "Claude Code",
+          "The Claude Code harness could not complete the bounded task",
+        );
+      }
+      await retainClaudeSessionState(
+        options,
+        assignment,
+        config.path,
+        sessionId,
+        checkpointToken(resumeCheckpoint ?? {}),
+        baseSha,
+        harnessVersion,
+      ).catch(() => undefined);
+
+      patchSecrets = [
+        assignment.leaseToken,
+        ...(assignment.sessionCredential === undefined
+          ? []
+          : [assignment.sessionCredential]),
+        ...(options.redactionSecrets ?? []),
+        ...credentialSecrets,
+        ...refreshedSecrets,
+      ];
+      restore.secrets = patchSecrets;
+      if (repair !== undefined) {
+        const stale = await applyRepairMoves(
+          worktree,
+          claudeFinalText(parser.state),
+          { prefix: "CLAUDE_HARNESS" },
+          repair,
+        );
+        if (stale) return stale;
+        const missed = await untouchedFixedFindings(
+          worktree,
+          claudeFinalText(parser.state),
+          repair,
+        );
+        if (missed.length > 0) {
+          if (retried) {
+            return untouchedFindingsFault(CLAUDE_FAULT_NAMING, missed);
+          }
+          retried = true;
+          turnPrompt = buildUntouchedFindingsPrompt(missed);
+          resumeSession = sessionId;
+          parser = new ClaudeStreamParser(
+            options.eventRecorder,
+            checkpoints.request,
+          );
+          continue;
+        }
+      }
+      break;
     }
     const publication = await publishHarnessPatch({
       assignment,
