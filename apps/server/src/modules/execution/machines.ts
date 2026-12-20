@@ -201,7 +201,6 @@ export function noStoreJsonResponse(
   });
 }
 
-/** Safe, server-derived worker status projection for Developer reads. */
 export async function safeWorkerProjection(
   transaction: MachineTransactionClient,
   hostId: string,
