@@ -2,11 +2,8 @@ import {
   type GitHubActionsJob,
   type GitHubAppClient,
   GitHubReadFailure,
-} from "./github-app.ts";
-import {
-  DEFAULT_JOB_LOG_TRIM_BYTES,
-  trimJobLog,
-} from "./github-actions-log-trim.ts";
+} from "../../github-app.ts";
+import { DEFAULT_JOB_LOG_TRIM_BYTES, trimJobLog } from "./actions-log-trim.ts";
 
 export type LinkedActionsRun = { fullName: string; runId: number };
 

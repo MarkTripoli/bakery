@@ -3,7 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   failingStepNames,
   trimJobLog,
-} from "../../apps/server/src/modules/integrations/github-actions-log-trim.ts";
+} from "../../apps/server/src/modules/integrations/providers/github/actions-log-trim.ts";
 import type { GitHubActionsJob } from "../../apps/server/src/modules/integrations/github-app.ts";
 
 const T = "2026-12-20T01:00:00.0000000Z ";

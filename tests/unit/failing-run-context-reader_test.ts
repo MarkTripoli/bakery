@@ -4,7 +4,7 @@ import {
   ACTIONS_PERMISSIONS,
   createFailingRunContextReader,
 } from "../../apps/server/src/modules/delivery/failing-run-context.ts";
-import { FAILING_CONTEXT_TOTAL_BYTES } from "../../apps/server/src/modules/integrations/failing-actions-context.ts";
+import { FAILING_CONTEXT_TOTAL_BYTES } from "../../apps/server/src/modules/integrations/providers/github/failing-actions-context.ts";
 import { GitHubReadFailure } from "../../apps/server/src/modules/integrations/github-transport.ts";
 
 const ORG = "00000000-0000-4000-8000-000000000001";

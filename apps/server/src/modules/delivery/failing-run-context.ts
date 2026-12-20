@@ -8,7 +8,7 @@ import {
   FAILING_CONTEXT_TOTAL_BYTES,
   linkedActionsRuns,
   readFailingJobsContext,
-} from "../integrations/failing-actions-context.ts";
+} from "../integrations/providers/github/failing-actions-context.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
 import type { FailingRunContextReader } from "../workflow-adapter/bakery-postgres-store.ts";
 import {

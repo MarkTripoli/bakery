@@ -4,7 +4,7 @@ import {
   linkedActionsRuns,
   readFailingJobsContext,
   untrustedLogBlock,
-} from "../../apps/server/src/modules/integrations/failing-actions-context.ts";
+} from "../../apps/server/src/modules/integrations/providers/github/failing-actions-context.ts";
 import type {
   GitHubActionsJob,
   GitHubJobLogOutcome,

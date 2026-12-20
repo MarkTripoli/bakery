@@ -1,4 +1,4 @@
-import type { GitHubActionsJob } from "./github-app.ts";
+import type { GitHubActionsJob } from "../../github-app.ts";
 
 export const DEFAULT_JOB_LOG_TRIM_BYTES = 64 * 1024;
 
