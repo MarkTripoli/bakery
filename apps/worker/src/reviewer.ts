@@ -1021,7 +1021,6 @@ export function createReviewerExecutor(
         reason: CLI_NOT_SIGNED_IN_READINESS_REASON,
       };
     } else if (await workspaceMissing(options.repository)) {
-      // Not a Claude Code fault: the folder the probe would run in is absent.
       result = {
         status: "fail",
         reason: missingWorkspaceReason(options.repository),

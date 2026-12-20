@@ -1871,12 +1871,10 @@ export const HARNESS_WORKTREE_DIRTY_REASON =
 export const HARNESS_WORKTREE_UNREADABLE_REASON =
   "HARNESS_WORKTREE_UNREADABLE: git could not read the harness repository state.";
 
-/** The one message both machine checks give when the workspace folder is absent. */
 export function missingWorkspaceReason(workspace: string): string {
   return `The agent workspace folder ${workspace} does not exist. Clone the repository there, then check again.`;
 }
 
-/** Whether the agent workspace folder is absent (other errors are not "missing"). */
 export async function workspaceMissing(workspace: string): Promise<boolean> {
   try {
     await stat(workspace);
