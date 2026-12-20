@@ -42,9 +42,6 @@ export function serviceLog(root: string): string {
 export const REPAIR_HOST_MISMATCH_EXIT = 3;
 
 function toolRemedy(path: string): string {
-  if (path === "/usr/bin/node") {
-    return "Install Node.js 24 or newer system-wide so that /usr/bin/node exists; one installed for a single user, as nvm and mise do, is not enough.";
-  }
   if (path === "/usr/bin/git") return "Install the git package.";
   return path === "/usr/bin/ip"
     ? "Install the iproute2 package."
