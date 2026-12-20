@@ -379,7 +379,7 @@ test("implement instructions render title and description with no plan", () => {
   );
 });
 
-test("a run request leads the instructions and the brief stays as background", () => {
+test("a run request leads the instructions and the whole description is part of the request", () => {
   const text = renderImplementInstructions({
     title: "T",
     description: "Old brief",
@@ -387,8 +387,24 @@ test("a run request leads the instructions and the brief stays as background", (
   });
   assertEquals(
     text,
-    "Task: T\n\nRequest for this run: Add a retry\n\nTask brief (background):\nOld brief",
+    "Task: T\n\nRequest for this run: Add a retry\n\nTask description (all of it is part of the request, including notes added after the first text):\nOld brief",
   );
+});
+
+test("a note added to the description reaches the planning input as part of the request", () => {
+  const description = "Fix the retry.\n\nNote: Add no code comments";
+  for (const request of [null, "Add a retry"]) {
+    const inputs = presetBriefInputs({
+      title: "T",
+      description,
+      task_type: "feature",
+      request,
+    });
+    assert(inputs.brief.description.includes("Add no code comments"));
+    assert(inputs.instructions.includes("Add no code comments"));
+    assert(!inputs.brief.description.includes("background"));
+    assert(!inputs.instructions.includes("background"));
+  }
 });
 
 test("the edited brief is the one the planning input carries", () => {
