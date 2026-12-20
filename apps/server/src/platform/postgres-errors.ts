@@ -55,3 +55,37 @@ export function isPostgresDeadlock(error: unknown): boolean {
   }
   return false;
 }
+
+const POSTGRES_BUSY_SQLSTATES: ReadonlySet<string> = new Set([
+  "57014",
+  "55P03",
+  "53300",
+  "53400",
+  "40001",
+  "40P01",
+  "57P01",
+  "57P03",
+  "08000",
+  "08001",
+  "08003",
+  "08004",
+  "08006",
+]);
+
+const POOL_EXHAUSTED_MESSAGE =
+  /timeout exceeded when trying to connect|connection terminated unexpectedly/i;
+
+export function isPostgresBusy(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 6 && current !== undefined; depth++) {
+    if (POSTGRES_BUSY_SQLSTATES.has(postgresErrorCode(current) ?? "")) {
+      return true;
+    }
+    if (
+      current instanceof Error && !("code" in current) &&
+      POOL_EXHAUSTED_MESSAGE.test(current.message)
+    ) return true;
+    current = errorCause(current);
+  }
+  return false;
+}
