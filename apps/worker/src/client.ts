@@ -249,6 +249,7 @@ type RequestOptions = {
   headers?: Record<string, string>;
   requireNoStore?: boolean;
   maxResponseBytes?: number;
+  timeoutMs?: number;
 };
 /**
  * One pinned input as the attempt-context route serves it.
@@ -484,6 +485,7 @@ function requireOutputBinding(
 
 const MAX_RESPONSE_BYTES = 1_048_576;
 const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
+const CONTEXT_READ_DEADLINE_MS = 60_000;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_BASE_BUNDLE_BYTES = 268_435_456;
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
@@ -1085,7 +1087,7 @@ export class WorkerApiClient {
     const timer = setTimeout(() => {
       deadlineExpired = true;
       controller.abort();
-    }, this.requestTimeoutMs);
+    }, options.timeoutMs ?? this.requestTimeoutMs);
     const headers = new Headers({
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -1972,6 +1974,7 @@ export class WorkerApiClient {
         signal,
         successStatuses: [200],
         maxResponseBytes: MAX_CONTEXT_RESPONSE_BYTES,
+        timeoutMs: Math.max(this.requestTimeoutMs, CONTEXT_READ_DEADLINE_MS),
       },
     );
     const read = parseResponse(

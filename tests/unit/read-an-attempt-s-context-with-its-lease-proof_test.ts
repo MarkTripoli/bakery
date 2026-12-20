@@ -129,6 +129,71 @@ test("a full-size range read fits the client's response bound", async () => {
   );
 });
 
+function hangingClient(requestTimeoutMs: number) {
+  return new WorkerApiClient({
+    baseUrl: "http://worker.test",
+    credential: "c".repeat(43),
+    requestTimeoutMs,
+    fetcher: (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("aborted", "AbortError")),
+          { once: true },
+        );
+      }),
+  });
+}
+
+test("a context read waits max(requestTimeoutMs, 60s) while other requests keep requestTimeoutMs", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = async (promise: Promise<unknown>) => {
+    let outcome: unknown = "pending";
+    promise.then(() => outcome = "resolved", (error) => outcome = error);
+    await Promise.resolve();
+    return () => outcome;
+  };
+  const tick = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  const short = hangingClient(1_000);
+  const context = short.attemptContext(ATTEMPT, proof);
+  const contextOutcome = await settle(context);
+  await tick(59_999);
+  assertEquals(contextOutcome(), "pending");
+  await tick(1);
+  await assertRejects(() => context, WorkerRequestError);
+  assertEquals(
+    (contextOutcome() as WorkerRequestError).code,
+    "WORKER_REQUEST_DEADLINE",
+  );
+
+  const range = short.attemptContextRange(ATTEMPT, proof, {
+    versionId: served.inputs[0].artifactVersionId,
+    offset: 0,
+    length: 5,
+  });
+  const rangeOutcome = await settle(range);
+  await tick(999);
+  assertEquals(rangeOutcome(), "pending");
+  await tick(1);
+  await assertRejects(() => range, WorkerRequestError);
+  assertEquals(
+    (rangeOutcome() as WorkerRequestError).code,
+    "WORKER_REQUEST_DEADLINE",
+  );
+
+  const long = hangingClient(90_000);
+  const longContext = long.attemptContext(ATTEMPT, proof);
+  const longOutcome = await settle(longContext);
+  await tick(60_000);
+  assertEquals(longOutcome(), "pending");
+  await tick(30_000);
+  await assertRejects(() => longContext, WorkerRequestError);
+});
+
 test("a context read carries a reader for the ranges of its large inputs", async () => {
   const seen: Array<Record<string, string>> = [];
   const [large] = served.inputs;

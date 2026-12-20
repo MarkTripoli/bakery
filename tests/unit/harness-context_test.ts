@@ -238,6 +238,102 @@ test("a reader that cannot reach the server is a retryable fault", async () => {
   }
 });
 
+function deadlineError(): Error {
+  return Object.assign(new Error("WORKER_REQUEST_DEADLINE"), {
+    code: "WORKER_REQUEST_DEADLINE",
+    retryable: true,
+  });
+}
+
+test("a read that hits the deadline is retried and the step proceeds", async () => {
+  const root = await scratch();
+  try {
+    const plan = await pinned("plan", "plan.md", "# The plan");
+    const waits: number[] = [];
+    let reads = 0;
+    const result = await prepareHarnessContext({
+      assignment: withPins([plan.pin]),
+      attemptRoot: root,
+      goal: "Implement the plan.",
+      workDir: "/work",
+      sleep: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+      readAttemptContext: () => {
+        reads++;
+        return reads === 1
+          ? Promise.reject(deadlineError())
+          : Promise.resolve({ inputs: [plan.served], facts: null });
+      },
+    });
+    assert(result.ok);
+    assertEquals(reads, 2);
+    assertEquals(waits.length, 1);
+    assertEquals(
+      await readFile(`${root}/context/plan.md`, "utf8"),
+      "# The plan",
+    );
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("a read that times out on every attempt fails after one retry, so step-level retries do not multiply it further", async () => {
+  const root = await scratch();
+  try {
+    const plan = await pinned("plan", "plan.md", "# The plan");
+    let reads = 0;
+    const result = await prepareHarnessContext({
+      assignment: withPins([plan.pin]),
+      attemptRoot: root,
+      goal: "Implement the plan.",
+      workDir: "/work",
+      sleep: () => Promise.resolve(),
+      readAttemptContext: () => {
+        reads++;
+        return Promise.reject(deadlineError());
+      },
+    });
+    assertFalse(result.ok);
+    if (result.ok) throw new Error("unreachable");
+    assertEquals(result.code, "CONTEXT_UNREADABLE");
+    assertEquals(reads, 2);
+    assert(result.detail.includes("after 2 attempts"));
+    assertEquals(result.retryable, true);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("a read refused for a reason a retry cannot change is not retried", async () => {
+  const root = await scratch();
+  try {
+    const plan = await pinned("plan", "plan.md", "# The plan");
+    let reads = 0;
+    const result = await prepareHarnessContext({
+      assignment: withPins([plan.pin]),
+      attemptRoot: root,
+      goal: "Implement the plan.",
+      workDir: "/work",
+      sleep: () => Promise.resolve(),
+      readAttemptContext: () => {
+        reads++;
+        return Promise.reject(
+          Object.assign(new Error("not found"), {
+            code: "WORKER_HTTP_NOT_FOUND",
+            retryable: false,
+          }),
+        );
+      },
+    });
+    assertFalse(result.ok);
+    assertEquals(reads, 1);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
 test("pinned skills with no verified copy refuse the attempt instead of starting without them", async () => {
   const root = await scratch();
   try {
