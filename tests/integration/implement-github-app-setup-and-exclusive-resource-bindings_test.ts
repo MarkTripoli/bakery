@@ -117,6 +117,7 @@ test("begin returns a manifest built from the public base URL, the GitHub regist
         contents: "write",
         pull_requests: "write",
         checks: "write",
+        actions: "read",
       },
       default_events: [
         "issues",

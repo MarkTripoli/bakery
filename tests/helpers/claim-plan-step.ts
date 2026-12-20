@@ -1,5 +1,8 @@
 import { assert, assertEquals } from "./assert.ts";
-import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import {
+  createBakeryPostgresWorkflowRepository,
+  type FailingRunContextReader,
+} from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { readPlanHost } from "../../apps/server/src/modules/delivery/plan-host.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { freeformOutcome } from "../../apps/worker/src/harness-freeform.ts";
@@ -89,12 +92,14 @@ export async function claimAt(
   fixture: WorkerFixture,
   runId: string,
   stepKey: string,
+  failingRunContext?: FailingRunContextReader,
 ) {
   const engine = createBakeryPostgresWorkflowRepository({
     database: fixture.pgDatabase,
     maxAttempts: 1,
     budgetPolicy: presetBudgetPolicy,
     planHost: readPlanHost,
+    failingRunContext,
   });
   const owner = await engine.acquireEngineOwner(
     runId,

@@ -1868,6 +1868,7 @@ export const DOCUMENT_REFUSAL_DISPATCH_KEY = "documentRefusal";
 export const DOCUMENT_REFUSALS_DISPATCH_KEY = "documentRefusals";
 
 const RECORDED_PROMPT_SUFFIXES = [
+  "failingRunContext",
   DOCUMENT_REFUSAL_DISPATCH_KEY,
   "pullRequestDescriptionContext",
   "verificationEvidence",
