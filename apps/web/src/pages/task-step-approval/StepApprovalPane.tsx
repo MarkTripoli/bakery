@@ -498,37 +498,46 @@ export function StepApprovalPane(
       open={asking !== null}
       onOpenChange={(next) => !next && cancelAsk()}
     >
-      <DialogContent role="alertdialog" showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>
-            {asksChanges ? copy.changesTitle : copy.rejectTitle}
-          </DialogTitle>
-          <DialogDescription>
-            {asksChanges ? copy.changesBody : copy.rejectBody}
-          </DialogDescription>
-        </DialogHeader>
-        <FormField
-          htmlFor={`${id}-note`}
-          label={asksChanges
-            ? copy.changesField
-            : t("tasks.stepApproval.rejectField")}
-          error={asksChanges && empty ? copy.changesRequired : undefined}
+      <DialogContent
+        role="alertdialog"
+        showCloseButton={false}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col"
+      >
+        <div
+          className="-mx-1 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-1"
+          data-ask-body
         >
-          <Textarea
-            id={`${id}-note`}
-            name="note"
-            rows={3}
-            value={note}
-            aria-invalid={asksChanges && empty ? true : undefined}
-            aria-describedby={asksChanges && empty
-              ? `${id}-note-error`
-              : undefined}
-            onChange={(event) => {
-              setNote(event.currentTarget.value);
-              setEmpty(false);
-            }}
-          />
-        </FormField>
+          <DialogHeader>
+            <DialogTitle>
+              {asksChanges ? copy.changesTitle : copy.rejectTitle}
+            </DialogTitle>
+            <DialogDescription>
+              {asksChanges ? copy.changesBody : copy.rejectBody}
+            </DialogDescription>
+          </DialogHeader>
+          <FormField
+            htmlFor={`${id}-note`}
+            label={asksChanges
+              ? copy.changesField
+              : t("tasks.stepApproval.rejectField")}
+            error={asksChanges && empty ? copy.changesRequired : undefined}
+          >
+            <Textarea
+              id={`${id}-note`}
+              name="note"
+              rows={3}
+              value={note}
+              aria-invalid={asksChanges && empty ? true : undefined}
+              aria-describedby={asksChanges && empty
+                ? `${id}-note-error`
+                : undefined}
+              onChange={(event) => {
+                setNote(event.currentTarget.value);
+                setEmpty(false);
+              }}
+            />
+          </FormField>
+        </div>
         <DialogFooter>
           <Button
             variant="outline"

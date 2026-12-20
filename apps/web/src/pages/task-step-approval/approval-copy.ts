@@ -64,7 +64,6 @@ export function approvalCopy(
     : undefined;
   return {
     ...changes,
-    // A plan or outline sent back is written again, so the run goes on.
     ...(redo === undefined ? {} : { changesBody: redo }),
     redo,
     title: words.title,

@@ -80,11 +80,6 @@ export function planSignoffOf(
     step.status !== "skipped" && actions.get(step.id) === BUILD_ACTION
   );
   const unreachedApply = !building && !skippedSignoffsByChoice(snapshot);
-  // A sign-off that sends the document back is followed, in the same group, by
-  // the approval of the document written again. The group stands or falls on
-  // its newest answer: the first approval's "request changes" is not the final
-  // word once the second one is approved, and an approval that was never needed
-  // is not a missing one.
   const groupOf = (id: string) => id.split(".")[0]!;
   const groups = new Map<string, string[]>();
   for (const [id, action] of ordered.slice(0, build)) {

@@ -8,6 +8,7 @@ import {
 import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import {
   reviewStopSentence,
+  revisionStopSentence,
   SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
@@ -173,28 +174,14 @@ function signoff(id: string, needs: readonly string[], prompt: string): Json {
   });
 }
 
-/** How many times a person may send the plan back before the run stops. */
 export const PLAN_REVISION_MAX_ROUNDS = 3;
 
-const PLAN_REVISION_STOP_SENTENCE =
-  "The plan was sent back for changes too many times without an approval.";
-
 type Revision = Readonly<{
-  /** The step that wrote the document being signed off. */
   planStep: string;
-  /** What the person is signing off, in words: "plan" or "outline". */
-  subject: string;
-  /** Extra rule for the rewrite, such as the one-phase limit. */
+  subject: "plan" | "outline";
   rule: string;
 }>;
 
-/**
- * The sign-off that comes right before the build, with a way back: request
- * changes redoes the document with the person's note (which reaches the writer
- * through the run's decisions) and asks again, up to PLAN_REVISION_MAX_ROUNDS
- * times. The branch exports the document the build must read: the revised one
- * when the person asked for changes, the first one otherwise.
- */
 function revisableSignoff(
   id: string,
   needs: readonly string[],
@@ -233,22 +220,27 @@ function revisableSignoff(
             }),
             until: '$repeat.currentCandidate.decision != "request_changes"',
             steps: Object.freeze([
-              writer(
-                "rewrite",
-                [],
-                `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS}`,
-                [
-                  ["brief", BRIEF_REF],
-                  [planStep, "$repeat.currentCandidate.plan"],
-                ],
-                planStep as DeliverOutput,
-                PLAN_BUDGET,
-              ),
+              Object.freeze({
+                ...writer(
+                  "rewrite",
+                  [],
+                  `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS}`,
+                  [
+                    ["brief", BRIEF_REF],
+                    [planStep, "$repeat.currentCandidate.plan"],
+                  ],
+                  planStep as DeliverOutput,
+                  PLAN_BUDGET,
+                ),
+                name: `Write the ${subject} again`,
+                description:
+                  `Writes the ${subject} again from the note of the person who asked for changes.`,
+              }),
               Object.freeze({
                 id: "approve_again",
                 name: `Approve the new ${subject}`,
                 description:
-                  `Waits for a person to approve the ${subject} that was written again.`,
+                  `Waits for a person to approve the ${subject} that was written again. Skipped if the run was started without waiting for approval.`,
                 needs: Object.freeze(["rewrite"]),
                 uses: "human.approval",
                 with: Object.freeze({ prompt, onRequestChanges: "continue" }),
@@ -273,7 +265,7 @@ function revisableSignoff(
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",
-            reason: PLAN_REVISION_STOP_SENTENCE,
+            reason: revisionStopSentence(subject),
           }),
         }),
       ]),
@@ -858,8 +850,6 @@ function unverifiedStop(): Json {
 }
 
 function tail(afterSignoff: string): Json[] {
-  // The document the final sign-off lets through: the first one, or the one
-  // written again after a person asked for changes.
   const planRef = `$step.${afterSignoff}.document`;
   return [
     Object.freeze({

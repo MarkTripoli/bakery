@@ -164,10 +164,16 @@ export function reviewStopSentence(subject: "outline" | "plan"): string {
   return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;
 }
 
+export function revisionStopSentence(subject: "outline" | "plan"): string {
+  return `The ${subject} was sent back for changes every time it was allowed, so nothing was built. Start a new run with what should change.`;
+}
+
 const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([
   SINGLE_PHASE_STOP_SENTENCE,
   reviewStopSentence("outline"),
   reviewStopSentence("plan"),
+  revisionStopSentence("outline"),
+  revisionStopSentence("plan"),
   UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
   ...Object.values(DELIVERY_STOP_ENDINGS).map((end) => end.sentence),

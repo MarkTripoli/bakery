@@ -665,8 +665,6 @@ export async function decideHumanApproval(
     input.handoff,
   );
   if (refusal !== null) throw unprocessable(["handoff"], refusal);
-  // A step that goes on after "request changes" goes on to redo the work from
-  // the note, so a request with no note has nothing to redo it from.
   const continuesOnChanges = input.decision === "request_changes" &&
     row.run_id !== null &&
     await stepContinuesOnRequestChanges(transaction, {

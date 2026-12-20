@@ -191,7 +191,9 @@ test("every sign-off is a branch on gates: plan, so the steps after it run which
       assertEquals(branch.when, '$input.gates == "plan"', id);
       assertEquals(
         branch.then.map((step) => step.uses),
-        ["human.approval"],
+        node.id === VARIANT_CHAINS[id].signoff
+          ? ["human.approval", undefined, "workflow.stop"]
+          : ["human.approval"],
         id,
       );
       assertEquals(branch.else, [], id);
@@ -256,6 +258,8 @@ test("a template hands a step only the brief or a document an earlier writer pub
           from === "$repeat.currentCandidate.verification" ||
           from === "$step.verification_fix.currentCandidate.verification" ||
           from === "$run.decisions" ||
+          from === "$repeat.currentCandidate.plan" ||
+          /^\$step\.[a-z]+_signoff\.document$/.test(from) ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
       );
@@ -318,9 +322,10 @@ test("the build step reads the approved plan's document, not only the brief (#42
         steps: readonly { id: string; with: Record<string, unknown> }[];
       };
     };
+    const { signoff } = VARIANT_CHAINS[id];
     assertEquals(
       phases.forEach.items,
-      `$step.${planStep}.outputs.${planStep}.facts.phases`,
+      `$step.${signoff}.document.facts.phases`,
       id,
     );
     assertEquals(phases.forEach.as, "phase", id);
@@ -329,7 +334,7 @@ test("the build step reads the approved plan's document, not only the brief (#42
     )!;
     assertEquals(
       [build.with.planArtifact, build.with.phase],
-      [`$step.${planStep}.outputs.${planStep}.versionId`, "$each.phase"],
+      [`$step.${signoff}.document.versionId`, "$each.phase"],
       id,
     );
   }

@@ -594,6 +594,44 @@ test("Request changes at a plan sign-off says the plan will be redone, and the r
     .toHaveText("Changes asked for. The plan will be redone with your note.");
 });
 
+test("a long note keeps Ask for changes on screen and scrolls the note instead (#1985)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  const state = await open(page, {
+    teamRows: (waitingStatus) => [
+      stepRow(doneStepId, "plan", "completed"),
+      stepRow(waitingStepId, "plan_signoff.approve", waitingStatus),
+    ],
+    prepare: (_page, state) => {
+      state.approvals = [
+        approval({ prompt: "Approve the plan before the build starts." }),
+      ];
+      return Promise.resolve();
+    },
+  });
+  decideAs(state, "request_changes");
+  await review(page, "Review the plan");
+  await page.getByRole("button", { name: "Request changes" }).click();
+  const dialog = page.getByRole("alertdialog");
+  const note = Array.from(
+    { length: 60 },
+    (_, line) => `Line ${line + 1}: cover this case too.`,
+  ).join("\n");
+  await dialog.getByLabel("What should change?").fill(note);
+  const submit = dialog.getByRole("button", { name: "Ask for changes" });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const body = dialog.locator("[data-ask-body]");
+  expect(
+    await body.evaluate((element) =>
+      element.scrollHeight > element.clientHeight
+    ),
+  ).toBe(true);
+  await submit.click();
+  expect(state.decisions[0].body).toMatchObject({
+    decision: "request_changes",
+    comment: note,
+  });
+});
+
 test("a Deliver design sign-off says the plan comes next, not the build (#429)", async ({ page }) => {
   await open(page, {
     teamRows: (waitingStatus) => [
