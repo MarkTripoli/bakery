@@ -26,6 +26,7 @@ import {
   gateArtifactPublication,
   resolveArtifactKindBinding,
 } from "../artifact-kinds/publication-gate.ts";
+import { assertDescriptionEvidence } from "../delivery/description-evidence-gate.ts";
 import { declaredDocumentSlot } from "../artifact-kinds/step-document-kind.ts";
 import { stepDocumentArtifact, unchangedStepVersion } from "./step-document.ts";
 import {
@@ -185,6 +186,19 @@ export async function commitArtifactVersion(
       mediaType: version.mediaType,
       facts: version.metadata,
     });
+    if (
+      binding.definition.rules.some((rule) =>
+        rule.type === "pullRequestEvidence"
+      )
+    ) {
+      await assertDescriptionEvidence(transaction, {
+        organizationId: scope.organizationId,
+        runStepId: version.runStepId,
+        kindKey: binding.kindKey,
+        kindRevision: binding.revision,
+        content: version.content,
+      });
+    }
     if (typeRow.rows[0]?.kind_version_id === null) {
       // First publication pins the revision this artifact's documents will be
       // judged by. A later republish resolves the same binding, so a kind's new
