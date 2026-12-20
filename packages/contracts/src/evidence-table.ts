@@ -42,12 +42,17 @@ export const EVIDENCE_TABLE_DIVIDER = "| --- | --- | --- | --- | --- |";
 
 const EVIDENCE_SECTION_HEADING = /^##[ \t]+Evidence[ \t]+@/;
 const ANY_SECTION_HEADING = /^##[ \t]/;
-const NEGATED =
-  /\b(?:not|no|never|pending|fail(?:s|ed|ing)?|unavailable)\b|n't/i;
+const NEGATED = /\b(?:not|no|never|pending|unavailable)\b|n't/i;
 const CHECK_PASS_CLAIM =
-  /\b(?:checks?|tests?|typecheck|lint|format|ci)\b[^\n]*\b(?:pass(?:ed|es|ing)?|green|succe(?:ss|eded|eds))\b/i;
+  /\b(?:checks?|tests?|typecheck|lint|format|ci)\b[^\n]*?\b(?:pass(?:ed|es|ing)?|green|succe(?:ss|eded|eds))\b/i;
 const REVIEW_APPROVAL_CLAIM =
-  /\b(?:reviews?|reviewer)\b[^\n]*\bapprov(?:ed|es|al)\b/i;
+  /\b(?:reviews?|reviewer)\b[^\n]*?\bapprov(?:ed|es|al)\b/i;
+
+function claims(pattern: RegExp, line: string): boolean {
+  const match = pattern.exec(line);
+  if (match === null) return false;
+  return !NEGATED.test(line.slice(0, match.index + match[0].length));
+}
 
 function cell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
@@ -99,31 +104,28 @@ function tableLines(lines: readonly string[]): readonly string[] {
 
 export type EvidenceRefusal =
   | "description_evidence_table_mismatch"
-  | "description_claims_pass_without_result"
-  | "description_evidence_checks_missing";
+  | "description_claims_pass_without_result";
 
 export function evidenceRefusal(
   body: string,
   input: EvidenceInput,
-  ran: readonly EvidenceCheck[] = input.checks,
 ): { reason: EvidenceRefusal; message: string } | null {
   const lines = body.split(/\r?\n/);
   const section = evidenceSection(lines);
   const outside = lines.filter((line) => !line.trim().startsWith("|"));
-  const everyCheckPassed = ran.length > 0 &&
-    ran.every((check) => check.result === "passed");
+  const everyCheckPassed = input.checks.length > 0 &&
+    input.checks.every((check) => check.result === "passed");
   const approved = input.review !== null &&
     input.review.verdict.toLowerCase() === "approved";
   for (const line of outside) {
-    if (NEGATED.test(line)) continue;
-    if (CHECK_PASS_CLAIM.test(line) && !everyCheckPassed) {
+    if (claims(CHECK_PASS_CLAIM, line) && !everyCheckPassed) {
       return {
         reason: "description_claims_pass_without_result",
         message:
           `The description claims a check passed, but Bakery's results do not show every check passing: "${line.trim()}".`,
       };
     }
-    if (REVIEW_APPROVAL_CLAIM.test(line) && !approved) {
+    if (claims(REVIEW_APPROVAL_CLAIM, line) && !approved) {
       return {
         reason: "description_claims_pass_without_result",
         message:
@@ -131,13 +133,7 @@ export function evidenceRefusal(
       };
     }
   }
-  if (input.checks.length === 0) {
-    return ran.length === 0 ? null : {
-      reason: "description_evidence_checks_missing",
-      message:
-        "Bakery's checks ran, but the recorded list of check results is empty. Bakery cannot build the Evidence table from it.",
-    };
-  }
+  if (input.checks.length === 0) return null;
   const expected = [
     EVIDENCE_TABLE_HEADER,
     EVIDENCE_TABLE_DIVIDER,

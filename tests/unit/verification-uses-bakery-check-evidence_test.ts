@@ -7,7 +7,6 @@ import {
 } from "../../packages/contracts/src/evidence-table.ts";
 import {
   evidenceInputOf,
-  ranChecksOf,
   type VerificationEvidence,
   verificationEvidenceGaps,
   pullRequestEvidencePrompt,
@@ -340,15 +339,33 @@ test("a body that claims a pass with no matching result is refused", () => {
   );
 });
 
-test("a body with no table is refused when checks ran but the recorded list is empty", () => {
-  const none = { checks: [], review: null };
-  const ran = [
-    { checkId: "a", command: "deno task a", exitCode: 0, result: "passed" },
-  ];
+test("a pass claim followed by a negative word is still refused", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 1, result: "failed" },
+    ],
+    review: null,
+  };
+  const body = `## Evidence @ abcdef1\n\n${
+    renderEvidenceTable(input)
+  }\n\nAll checks passed with no failures.`;
   assertEquals(
-    evidenceRefusal("## Evidence @ abcdef1\n\nNothing to show.", none, ran)
+    evidenceRefusal(body, input)?.reason,
+    "description_claims_pass_without_result",
+  );
+});
+
+test("a body that drops the recorded evidence table is refused", () => {
+  const input = {
+    checks: [
+      { checkId: "a", command: "deno task a", exitCode: 0, result: "passed" },
+    ],
+    review: null,
+  };
+  assertEquals(
+    evidenceRefusal("## Evidence @ abcdef1\n\nNothing to show.", input)
       ?.reason,
-    "description_evidence_checks_missing",
+    "description_evidence_table_mismatch",
   );
 });
 
@@ -367,7 +384,6 @@ test("a run whose only checks are routine is not refused for missing checks", ()
     evidenceRefusal(
       "## Evidence @ abcdef1\n\nNothing to show.",
       input,
-      ranChecksOf(evidence),
     ),
     null,
   );

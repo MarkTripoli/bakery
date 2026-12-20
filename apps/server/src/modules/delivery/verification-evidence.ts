@@ -2,12 +2,6 @@ import {
   ROUTINE_CHECK_WORDS,
   routineCheckPattern,
 } from "@bakery/contracts/description-policy";
-
-const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
-  ...ROUTINE_CHECK_WORDS,
-  "install",
-  "format",
-]);
 import {
   type EvidenceCheck,
   type EvidenceInput,
@@ -21,6 +15,12 @@ import {
 } from "./candidate.ts";
 import type { StoredCycle } from "./review-store.ts";
 import type { CandidateChecksVerdict } from "./verdict.ts";
+
+const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
+  ...ROUTINE_CHECK_WORDS,
+  "install",
+  "format",
+]);
 
 export type VerificationCheck = Readonly<{
   checkId: string;
@@ -37,7 +37,7 @@ export type VerificationReview = Readonly<{
   status: string;
   blockingFindings: number;
   notedFindings: number;
-  link?: string;
+  link: string;
 }>;
 
 function reviewVerdictOf(review: VerificationReview): string {
@@ -55,14 +55,6 @@ function toEvidenceCheck(check: VerificationCheck): EvidenceCheck {
   };
 }
 
-export function ranChecksOf(
-  evidence: VerificationEvidence,
-): readonly EvidenceCheck[] {
-  return evidence.checks.filter((check) =>
-    !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
-  ).map(toEvidenceCheck);
-}
-
 export function evidenceInputOf(
   evidence: VerificationEvidence,
 ): EvidenceInput {
@@ -71,7 +63,7 @@ export function evidenceInputOf(
     checks: evidence.checks.filter((check) =>
       !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
     ).map(toEvidenceCheck),
-    review: review === null || review.link === undefined ? null : {
+    review: review === null ? null : {
       verdict: reviewVerdictOf(review),
       link: review.link,
     },
