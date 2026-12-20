@@ -37,7 +37,7 @@ function description(body: string): string {
   return `Title: fix(delivery): wait before retrying\n\n## Purpose\n\nx\n\n${body}\n\n## Verification\n\n- [ ] x\n`;
 }
 
-test("a head where only routine checks ran puts each one in the table", () => {
+test("a head where only routine checks ran names them but keeps them out of the table", () => {
   const prompt = pullRequestEvidencePrompt(
     evidenceOf(["install", "format", "lint", "typecheck"]),
   );
@@ -47,14 +47,14 @@ test("a head where only routine checks ran puts each one in the table", () => {
     ),
   );
   for (const checkId of ["install", "format", "lint", "typecheck"]) {
-    assert(prompt.includes(`| ${checkId} |`), checkId);
+    assert(!prompt.includes(`| ${checkId} |`), checkId);
   }
-  assert(!prompt.includes("no test ran"));
+  assert(prompt.includes("out of the Evidence section"));
 });
 
 test("a head with a test check shows the table and names the checks", () => {
   const prompt = pullRequestEvidencePrompt(evidenceOf(["lint", "unit"]));
-  assert(prompt.includes("| lint |"));
+  assert(!prompt.includes("| lint |"));
   assert(prompt.includes("| unit |"));
   assert(prompt.includes("Checks that ran at this head: lint, unit."));
 });

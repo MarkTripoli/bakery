@@ -219,7 +219,7 @@ test("a server overrule stops the run naming each saved gap", () => {
   );
 });
 
-test("the pull request writer's evidence shows every check that ran, routine ones included", () => {
+test("the pull request writer's evidence leaves out the routine checks its rules forbid naming", () => {
   const evidence = passing();
   const prompt = pullRequestEvidencePrompt({
     ...evidence,
@@ -230,10 +230,10 @@ test("the pull request writer's evidence shows every check that ran, routine one
   });
   assert(prompt.includes("- unit-tests (require): passed"));
   for (const routine of ["install (", "format (", "lint (", "typecheck ("]) {
-    assert(prompt.includes(routine), routine);
+    assert(!prompt.includes(routine), routine);
   }
-  assert(!prompt.includes("out of the Evidence section"));
-  assert(prompt.includes("| install |"));
+  assert(prompt.includes("out of the Evidence section"));
+  assert(!prompt.includes("| install |"));
 });
 
 test("the pull request writer's input carries each shown check's command, exit code and result and the review link", () => {
@@ -375,17 +375,19 @@ test("a body that drops the recorded evidence table is refused", () => {
   );
 });
 
-test("a run whose only checks are routine has a row for each and is refused without them", () => {
+test("a run whose only checks are routine shows only the review row and is refused without it", () => {
   const evidence: VerificationEvidence = {
     ...passing(),
     checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
       ...passing().checks[0],
       checkId,
     })),
-    review: null,
   };
   const input = evidenceInputOf(evidence);
-  assertEquals(input.checks.length, 4);
+  assertEquals(input.checks, []);
+  assert(input.review !== null);
+  assertEquals(evidenceTableRows(input).length, 1);
+  assert(evidenceTableRows(input)[0].startsWith("| independent review |"));
   assertEquals(
     evidenceRefusal(
       "## Evidence @ abcdef1\n\nNothing to show.",
