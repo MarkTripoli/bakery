@@ -708,6 +708,48 @@ test("executor faults name the skill cache failure kind the server can show", ()
   }
 });
 
+test("a worker request deadline fault is retryable and other faults are not", () => {
+  const deadline = errorFault(
+    "WORKER_EXECUTION_FAILED",
+    "The worker executor failed: WORKER_REQUEST_DEADLINE.",
+    undefined,
+    "WORKER_REQUEST_DEADLINE",
+  ) as Record<string, unknown>;
+  assertEquals(deadline.code, "WORKER_EXECUTION_FAILED");
+  assertEquals(
+    deadline.detail,
+    "The worker executor failed: WORKER_REQUEST_DEADLINE.",
+  );
+  assertEquals(deadline.retryable, true);
+  const report = contractSchemas.WorkerResult.safeParse({
+    leaseToken: "lease-token-for-a-failed-attempt",
+    fence: "1",
+    localSeq: "1",
+    status: "failed",
+    fault: deadline,
+  });
+  assertEquals(report.success, true, JSON.stringify(report.error?.issues));
+  const other = errorFault(
+    "WORKER_EXECUTION_FAILED",
+    "The worker executor failed: OTHER.",
+    undefined,
+    "OTHER",
+  ) as Record<string, unknown>;
+  assertEquals(other.retryable, false);
+  const noCode = errorFault(
+    "WORKER_EXECUTION_FAILED",
+    "The worker executor failed.",
+  ) as Record<string, unknown>;
+  assertEquals(noCode.retryable, false);
+  const skillCache = errorFault(
+    "WORKER_EXECUTION_FAILED",
+    "The worker executor failed: SKILL_CACHE_COMMIT_INVALID.",
+    "skill_cache",
+    "SKILL_CACHE_COMMIT_INVALID",
+  ) as Record<string, unknown>;
+  assertEquals(skillCache.retryable, false);
+});
+
 test("recovery removes only exact stale owners and preserves active or unknown foreign supervisor state", async () => {
   const stateDir = await makeTempDir({ prefix: "bakery-skill-recover-" });
   try {

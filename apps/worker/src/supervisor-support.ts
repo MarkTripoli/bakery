@@ -354,10 +354,15 @@ export function executorFailureKind(
     : "skill_cache";
 }
 
+const RETRYABLE_EXECUTOR_CODES: ReadonlySet<string> = new Set([
+  "WORKER_REQUEST_DEADLINE",
+]);
+
 export function errorFault(
   code: string,
   detail: string,
   failureKind?: ExecutorFailureKind,
+  executorCode?: string,
 ): JsonValue {
   return {
     type: "about:blank",
@@ -367,7 +372,8 @@ export function errorFault(
     code,
     ...(failureKind === undefined ? {} : { failureKind }),
     requestId: crypto.randomUUID(),
-    retryable: false,
+    retryable:
+      executorCode !== undefined && RETRYABLE_EXECUTOR_CODES.has(executorCode),
   };
 }
 
