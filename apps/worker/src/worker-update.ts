@@ -44,7 +44,6 @@ export const SELF_CHECK_CANDIDATE = CANDIDATE_FILE;
 export const ROLLED_BACK_INTEGRITY_DETAIL =
   "The new release failed its integrity check";
 export const SELF_CHECK_TIMEOUT_MS = 60_000;
-/** How long a failed update of one version waits before it is tried again. */
 export const UPDATE_RETRY_AFTER_MS = 5 * 60_000;
 export const KEY_CHANGED_MESSAGE =
   "The Bakery server signing key changed: link this machine again to get updates";
@@ -455,8 +454,6 @@ export async function createWorkerUpdater(
       await rm(join(env.stateDir, UPDATE_ROLLED_BACK_FILE), { force: true });
     }
     if (failedVersion === target) {
-      // A failure (often a server mid-deploy) must not pin the worker to its
-      // old release for good: try the same version again after a pause.
       if (env.now().getTime() - failedAt < UPDATE_RETRY_AFTER_MS) return;
       failedVersion = null;
     }
