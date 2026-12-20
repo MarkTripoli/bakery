@@ -16,6 +16,9 @@ import {
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { writeFile, stat, rm, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { Buffer } from "node:buffer";
+import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/catalog-literals.ts";
 import { makeTempDir as makeScratchDir } from "../helpers/temp.ts";
 
 const gitLauncher = await import(
@@ -633,6 +636,73 @@ test("a base fetch that fails for any other reason is unavailable", async () => 
     });
     assertEquals(result, { kind: "unavailable" });
     assertEquals(await remoteBranch(fixture, "bakery/dropped"), null);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+test("a regenerated contract file over the artifact limit reaches the run branch whole", async () => {
+  const fixture = await openFixture();
+  try {
+    const contracts = await readFile(
+      new URL(
+        "../../packages/contracts/generated/contracts.json",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const regenerated = contracts.replace(/}\s*$/, ',"regenerated":true}\n');
+    assert(Buffer.byteLength(regenerated) > MAX_ARTIFACT_BYTES);
+    await gitText(fixture.work, ["checkout", "-q", fixture.baseSha]);
+    await writeFile(`${fixture.work}/contracts.json`, regenerated);
+    const published: {
+      artifactType: string;
+      mediaType: string;
+      bytes: Uint8Array;
+    }[] = [];
+    const publication = await publishHarnessPatch({
+      assignment: localAssignment(),
+      repository: fixture.work,
+      baseSha: fixture.baseSha,
+      signal: new AbortController().signal,
+      publish: (artifact) => {
+        assert(artifact.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+        published.push(artifact);
+        return Promise.resolve({
+          artifactId: crypto.randomUUID(),
+          versionId: crypto.randomUUID(),
+          sha256: createHash("sha256").update(artifact.bytes).digest("hex"),
+        });
+      },
+      commitMessage: "regenerate contracts",
+      commitUserEmail: "push@bakery.local",
+      commitUserName: "Push",
+      artifactName: "work.patch",
+      source: "test",
+      commitFailureCode: "TEST_COMMIT_FAILED",
+      digestMismatchCode: "TEST_DIGEST_MISMATCH",
+      requireChanges: true,
+    });
+    assert("headSha" in publication, JSON.stringify(publication));
+    const bundleBytes = published.find((artifact) =>
+      artifact.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+    )!.bytes;
+    const record = recording(fixture.remoteUrl);
+    const pushed = await pushRunBranch({
+      bundleBytes,
+      headSha: publication.headSha,
+      branch: "bakery/run-contracts",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, record.deps);
+    assertEquals(pushed, { kind: "pushed" });
+    assertEquals(
+      await gitText(fixture.remote, [
+        "rev-parse",
+        "refs/heads/bakery/run-contracts:contracts.json",
+      ]),
+      await gitText(fixture.work, ["hash-object", "contracts.json"]),
+    );
   } finally {
     await rm(fixture.root, { recursive: true });
   }
