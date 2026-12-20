@@ -328,7 +328,7 @@ test("the repair formatter runs offline and pnpm does not install first", async 
   const repository = await prepareScratchRepository("format-offline-");
   const scope = await cacheScope();
   const script = await formatterScript(
-    'printf "%s|%s|%s" "$COREPACK_ENABLE_NETWORK" "$COREPACK_ENABLE_DOWNLOAD_PROMPT" "$npm_config_verify_deps_before_run" > "$PWD/seen.txt"',
+    'printf "%s|%s|%s" "$COREPACK_ENABLE_NETWORK" "$COREPACK_ENABLE_DOWNLOAD_PROMPT" "$pnpm_config_verify_deps_before_run" > "$PWD/seen.txt"',
   );
   const result = await formatRepairWorktree(
     request([failedCheck("format", [script, "--check"])]),
@@ -438,7 +438,7 @@ const OFFLINE_AWARE_PNPM = [
   '  mkdir -p "$PWD/node_modules"',
   "  exit 0",
   "fi",
-  'if [ "$npm_config_verify_deps_before_run" != "false" ]; then ' +
+  'if [ "$pnpm_config_verify_deps_before_run" != "false" ]; then ' +
   NO_NETWORK + "; fi",
   '[ -d "$PWD/node_modules" ] || { echo "dprint: not found" >&2; exit 1; }',
   'echo "formatted $*" > "$PWD/formatted.txt"',

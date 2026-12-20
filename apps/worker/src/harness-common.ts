@@ -3373,7 +3373,7 @@ async function formatterCacheEnvironment(
 const OFFLINE_FORMATTER_ENVIRONMENT: Readonly<Record<string, string>> = {
   COREPACK_ENABLE_NETWORK: "0",
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
-  npm_config_verify_deps_before_run: "false",
+  pnpm_config_verify_deps_before_run: "false",
 };
 
 async function pathExists(path: string): Promise<boolean> {
