@@ -34,7 +34,7 @@ function evidenceOf(checkIds: readonly string[]): VerificationEvidence {
 }
 
 function description(body: string): string {
-  return `# Title\n\n## Purpose\n\nx\n\n${body}\n\n## Verification\n\n- [ ] x\n`;
+  return `Title: fix(delivery): wait before retrying\n\n## Purpose\n\nx\n\n${body}\n\n## Verification\n\n- [ ] x\n`;
 }
 
 test("a head where only routine checks ran says no test ran", () => {
