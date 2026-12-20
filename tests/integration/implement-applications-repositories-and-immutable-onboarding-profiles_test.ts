@@ -7119,6 +7119,19 @@ test("a task create naming an older profile of its repository is admitted on the
         { "If-Match": `"${active.version}"` },
       );
       assertEquals(changedResponse.status, 201, await changedResponse.text());
+      await harness.onboard(source.repositoryId);
+      const reinspection = await readInspectionAssignment(
+        await harness.claim(),
+      );
+      await harness.start(reinspection);
+      const reinspectionReport = await harness.report(
+        reinspection.input,
+        await receiveInspectionSource(harness, reinspection),
+      );
+      assertEquals(
+        (await harness.result(reinspection, reinspectionReport)).status,
+        200,
+      );
       const [current] = await fixture.owner`
         select active_profile_id as "profileId"
           from bakery.repositories where id = ${source.repositoryId}`;
