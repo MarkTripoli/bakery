@@ -1426,6 +1426,17 @@ export function registerWorkerRepairCases(): void {
         );
         if ("status" in plain) throw new Error("NOT_A_REQUEST");
         assertEquals(plain.verification, undefined);
+        const noted = readRepairInput(
+          repairAssignment(profile, {
+            ...inputFor(repository),
+            stepNotes: ["Plan sign-off decision: keep the scope narrow."],
+          }),
+          { prefix: "TEST_HARNESS" },
+        );
+        assertFalse(
+          "status" in noted,
+          "a repair carrying plan notes was refused",
+        );
         assertFalse(
           buildRepairPrompt(plain).includes(
             "The verification document in the context inputs",

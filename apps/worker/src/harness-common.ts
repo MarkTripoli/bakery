@@ -2928,7 +2928,8 @@ export function readRepairInput(
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return invalid("The repair input was not an object.");
   }
-  const { repositoryProfile, ...registered } = raw as Record<string, unknown>;
+  const { repositoryProfile, stepNotes: _stepNotes, ...registered } =
+    raw as Record<string, unknown>;
   const parsed = registeredWorkerActionInputSchema(HARNESS_REPAIR_ACTION)
     .safeParse(registered);
   const profile = RepositoryExecutionContextSchema.safeParse(
