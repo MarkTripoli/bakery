@@ -78,6 +78,14 @@ bytes are cleared by the `storage-purges` task, which connects with
   It prints `{"completed":N,"versionsPurged":M}`. Run as any role other than
   the owner it fails with AUTH_FORBIDDEN and changes nothing.
 
+The `trace-retention` task removes Inngest workflow traces older than
+`BAKERY_TRACE_RETENTION_DAYS` (default 7) from the `inngest` database, using
+`BAKERY_INNGEST_DATABASE_URL`. The `trace-retention` service in
+`infra/compose.yaml` runs it every six hours; `bash infra/railway/server-entrypoint.sh trace-retention`
+runs it once. It prints `rowsDeleted`, `tablesTrimmed`, `traceBytesRemaining`
+and `databaseBytes`, which is the size report. It skips with zeros while a
+backup, restore or update holds the installation.
+
 The `agent-releases` task reads each coding agent's latest release from npm and
 stores it, so a machine page can offer Update. It connects with `DATABASE_URL`
 as the database owner.

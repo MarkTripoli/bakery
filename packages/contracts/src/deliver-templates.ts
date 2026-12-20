@@ -251,6 +251,8 @@ function revisableSignoff(
                   ],
                   planStep as DeliverOutput,
                   PLAN_BUDGET,
+                  "writer",
+                  BASE_CHECKOUT,
                 ),
                 name: `Write the ${subject} again`,
                 description:

@@ -962,6 +962,19 @@ test("request changes at the last sign-off redoes the document and asks again, a
       id,
     );
     assertEquals(stop.id, "unapproved", id);
+    const firstDraft = steps.find((step) =>
+      step.id === VARIANT_CHAINS[id].planStep
+    ) as { with: Record<string, unknown> };
+    const rewrite = revise.repeat?.steps[0].with ?? {};
+    assertEquals(rewrite.repositoryId, firstDraft.with.repositoryId, id);
+    assertEquals(rewrite.revision, firstDraft.with.revision, id);
+    assertEquals(rewrite.allowedTools, firstDraft.with.allowedTools, id);
+    assert(
+      String(rewrite.prompt).includes(
+        "The task repository at the run base commit is your current working directory",
+      ),
+      id,
+    );
     const earlier = steps.filter((step) =>
       typeof step.id === "string" && step.id !== signoff &&
       step.id.endsWith("_signoff")
