@@ -1766,6 +1766,34 @@ test("a run starting under an untouched brief offers only Discard", async ({ pag
   await expect(editBrief(page)).toHaveCount(0);
 });
 
+test("once the last run has ended a writer edits the brief, saves it and cancels another edit", async ({ page }) => {
+  const state = await openRun(page, "completed", { canWrite: true });
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Rerun with the edited brief.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Rerun with the edited brief.");
+  expect(state.patches).toHaveLength(1);
+  expect(state.patches[0]!.body).toMatchObject({
+    description: "Rerun with the edited brief.",
+  });
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Never saved.");
+  await brief(page).getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Rerun with the edited brief.");
+  await expect(brief(page)).not.toContainText("Never saved.");
+  expect(state.patches).toHaveLength(1);
+});
+
+test("a live run keeps the brief locked", async ({ page }) => {
+  await openRun(page, "running", { canWrite: true });
+  await expect(brief(page)).toBeVisible();
+  await expect(editBrief(page)).toHaveCount(0);
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+});
+
 test("on a short window a missing title takes focus and Save stays in view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, world({ canWrite: true }));
