@@ -914,12 +914,12 @@ export function deriveRepositoryInspectionConfig(
           mode: "require" as const,
         }],
       }),
-    trustedChecker: {
-      kind: "repository-inspection" as const,
-      configDigest: createHash("sha256").update(canonicalJson(checkPolicy))
-        .digest("hex"),
-    },
-  };
+      trustedChecker: {
+        kind: "repository-inspection" as const,
+        configDigest: createHash("sha256").update(canonicalJson(checkPolicy))
+          .digest("hex"),
+      },
+    };
   return RepositoryObservedProfileConfigSchema.parse({
     schemaVersion: 2,
     workflow: config.workflow,
