@@ -449,7 +449,15 @@ export const createTaskCommand = async (
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "repository_profile_selection_stale" },
+      params: {
+        reason: "repository_profile_selection_stale",
+        issues: [{
+          path: ["repositoryProfileId"],
+          code: "repository_profile_selection_stale",
+          message:
+            `repositoryProfileId ${value.repositoryProfileId} is no longer the active profile for this repository and is not a profile of a branch binding. Send repositoryProfileId ${activeBinding.repositoryProfileId}, or omit the field to use the active profile.`,
+        }],
+      },
     });
   }
   const binding = chosenBranchBinding ?? activeBinding;

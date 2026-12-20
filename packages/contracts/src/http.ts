@@ -52,6 +52,7 @@ const ISSUE_FAULTS = new Set<ProblemCode>([
   "VALIDATION_FAILED",
   "UNPROCESSABLE",
   "STATE_CONFLICT",
+  "PRECONDITION_REQUIRED",
 ]);
 export type ProblemCode = keyof typeof FAULTS;
 
@@ -855,8 +856,26 @@ async function readChunk(
 const VERSION_ETAG = /^"(?:(?:[A-Za-z][A-Za-z0-9._~-]*)-)?v?([1-9][0-9]*)"$/;
 const MAX_STRONG_IF_MATCH_VERSION = 2_147_483_647;
 
-function preconditionError(): StandardError {
-  return new StandardError({ code: "PRECONDITION_REQUIRED" });
+const PRECONDITION_HEADER_MESSAGES = {
+  "Idempotency-Key":
+    "Send an Idempotency-Key header with a unique value of at most 255 bytes and no control characters.",
+  "If-Match":
+    'Send an If-Match header holding the current version as a strong ETag, such as "v3".',
+} as const;
+
+function preconditionError(
+  header: keyof typeof PRECONDITION_HEADER_MESSAGES,
+): StandardError {
+  return new StandardError({
+    code: "PRECONDITION_REQUIRED",
+    params: {
+      issues: [{
+        path: ["header", header],
+        code: "header_required",
+        message: PRECONDITION_HEADER_MESSAGES[header],
+      }],
+    },
+  });
 }
 
 export function parseIdempotencyKey(
@@ -869,7 +888,7 @@ export function parseIdempotencyKey(
       return code <= 0x1f || code === 0x7f;
     }) ||
     new TextEncoder().encode(normalized).byteLength > MAX_IDEMPOTENCY_KEY_BYTES
-  ) throw preconditionError();
+  ) throw preconditionError("Idempotency-Key");
   return normalized;
 }
 
@@ -878,12 +897,12 @@ export function parseStrongIfMatch(
 ): number | undefined {
   if (value === null || value === undefined) return undefined;
   const match = VERSION_ETAG.exec(value.trim());
-  if (!match) throw preconditionError();
+  if (!match) throw preconditionError("If-Match");
   const version = Number(match[1]);
   if (
     !Number.isSafeInteger(version) || version < 1 ||
     version > MAX_STRONG_IF_MATCH_VERSION
-  ) throw preconditionError();
+  ) throw preconditionError("If-Match");
   return version;
 }
 
@@ -976,7 +995,7 @@ export function createNormalizedCommandMetadata(
     ? parseStrongIfMatch(request.headers.get("if-match"))
     : undefined;
   if (patchNeedsIfMatch && expectedVersion === undefined) {
-    throw preconditionError();
+    throw preconditionError("If-Match");
   }
   return {
     operation: action.name,
