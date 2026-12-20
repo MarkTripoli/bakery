@@ -186,18 +186,15 @@ test("the derived policy carries the detected unit check as a required, pinned c
     "require",
   );
   assertEquals(policy.trustedChecker.kind, "repository-inspection");
-  // The worker accepts the unit check against the policy it was pinned in.
   await enforceWorkerFixedPolicy(
     await admission(config, ["lint", DETECTED_UNIT_CHECK_ID]),
   );
-  // A required decision left out of the admitted checks is refused.
   await assertRejects(
     async () =>
       await enforceWorkerFixedPolicy(await admission(config, ["lint"])),
     NativeExecutorError,
     "FIXED_REPOSITORY_POLICY_REJECTED",
   );
-  // The baseline itself is left alone, and no script means no unit check.
   assertEquals(FIXED_BASELINE.fixedPolicy.commands.length, 1);
   const without = deriveRepositoryInspectionConfig(
     FIXED_BASELINE,
