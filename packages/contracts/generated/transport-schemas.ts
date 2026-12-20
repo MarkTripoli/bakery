@@ -16692,6 +16692,53 @@ const transportSchemas = {
       ],
       "description": "What the link command sends before it asks its one question: the link code and what the machine is, so Bakery can say which organization, name and slots it would join and whether the system is supported."
     },
+    "WorkerStartupFailureReport": {
+      "fields": [
+        {
+          "name": "setupCode",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 200
+          },
+          "description": "The setup code the worker was started with: the long enrollment token or the short link code. It is the only credential this report carries and it is not used up."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 100,
+            "pattern": "^[A-Z0-9_.:-]+$"
+          },
+          "description": "Plain reason code the worker stopped with, such as NATIVE_RUNTIME_CLOSURE_UNAVAILABLE."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "The missing path the worker could not find, such as /usr/bin/node. Omitted when the failure names no path."
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 300
+          },
+          "description": "Short message from the worker saying why it stopped."
+        }
+      ],
+      "rules": [
+        "Rate-limited per source and per code; too many tries answer RATE_LIMITED.",
+        "Unknown codes answer RESOURCE_NOT_FOUND; used, canceled or expired codes answer STATE_CONFLICT with reason used, canceled or expired.",
+        "Only the first report per setup code is stored."
+      ],
+      "description": "What a worker sends when it cannot start, before it has any credential: its setup code, one reason code, the missing path if any and a short message."
+    },
     "WorkerLinkRequestCreate": {
       "fields": [
         {
@@ -30677,7 +30724,11 @@ const transportSchemas = {
         "workerHostId",
         "replacementOfId",
         "targetWorkerHostId",
-        "version"
+        "version",
+        "startupFailure"
+      ],
+      "optionalFields": [
+        "startupFailure"
       ],
       "fieldTypes": {
         "enrollmentId": "uuid",
@@ -30693,7 +30744,8 @@ const transportSchemas = {
         "workerHostId": "uuid|null",
         "replacementOfId": "uuid|null",
         "targetWorkerHostId": "uuid|null",
-        "version": "integer"
+        "version": "integer",
+        "startupFailure": "WorkerStartupFailure"
       },
       "nullableFields": [
         "consumedAt",
@@ -30703,7 +30755,8 @@ const transportSchemas = {
         "targetWorkerHostId",
         "name",
         "os",
-        "architecture"
+        "architecture",
+        "startupFailure"
       ],
       "description": "Safe organization-scoped enrollment inventory entry with derived lifecycle state, intended machine capacity and replacement/re-pair lineage. Token material, token hashes and credentials are never projected.",
       "fieldDescriptions": {
@@ -30720,7 +30773,8 @@ const transportSchemas = {
         "workerHostId": "Stable UUID of the machine registered from this enrollment, or null while unconsumed.",
         "replacementOfId": "Stable UUID of the predecessor enrollment when this record replaces one, or null otherwise.",
         "targetWorkerHostId": "Stable UUID of the exact revoked host targeted by a re-pair enrollment, or null for ordinary enrollment.",
-        "version": "Optimistic-concurrency version of the enrollment record."
+        "version": "Optimistic-concurrency version of the enrollment record.",
+        "startupFailure": "Why the worker started with this setup code stopped before it could connect, or null when it reported nothing."
       }
     },
     "WorkerAcpRegistryAgent": {
@@ -30992,12 +31046,17 @@ const transportSchemas = {
         "workerHostId",
         "worker",
         "version",
-        "snapshotCursor"
+        "snapshotCursor",
+        "startupFailure"
+      ],
+      "optionalFields": [
+        "startupFailure"
       ],
       "nullableFields": [
         "workerHostId",
         "worker",
-        "snapshotCursor"
+        "snapshotCursor",
+        "startupFailure"
       ],
       "fieldTypes": {
         "enrollmentId": "uuid",
@@ -31007,7 +31066,8 @@ const transportSchemas = {
         "workerHostId": "uuid",
         "worker": "WorkerHost",
         "version": "integer",
-        "snapshotCursor": "string"
+        "snapshotCursor": "string",
+        "startupFailure": "WorkerStartupFailure"
       },
       "description": "One enrollment's server-confirmed status used before Start Listening and after any page reload: state is derived from the locked registration/cancel transaction, so a registration that raced cancel/replacement or checked in early is resolved here — the true machine is always found. worker is a bounded safe projection of the linked machine, never credential material; snapshotCursor feeds the scoped event subscription.",
       "fieldDescriptions": {
@@ -31018,7 +31078,8 @@ const transportSchemas = {
         "workerHostId": "Stable UUID of the machine created or re-paired when the enrollment was consumed; null while pending.",
         "worker": "Safe status projection of the linked machine; null while pending.",
         "version": "Optimistic-concurrency version of the enrollment record.",
-        "snapshotCursor": "Scoped event cursor for subscribing to changes; null when no events exist yet."
+        "snapshotCursor": "Scoped event cursor for subscribing to changes; null when no events exist yet.",
+        "startupFailure": "Why the worker started with this enrollment's setup code stopped before it could connect, or null when it reported nothing."
       }
     },
     "WorkerInventoryReceipt": {
@@ -43449,6 +43510,45 @@ const transportSchemas = {
         "deviceSecret": "Secret only this terminal holds, returned once; every poll must present it.",
         "expiresAt": "UTC timestamp, ten minutes after creation, when an undecided request expires.",
         "pollIntervalSeconds": "How many seconds the terminal waits between polls."
+      }
+    },
+    "WorkerStartupFailure": {
+      "fields": [
+        "code",
+        "path",
+        "message",
+        "fixStep",
+        "reportedAt"
+      ],
+      "fieldTypes": {
+        "code": "string",
+        "path": "string|null",
+        "message": "string",
+        "fixStep": "string",
+        "reportedAt": "timestamp"
+      },
+      "nullableFields": [
+        "path"
+      ],
+      "description": "Why a worker stopped at startup, as the server stored it from the first report made with the setup code, with the step that fixes it. Shown on Add a machine and on Machines.",
+      "fieldDescriptions": {
+        "code": "Reason code the worker stopped with.",
+        "path": "The missing path the worker named, or null when it named none.",
+        "message": "Short message the worker gave.",
+        "fixStep": "Plain step the server derived from the reason code that fixes the problem.",
+        "reportedAt": "UTC timestamp when the server stored the report."
+      }
+    },
+    "WorkerStartupFailureReceipt": {
+      "fields": [
+        "state"
+      ],
+      "fieldTypes": {
+        "state": "enum(recorded|already_recorded)"
+      },
+      "description": "Acknowledgment of a startup report: recorded for the first report with a setup code, already_recorded for any later one.",
+      "fieldDescriptions": {
+        "state": "recorded when this report was stored, already_recorded when an earlier report for the same code was kept."
       }
     },
     "WorkerLinkRequestPollResult": {

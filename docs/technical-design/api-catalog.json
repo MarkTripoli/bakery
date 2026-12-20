@@ -6681,6 +6681,26 @@
     {
       "group": "Worker protocol",
       "method": "POST",
+      "path": "/v1/worker/startup-failures",
+      "action": "worker.reportStartupFailure",
+      "access": "Public",
+      "permission": null,
+      "input": "WorkerStartupFailureReport",
+      "output": "WorkerStartupFailureReceipt",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Authenticated only by the setup code; the first report per code is kept and later ones answer the stored state; rate-limited per source and code; no-store",
+      "errors": [
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "VALIDATION_FAILED",
+        "RATE_LIMITED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
       "path": "/v1/worker/link-requests",
       "action": "worker.createLinkRequest",
       "access": "Public",
