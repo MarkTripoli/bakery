@@ -49,6 +49,9 @@ test("controlling a run with no task, version or conversation is a 409 with an i
   });
   assertEquals(problem.status, 409);
   assertEquals(problem.reason, "run_owner_invalid");
-  assertEquals(Array.isArray(problem.issues) && problem.issues.length > 0, true);
+  assertEquals(
+    Array.isArray(problem.issues) && problem.issues.length > 0,
+    true,
+  );
   assertEquals(queries.length, 1, "nothing is written for a refused control");
 });
