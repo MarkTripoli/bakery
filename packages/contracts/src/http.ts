@@ -1076,6 +1076,8 @@ function endedByAbort(error: unknown): boolean {
     : error instanceof Error && error.name === "AbortError";
 }
 
+export const DEFAULT_REQUEST_DEADLINE_MS = 10_000;
+
 export function createApiRouter(
   options: {
     registry: ActionRegistry;
@@ -1087,7 +1089,7 @@ export function createApiRouter(
 ): Hono {
   const app = new Hono();
   const maxBodyBytes = options.maxBodyBytes ?? 1024 * 1024;
-  const deadlineMs = options.deadlineMs ?? 10_000;
+  const deadlineMs = options.deadlineMs ?? DEFAULT_REQUEST_DEADLINE_MS;
   const base = options.publicBaseUrl;
   for (const action of options.registry.list()) {
     const handler = async (context: Context) => {

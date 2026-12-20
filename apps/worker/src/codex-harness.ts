@@ -62,6 +62,9 @@ import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   applyRepairMoves,
+  buildUntouchedFindingsPrompt,
+  untouchedFindingsFault,
+  untouchedFixedFindings,
   buildRepairPrompt,
   formatRepairWorktree,
   repairFormatterCache,
@@ -532,111 +535,126 @@ async function executeCodexHarness(
       ],
       signal,
     });
-    const codexRun = runBoundedHarness({
-      executable: codexExecutable,
-      cwd: worktree,
-      onOutput: (channel, chunk) => {
-        if (channel === "stderr") errorLines.feed(chunk);
-      },
-      prompt: `${prompt}${context.promptSection}`,
-      timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
-      signal,
-      output,
-      groupKillExecutable: options.groupKillExecutable,
-      environment: childEnvironment,
-      args: [
-        "exec",
-        "--cd",
-        worktree,
-        "--skip-git-repo-check",
-        "--sandbox",
-        "workspace-write",
-        // Constrain workspace-write to the prepared worktree only: no extra
-        // writable roots, no inherited TMPDIR, no hard-coded /tmp. Codex writes
-        // its own session state under HOME outside this sandbox; that is the
-        // pinned CLI's own boundary and must not be widened for the model.
-        "-c",
-        "sandbox_workspace_write.writable_roots=[]",
-        "-c",
-        "sandbox_workspace_write.exclude_tmpdir_env_var=true",
-        "-c",
-        "sandbox_workspace_write.exclude_slash_tmp=true",
-        "--color",
-        "never",
-        ...(repair === undefined ? [] : ["--output-last-message", answerPath]),
-        "-",
-      ],
-    });
-    const run = await checkpointWhile(
-      checkpoints,
-      CHECKPOINT_EVERY_MS,
-      () => codexRun,
-    );
-    recordProviderRun({
-      provider: "openai",
-      inputTokens: null,
-      outputTokens: null,
-      costUsd: null,
-    });
-    if (signal.aborted) return harnessCanceledOutcome(run.teardown);
-    if (run.timedOut) {
-      if (
-        run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
-      ) {
-        return harnessTeardownFault("CODEX", run.teardown);
+    let retried = false;
+    let turnPrompt = `${prompt}${context.promptSection}`;
+    let patchSecrets: string[] = [];
+    let answer = "";
+    for (;;) {
+      const codexRun = runBoundedHarness({
+        executable: codexExecutable,
+        cwd: worktree,
+        onOutput: (channel, chunk) => {
+          if (channel === "stderr") errorLines.feed(chunk);
+        },
+        prompt: turnPrompt,
+        timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        signal,
+        output,
+        groupKillExecutable: options.groupKillExecutable,
+        environment: childEnvironment,
+        args: [
+          "exec",
+          "--cd",
+          worktree,
+          "--skip-git-repo-check",
+          "--sandbox",
+          "workspace-write",
+          "-c",
+          "sandbox_workspace_write.writable_roots=[]",
+          "-c",
+          "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+          "-c",
+          "sandbox_workspace_write.exclude_slash_tmp=true",
+          "--color",
+          "never",
+          ...(repair === undefined
+            ? []
+            : ["--output-last-message", answerPath]),
+          "-",
+        ],
+      });
+      const run = await checkpointWhile(
+        checkpoints,
+        CHECKPOINT_EVERY_MS,
+        () => codexRun,
+      );
+      recordProviderRun({
+        provider: "openai",
+        inputTokens: null,
+        outputTokens: null,
+        costUsd: null,
+      });
+      if (signal.aborted) return harnessCanceledOutcome(run.teardown);
+      if (run.timedOut) {
+        if (
+          run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
+        ) {
+          return harnessTeardownFault("CODEX", run.teardown);
+        }
+        return codexHarnessFault(
+          "CODEX_HARNESS_TIMEOUT",
+          "The pinned Codex batch run exceeded its explicit time limit and was stopped.",
+          504,
+          true,
+        );
       }
-      return codexHarnessFault(
-        "CODEX_HARNESS_TIMEOUT",
-        "The pinned Codex batch run exceeded its explicit time limit and was stopped.",
-        504,
-        true,
-      );
-    }
-    if (run.code !== 0) {
-      const limit = codexUsageLimit(errorLines.last());
-      if (limit) return codexQuotaFault(limit);
-      return codexHarnessFault(
-        "CODEX_HARNESS_EXIT_NONZERO",
-        `codex exec exited with code ${run.code}.`,
-        502,
-        false,
-      );
-    }
+      if (run.code !== 0) {
+        const limit = codexUsageLimit(errorLines.last());
+        if (limit) return codexQuotaFault(limit);
+        return codexHarnessFault(
+          "CODEX_HARNESS_EXIT_NONZERO",
+          `codex exec exited with code ${run.code}.`,
+          502,
+          false,
+        );
+      }
 
-    const changed = await changedContextFault(context, CODEX_FAULT_NAMING);
-    if (changed) return changed;
-    // The child may have refreshed its token mid-run: scan for that too.
-    let refreshedSecrets: readonly string[];
-    try {
-      refreshedSecrets = await harnessCredentialSecrets(
-        join(dirs.codexHome, CODEX_AUTH_FILE),
-      );
-    } catch {
-      return harnessCredentialUnavailable(
-        "CODEX",
-        "Codex",
-        "The Codex harness could not complete the bounded task",
-      );
-    }
-    const patchSecrets = [
-      assignment.leaseToken,
-      ...(assignment.sessionCredential === undefined
-        ? []
-        : [assignment.sessionCredential]),
-      ...(options.redactionSecrets ?? []),
-      ...credentialSecrets,
-      ...refreshedSecrets,
-    ];
-    restore.secrets = patchSecrets;
-    const answer = repair === undefined ? "" : await lastMessage(answerPath);
-    if (repair !== undefined) {
-      const stale = await applyRepairMoves(
-        worktree,
-        answer,
-        { prefix: "CODEX_HARNESS" },
-        repair,
-      );
-      if (stale) return stale;
+      const changed = await changedContextFault(context, CODEX_FAULT_NAMING);
+      if (changed) return changed;
+      let refreshedSecrets: readonly string[];
+      try {
+        refreshedSecrets = await harnessCredentialSecrets(
+          join(dirs.codexHome, CODEX_AUTH_FILE),
+        );
+      } catch {
+        return harnessCredentialUnavailable(
+          "CODEX",
+          "Codex",
+          "The Codex harness could not complete the bounded task",
+        );
+      }
+      patchSecrets = [
+        assignment.leaseToken,
+        ...(assignment.sessionCredential === undefined
+          ? []
+          : [assignment.sessionCredential]),
+        ...(options.redactionSecrets ?? []),
+        ...credentialSecrets,
+        ...refreshedSecrets,
+      ];
+      restore.secrets = patchSecrets;
+      answer = repair === undefined ? "" : await lastMessage(answerPath);
+      if (repair !== undefined) {
+        const stale = await applyRepairMoves(
+          worktree,
+          answer,
+          { prefix: "CODEX_HARNESS" },
+          repair,
+        );
+        if (stale) return stale;
+        const missed = await untouchedFixedFindings(worktree, answer, repair);
+        if (missed.length > 0) {
+          if (retried) {
+            return untouchedFindingsFault(CODEX_FAULT_NAMING, missed);
+          }
+          retried = true;
+          turnPrompt = `${prompt}${context.promptSection}\n\n${
+            buildUntouchedFindingsPrompt(missed)
+          }`;
+          continue;
+        }
+      }
+      break;
     }
     const publication = await publishHarnessPatch({
       assignment,

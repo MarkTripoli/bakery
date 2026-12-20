@@ -62,6 +62,9 @@ import {
 } from "./native-output.ts";
 import {
   applyRepairMoves,
+  buildUntouchedFindingsPrompt,
+  untouchedFindingsFault,
+  untouchedFixedFindings,
   buildRepairPrompt,
   formatRepairWorktree,
   repairFormatterCache,
@@ -1065,6 +1068,7 @@ type PiRpcRun = {
     timeoutMs?: number,
   ) => Promise<JsonObject>;
   readonly waitForSettledOrExit: () => Promise<void>;
+  readonly rearm: () => void;
   readonly close: (reason: "normal" | "abort" | "timeout") => Promise<{
     code: number;
     timedOut: boolean;
@@ -1094,7 +1098,7 @@ async function createPiRpcRun(options: {
   let canceling = false;
   let stopPromise: Promise<void> | undefined;
   let stderrBytes = new Uint8Array(0);
-  const settled = Promise.withResolvers<void>();
+  let settled = Promise.withResolvers<void>();
   const processExited = Promise.withResolvers<number>();
   const protocolFailed = Promise.withResolvers<void>();
 
@@ -1298,6 +1302,11 @@ async function createPiRpcRun(options: {
       protocolFailed.promise,
     ]);
   };
+  const rearm = () => {
+    parser.state.settled = false;
+    parser.state.aborted = false;
+    settled = Promise.withResolvers<void>();
+  };
   const control: PiHarnessControl = {
     send: async (action, messageId, body) => {
       const capability = action === "steer_message" ? "steer" : "follow_up";
@@ -1353,6 +1362,7 @@ async function createPiRpcRun(options: {
     stderrDiagnostic: () => boundedNativeDiagnostic(stderrBytes),
     send,
     waitForSettledOrExit,
+    rearm,
     close,
     control,
   };
@@ -2112,6 +2122,32 @@ async function executePiHarness(
         );
       }
       await rpc.waitForSettledOrExit();
+      if (
+        repair !== undefined && rpc.parser.state.settled &&
+        !rpc.parser.state.aborted && !signal.aborted
+      ) {
+        const missed = await untouchedFixedFindings(
+          worktree,
+          rpc.parser.state.lastMessageText ?? "",
+          repair,
+        );
+        if (missed.length > 0) {
+          rpc.rearm();
+          const followUp = await rpc.send({
+            type: "prompt",
+            message: buildUntouchedFindingsPrompt(missed),
+          });
+          if (followUp.success !== true) {
+            return piHarnessFault(
+              "PI_HARNESS_INPUT_INVALID",
+              "The Pi RPC prompt was rejected before execution started.",
+              500,
+              false,
+            );
+          }
+          await rpc.waitForSettledOrExit();
+        }
+      }
     } finally {
       signal.removeEventListener("abort", abort);
     }
@@ -2221,6 +2257,14 @@ async function executePiHarness(
         repair,
       );
       if (stale) return stale;
+      const missed = await untouchedFixedFindings(
+        worktree,
+        rpc.parser.state.lastMessageText ?? "",
+        repair,
+      );
+      if (missed.length > 0) {
+        return untouchedFindingsFault(PI_FAULT_NAMING, missed);
+      }
     }
     const publication = await publishHarnessPatch({
       assignment,
