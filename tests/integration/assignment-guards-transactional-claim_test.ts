@@ -274,7 +274,7 @@ test("real claim durably rejects malformed work and reaches valid quality.check"
     assertEquals(malformedState.step.error, {
       code: "INVALID_ASSIGNMENT_PAYLOAD",
       message:
-        "Queued assignment payload is invalid. Rejected: input. Retry the task after correcting it.",
+        "Queued assignment payload is invalid. Rejected: agentVersionId. Retry the task after correcting it.",
     });
 
     const audit = await fixture.pgDatabase.query<{
@@ -395,7 +395,7 @@ test("a rejected payload fails only its own job and task, and leaves that task r
     assertEquals(rejectedState.step.error, {
       code: "INVALID_ASSIGNMENT_PAYLOAD",
       message:
-        "Queued assignment payload is invalid. Rejected: input. Retry the task after correcting it.",
+        "Queued assignment payload is invalid. Rejected: agentVersionId. Retry the task after correcting it.",
     });
 
     const untouched = await taskStates(valid.taskId, valid.runId);
