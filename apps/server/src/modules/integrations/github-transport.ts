@@ -109,6 +109,148 @@ function classifyFailure(
 }
 
 /**
+ * True only for the hosts GitHub redirects an Actions log download to: its
+ * pipelines host and the signed blob storage behind it, over https with no
+ * credentials and no custom port.
+ */
+export function isGitHubLogDownloadUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (
+    url.protocol !== "https:" || url.username !== "" || url.password !== "" ||
+    url.port !== ""
+  ) return false;
+  return url.hostname === "pipelines.actions.githubusercontent.com" ||
+    url.hostname.endsWith(".actions.githubusercontent.com") ||
+    url.hostname.endsWith(".blob.core.windows.net");
+}
+
+/** Default cap on the log bytes one text read keeps. */
+const MAX_TEXT_BYTES = 8_388_608;
+
+/**
+ * One bounded text read that follows a single redirect (the Actions log
+ * download). The API call carries the credential; the redirect target is
+ * checked with `isGitHubLogDownloadUrl` and fetched without it. When the body
+ * is longer than `maxBytes`, the last `maxBytes` bytes are kept (a failing
+ * step sits at the end of a log) and `droppedBytes` says how many were cut
+ * from the front. `status` 404 or 410 reads as absent, a 403 or 401 on the
+ * API call as a classified failure, and a rate limit as `rate_limited`.
+ */
+export async function readText(
+  transport: Transport,
+  url: string,
+  options: { authorization: string; maxBytes?: number },
+  signal: AbortSignal,
+): Promise<
+  | { kind: "text"; text: string; droppedBytes: number }
+  | { kind: "absent"; status: number }
+> {
+  const target = new URL(url);
+  if (target.origin !== GITHUB_API_ORIGIN) {
+    throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+  }
+  const maxBytes = options.maxBytes ?? MAX_TEXT_BYTES;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted) controller.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = !signal.aborted;
+    abort();
+  }, transport.timeoutMs);
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    const first = await transport.fetch(target.href, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Bakery",
+        "X-GitHub-Api-Version": GITHUB_API_VERSION,
+        Authorization: options.authorization,
+      },
+    });
+    let response = first;
+    if (first.status === 404 || first.status === 410) {
+      if (!isRateLimited(first)) {
+        await first.body?.cancel().catch(() => {});
+        return { kind: "absent", status: first.status };
+      }
+    }
+    if (first.status !== 200) {
+      if (first.status === 302 || first.status === 307) {
+        const location = first.headers.get("location");
+        await first.body?.cancel().catch(() => {});
+        if (location === null || !isGitHubLogDownloadUrl(location)) {
+          throw new Error("REJECTED");
+        }
+        response = await transport.fetch(location, {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: { "User-Agent": "Bakery" },
+        });
+        if (response.status !== 200) {
+          await response.body?.cancel().catch(() => {});
+          throw new Error("REJECTED");
+        }
+      } else {
+        const failure = classifyFailure(first, "token");
+        await first.body?.cancel().catch(() => {});
+        throw failure ?? new Error("REJECTED");
+      }
+    }
+    if (!response.body) throw new Error("REJECTED");
+    reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let kept = 0;
+    let droppedBytes = 0;
+    while (true) {
+      controller.signal.throwIfAborted();
+      const result = await reader.read();
+      if (result.done) break;
+      chunks.push(result.value);
+      kept += result.value.byteLength;
+      while (chunks.length > 1 && kept - chunks[0].byteLength >= maxBytes) {
+        const dropped = chunks.shift()!;
+        kept -= dropped.byteLength;
+        droppedBytes += dropped.byteLength;
+      }
+    }
+    controller.signal.throwIfAborted();
+    const joined = new Uint8Array(kept);
+    let offset = 0;
+    for (const chunk of chunks) {
+      joined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const start = Math.max(0, kept - maxBytes);
+    droppedBytes += start;
+    return {
+      kind: "text",
+      text: new TextDecoder("utf-8").decode(joined.subarray(start)),
+      droppedBytes,
+    };
+  } catch (error) {
+    if (error instanceof GitHubReadFailure) throw error;
+    if (timedOut) throw new GitHubReadFailure("timeout", null);
+    throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abort);
+    await reader?.cancel().catch(() => {});
+    reader?.releaseLock();
+  }
+}
+
+/**
  * One bounded, no-redirect JSON call; failures never echo the provider body.
  * `status` is the HTTP status GitHub answered with: the expected status for a
  * read body, or the listed status that read as absent, so a caller can tell a

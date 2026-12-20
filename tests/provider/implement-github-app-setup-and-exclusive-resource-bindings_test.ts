@@ -177,6 +177,7 @@ test("the manifest derives every URL from the public base URL and turns the webh
       contents: "write",
       pull_requests: "write",
       checks: "write",
+      actions: "read",
     },
     default_events: [
       "issues",

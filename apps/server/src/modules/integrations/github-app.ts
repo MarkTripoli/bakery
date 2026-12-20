@@ -12,6 +12,7 @@ import {
   GitHubReadFailure,
   GitHubRejected,
   readJson,
+  readText,
   REJECTED_CREDENTIAL_STATUSES,
   REQUEST_TIMEOUT_MS,
   type Transport,
@@ -46,6 +47,7 @@ export const GITHUB_APP_DEFAULT_PERMISSIONS = Object.freeze(
     contents: "write",
     pull_requests: "write",
     checks: "write",
+    actions: "read",
   } as const,
 );
 
@@ -905,6 +907,67 @@ const GitHubCheckRunPageSchema = z.object({
   ),
 }).describe("One page of GET /repos/{owner}/{repo}/commits/{sha}/check-runs.");
 
+/** One step of a workflow job; only its position, name and result are kept. */
+const GitHubActionsStepSchema = z.object({
+  number: z.number().int().nonnegative().describe(
+    "Position of the step within its job, counted from 1.",
+  ),
+  name: z.string().max(1000).describe("Name of the step."),
+  conclusion: z.string().max(32).nullable().optional().describe(
+    "Result of a completed step, such as success, failure or skipped; null or absent until it completes.",
+  ),
+}).describe("Selected fields of one step of a workflow job.");
+
+const GitHubActionsJobSchema = z.object({
+  id: PositiveIdSchema.describe("Numeric GitHub id of the workflow job."),
+  name: z.string().max(1000).describe("Name of the workflow job."),
+  status: z.string().max(32).describe("Lifecycle of the job."),
+  conclusion: z.string().max(32).nullable().optional().describe(
+    "Result of a completed job; null or absent until it completes.",
+  ),
+  steps: z.array(GitHubActionsStepSchema).max(1000).nullish().describe(
+    "Steps of the job; absent for a job that has not started.",
+  ),
+}).describe(
+  "Selected fields of one workflow job; URLs, runner details and every other field are dropped.",
+).transform((wire) => ({
+  id: wire.id,
+  name: wire.name.slice(0, 255),
+  status: wire.status,
+  conclusion: wire.conclusion ?? null,
+  steps: (wire.steps ?? []).map((step) => ({
+    number: step.number,
+    name: step.name.slice(0, 255),
+    conclusion: step.conclusion ?? null,
+  })),
+})).describe("Workflow job id, name, status, conclusion and step results.");
+/** One job of a workflow run, with the result of each of its steps. */
+export type GitHubActionsJob = z.output<typeof GitHubActionsJobSchema>;
+
+const GitHubActionsJobPageSchema = z.object({
+  total_count: z.number().int().nonnegative().describe(
+    "Total jobs GitHub holds for the run.",
+  ),
+  jobs: z.array(GitHubActionsJobSchema).max(100).describe(
+    "One page of jobs of the run.",
+  ),
+}).describe("One page of GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs.");
+
+/**
+ * What one job log read found. `refused` means GitHub did not grant the
+ * installation the Actions read permission (or refused the token): the caller
+ * says so and carries on without the log. `gone` is a job or log GitHub no
+ * longer holds (expired logs). `droppedBytes` is how much of the front of an
+ * over-large log was cut by the byte cap.
+ */
+export type GitHubJobLogOutcome =
+  | { kind: "read"; text: string; droppedBytes: number }
+  | { kind: "permission_refused" }
+  | { kind: "gone" };
+
+/** Cap on the log bytes kept for one job. */
+const MAX_JOB_LOG_BYTES = 8_388_608;
+
 const GitHubRepositoryIdentitySchema = z.object({
   id: PositiveIdSchema.describe("Numeric GitHub repository id."),
 }).describe(
@@ -1670,6 +1733,35 @@ export type GitHubAppClient = {
     totalCount: number;
   }>;
   /**
+   * One page of up to 100 jobs of a workflow run, latest attempt only
+   * (`GET /repos/{owner}/{repo}/actions/runs/{runId}/jobs`). Needs the Actions
+   * read permission: a refusal throws GitHubReadFailure kind `forbidden`.
+   */
+  listActionsRunJobs(
+    request: {
+      token: string;
+      fullName: string;
+      runId: number;
+      page: number;
+    },
+    signal: AbortSignal,
+  ): Promise<{
+    jobs: GitHubActionsJob[];
+    hasNext: boolean;
+    totalCount: number;
+  }>;
+  /**
+   * The plain-text log of one job
+   * (`GET /repos/{owner}/{repo}/actions/jobs/{jobId}/logs`), reached through
+   * GitHub's single redirect. A refusal for want of the Actions read
+   * permission is the value `permission_refused`, never a throw; rate limits
+   * and outages still throw.
+   */
+  readActionsJobLogs(
+    request: { token: string; fullName: string; jobId: number },
+    signal: AbortSignal,
+  ): Promise<GitHubJobLogOutcome>;
+  /**
    * The stable numeric id GitHub holds for a repository name
    * (`GET /repos/{owner}/{repo}`): `present` with the id, `moved` when
    * GitHub answers 301 or 308 (renamed or transferred), `gone` for 404 or
@@ -2415,6 +2507,60 @@ export function createFetchGitHubAppClient(
         hasNext: hasNextPage(link),
         totalCount: result.total_count,
       };
+    },
+    async listActionsRunJobs(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      const runId = positiveInteger(request.runId);
+      const page = positiveInteger(request.page);
+      const url = new URL(
+        `${GITHUB_API_ORIGIN}${path}/actions/runs/${runId}/jobs`,
+      );
+      url.searchParams.set("filter", "latest");
+      url.searchParams.set("per_page", String(GITHUB_LIST_PAGE_SIZE));
+      url.searchParams.set("page", String(page));
+      const { body, link } = await readJson(
+        transport,
+        url.href,
+        {
+          method: "GET",
+          expectedStatus: 200,
+          classify: "token",
+          authorization,
+          maxBytes: MAX_READ_PAGE_BYTES,
+        },
+        signal,
+      );
+      const result = parsed(GitHubActionsJobPageSchema, body);
+      return {
+        jobs: result.jobs,
+        hasNext: hasNextPage(link),
+        totalCount: result.total_count,
+      };
+    },
+    async readActionsJobLogs(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      const jobId = positiveInteger(request.jobId);
+      try {
+        const result = await readText(
+          transport,
+          `${GITHUB_API_ORIGIN}${path}/actions/jobs/${jobId}/logs`,
+          { authorization, maxBytes: MAX_JOB_LOG_BYTES },
+          signal,
+        );
+        if (result.kind === "absent") return { kind: "gone" };
+        return {
+          kind: "read",
+          text: result.text,
+          droppedBytes: result.droppedBytes,
+        };
+      } catch (error) {
+        if (error instanceof GitHubReadFailure && error.kind === "forbidden") {
+          return { kind: "permission_refused" };
+        }
+        throw error;
+      }
     },
     async readRepositoryIdentity(request, signal) {
       const authorization = bearer(request.token);
