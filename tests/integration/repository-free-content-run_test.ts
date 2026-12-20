@@ -556,6 +556,23 @@ test("the answering agent is chosen apart from the writer and reviewer, kept whe
         422,
       )).includes("agent_unknown"),
     );
+    const codex = await activeAgent(fixture, "answer-codex");
+    await fixture.pgDatabase.query(
+      `update bakery.agent_versions
+          set config = jsonb_set(config, '{harness}', '"codex"')
+        where id = $1`,
+      [codex.versionId],
+    );
+    assert(
+      (await refusal(
+        await save(fixture, writer.agentId, null, kept.version, codex.agentId),
+        422,
+      )).includes("agent_cannot_run_model"),
+    );
+    assertEquals(
+      (await defaults(fixture)).answering?.agentId,
+      answerer.agentId,
+    );
     const cleared = await expectJson<Defaults>(
       await save(fixture, writer.agentId, null, kept.version, null),
       200,

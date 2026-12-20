@@ -284,7 +284,9 @@ export function AnswererHint(
   if (answerer === null) return <>{t("tasks.chat.composer.footnote")}</>;
   return (
     <>
-      {answerer.model
+      {answerer.state !== "ready"
+        ? t("tasks.chat.answerer.hintUnavailable", { agent: answerer.name })
+        : answerer.model
         ? hintWithModel(t, answerer.name, answerer.model)
         : t("tasks.chat.answerer.hintNoModel", { agent: answerer.name })}
       {admin

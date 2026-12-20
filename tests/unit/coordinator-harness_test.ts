@@ -17,5 +17,7 @@ test("a refused turn says what to do and names no harness code", () => {
     COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE,
     "Switch this chat to Claude Code with Change below",
   );
-  assert(!COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE.includes("claude_code harness"));
+  assert(
+    !COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE.includes("claude_code harness"),
+  );
 });
