@@ -14,7 +14,10 @@ import {
   readPullRequestDescription,
 } from "./pull-request-description.ts";
 import { structuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
-import { evidenceRefusal } from "@bakery/contracts/evidence-table";
+import {
+  type EvidenceInput,
+  evidenceRefusal,
+} from "@bakery/contracts/evidence-table";
 import {
   evidenceInputOf,
   readVerificationEvidence,
@@ -66,6 +69,8 @@ function changesOf(error: StandardError): string | null {
     ? describeChanges(changes as PullRequestChange[])
     : null;
 }
+
+const NO_RECORDED_EVIDENCE: EvidenceInput = { checks: [], review: null };
 
 async function runOpen(
   database: PgDatabase,
@@ -129,13 +134,6 @@ async function runOpen(
   let body = parsed.data.body;
   let title = parsed.data.title;
   if (descriptionRef !== null) {
-    const headSha = parsed.data.headSha;
-    if (headSha === undefined) {
-      return failed(
-        "PULL_REQUEST_DESCRIPTION_REFUSED",
-        "description_without_head_sha",
-      );
-    }
     const description = await withPgTransaction(
       database,
       async (transaction) =>
@@ -159,16 +157,21 @@ async function runOpen(
     if (mismatch !== null) {
       return failed("PULL_REQUEST_DESCRIPTION_REFUSED", mismatch);
     }
-    const recorded = await withPgTransaction(
-      database,
-      async (transaction) =>
-        await readVerificationEvidence(transaction, {
-          organizationId: request.organizationId,
-          runId: request.runId,
-          revision: headSha,
-        }),
-    );
-    const refusal = evidenceRefusal(structured.body, evidenceInputOf(recorded));
+    const headSha = parsed.data.headSha;
+    const recorded = headSha === undefined
+      ? NO_RECORDED_EVIDENCE
+      : evidenceInputOf(
+        await withPgTransaction(
+          database,
+          async (transaction) =>
+            await readVerificationEvidence(transaction, {
+              organizationId: request.organizationId,
+              runId: request.runId,
+              revision: headSha,
+            }),
+        ),
+      );
+    const refusal = evidenceRefusal(structured.body, recorded);
     if (refusal !== null) {
       return failed(
         "PULL_REQUEST_DESCRIPTION_REFUSED",
