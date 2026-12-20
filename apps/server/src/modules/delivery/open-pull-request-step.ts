@@ -43,6 +43,18 @@ function refusalReason(error: StandardError): string {
   return typeof issue === "string" ? issue : error.code;
 }
 
+export function unexpectedFailureReason(
+  error: unknown,
+  headBranch: string,
+  headSha: string | undefined,
+): string {
+  const detail = error instanceof Error ? error.message : String(error);
+  const landed = headSha === undefined
+    ? `The push to ${headBranch} landed before this step failed.`
+    : `The push landed: ${headBranch} is at ${headSha}.`;
+  return `Recording the pull request failed: ${detail}. ${landed} The pull request already has the commit, so retry this step and do not re-run the task.`;
+}
+
 function changesOf(error: StandardError): string | null {
   const changes = (error.params as { changes?: unknown } | undefined)?.changes;
   return Array.isArray(changes) && changes.length > 0
@@ -158,7 +170,16 @@ async function runOpen(
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {
-    if (!(error instanceof StandardError)) throw error;
+    if (!(error instanceof StandardError)) {
+      return failed(
+        "OPEN_PULL_REQUEST_FAILED",
+        unexpectedFailureReason(
+          error,
+          parsed.data.headBranch,
+          parsed.data.headSha,
+        ),
+      );
+    }
     if (RETRYABLE.has(error.code)) return { kind: "pending" };
     const reason = refusalReason(error);
     const changes = changesOf(error);

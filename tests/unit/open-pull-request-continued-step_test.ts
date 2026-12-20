@@ -1,0 +1,125 @@
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
+import { unexpectedFailureReason } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
+import { registerPullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
+import { stepFaultOf } from "../../apps/web/src/pages/task-run-wait/run-wait.ts";
+import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
+
+const ORG = "00000000-0000-4000-8000-0000000000a1";
+const TASK = "00000000-0000-4000-8000-0000000000b1";
+const REPOSITORY = "00000000-0000-4000-8000-000000000001";
+const PR_ROW = "00000000-0000-4000-8000-0000000000c1";
+const FIRST_RUN = "00000000-0000-4000-8000-0000000000d1";
+const NEXT_RUN = "00000000-0000-4000-8000-0000000000d2";
+const PUSHED = "a1995e5f5".padEnd(40, "0");
+
+function store(options: { denyUpdate: boolean }) {
+  const row = {
+    id: PR_ROW,
+    organizationId: ORG,
+    taskId: TASK,
+    repositoryId: REPOSITORY,
+    providerNumber: 2046,
+    url: "https://example.test/pull/2046",
+    headSha: "b".repeat(40),
+    baseSha: "c".repeat(40),
+    status: "open",
+    mergedSha: null,
+    additions: null,
+    deletions: null,
+    changedFiles: null,
+    providerUpdatedAt: null,
+    observedStartedAt: null,
+    lastObservedAt: null,
+    runId: FIRST_RUN as string,
+    createdAt: new Date("2026-12-01T10:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T10:00:00.000Z"),
+    version: 1,
+  };
+  let updates = 0;
+  const transaction = {
+    query: (text: string, values: unknown[]) => {
+      if (text.includes("insert into")) return Promise.resolve({ rows: [] });
+      if (text.includes("update bakery.pull_requests")) {
+        if (options.denyUpdate) {
+          return Promise.reject(
+            Object.assign(
+              new Error("permission denied for table pull_requests"),
+              { code: "42501" },
+            ),
+          );
+        }
+        updates += 1;
+        row.runId = values[2] as string;
+        row.headSha = values[3] as string;
+        row.version += 1;
+      }
+      return Promise.resolve({ rows: [{ ...row }] });
+    },
+  } as unknown as PgTransactionClient;
+  return { transaction, row, updates: () => updates };
+}
+
+const registration = {
+  organizationId: ORG,
+  taskId: TASK,
+  repositoryId: REPOSITORY,
+  providerNumber: 2046,
+  url: "https://example.test/pull/2046",
+  headSha: PUSHED,
+  baseSha: "c".repeat(40),
+  runId: NEXT_RUN,
+};
+
+test("a continued pull request run takes over the row and the step can complete", async () => {
+  const { transaction, row, updates } = store({ denyUpdate: false });
+  const result = await registerPullRequest(transaction, registration, {
+    continuesEarlierRun: true,
+  });
+  assertEquals(result.created, false);
+  assertEquals(result.pullRequest.runId, NEXT_RUN);
+  assertEquals(result.pullRequest.headSha, PUSHED);
+  assertEquals(row.version, 2);
+  assertEquals(updates(), 1);
+});
+
+test("retrying the completed continued pull request step changes nothing more", async () => {
+  const { transaction, row, updates } = store({ denyUpdate: false });
+  await registerPullRequest(transaction, registration, {
+    continuesEarlierRun: true,
+  });
+  const retried = await registerPullRequest(transaction, registration, {
+    continuesEarlierRun: true,
+  });
+  assertEquals(retried.created, false);
+  assertEquals(retried.pullRequest.runId, NEXT_RUN);
+  assertEquals(row.version, 2);
+  assertEquals(updates(), 1);
+});
+
+test("a denied pull request update surfaces as an error the step reports", async () => {
+  const { transaction } = store({ denyUpdate: true });
+  let message = "";
+  try {
+    await registerPullRequest(transaction, registration, {
+      continuesEarlierRun: true,
+    });
+  } catch (error) {
+    message = unexpectedFailureReason(error, "bakery/run-earlier", PUSHED);
+  }
+  assertEquals(message.includes("permission denied for table"), true);
+  assertEquals(message.includes(`The push landed: bakery/run-earlier is at ${PUSHED}`), true);
+  assertEquals(message.includes("retry this step"), true);
+});
+
+test("the stored push landed reason is the message the run page failure card shows", () => {
+  const reason = unexpectedFailureReason(
+    new Error("boom"),
+    "bakery/run-earlier",
+    undefined,
+  );
+  const fault = stepFaultOf({ code: "OPEN_PULL_REQUEST_FAILED", message: reason });
+  assertEquals(fault.code, "OPEN_PULL_REQUEST_FAILED");
+  assertEquals(fault.message, reason);
+  assertEquals(reason.includes("push to bakery/run-earlier landed"), true);
+});
