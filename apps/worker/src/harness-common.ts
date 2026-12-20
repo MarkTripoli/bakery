@@ -2997,11 +2997,21 @@ export function isFormatCheck(check: Pick<RepairFailedCheck, "checkId">) {
   return FORMAT_CHECK_ID.test(check.checkId);
 }
 
-const FORMAT_SCRIPT_CHECK = /^(fmt|format)[:-]check$/;
-const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn", "bun"]);
+export const FORMAT_SCRIPT_CHECK = /^(fmt|format)[:-]check$/;
+export const PACKAGE_MANAGERS: ReadonlySet<string> = new Set([
+  "pnpm",
+  "npm",
+  "yarn",
+  "bun",
+]);
 
-function isPrettier(argv: readonly string[]): boolean {
+export function isPrettier(argv: readonly string[]): boolean {
   return argv.some((argument) => /(?:^|\/)prettier$/.test(argument));
+}
+
+export function dprintCheckIndex(argv: readonly string[]): number {
+  const at = argv.findIndex((argument) => /(?:^|\/)dprint$/.test(argument));
+  return at >= 0 && argv[at + 1] === "check" ? at : -1;
 }
 
 function withoutCheckFlag(
@@ -3018,8 +3028,8 @@ function withoutCheckFlag(
 }
 
 function dprintFix(argv: readonly string[]): readonly string[] | undefined {
-  const at = argv.findIndex((argument) => /(?:^|\/)dprint$/.test(argument));
-  if (at < 0 || argv[at + 1] !== "check") return undefined;
+  const at = dprintCheckIndex(argv);
+  if (at < 0) return undefined;
   return [...argv.slice(0, at + 1), "fmt", ...argv.slice(at + 2)];
 }
 
@@ -3061,6 +3071,19 @@ async function worktreeIsDirty(worktree: string): Promise<boolean> {
   return status.code === 0 && status.stdout.length > 0;
 }
 
+export async function formatterEnvironment(
+  home: string,
+): Promise<{ readonly HOME: string; readonly PATH?: string }> {
+  const shims = await linkPackageManagerShims(
+    joinPath(home, "bin"),
+    process.execPath,
+  );
+  const toolPath = pathWithToolBin(shims, process.env.PATH);
+  return toolPath === undefined
+    ? { HOME: home }
+    : { HOME: home, PATH: toolPath };
+}
+
 export async function formatRepairWorktree(
   repair: RepairRequest,
   worktree: string,
@@ -3079,19 +3102,11 @@ export async function formatRepairWorktree(
     : "";
   try {
     const execute: RepairFormatterRun = run ?? (async (argv, cwd) => {
-      const shims = await linkPackageManagerShims(
-        joinPath(home, "bin"),
-        process.execPath,
-      );
-      const toolPath = pathWithToolBin(shims, process.env.PATH);
       const probe = await probeHarnessCommand({
         executable: argv[0]!,
         args: argv.slice(1),
         cwd,
-        environment: {
-          HOME: home,
-          ...(toolPath === undefined ? {} : { PATH: toolPath }),
-        },
+        environment: await formatterEnvironment(home),
         signal,
         waitMs: FORMAT_FIX_WAIT_MS,
         keepFirstLine: false,

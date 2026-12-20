@@ -303,13 +303,13 @@ export function registerRunnerCases(): void {
     async () => {
       const scratch = await committedScratch();
       const script = [
-        'echo "Compiling https://plugins.dprint.dev/typescript-0.96.1.wasm" >&2',
+        'echo "Compiling https://plugins.dprint.dev/typescript-0.96.1.wasm" >&2;',
         'case "$*" in',
         '*--list-different*) printf "apps/a.ts\\npackages/b.json\\n"; exit 20;;',
-        "esac",
-        'echo "Found 2 not formatted files." >&2',
+        "esac;",
+        'echo "Found 2 not formatted files." >&2;',
         "exit 20",
-      ].join("\n");
+      ].join(" ");
       const run = await runCheckExecutor({
         scratch,
         commands: [{ id: "format", argv: [...sh(script), "dprint", "check"] }],

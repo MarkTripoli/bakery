@@ -3,12 +3,16 @@ import {
   buildRepairPrompt,
   formatFixArgv,
   formatRepairWorktree,
+  formatterEnvironment,
+  type HarnessPatchPublicationOptions,
   publishFormatterOnlyRepair,
   type RepairFailedCheck,
   type RepairRequest,
 } from "../../apps/worker/src/harness-common.ts";
+import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
-import { access, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { access, readlink, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -37,6 +41,42 @@ async function present(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function publication(
+  repository: string,
+  baseSha: string,
+  published: Uint8Array[] = [],
+): HarnessPatchPublicationOptions {
+  return {
+    assignment: { ...localAssignment(), agentSessionId: "session-1" },
+    repository,
+    baseSha,
+    signal: new AbortController().signal,
+    publish: async (artifact) => {
+      published.push(artifact.bytes);
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new Uint8Array(artifact.bytes),
+      );
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: Array.from(
+          new Uint8Array(digest),
+          (byte) => byte.toString(16).padStart(2, "0"),
+        ).join(""),
+      };
+    },
+    commitMessage: "format repair",
+    commitUserEmail: "writer@bakery.local",
+    commitUserName: "Writer",
+    artifactName: "format.patch",
+    source: "test",
+    commitFailureCode: "TEST_COMMIT_FAILED",
+    digestMismatchCode: "TEST_DIGEST_MISMATCH",
+    gitFailurePrefix: "TEST_HARNESS",
+  };
 }
 
 const FORMAT = failedCheck("format", ["deno", "fmt", "--check"]);
@@ -156,10 +196,12 @@ test("a format-only request whose formatter fails ends with a named fault", asyn
   );
   assertFalse(formatting.formatted);
   assert(formatting.failure?.includes("deno fmt"));
-  const outcome = await publishFormatterOnlyRepair(formatting, {
-    gitFailurePrefix: "TEST_HARNESS",
-  } as never);
-  assertEquals(outcome?.status, "failed");
+  const outcome = await publishFormatterOnlyRepair(
+    formatting,
+    publication(repository.dir, repository.baseSha),
+  );
+  assert(outcome?.status === "failed");
+  assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
 });
 
 test("a mixed failure whose formatter fails still goes to the agent", async () => {
@@ -171,7 +213,10 @@ test("a mixed failure whose formatter fails still goes to the agent", async () =
     () => Promise.resolve(1),
   );
   assertEquals(
-    await publishFormatterOnlyRepair(formatting, {} as never),
+    await publishFormatterOnlyRepair(
+      formatting,
+      publication(repository.dir, repository.baseSha),
+    ),
     undefined,
   );
 });
@@ -187,4 +232,57 @@ test("a formatter that changes nothing leaves the request for the agent unchange
   );
   assertFalse(result.formatted);
   assertEquals(result.request, original);
+});
+test("a format-only repair publishes the formatted files and completes without the agent", async () => {
+  const repository = await prepareScratchRepository("format-publish-");
+  const formatting = await formatRepairWorktree(
+    request([FORMAT]),
+    repository.dir,
+    new AbortController().signal,
+    async (_argv, cwd) => {
+      await writeFile(join(cwd, "notes.txt"), "formatted\n");
+      return 0;
+    },
+  );
+  const published: Uint8Array[] = [];
+  const outcome = await publishFormatterOnlyRepair(
+    formatting,
+    publication(repository.dir, repository.baseSha, published),
+  );
+  assert(outcome?.status === "completed");
+  assert(outcome.result.headSha !== repository.baseSha);
+  assert(
+    published.some((bytes) =>
+      new TextDecoder().decode(bytes).includes("+formatted")
+    ),
+  );
+});
+
+test("a format-only request whose formatter changes nothing ends with a named fault", async () => {
+  const repository = await prepareScratchRepository("format-noop-fault-");
+  const formatting = await formatRepairWorktree(
+    request([FORMAT]),
+    repository.dir,
+    new AbortController().signal,
+    () => Promise.resolve(0),
+  );
+  const outcome = await publishFormatterOnlyRepair(
+    formatting,
+    publication(repository.dir, repository.baseSha),
+  );
+  assert(outcome?.status === "failed");
+  assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
+});
+
+test("the formatter runs with the same package manager shims as the checks", async () => {
+  const home = await makeTempDir({ prefix: "format-env-" });
+  try {
+    const environment = await formatterEnvironment(home);
+    assertEquals(environment.HOME, home);
+    const bin = join(home, "bin");
+    assert(environment.PATH?.split(":").includes(bin));
+    assert((await readlink(join(bin, "pnpm"))).endsWith("pnpm.js"));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });

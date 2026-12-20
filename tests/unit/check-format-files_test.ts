@@ -41,6 +41,7 @@ test("the listed files drop plugin compile lines and repeats", () => {
     "apps/worker/src/a.ts",
     "\u001b[1mpackages/b.json\u001b[0m",
     "apps/worker/src/a.ts",
+    "[error] Cannot use --check and --list-different together.",
     "",
   ].join("\n");
   assertEquals(listedFormatFiles(stdout), [
