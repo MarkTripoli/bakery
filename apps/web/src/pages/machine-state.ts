@@ -66,6 +66,22 @@ export function machineBadge(machine: MachineFacts): MachineBadge {
   return "checking";
 }
 
+export type MachineChip = Readonly<{
+  key: string;
+  values?: Readonly<{ count: number }>;
+}>;
+
+export function machineChip(
+  machine: MachineFacts & { unsettledAttemptCount?: number },
+): MachineChip {
+  const badge = machineBadge(machine);
+  if (badge !== "finishing") return { key: `machines.badge.${badge}` };
+  const left = machine.unsettledAttemptCount;
+  if (left === undefined) return { key: "machines.badge.finishing" };
+  if (left === 0) return { key: "machines.badge.drained" };
+  return { key: "machines.badge.drainingLeft", values: { count: left } };
+}
+
 export function machineHeard(machine: MachineFacts): boolean {
   const badge = machineBadge(machine);
   return badge !== "retired" && badge !== "offline";

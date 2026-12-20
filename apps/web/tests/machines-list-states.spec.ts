@@ -253,7 +253,7 @@ test.describe("machines list states", () => {
         ],
         [
           "spare-linux-06",
-          "Finishing up",
+          "Draining",
           "It takes no new work and stops once its current work is done.",
           "Open",
         ],

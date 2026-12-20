@@ -101,7 +101,7 @@ test.describe("Machine tabs against the real API", () => {
     await expect(detail.getByText("No failed checks reported.")).toBeVisible();
   });
 
-  test("pausing from the page is saved on the server and Take work again resumes it", async ({ page, baseURL }) => {
+  test("pausing from the page is saved on the server and Resume resumes it", async ({ page, baseURL }) => {
     test.setTimeout(laneBudgetMs(120_000));
     expect((await machineOnServer()).body.desiredMode).toBe("accepting");
     await open(page, baseURL, `/machines/${server.workerHostId}`);
@@ -119,7 +119,7 @@ test.describe("Machine tabs against the real API", () => {
 
     await page.reload();
     await expect(mode.getByRole("radio", { name: "Paused" })).toBeChecked();
-    await page.getByRole("button", { name: "Take work again" }).click();
+    await page.getByRole("button", { name: "Resume" }).click();
     await expect(mode.getByText("Taking work again.")).toBeVisible();
     await expect.poll(async () => (await machineOnServer()).body.desiredMode)
       .toBe("accepting");
