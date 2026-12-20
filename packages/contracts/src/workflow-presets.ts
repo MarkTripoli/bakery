@@ -182,11 +182,26 @@ export function renderImplementInstructions(input: {
   title: string;
   description: string;
   referenceNotes?: string | null;
+  request?: string | null;
+  teamNotes?: string | null;
   approvedPlan?: ApprovedPlanForInstructions | null;
 }): string {
   const lines = [`Task: ${input.title}`];
+  if (input.request) {
+    lines.push("", `Request for this run: ${input.request}`);
+  }
   if (input.referenceNotes) lines.push("", input.referenceNotes);
-  if (input.description.length > 0) lines.push("", input.description);
+  if (input.description.length > 0) {
+    lines.push(
+      "",
+      input.request
+        ? `Task brief (background):\n${input.description}`
+        : input.description,
+    );
+  }
+  if (input.teamNotes) {
+    lines.push("", `Team notes since the last run:\n${input.teamNotes}`);
+  }
   const plan = input.approvedPlan;
   if (plan) {
     lines.push(

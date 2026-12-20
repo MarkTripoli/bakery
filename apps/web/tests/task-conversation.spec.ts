@@ -1766,6 +1766,34 @@ test("a run starting under an untouched brief offers only Discard", async ({ pag
   await expect(editBrief(page)).toHaveCount(0);
 });
 
+test("once the last run has ended a writer edits the brief, saves it and cancels another edit", async ({ page }) => {
+  const state = await openRun(page, "completed", { canWrite: true });
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Rerun with the edited brief.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Rerun with the edited brief.");
+  expect(state.patches).toHaveLength(1);
+  expect(state.patches[0]!.body).toMatchObject({
+    description: "Rerun with the edited brief.",
+  });
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Never saved.");
+  await brief(page).getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Rerun with the edited brief.");
+  await expect(brief(page)).not.toContainText("Never saved.");
+  expect(state.patches).toHaveLength(1);
+});
+
+test("a live run keeps the brief locked", async ({ page }) => {
+  await openRun(page, "running", { canWrite: true });
+  await expect(brief(page)).toBeVisible();
+  await expect(editBrief(page)).toHaveCount(0);
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+});
+
 test("on a short window a missing title takes focus and Save stays in view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, world({ canWrite: true }));
@@ -2033,6 +2061,43 @@ test("the typed message is still there after the new run starts", async ({ page 
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0]).toMatchObject({ presetId: "fixed-coding" });
   await expect(field).toHaveValue("Keep this note");
+});
+
+test("the New run form sends the typed request with the run", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: Record<string, unknown>[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: runFixture("running") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("textbox", { name: "What should this run do?" }).fill(
+    "  Add a retry to the uploader  ",
+  );
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({ request: "Add a retry to the uploader" });
+});
+
+test("the New run form sends no request when the box is empty", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: Record<string, unknown>[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: runFixture("running") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).not.toHaveProperty("request");
 });
 
 test("Agent sends an agent request", async ({ page }) => {
@@ -5205,6 +5270,54 @@ test("still: Start run with a workflow chosen", async ({ page }) => {
   });
   await expect(start).toBeEnabled();
   await still(page, "task-page-start-run-chosen");
+});
+
+test("still: Start run with a request typed", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("textbox", { name: "What should this run do?" }).fill(
+    "Add a retry to the uploader",
+  );
+  await expect(start).toBeEnabled();
+  await still(page, "task-page-start-run-request");
+});
+
+test("still: brief open for editing after the last run ended", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  await openRun(page, "completed", { canWrite: true });
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("completed")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+  await page.reload();
+  await expect(editBrief(page)).toBeVisible();
+  await still(page, "task-page-brief-edit-offered");
+  await editBrief(page).click();
+  await expect(brief(page).getByLabel("Brief")).toBeVisible();
+  await still(page, "task-page-brief-editing");
 });
 
 const startRunNotice = (page: Page) =>

@@ -34,6 +34,7 @@ import { REPOSITORY_CHECK_IN_PROGRESS } from "@bakery/contracts/source-reasons";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -140,6 +141,7 @@ export function TaskStartRun(
   const dock = useRunDock();
   const setStarting = dock?.setStarting;
   const pickHintId = useId();
+  const requestHintId = useId();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const key = organizationId !== null && principalId !== null
@@ -196,6 +198,7 @@ export function TaskStartRun(
   const restartTried = useRef(false);
   const preset = offered?.find((item) => item.id === presetId);
   const [budgetAsked, setBudgetAsked] = useState(false);
+  const [request, setRequest] = useState("");
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const keepRefusal = (next: RunAdmissionRefusal | null) => {
@@ -367,6 +370,7 @@ export function TaskStartRun(
         ? { budgetLimitUsd: budget.trim() }
         : {}),
       ...(approvalId === undefined ? {} : { approvalId }),
+      ...(request.trim() === "" ? {} : { request: request.trim() }),
       ...(startFresh === undefined || profileId === null
         ? {}
         : { startFresh: true }),
@@ -815,6 +819,28 @@ export function TaskStartRun(
           {t("tasks.startRun.pickFirst")}
         </p>
       )}
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="start-run-request"
+          className="text-xs font-medium text-muted-foreground"
+        >
+          {t("tasks.startRun.request")}
+        </label>
+        <Textarea
+          id="start-run-request"
+          name="request"
+          maxLength={4000}
+          rows={3}
+          aria-describedby={requestHintId}
+          readOnly={phase === "submitting"}
+          value={request}
+          onChange={(event) =>
+            setRequest(event.target.value)}
+        />
+        <p id={requestHintId} className="text-xs text-muted-foreground">
+          {t("tasks.startRun.requestHint")}
+        </p>
+      </div>
       <div
         data-slot="start-run-actions"
         className="flex items-center justify-end gap-2 sm:absolute sm:right-2.5 sm:bottom-2.5"

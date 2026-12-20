@@ -344,6 +344,11 @@ async function deleteWorkerOrganization(
     [organizationIds],
   );
   await pgDatabase.query(
+    `delete from bakery.messages
+      where organization_id = any($1::uuid[])`,
+    [organizationIds],
+  );
+  await pgDatabase.query(
     `delete from bakery.tasks
       where organization_id = any($1::uuid[])`,
     [organizationIds],

@@ -684,6 +684,7 @@
   "tasks.artifactPane.open": "⟦Open — ŧëšŧ çôþÿ⟧",
   "tasks.composer.repositoryPlaceholder": "⟦Choose a repository — ŧëšŧ⟧",
   "tasks.startRun.heading": "⟦Start a run — ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.startRun.request": "⟦What should this run do? — ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.starting": "⟦Starting run… — ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.checking": "⟦Checking the repository… — ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.noProfile": "⟦This task has no repository profile, so a run cannot start. — ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",

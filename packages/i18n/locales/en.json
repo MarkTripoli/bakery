@@ -2292,6 +2292,8 @@
   "tasks.startRun.freshDefault": "This run starts from the default branch. Bakery first removes the earlier change from the machine's copy. Nothing in the repository changes.",
   "tasks.startRun.cancel": "Cancel",
   "tasks.startRun.heading": "Start a run",
+  "tasks.startRun.request": "What should this run do?",
+  "tasks.startRun.requestHint": "Optional. Bakery plans from this first and keeps the brief as background.",
   "tasks.startRun.action": "Start agent",
   "tasks.startRun.noMachine": "No machine is connected, so the agent cannot start. {machines}",
   "tasks.startRun.addMachine": "Add a machine",
