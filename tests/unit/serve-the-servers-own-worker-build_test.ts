@@ -514,6 +514,27 @@ test("the server start script passes the worker build directory through and lets
   assert(readable.split(/\s+/).includes("BAKERY_WORKER_BUILD_DIR"));
 });
 
+test("the build a heartbeat hands out is the same for every worker whatever runs are going", async () => {
+  const { dir, builds } = await fixture();
+  try {
+    const first = await builds.current();
+    const second = await builds.current();
+    assert(first !== null);
+    assertEquals(first, second);
+    const heartbeat = await readFile(
+      new URL(
+        "../../apps/server/src/modules/execution/heartbeat.ts",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    assert(heartbeat.includes("workerBuildLinkInfo()"));
+    assert(!/unfinished|active_attempts|job_attempts/.test(heartbeat));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("the app role may record the worker version and update state a heartbeat reports", async () => {
   const migration = await readFile(
     new URL(
