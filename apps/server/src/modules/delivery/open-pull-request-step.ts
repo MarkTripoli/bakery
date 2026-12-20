@@ -14,6 +14,14 @@ import {
   readPullRequestDescription,
 } from "./pull-request-description.ts";
 import { structuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
+import {
+  type EvidenceInput,
+  evidenceRefusal,
+} from "@bakery/contracts/evidence-table";
+import {
+  evidenceInputOf,
+  readVerificationEvidence,
+} from "./verification-evidence.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 import {
@@ -61,6 +69,8 @@ function changesOf(error: StandardError): string | null {
     ? describeChanges(changes as PullRequestChange[])
     : null;
 }
+
+const NO_RECORDED_EVIDENCE: EvidenceInput = { checks: [], review: null };
 
 async function runOpen(
   database: PgDatabase,
@@ -146,6 +156,27 @@ async function runOpen(
     const mismatch = descriptionMismatch(structured, parsed.data.headSha);
     if (mismatch !== null) {
       return failed("PULL_REQUEST_DESCRIPTION_REFUSED", mismatch);
+    }
+    const headSha = parsed.data.headSha;
+    const recorded = headSha === undefined
+      ? NO_RECORDED_EVIDENCE
+      : evidenceInputOf(
+        await withPgTransaction(
+          database,
+          async (transaction) =>
+            await readVerificationEvidence(transaction, {
+              organizationId: request.organizationId,
+              runId: request.runId,
+              revision: headSha,
+            }),
+        ),
+      );
+    const refusal = evidenceRefusal(structured.body, recorded);
+    if (refusal !== null) {
+      return failed(
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        `${refusal.reason}: ${refusal.message}`,
+      );
     }
     body = structured.body;
     title = structured.title;

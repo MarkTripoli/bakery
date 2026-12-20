@@ -2,12 +2,11 @@ import {
   ROUTINE_CHECK_WORDS,
   routineCheckPattern,
 } from "@bakery/contracts/description-policy";
-
-const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
-  ...ROUTINE_CHECK_WORDS,
-  "install",
-  "format",
-]);
+import {
+  type EvidenceCheck,
+  type EvidenceInput,
+  evidenceInputPrompt,
+} from "@bakery/contracts/evidence-table";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   evaluateDeliveryCandidate,
@@ -17,6 +16,12 @@ import {
 import type { StoredCycle } from "./review-store.ts";
 import type { CandidateChecksVerdict } from "./verdict.ts";
 
+const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
+  ...ROUTINE_CHECK_WORDS,
+  "install",
+  "format",
+]);
+
 export type VerificationCheck = Readonly<{
   checkId: string;
   mode: string;
@@ -24,6 +29,7 @@ export type VerificationCheck = Readonly<{
   reason: string;
   exitCode: number | null;
   blocking: boolean;
+  command?: string;
 }>;
 
 export type VerificationReview = Readonly<{
@@ -31,7 +37,38 @@ export type VerificationReview = Readonly<{
   status: string;
   blockingFindings: number;
   notedFindings: number;
+  link: string;
 }>;
+
+function reviewVerdictOf(review: VerificationReview): string {
+  return review.status === "approved" && review.blockingFindings === 0
+    ? "approved"
+    : "changes requested";
+}
+
+function toEvidenceCheck(check: VerificationCheck): EvidenceCheck {
+  return {
+    checkId: check.checkId,
+    command: check.command ?? check.checkId,
+    exitCode: check.exitCode,
+    result: check.status,
+  };
+}
+
+export function evidenceInputOf(
+  evidence: VerificationEvidence,
+): EvidenceInput {
+  const review = evidence.review;
+  return {
+    checks: evidence.checks.filter((check) =>
+      !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
+    ).map(toEvidenceCheck),
+    review: review === null ? null : {
+      verdict: reviewVerdictOf(review),
+      link: review.link,
+    },
+  };
+}
 
 export type VerificationEvidence = Readonly<{
   revision: string;
@@ -102,6 +139,7 @@ export function pullRequestEvidencePrompt(
       : shown.map(checkLine)),
     reviewLine(evidence.review),
     "Leave routine checks such as install, format, lint and typecheck out of the Evidence section; CI shows them. Show the tests and the review that prove the change.",
+    evidenceInputPrompt(evidenceInputOf(evidence)),
   ].join("\n");
 }
 
@@ -137,9 +175,12 @@ export function verificationEvidencePrompt(
 function checksOf(
   verdict: CandidateChecksVerdict,
   exitCodes: ReadonlyMap<string, number | null>,
+  commands: ReadonlyMap<string, string>,
 ): VerificationCheck[] {
   return verdict.evaluations.map((evaluation) => ({
     checkId: evaluation.requirement.checkId,
+    command: commands.get(evaluation.requirement.checkId) ??
+      evaluation.requirement.checkId,
     mode: evaluation.requirement.mode,
     status: evaluation.status,
     reason: evaluation.reason,
@@ -150,8 +191,12 @@ function checksOf(
   }));
 }
 
-function reviewOf(cycle: StoredCycle | null): VerificationReview | null {
+function reviewOf(
+  cycle: StoredCycle | null,
+  runId: string,
+): VerificationReview | null {
   return cycle === null ? null : {
+    link: `/v1/runs/${runId}/reviews#${cycle.id}`,
     headSha: cycle.headSha,
     status: cycle.status,
     blockingFindings: cycle.blockingCount,
@@ -188,12 +233,19 @@ export async function readVerificationEvidence(
   const exitCodes = new Map(
     (judged?.facts ?? []).map((fact) => [fact.checkRunId, fact.exitCode]),
   );
+  const commands = new Map(
+    (pins?.commands ?? []).map((
+      command,
+    ) => [command.checkId, command.argv.join(" ")]),
+  );
   return {
     revision,
     candidateHeadSha: evaluation.candidate?.headSha ?? null,
     checksBlocked: judged?.verdict.blocked ?? true,
-    checks: judged === null ? [] : checksOf(judged.verdict, exitCodes),
-    review: reviewOf(evaluation.review),
+    checks: judged === null
+      ? []
+      : checksOf(judged.verdict, exitCodes, commands),
+    review: reviewOf(evaluation.review, runId),
   };
 }
 

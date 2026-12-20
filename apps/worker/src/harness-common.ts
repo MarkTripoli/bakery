@@ -26,6 +26,10 @@ import {
   resolve as resolvePath,
 } from "node:path";
 import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
+import {
+  linkPackageManagerShims,
+  pathWithToolBin,
+} from "./check-package-manager.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -2993,11 +2997,21 @@ export function isFormatCheck(check: Pick<RepairFailedCheck, "checkId">) {
   return FORMAT_CHECK_ID.test(check.checkId);
 }
 
-const FORMAT_SCRIPT_CHECK = /^(fmt|format)[:-]check$/;
-const PACKAGE_MANAGERS = new Set(["pnpm", "npm", "yarn", "bun"]);
+export const FORMAT_SCRIPT_CHECK = /^(fmt|format)[:-]check$/;
+export const PACKAGE_MANAGERS: ReadonlySet<string> = new Set([
+  "pnpm",
+  "npm",
+  "yarn",
+  "bun",
+]);
 
-function isPrettier(argv: readonly string[]): boolean {
+export function isPrettier(argv: readonly string[]): boolean {
   return argv.some((argument) => /(?:^|\/)prettier$/.test(argument));
+}
+
+export function dprintCheckIndex(argv: readonly string[]): number {
+  const at = argv.findIndex((argument) => /(?:^|\/)dprint$/.test(argument));
+  return at >= 0 && argv[at + 1] === "check" ? at : -1;
 }
 
 function withoutCheckFlag(
@@ -3014,8 +3028,8 @@ function withoutCheckFlag(
 }
 
 function dprintFix(argv: readonly string[]): readonly string[] | undefined {
-  const at = argv.findIndex((argument) => /(?:^|\/)dprint$/.test(argument));
-  if (at < 0 || argv[at + 1] !== "check") return undefined;
+  const at = dprintCheckIndex(argv);
+  if (at < 0) return undefined;
   return [...argv.slice(0, at + 1), "fmt", ...argv.slice(at + 2)];
 }
 
@@ -3045,6 +3059,7 @@ export type RepairFormatterRun = (
 export type RepairFormatting = {
   readonly request: RepairRequest;
   readonly formatted: boolean;
+  readonly failure?: string;
 };
 
 async function worktreeIsDirty(worktree: string): Promise<boolean> {
@@ -3056,18 +3071,32 @@ async function worktreeIsDirty(worktree: string): Promise<boolean> {
   return status.code === 0 && status.stdout.length > 0;
 }
 
+export async function formatterEnvironment(
+  home: string,
+): Promise<{ readonly HOME: string; readonly PATH?: string }> {
+  const shims = await linkPackageManagerShims(
+    joinPath(home, "bin"),
+    process.execPath,
+  );
+  const toolPath = pathWithToolBin(shims, process.env.PATH);
+  return toolPath === undefined
+    ? { HOME: home }
+    : { HOME: home, PATH: toolPath };
+}
+
 export async function formatRepairWorktree(
   repair: RepairRequest,
   worktree: string,
   signal: AbortSignal,
   run?: RepairFormatterRun,
 ): Promise<RepairFormatting> {
-  const unchanged = { request: repair, formatted: false };
   const fixes = repair.failedChecks.flatMap((check) => {
     const argv = formatFixArgv(check);
     return argv === undefined ? [] : [argv];
   });
-  if (fixes.length === 0 || signal.aborted) return unchanged;
+  if (fixes.length === 0 || signal.aborted) {
+    return { request: repair, formatted: false };
+  }
   const home = run === undefined
     ? await mkdtemp(joinPath(tmpdir(), "bakery-format-"))
     : "";
@@ -3077,7 +3106,7 @@ export async function formatRepairWorktree(
         executable: argv[0]!,
         args: argv.slice(1),
         cwd,
-        environment: { HOME: home },
+        environment: await formatterEnvironment(home),
         signal,
         waitMs: FORMAT_FIX_WAIT_MS,
         keepFirstLine: false,
@@ -3085,18 +3114,38 @@ export async function formatRepairWorktree(
       return probe.code;
     });
     for (const argv of fixes) {
+      const command = argv.join(" ");
       let code: number | null;
       try {
         code = await execute(argv, worktree);
       } catch {
-        return await resetFailedFormatter(repair, worktree);
+        return await resetFailedFormatter(
+          repair,
+          worktree,
+          `The formatter command "${command}" could not be started.`,
+        );
       }
-      if (code !== 0) return await resetFailedFormatter(repair, worktree);
+      if (code !== 0) {
+        return await resetFailedFormatter(
+          repair,
+          worktree,
+          `The formatter command "${command}" exited with ${
+            code === null ? "no status" : `status ${code}`
+          }.`,
+        );
+      }
     }
   } finally {
     if (home !== "") await rm(home, { recursive: true, force: true });
   }
-  if (!await worktreeIsDirty(worktree)) return unchanged;
+  if (!await worktreeIsDirty(worktree)) {
+    return {
+      request: repair,
+      formatted: false,
+      failure:
+        "The formatter ran but changed no file, so the failing format check cannot be fixed by formatting.",
+    };
+  }
   const remaining = repair.failedChecks.filter((check) =>
     !isFormatCheck(check)
   );
@@ -3110,8 +3159,22 @@ export async function publishFormatterOnlyRepair(
   formatting: RepairFormatting | undefined,
   options: HarnessPatchPublicationOptions,
 ): Promise<ExecutionOutcome | undefined> {
+  if (formatting === undefined) return undefined;
+  const onlyFormat = formatting.request.failedChecks.length > 0 &&
+    formatting.request.failedChecks.every(isFormatCheck) &&
+    !formatting.request.findings.some((finding) => finding.blocking) &&
+    formatting.request.verification !== true;
+  if (formatting.failure !== undefined && onlyFormat) {
+    return harnessFault(
+      `${options.gitFailurePrefix ?? "HARNESS"}_FORMAT_FAILED`,
+      formatting.failure,
+      422,
+      false,
+      options.faultTitle,
+    );
+  }
   if (
-    formatting === undefined || !formatting.formatted ||
+    !formatting.formatted ||
     formatting.request.failedChecks.length > 0 ||
     formatting.request.findings.some((finding) => finding.blocking)
   ) return undefined;
@@ -3134,10 +3197,11 @@ export async function publishFormatterOnlyRepair(
 async function resetFailedFormatter(
   repair: RepairRequest,
   worktree: string,
+  failure: string,
 ): Promise<RepairFormatting> {
   await runHarnessGit(worktree, ["checkout", "--", "."]);
   await runHarnessGit(worktree, ["clean", "-fd"]);
-  return { request: repair, formatted: false };
+  return { request: repair, formatted: false, failure };
 }
 
 const NO_CHANGE_MESSAGE_MAX_CHARS = 600;

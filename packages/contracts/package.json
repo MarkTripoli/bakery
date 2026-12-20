@@ -16,6 +16,7 @@
     "./check-evidence": "./src/check-evidence.ts",
     "./dependency-install": "./src/dependency-install.ts",
     "./description-policy": "./src/description-policy.ts",
+    "./evidence-table": "./src/evidence-table.ts",
     "./client": "./src/client.ts",
     "./skill-md-rules": "./src/skill-md-rules.ts",
     "./skill-storage-reasons": "./src/skill-storage-reasons.ts",

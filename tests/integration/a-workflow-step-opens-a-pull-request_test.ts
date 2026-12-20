@@ -539,6 +539,27 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
         "description_and_body_both_given",
       ],
     );
+    const claimed = await seedMarkdown(fixture, seed, runId, {
+      name: "pr-claimed",
+      text: text.replace(
+        "- tests/unit/retry_test.ts proves the retry waits.",
+        "- Required checks passed.",
+      ),
+      mediaType: "text/markdown",
+    });
+    const claimedRefusal = refusal(
+      await attempt("desc-claimed", { description: claimed }),
+    );
+    assertEquals(claimedRefusal.slice(0, 2), [
+      "failed",
+      "PULL_REQUEST_DESCRIPTION_REFUSED",
+    ]);
+    assertEquals(
+      String(claimedRefusal[2]).startsWith(
+        "description_claims_pass_without_result:",
+      ),
+      true,
+    );
     const chatter = await seedMarkdown(fixture, seed, runId, {
       name: "pr-chatter",
       text: "Here is the description:\n\n```markdown\n" + body + "```\n",
