@@ -1618,6 +1618,12 @@ const FUNDED_MODEL_ASSIGNMENT_FIELDS: readonly string[] = [
   "installationReservationId",
 ];
 
+const stepNotesSchema = z.array(
+  z.string().describe("One step note body left by a person."),
+).max(100).describe(
+  "Step notes written into the job input of a step that had not started.",
+);
+
 function refineJobAssignment(
   schema: Schema,
   source: JsonObject,
@@ -1636,7 +1642,19 @@ function refineJobAssignment(
       return;
     }
     const expectedInput = workerActionInputSchema(actionName, source);
-    if (!expectedInput?.safeParse(assignment.input).success) {
+    let actionInput: unknown = assignment.input;
+    if (record(actionInput) && "stepNotes" in actionInput) {
+      const { stepNotes, ...rest } = actionInput;
+      if (!stepNotesSchema.safeParse(stepNotes).success) {
+        context.addIssue({
+          code: "custom",
+          path: ["input"],
+          message: "input stepNotes must be a bounded list of note texts",
+        });
+      }
+      actionInput = rest;
+    }
+    if (!expectedInput?.safeParse(actionInput).success) {
       context.addIssue({
         code: "custom",
         path: ["input"],

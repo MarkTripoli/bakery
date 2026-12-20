@@ -89,7 +89,41 @@ test("an implement assignment that asks to start fresh passes both payload schem
   );
 });
 
-const continuedHead = "0123456789abcdef0123456789abcdef01234567";
+test("step notes on an unstarted step are accepted in the input of a payload", () => {
+  const payload = validPayload("quality.check");
+  payload.input = {
+    ...(payload.input as Record<string, unknown>),
+    stepNotes: ["Check the flaky suite first."],
+  };
+  assertEquals(jobAssignmentPayloadSchema.safeParse(payload).success, true);
+  assertEquals(
+    unfundedJobAssignmentPayloadSchema.safeParse(payload).success,
+    true,
+  );
+});
+
+test("step notes that are not a list of texts are refused on the input", () => {
+  const payload = validPayload("quality.check");
+  payload.input = {
+    ...(payload.input as Record<string, unknown>),
+    stepNotes: "one note",
+  };
+  const result = jobAssignmentPayloadSchema.safeParse(payload);
+  assert(!result.success);
+  assertEquals(result.error.issues.map((issue) => issue.path), [["input"]]);
+});
+
+test("an unknown input key is still refused next to step notes", () => {
+  const payload = validPayload("quality.check");
+  payload.input = {
+    ...(payload.input as Record<string, unknown>),
+    stepNotes: ["note"],
+    surprise: true,
+  };
+  assertEquals(jobAssignmentPayloadSchema.safeParse(payload).success, false);
+});
+
+const continuedHead ="0123456789abcdef0123456789abcdef01234567";
 
 function withContinueFrom(action: FixtureAction): Record<string, unknown> {
   const payload = validPayload(action);
