@@ -5914,7 +5914,7 @@
   "machines.finishing.cancel": "Cancel setup",
   "machines.finishing.cancelNamed": "Cancel setup of {name}",
   "machines.finishing.canceled": "Setup canceled. Its setup code no longer works.",
-  "machines.finishing.error":"The setup action failed. Refresh and try again.",
+  "machines.finishing.error": "The setup action failed. Refresh and try again.",
   "machines.finishing.badge.waiting": "Setting up",
   "machines.finishing.badge.expired": "Expired",
   "machines.wizard.install.workspace": "Change {setting} to the folder of the Git repository the coding agents work in on this machine.",

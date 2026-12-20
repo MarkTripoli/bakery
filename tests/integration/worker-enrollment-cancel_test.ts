@@ -50,13 +50,18 @@ test("a canceled pending enrollment refuses its setup code", () =>
       { method: "GET" },
     );
     assertEquals(listed.status, 200);
-    const page = contractSchemas["Page<WorkerEnrollmentSummary>"].parse(
-      await listed.json(),
+    const page: unknown = contractSchemas["Page<WorkerEnrollmentSummary>"]
+      .parse(await listed.json());
+    assert(
+      typeof page === "object" && page !== null && "items" in page &&
+        Array.isArray(page.items),
     );
-    const entry = page.items.find((item) =>
-      item.enrollmentId === enrollment.enrollmentId
+    const entry = page.items.find((item: unknown) =>
+      typeof item === "object" && item !== null &&
+      "enrollmentId" in item && item.enrollmentId === enrollment.enrollmentId
     );
-    assertEquals(entry?.state, "canceled");
+    assert(typeof entry === "object" && entry !== null && "state" in entry);
+    assertEquals(entry.state, "canceled");
   }));
 
 test("canceling an already canceled or unknown enrollment is refused", () =>

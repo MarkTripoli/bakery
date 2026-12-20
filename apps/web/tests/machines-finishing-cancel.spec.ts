@@ -49,7 +49,9 @@ async function open(page: Page, cancelStatus: number) {
     (url) => url.pathname === "/v1/worker-enrollments",
     (route) =>
       route.fulfill(json({
-        items: [canceled ? enrollment("canceled", 2) : enrollment("pending", 1)],
+        items: [
+          canceled ? enrollment("canceled", 2) : enrollment("pending", 1),
+        ],
         nextCursor: null,
       })),
   );
