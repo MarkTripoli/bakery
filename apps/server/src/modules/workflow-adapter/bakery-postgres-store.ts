@@ -3625,8 +3625,6 @@ export function createBakeryPostgresWorkflowRepository(options: {
           ...carriedNotes,
           ...ownNotes.filter((note) => !carriedIds.has(note.id)),
         ];
-        // Admission verifies stepNotes against the delivery records in
-        // created_at, id order, so the merged list is put in that order.
         const noteOrder = mergedNotes.length < 2
           ? []
           : (await transaction.query<{ id: string }>(
