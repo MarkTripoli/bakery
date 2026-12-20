@@ -3076,7 +3076,10 @@ export async function publishFormatterOnlyRepair(
       headSha: publication.headSha,
       sessionId: options.assignment.agentSessionId!,
       artifacts: publication.artifacts,
-    } as unknown as Extract<ExecutionOutcome, { status: "completed" }>["result"],
+    } as unknown as Extract<
+      ExecutionOutcome,
+      { status: "completed" }
+    >["result"],
   };
 }
 
