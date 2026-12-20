@@ -25,6 +25,7 @@ import {
 } from "./finalizer-fixture.ts";
 import { effectiveEntries, magicRuleEntry } from "./identity-fixture.ts";
 import { BASE_SHA, HEAD_SHA } from "./observations.ts";
+import { readBaseTestRuns } from "../../../apps/server/src/modules/delivery/verification-evidence.ts";
 
 /**
  * Functional cases for the `quality.check` finalizer through the real worker
@@ -349,6 +350,27 @@ export function registerFinalizerIntegrationCases(): void {
           item,
         ) => !("blockedHosts" in item)),
       );
+    });
+  });
+
+  test("a base run of the changed tests is stored on its row and read back for the evidence", async () => {
+    await withCheckFixture(async (fixture) => {
+      const scenario = await seedCheckScenario(fixture);
+      const { report } = await scenario.honest();
+      const observations = report.observations.map((item) =>
+        item.checkId === "unit" ? { ...item, baseExitCode: 1 } : item
+      );
+      const response = await scenario.post({ ...report, observations });
+      assertEquals(response.status, 200, await response.clone().text());
+      const rows = await scenario.rows();
+      const stored = await readBaseTestRuns(
+        fixture.pgDatabase as unknown as Parameters<typeof readBaseTestRuns>[0],
+        fixture.organizationId,
+        rows.map((row) => row.id),
+      );
+      const unit = rows.find((row) => row.check_id === "unit")!;
+      assertEquals([...stored.keys()], [unit.id]);
+      assertEquals(stored.get(unit.id), { exitCode: 1, result: "failed" });
     });
   });
 

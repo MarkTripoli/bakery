@@ -25558,7 +25558,8 @@ const transportSchemas = {
         "durationMs",
         "outputDigest",
         "evidence",
-        "blockedHosts"
+        "blockedHosts",
+        "baseExitCode"
       ],
       "fieldTypes": {
         "checkRunId": "uuid",
@@ -25571,7 +25572,8 @@ const transportSchemas = {
         "durationMs": "integer",
         "outputDigest": "sha256|null",
         "evidence": "ArtifactRef|null",
-        "blockedHosts": "string[]"
+        "blockedHosts": "string[]",
+        "baseExitCode": "integer|null"
       },
       "fieldBounds": {
         "checkId": {
@@ -25589,6 +25591,10 @@ const transportSchemas = {
         "blockedHosts": {
           "minItems": 1,
           "maxItems": 3
+        },
+        "baseExitCode": {
+          "min": 0,
+          "max": 255
         }
       },
       "description": "One worker-reported observation of a fixed policy command, carried inside CheckOutput. The worker describes what it observed; the server recomputes every identity from its own admission pins, verifies the report against them and writes the check_runs row itself, so a forged or inconsistent observation is rejected and writes nothing.",
@@ -25603,10 +25609,12 @@ const transportSchemas = {
         "durationMs": "Wall-clock milliseconds the check ran, zero when it never started.",
         "outputDigest": "SHA-256 of the captured redacted output bytes, or null when none was captured.",
         "evidence": "Artifact version holding the captured output; its sha256 must equal outputDigest and it must belong to the reporting job's step.",
-        "blockedHosts": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason."
+        "blockedHosts": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason.",
+        "baseExitCode": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact."
       },
       "optionalFields": [
-        "blockedHosts"
+        "blockedHosts",
+        "baseExitCode"
       ]
     },
     "PullRequest": {

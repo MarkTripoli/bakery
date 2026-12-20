@@ -396,3 +396,57 @@ test("honest pending text is not a pass claim", () => {
     null,
   );
 });
+
+function withBaseRun(result: "failed" | "passed"): VerificationEvidence {
+  return {
+    ...passing(),
+    checks: [{
+      checkId: "unit-tests",
+      mode: "require",
+      status: "passed",
+      reason: "verified",
+      exitCode: 0,
+      blocking: false,
+      command: "pnpm test tests/unit/",
+      baseTestRun: {
+        exitCode: result === "failed" ? 1 : 0,
+        result,
+      },
+    }],
+  };
+}
+
+test("the evidence table shows the head run and the base run of the changed tests", () => {
+  const input = evidenceInputOf(withBaseRun("failed"));
+  assertEquals(input.checks, [
+    {
+      checkId: "unit-tests",
+      command: "pnpm test tests/unit/",
+      exitCode: 0,
+      result: "passed",
+    },
+    {
+      checkId: "unit-tests on the base commit",
+      command: "pnpm test tests/unit/ <changed test files>",
+      exitCode: 1,
+      result: "failed on base: the changed tests prove the change",
+    },
+  ]);
+  assert(
+    !pullRequestEvidencePrompt(withBaseRun("failed")).includes("Flagged"),
+  );
+});
+
+test("a changed test that passes on the base commit is flagged in the table and both prompts", () => {
+  const evidence = withBaseRun("passed");
+  const rows = evidenceTableRows(evidenceInputOf(evidence));
+  assert(
+    rows[1]!.includes(
+      "| 0 | FLAGGED: passed on base, so the changed tests do not prove the change |",
+    ),
+  );
+  const flag =
+    `- Flagged: The changed tests of unit-tests pass on the base commit, so they do not prove the change.`;
+  assert(pullRequestEvidencePrompt(evidence).includes(flag));
+  assert(verificationEvidencePrompt(evidence, TOOLS).includes(flag));
+});

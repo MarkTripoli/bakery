@@ -8,6 +8,7 @@ import {
   evidenceInputPrompt,
 } from "@bakery/contracts/evidence-table";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { type BaseTestRun, baseTestRunOf } from "./check-report.ts";
 import {
   evaluateDeliveryCandidate,
   evaluateReviewedChecks,
@@ -30,6 +31,7 @@ export type VerificationCheck = Readonly<{
   exitCode: number | null;
   blocking: boolean;
   command?: string;
+  baseTestRun?: BaseTestRun;
 }>;
 
 export type VerificationReview = Readonly<{
@@ -46,13 +48,40 @@ function reviewVerdictOf(review: VerificationReview): string {
     : "changes requested";
 }
 
-function toEvidenceCheck(check: VerificationCheck): EvidenceCheck {
-  return {
+const BASE_RESULT_WORDS: Readonly<Record<BaseTestRun["result"], string>> = {
+  failed: "failed on base: the changed tests prove the change",
+  passed:
+    "FLAGGED: passed on base, so the changed tests do not prove the change",
+  unavailable: "unavailable on base: the base run could not finish",
+};
+
+function toEvidenceChecks(check: VerificationCheck): EvidenceCheck[] {
+  const head: EvidenceCheck = {
     checkId: check.checkId,
     command: check.command ?? check.checkId,
     exitCode: check.exitCode,
     result: check.status,
   };
+  const run = check.baseTestRun;
+  if (run === undefined) return [head];
+  return [head, {
+    checkId: `${check.checkId} on the base commit`,
+    command: `${head.command} <changed test files>`,
+    exitCode: run.exitCode,
+    result: BASE_RESULT_WORDS[run.result],
+  }];
+}
+
+export function flaggedBaseTestRuns(
+  checks: readonly VerificationCheck[],
+): readonly string[] {
+  return checks.flatMap((check) =>
+    check.baseTestRun?.result === "passed"
+      ? [
+        `The changed tests of ${check.checkId} pass on the base commit, so they do not prove the change.`,
+      ]
+      : []
+  );
 }
 
 export function evidenceInputOf(
@@ -62,7 +91,7 @@ export function evidenceInputOf(
   return {
     checks: evidence.checks.filter((check) =>
       !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
-    ).map(toEvidenceCheck),
+    ).flatMap(toEvidenceChecks),
     review: review === null ? null : {
       verdict: reviewVerdictOf(review),
       link: review.link,
@@ -115,7 +144,18 @@ export function verificationEvidenceGaps(
 
 function checkLine(check: VerificationCheck): string {
   const exit = check.exitCode === null ? "none" : String(check.exitCode);
-  return `- ${check.checkId} (${check.mode}): ${check.status}, reason ${check.reason}, exit code ${exit}`;
+  const line =
+    `- ${check.checkId} (${check.mode}): ${check.status}, reason ${check.reason}, exit code ${exit}`;
+  const run = check.baseTestRun;
+  if (run === undefined) return line;
+  const baseExit = run.exitCode === null ? "none" : String(run.exitCode);
+  return `${line}\n  - its changed test files on the base commit: exit code ${baseExit}, ${
+    BASE_RESULT_WORDS[run.result]
+  }`;
+}
+
+function flagLines(checks: readonly VerificationCheck[]): string[] {
+  return flaggedBaseTestRuns(checks).map((flag) => `- Flagged: ${flag}`);
 }
 
 function reviewLine(review: VerificationReview | null): string {
@@ -137,6 +177,7 @@ export function pullRequestEvidencePrompt(
     ...(shown.length === 0
       ? ["- No check results beyond the routine ones"]
       : shown.map(checkLine)),
+    ...flagLines(shown),
     reviewLine(evidence.review),
     "Leave routine checks such as install, format, lint and typecheck out of the Evidence section; CI shows them. Show the tests and the review that prove the change.",
     evidenceInputPrompt(evidenceInputOf(evidence)),
@@ -166,6 +207,7 @@ export function verificationEvidencePrompt(
     ...(evidence.checks.length === 0
       ? ["- No check results recorded"]
       : evidence.checks.map(checkLine)),
+    ...flagLines(evidence.checks),
     reviewLine(evidence.review),
     ...ruling,
     "Judge the brief's acceptance items by reading the code, and cite this evidence for the checks.",
@@ -176,8 +218,25 @@ function checksOf(
   verdict: CandidateChecksVerdict,
   exitCodes: ReadonlyMap<string, number | null>,
   commands: ReadonlyMap<string, string>,
+  baseRuns: ReadonlyMap<string, BaseTestRun>,
 ): VerificationCheck[] {
-  return verdict.evaluations.map((evaluation) => ({
+  return verdict.evaluations.map((evaluation) => {
+    const baseTestRun = evaluation.rowId === null
+      ? undefined
+      : baseRuns.get(evaluation.rowId);
+    return {
+      ...checkOf(evaluation, exitCodes, commands),
+      ...(baseTestRun === undefined ? {} : { baseTestRun }),
+    };
+  });
+}
+
+function checkOf(
+  evaluation: CandidateChecksVerdict["evaluations"][number],
+  exitCodes: ReadonlyMap<string, number | null>,
+  commands: ReadonlyMap<string, string>,
+): VerificationCheck {
+  return {
     checkId: evaluation.requirement.checkId,
     command: commands.get(evaluation.requirement.checkId) ??
       evaluation.requirement.checkId,
@@ -188,7 +247,26 @@ function checksOf(
       ? null
       : exitCodes.get(evaluation.rowId) ?? null,
     blocking: evaluation.blocking,
-  }));
+  };
+}
+
+export async function readBaseTestRuns(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  rowIds: readonly string[],
+): Promise<ReadonlyMap<string, BaseTestRun>> {
+  if (rowIds.length === 0) return new Map();
+  const result = await transaction.query<
+    { id: string; base_test_exit_code: number | null }
+  >(
+    `select id, base_test_exit_code from bakery.check_runs
+      where organization_id = $1 and id = any($2::uuid[])
+        and base_test_ran`,
+    [organizationId, rowIds],
+  );
+  return new Map(
+    result.rows.map((row) => [row.id, baseTestRunOf(row.base_test_exit_code)]),
+  );
 }
 
 function reviewOf(
@@ -238,13 +316,18 @@ export async function readVerificationEvidence(
       command,
     ) => [command.checkId, command.argv.join(" ")]),
   );
+  const baseRuns = await readBaseTestRuns(
+    transaction,
+    organizationId,
+    (judged?.facts ?? []).map((fact) => fact.checkRunId),
+  );
   return {
     revision,
     candidateHeadSha: evaluation.candidate?.headSha ?? null,
     checksBlocked: judged?.verdict.blocked ?? true,
     checks: judged === null
       ? []
-      : checksOf(judged.verdict, exitCodes, commands),
+      : checksOf(judged.verdict, exitCodes, commands, baseRuns),
     review: reviewOf(evaluation.review, runId),
   };
 }
