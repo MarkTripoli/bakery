@@ -1091,6 +1091,7 @@
   "tasks.run.endReason.reason.namedStepHalted": "{step} stopped the run",
   "tasks.run.endReason.reason.check_not_run": "the check could not run, so the run failed and can be retried from that step",
   "tasks.run.endReason.reason.namedCheckNotRun": "{step} could not run, so the run failed and can be retried from that step",
+  "tasks.run.endReason.reason.repair_findings_missing": "a fix step was given no findings although the last review asked for changes, so it would have changed nothing",
   "tasks.run.endReason.reason.run_failed": "the run stopped with no step named as the cause",
   "tasks.run.endReason.reason.run_canceled": "the run was canceled with no step named as the cause",
   "tasks.run.endReason.reason.dependency_failed": "a task this one waits on failed",
