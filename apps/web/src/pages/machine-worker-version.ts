@@ -7,9 +7,13 @@ type WorkerVersionFields = Pick<
 >;
 
 function updateTextKey(update: WorkerVersionFields["workerUpdate"]): string {
-  return update?.state === "rolled_back" && update.reason === "integrity"
-    ? "machines.worker.update.rolled_back_integrity"
-    : `machines.worker.update.${update?.state}`;
+  if (update?.state === "rolled_back" && update.reason === "integrity") {
+    return "machines.worker.update.rolled_back_integrity";
+  }
+  if (update?.state === "waiting_for_idle" && update.detail) {
+    return "machines.worker.update.waiting_for_idle_runs";
+  }
+  return `machines.worker.update.${update?.state}`;
 }
 
 export function workerUpdateText(
@@ -24,6 +28,7 @@ export function workerUpdateText(
   return translate(updateTextKey(row.workerUpdate) as never, {
     target: row.workerUpdate?.targetVersion ?? server,
     version,
+    runs: (row.workerUpdate?.detail ?? "").split(",").join(", "),
   });
 }
 

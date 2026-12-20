@@ -130,6 +130,10 @@ export class WorkerSupervisor {
       state.maintenance?.claimsClosed() !== true;
   }
 
+  activeRunsForUpdate(): string[] {
+    return [...this.state.active.keys()];
+  }
+
   async beginRestartForUpdate(): Promise<boolean> {
     return await this.withControlPlane(() => {
       const idle = this.isIdleForUpdate();

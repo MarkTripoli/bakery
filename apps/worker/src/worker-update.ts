@@ -99,6 +99,7 @@ export type WorkerUpdateEnvironment = Readonly<{
 
 export type WorkerUpdateHost = Readonly<{
   isIdle: () => boolean;
+  activeRuns?: () => readonly string[];
   beginRestart: () => Promise<boolean>;
   restart: () => void;
 }>;
@@ -486,7 +487,12 @@ export async function createWorkerUpdater(
       return;
     }
     if (!host.isIdle()) {
-      settle({ state: "waiting_for_idle", targetVersion: target });
+      const runs = (host.activeRuns?.() ?? []).join(",").slice(0, 200);
+      settle({
+        state: "waiting_for_idle",
+        targetVersion: target,
+        ...(runs === "" ? {} : { detail: runs }),
+      });
       return;
     }
     settle({ state: "downloading", targetVersion: target });

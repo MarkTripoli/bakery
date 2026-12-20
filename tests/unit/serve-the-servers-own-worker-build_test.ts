@@ -36,6 +36,7 @@ import {
   workerBuildManifestRoute,
   type WorkerBuilds,
 } from "../../apps/server/src/modules/execution/worker-build.ts";
+import { createHeartbeatRepository } from "../../packages/persistence/src/heartbeat.ts";
 import { workerLinkTarballRoute } from "../../apps/server/src/modules/execution/worker-link-package.ts";
 
 const SERVER = "http://127.0.0.1:8787";
@@ -514,22 +515,75 @@ test("the server start script passes the worker build directory through and lets
   assert(readable.split(/\s+/).includes("BAKERY_WORKER_BUILD_DIR"));
 });
 
-test("the build a heartbeat hands out is the same for every worker whatever runs are going", async () => {
+test("a heartbeat from an idle worker gets the build and records its own update state while another worker is busy", async () => {
   const { dir, builds } = await fixture();
   try {
-    const first = await builds.current();
-    const second = await builds.current();
-    assert(first !== null);
-    assertEquals(first, second);
-    const heartbeat = await readFile(
-      new URL(
-        "../../apps/server/src/modules/execution/heartbeat.ts",
-        import.meta.url,
-      ),
-      "utf8",
+    const link = await builds.linkInfo();
+    assert(link !== null);
+    const recorded: Array<{ host: unknown; params: unknown[] }> = [];
+    const beat = async (
+      hostId: string,
+      input: Record<string, unknown>,
+    ) => {
+      const transaction = {
+        query: (sql: string, params: unknown[] = []) => {
+          if (sql.includes("clock_timestamp")) {
+            return Promise.resolve({ rows: [{ now: NOW }], rowCount: 1 });
+          }
+          if (sql.includes("update bakery.worker_hosts")) {
+            recorded.push({ host: params[0], params });
+            return Promise.resolve({
+              rows: [{ inventory_revision: 1 }],
+              rowCount: 1,
+            });
+          }
+          return Promise.resolve({ rows: [], rowCount: 0 });
+        },
+      };
+      const repository = createHeartbeatRepository(transaction as never);
+      const result = await repository.heartbeat({
+        identity: {
+          tokenHash: "hash",
+          host: {
+            id: hostId,
+            organizationId: "org",
+            principalId: "principal",
+            workerSessionId: null,
+            workerSessionGeneration: "0",
+          },
+        } as never,
+        input: { workerHostId: hostId, ...input } as never,
+        idempotencyKey: `key-${hostId}`,
+        requestDigest: `digest-${hostId}`,
+        protocolVersion: 2,
+        metadata: { requestId: "request", traceId: "trace" } as never,
+        makeResponse: (value) => ({ ...(value as object), workerBuild: link }),
+      });
+      return JSON.parse(result.body);
+    };
+    const busy = await beat("worker-b", {
+      activeAttemptIds: ["attempt-1"],
+      workerVersion: "old",
+      workerUpdate: {
+        state: "waiting_for_idle",
+        targetVersion: VERSION,
+        detail: "attempt-1",
+      },
+    });
+    const idle = await beat("worker-a", {
+      activeAttemptIds: [],
+      workerVersion: "old",
+      workerUpdate: { state: "downloading", targetVersion: VERSION },
+    });
+    assertEquals(idle.workerBuild, link);
+    assertEquals(busy.workerBuild, link);
+    assertEquals(
+      recorded.map(({ params }) => [params[0], params[3], params[5]]),
+      [
+        ["worker-b", "waiting_for_idle", "attempt-1"],
+        ["worker-a", "downloading", null],
+      ],
     );
-    assert(heartbeat.includes("workerBuildLinkInfo()"));
-    assert(!/unfinished|active_attempts|job_attempts/.test(heartbeat));
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

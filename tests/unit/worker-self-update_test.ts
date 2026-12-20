@@ -394,6 +394,29 @@ test("a running attempt closes claims and waits; nothing is downloaded until the
   }
 });
 
+test("a busy worker reports the runs it is waiting for", async () => {
+  const f = await fixture();
+  try {
+    f.idle.value = false;
+    const made = await createWorkerUpdater(environment(f), {
+      isIdle: () => f.idle.value,
+      activeRuns: () => ["run-1", "run-2"],
+      beginRestart: () => Promise.resolve(f.idle.value),
+      restart: () => {},
+    });
+    assert(made !== null);
+    await made.accept(f.build);
+    assertEquals(made.report(), {
+      state: "waiting_for_idle",
+      targetVersion: NEW,
+      detail: "run-1,run-2",
+    });
+    assertEquals(made.claimsClosed(), true);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 test("an idle worker updates while another worker on the same server is still busy", async () => {
   const busy = await fixture();
   const idle = await fixture();
