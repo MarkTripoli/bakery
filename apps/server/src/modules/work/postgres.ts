@@ -456,10 +456,7 @@ export const createTaskCommand = async (
     if (earlier.rows.length === 0) {
       throw new StandardError({
         code: "STATE_CONFLICT",
-        params: {
-          reason: "repository_profile_selection_stale",
-          currentRepositoryProfileId: activeBinding.repositoryProfileId,
-        },
+        params: { reason: "repository_profile_selection_stale" },
       });
     }
   }
