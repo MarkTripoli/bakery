@@ -424,6 +424,7 @@ test("Bakery migrations follow the globally unique migration sequence", async ()
       "0462_audit_events_run_end_reasons_index",
       "0463_worker_enrollment_startup_failure",
       "0464_check_runs_base_test_run",
+      "0465_run_step_note_deliveries_per_job",
     ],
   );
 });
