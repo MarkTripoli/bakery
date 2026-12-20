@@ -77,14 +77,32 @@ export function renderEvidenceTable(input: EvidenceInput): string {
   ].join("\n");
 }
 
-export function evidenceInputPrompt(input: EvidenceInput): string {
+function ranChecksSentence(
+  input: EvidenceInput,
+  ranCheckIds: readonly string[],
+): string {
+  if (ranCheckIds.length === 0) return "";
+  const named = `Checks that ran at this head: ${ranCheckIds.join(", ")}. Claim no pass for any check not named here.`;
+  return input.checks.length === 0
+    ? `${named} Only routine checks ran, so no test ran: the description must claim no test pass.`
+    : named;
+}
+
+export function evidenceInputPrompt(
+  input: EvidenceInput,
+  ranCheckIds: readonly string[] = [],
+): string {
+  const ran = ranChecksSentence(input, ranCheckIds);
   if (input.checks.length === 0 && input.review === null) {
-    return "Bakery recorded no check or review result for this head. Claim no pass and no approval.";
+    const none =
+      "Bakery recorded no check or review result for this head. Claim no pass and no approval.";
+    return ran === "" ? none : `${none} ${ran}`;
   }
   return [
     "Bakery recorded these check and review results. Put this table, copied exactly and unchanged, in the Evidence section under its heading. Do not add, remove or edit a row, and claim no pass or approval it does not show:",
     "",
     renderEvidenceTable(input),
+    ...(ran === "" ? [] : ["", ran]),
   ].join("\n");
 }
 

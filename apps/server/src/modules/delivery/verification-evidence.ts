@@ -139,7 +139,10 @@ export function pullRequestEvidencePrompt(
       : shown.map(checkLine)),
     reviewLine(evidence.review),
     "Leave routine checks such as install, format, lint and typecheck out of the Evidence section; CI shows them. Show the tests and the review that prove the change.",
-    evidenceInputPrompt(evidenceInputOf(evidence)),
+    evidenceInputPrompt(
+      evidenceInputOf(evidence),
+      evidence.checks.map((check) => check.checkId),
+    ),
   ].join("\n");
 }
 
