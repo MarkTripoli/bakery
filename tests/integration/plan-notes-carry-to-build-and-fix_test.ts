@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { answer, claimAt } from "../helpers/claim-plan-step.ts";
+import { publishWorkflow } from "../helpers/pinned-rules.ts";
+import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
+import { MAX_NOTES_PER_STEP } from "../../packages/contracts/src/contracts.ts";
 import {
   apiCall,
   createPresetTask,
+  expectJson,
   presetBudgetEnv,
   seedFundedCodingAgent,
   seedPresetRepository,
@@ -75,7 +80,10 @@ const signOff = (fixture: Fixture, runId: string) =>
 
 async function seedSignOff(
   fixture: Fixture,
-  seeded: Awaited<ReturnType<typeof seededPlanRun>>,
+  seeded: {
+    run: { runId: string };
+    task: { id: string; conversationId: string };
+  },
   options: { stepKey: string; comment: string | null },
 ) {
   const approval = await seedPlanApproval(fixture.pgDatabase, {
@@ -100,6 +108,178 @@ async function seedSignOff(
   return approval.approvalId;
 }
 
+const REVISION = "a".repeat(40);
+
+/**
+ * Starts a run of brief, plan (freeform) and one more step, finishes the plan
+ * through the real worker path, and returns the engine positioned to admit the
+ * last step, whose key is `build` (harness.implement) or `fix` (harness.repair).
+ */
+async function runAfterPlan(fixture: Fixture, action: "build" | "fix") {
+  const agent = await seedFundedCodingAgent(fixture, fixture, action);
+  const repository = await onboardObserved(
+    fixture,
+    Object.fromEntries(
+      [
+        "agent.freeform",
+        "harness.implement",
+        "harness.repair",
+        "review.independent",
+      ].map((name) => [name, agent]),
+    ),
+  );
+  const task = await createPresetTask(fixture, fixture, repository);
+  const last = action === "build"
+    ? {
+      id: "build",
+      needs: ["plan"],
+      uses: "harness.implement",
+      with: {
+        repositoryId: "$input.repositoryId",
+        planArtifact: crypto.randomUUID(),
+      },
+    }
+    : {
+      id: "fix",
+      needs: ["plan"],
+      uses: "harness.repair",
+      with: {
+        repositoryId: "$input.repositoryId",
+        revision: REVISION,
+        findings: [],
+        failedChecks: [],
+      },
+    };
+  const published = await publishWorkflow(fixture, fixture, `notes-${action}`, {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: `notes-${action}`,
+    agents: { "agent.freeform": agent },
+    inputs: {
+      repositoryId: { type: "uuid", required: true },
+      brief: { type: "TaskBrief", required: true },
+    },
+    steps: [
+      {
+        id: "brief",
+        uses: "task.brief",
+        with: { brief: "$input.brief", repositoryId: "$input.repositoryId" },
+      },
+      {
+        id: "plan",
+        needs: ["brief"],
+        uses: "agent.freeform",
+        role: "writer",
+        with: {
+          prompt: "Write the plan.",
+          maxTurns: 5,
+          timeout: "10m",
+          maxCostUsd: 1,
+          allowedTools: ["read"],
+        },
+      },
+      last,
+    ],
+  });
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: published.versionId,
+        executionMode: "repository",
+        repositoryProfileId: repository.profileId,
+        budgetLimitUsd: "12.00",
+        inputs: {
+          repositoryId: repository.repositoryId,
+          brief: {
+            title: "Add upload retry",
+            description: "Retry failed uploads twice.",
+            taskType: "feature",
+          },
+        },
+      },
+    }),
+    201,
+  );
+  const plan = await claimAt(fixture, run.id, "plan");
+  await plan.complete(await answer(plan, "# Plan\n\nDo it."));
+  return { run, task, engine: plan.engine, owner: plan.owner, key: action };
+}
+
+async function admitLast(
+  fixture: Fixture,
+  after: Awaited<ReturnType<typeof runAfterPlan>>,
+) {
+  const next = await after.engine.findNext(after.run.id, after.owner);
+  assertEquals(next?.stepKey, after.key);
+  const admitted = await after.engine.admit(next!, after.owner);
+  assert(admitted.jobId !== undefined, JSON.stringify(admitted));
+  const job = (await fixture.pgDatabase.query<
+    { input: { stepNotes?: string[] } }
+  >(
+    `select input from bakery.jobs where id = $1`,
+    [admitted.jobId],
+  )).rows[0];
+  const delivered = (await fixture.pgDatabase.query<{ n: string }>(
+    `select count(*)::text as n from bakery.run_step_note_deliveries
+      where job_id = $1`,
+    [admitted.jobId],
+  )).rows[0].n;
+  return { stepNotes: job.input.stepNotes, delivered: Number(delivered) };
+}
+
+for (const action of ["build", "fix"] as const) {
+  test(`AC: a note posted to the finished plan step is in the admitted ${action} job's input`, () =>
+    withFixture(async (fixture) => {
+      const after = await runAfterPlan(fixture, action);
+      const sent = await note(fixture, after.run.id, "plan", "Use the helper.");
+      assertEquals(sent.status, 201);
+      const admitted = await admitLast(fixture, after);
+      assertEquals(admitted.stepNotes, ["Use the helper."]);
+      assertEquals(admitted.delivered, 1);
+    }));
+
+  test(`AC: a plan approved with a changed comment puts the comment in the admitted ${action} job's input`, () =>
+    withFixture(async (fixture) => {
+      const after = await runAfterPlan(fixture, action);
+      await note(fixture, after.run.id, "plan", "Use the helper.");
+      await seedSignOff(fixture, {
+        run: { runId: after.run.id },
+        task: after.task,
+      }, {
+        stepKey: "plan_signoff.revise.1",
+        comment: "  Keep the old API.  ",
+      });
+      const admitted = await admitLast(fixture, after);
+      assertEquals(admitted.stepNotes, [
+        "Use the helper.",
+        "Plan sign-off decision: Keep the old API.",
+      ]);
+      assertEquals(admitted.delivered, 2);
+    }));
+}
+
+test("AC: plan notes carried to a job are capped at the per-step limit", () =>
+  withFixture(async (fixture) => {
+    const after = await runAfterPlan(fixture, "build");
+    for (let i = 0; i < MAX_NOTES_PER_STEP + 5; i++) {
+      await fixture.pgDatabase.query(
+        `insert into bakery.run_step_notes
+           (organization_id, run_id, step_key, author_id, body, client_note_id)
+         values ($1, $2, 'plan', $3, $4, $5)`,
+        [
+          fixture.organizationId,
+          after.run.id,
+          fixture.principalId,
+          `Note ${i}`,
+          crypto.randomUUID(),
+        ],
+      );
+    }
+    const admitted = await admitLast(fixture, after);
+    assertEquals(admitted.stepNotes?.length, MAX_NOTES_PER_STEP);
+    assertEquals(admitted.delivered, MAX_NOTES_PER_STEP);
+  }));
+
 test("AC: a note on a finished plan step succeeds and later steps read it without consuming it", () =>
   withFixture(async (fixture) => {
     const { run } = await seededPlanRun(fixture, "plan-note");
@@ -112,7 +292,6 @@ test("AC: a note on a finished plan step succeeds and later steps read it withou
         ["Use the helper."],
       );
     }
-
   }));
 
 test("AC: a note on a running step is still refused", () =>
@@ -177,9 +356,12 @@ test("AC: the plain approve step key is read, and an empty comment adds no note"
       comment: "Ship it.",
     });
     await signOff(fixture, plain.run.runId);
-    assertEquals((await planNotes(fixture, plain.run.runId)).map((n) => n.body), [
-      "Plan sign-off decision: Ship it.",
-    ]);
+    assertEquals(
+      (await planNotes(fixture, plain.run.runId)).map((n) => n.body),
+      [
+        "Plan sign-off decision: Ship it.",
+      ],
+    );
 
     const unrelated = await seededPlanRun(fixture, "plan-signoff-other");
     await seedSignOff(fixture, unrelated, {
