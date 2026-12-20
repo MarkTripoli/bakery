@@ -266,7 +266,7 @@ test("files each under the limit whose patch exceeds it publish through the bund
   }
 });
 
-test("an oversized file whose bundle also exceeds the limit is a retryable fault", async () => {
+test("an oversized file whose bundle also exceeds the limit fails without a retry", async () => {
   const repo = await prepareScratchRepository("harness-bundle-huge-");
   try {
     await writeFile(
