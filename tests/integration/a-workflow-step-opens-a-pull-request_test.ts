@@ -701,7 +701,7 @@ test("a description refused in pr_description is rewritten, and open_pull_reques
     }>(
       `insert into bakery.artifacts (organization_id, task_id, artifact_type,
          name)
-       values ($1, $2, 'pr-description-repository-rules', 'pr-rewritten')
+       values ($1, $2, 'bakery-pr-description-repository-rules', 'pr-rewritten')
        returning id, revision, version, current_version_id`,
       [seed.organizationId, seed.taskId],
     );
