@@ -384,6 +384,81 @@ test("dispatchGate capability-only failure leaves an accepting online host open"
   ]);
 });
 
+const PASSING_MODEL = check({ checkId: "capability:model", status: "pass" });
+
+test("dispatchGate blocks the Claude harness while its agent is signed out", () => {
+  const gate = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: [
+      { agentKey: "claude_code", enabled: true, signIn: "signed_out" },
+      { agentKey: "codex", enabled: true, signIn: "signed_in" },
+    ],
+  });
+  assertEquals(gate.allBlocked, false);
+  assertEquals(gate.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(gate.failedChecks, [
+    { checkId: "capability:harness:claude_code", reason: "sign_in" },
+  ]);
+});
+
+test("dispatchGate recovers when the agent reports signed in again", () => {
+  const agents = (signIn: string) => [
+    { agentKey: "claude_code", enabled: true, signIn },
+  ];
+  const out = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: agents("signed_out"),
+  });
+  const back = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: agents("signed_in"),
+  });
+  assertEquals(out.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(back.blockedCapabilities, []);
+});
+
+test("dispatchGate blocks a turned-off agent's harness", () => {
+  const gate = dispatchGate({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: [
+      { agentKey: "claude_code", enabled: false, signIn: "signed_in" },
+      { agentKey: "codex", enabled: true, signIn: "signed_in" },
+    ],
+  });
+  assertEquals(gate.blockedCapabilities, ["harness:claude_code"]);
+  assertEquals(gate.failedChecks[0]?.reason, "agent_turned_off");
+});
+
+test("a machine with every agent turned off does not read ready", () => {
+  const agents = [
+    { agentKey: "claude_code", enabled: false, signIn: "signed_in" },
+    { agentKey: "codex", enabled: false, signIn: "signed_in" },
+  ];
+  const readiness = evaluateReadiness({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents,
+  });
+  assertEquals(readiness.state, "needs_attention");
+  assertEquals(readiness.reason, "check_failed");
+  assertEquals(readiness.failedCheckIds, ["agents_enabled"]);
+  const gate = dispatchGate({ ...HOST_OK, checks: [PASSING_MODEL], agents });
+  assertEquals(gate.allBlocked, true);
+});
+
+test("a signed-out agent alone does not change machine readiness", () => {
+  const readiness = evaluateReadiness({
+    ...HOST_OK,
+    checks: [PASSING_MODEL],
+    agents: [{ agentKey: "claude_code", enabled: true, signIn: "signed_out" }],
+  });
+  assertEquals(readiness.state, "ready");
+});
+
 test("dispatchGate ignores expired and old-generation checks", () => {
   const gate = dispatchGate({
     ...HOST_OK,

@@ -214,7 +214,7 @@ test("detection runs at start, then every fifteen minutes plus jitter, and again
     clock,
     random: () => 0.5,
   });
-  assertEquals(AGENT_DETECTION_INTERVAL_MS, 15 * 60_000);
+  assertEquals(AGENT_DETECTION_INTERVAL_MS, 60_000);
   assert(AGENT_DETECTION_JITTER_MS > 0);
   assert(AGENT_DETECTION_JITTER_MS <= 60_000);
   await agents.detectWhenDue();

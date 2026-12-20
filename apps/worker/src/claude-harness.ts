@@ -875,10 +875,15 @@ export class ClaudeStreamParser {
     const failure = value.is_error === true || subtype !== "success";
     this.state.terminalRecords++;
     this.state.resultRecord = value;
+    if (failure && SIGNED_OUT_RESULT.test(textField(value, ["result"]) ?? "")) {
+      this.state.signInExpired = true;
+    }
     if (failure) this.state.terminal = "failure";
     else if (this.state.terminal !== "failure") this.state.terminal = "success";
   }
 }
+
+const SIGNED_OUT_RESULT = /not logged in|please run \/login|invalid authentication credentials/i;
 
 const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
   "error_during_execution",
@@ -1859,13 +1864,12 @@ async function executeClaudeHarness(
       );
     }
     if (
-      parser.state.signInExpired === true && parser.state.initialized &&
-      !parser.state.malformed && !parser.state.contradictory &&
+      parser.state.signInExpired === true && !parser.state.contradictory &&
       parser.state.terminal !== "success"
     ) {
       return claudeHarnessFault(
         "login_expired",
-        "The Claude Code sign-in on this machine expired.",
+        "Claude Code needs sign-in on this machine.",
         401,
         false,
         parser.state.apiRetryEvents,

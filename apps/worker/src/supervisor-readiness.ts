@@ -66,11 +66,15 @@ function statusesOf(
   return new Map(checks.map((check) => [check.checkId, check.status]));
 }
 
+const AGENT_REREPORT_MS = 900_000;
+
 function componentStatus(component: WorkerInventoryComponent): string {
   const release = `${component.actualDigest ?? ""}@${component.actualVersion}`;
   return component.agentKey === undefined
     ? release
-    : `${release}|${component.signIn}|${component.detectionTrigger}|${component.observedAt}`;
+    : `${release}|${component.signIn}|${component.detectionTrigger}|${
+      Math.floor(Date.parse(component.observedAt) / AGENT_REREPORT_MS)
+    }`;
 }
 
 function sameStatuses(

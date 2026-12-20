@@ -22,6 +22,7 @@ import {
   connectivityState,
   type DispatchGate,
   dispatchGate,
+  loadHostAgentStates,
   machineHeardSql,
   openMutatingMaintenance,
 } from "./machine-readiness.ts";
@@ -264,8 +265,10 @@ async function storedDispatchGate(
      order by check_id asc, id asc`,
     [host.id],
   );
+  const agents = await loadHostAgentStates(transaction, host.id);
   const gate = dispatchGate({
     now,
+    agents,
     connectivity: heardConnectivity(
       connectivityState(host.lastHeartbeatAt, now),
       host.lateHeartbeatCounts === true,
