@@ -224,6 +224,7 @@ function runStartHarness(
           id: taskId,
           application_id: "app-1",
           repository_id: scope.repositoryId,
+          repository_profile_id: profileId,
           status: "draft",
         }],
       });
@@ -285,6 +286,7 @@ test("run start refreshes the base after its read transaction closes and before 
   assertEquals(harness.events, [
     "open",
     "read task",
+    "read task",
     "close",
     `refresh ${scope.repositoryId}`,
     "open",
@@ -299,6 +301,7 @@ test("a refused base refresh stops run start before the run transaction opens", 
   assertEquals(error.params?.reason, "base_refresh_failed");
   assertEquals(harness.events, [
     "open",
+    "read task",
     "read task",
     "close",
     `refresh ${scope.repositoryId}`,
