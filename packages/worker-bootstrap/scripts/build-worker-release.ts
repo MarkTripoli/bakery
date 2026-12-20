@@ -33,6 +33,7 @@ export const WORKER_BUNDLES: readonly string[] = [
 
 export const WORKER_FILES: readonly string[] = [
   WORKER_LAUNCH_ENTRY,
+  "apps/worker/scripts/worker-sandbox.sh",
   "infra/exec-boundary/launch.sh",
   "infra/exec-boundary/egress.sh",
   "infra/exec-boundary/egress-inner.sh",

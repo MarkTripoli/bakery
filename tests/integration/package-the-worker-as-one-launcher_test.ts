@@ -407,6 +407,7 @@ test("the real worker payload holds run-worker.sh, the launchers and every bundl
     for (
       const expected of [
         WORKER_LAUNCH_ENTRY,
+        "apps/worker/scripts/worker-sandbox.sh",
         ...WORKER_BUNDLES,
         "infra/exec-boundary/launch.sh",
         "infra/exec-boundary/egress.sh",
