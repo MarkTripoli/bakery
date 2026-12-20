@@ -18,6 +18,7 @@ import {
   classifyFailure,
   clearIntent,
   type IntentRecord,
+  type IntentStore,
   loadIntent,
   runIdempotencyKey,
   saveIntent,
@@ -76,7 +77,8 @@ type Phase =
   | "forbidden"
   | "error"
   | "unlisted";
-type RunSubmission = Readonly<{ run: RunCreate }>;
+type RunSubmission = Readonly<{ run: RunCreate; priorRunId?: string | null }>;
+type Sending = Readonly<{ intent: string; submission: RunSubmission }>;
 export type RestartSettings = Readonly<{
   presetId: string | undefined;
   budgetLimitUsd: string;
@@ -147,9 +149,10 @@ export function TaskStartRun(
   const [refusal, setRefusal] = useState(() =>
     key === null ? null : readAdmissionRefusal(store, key)
   );
-  const record = useRef<IntentRecord<RunSubmission> | null>(
-    key === null ? null : loadIntent<RunSubmission>(store, key),
+  const [opened] = useState(() =>
+    key === null ? null : openIntent(store, key, task.currentRunId)
   );
+  const record = useRef<IntentRecord<RunSubmission> | null>(opened);
   const partlyAttached = useQuery({
     ...artifactsListQueryOptions(api, scope, {
       taskId: task.id,
@@ -260,21 +263,33 @@ export function TaskStartRun(
   const blocked = reasons.length > 0 || profileMissing || !preset ||
     budgetMissing || spendPending || noMachine;
 
-  const send = async (current: IntentRecord<RunSubmission> & RunSubmission) => {
+  const send = async (current: Sending, replayed = false) => {
     if (organizationId === null) return;
     setPhase("submitting");
     const result = await api.createRun({
       organizationId,
       taskId: task.id,
       idempotencyKey: runIdempotencyKey(current.intent),
-      input: current.run,
+      input: current.submission.run,
     });
+    if (result.ok && key !== null) clearIntent(store, key);
     if (!alive.current) return;
     if (result.ok) {
       checkRetries.current = 0;
       keepRefusal(null);
-      if (key !== null) clearIntent(store, key);
       record.current = null;
+      if (
+        !replayed && key !== null &&
+        isStaleReplay(result.data.id, current.submission)
+      ) {
+        const again = {
+          intent: loadIntent<RunSubmission>(store, key).intent,
+          submission: current.submission,
+        };
+        record.current = again;
+        saveIntent(store, key, again);
+        return void send(again, true);
+      }
       await cache.invalidateQueries({
         predicate: ({ queryKey }) =>
           queryKey[0] === "protected" && queryKey[2] === organizationId,
@@ -377,16 +392,22 @@ export function TaskStartRun(
       : { ...chosen, attachmentVersionIds: versionIds };
     setRefusal(null);
     const fresh = loadIntent<RunSubmission>(store, key);
-    const next = { intent: fresh.intent, submission: { run }, run };
-    record.current = { intent: next.intent, submission: next.submission };
-    saveIntent(store, key, record.current);
+    const next = {
+      intent: fresh.intent,
+      submission: { run, priorRunId: task.currentRunId },
+    };
+    record.current = next;
+    saveIntent(store, key, next);
     void send(next);
   };
 
   const retry = () => {
     const current = record.current;
     if (current?.submission) {
-      return void send({ ...current, run: current.submission.run });
+      return void send({
+        intent: current.intent,
+        submission: current.submission,
+      });
     }
     start();
   };
@@ -814,6 +835,32 @@ export function TaskStartRun(
       <InRunDock place="startFields">{fields}</InRunDock>
     </>
   );
+}
+
+function isStaleReplay(runId: string, submission: RunSubmission): boolean {
+  return runId === (submission.priorRunId ?? null);
+}
+
+function overtakenBy(
+  shownRunId: string | null,
+  submission: RunSubmission,
+): boolean {
+  return shownRunId !== null && shownRunId !== (submission.priorRunId ?? null);
+}
+
+function openIntent(
+  store: IntentStore | undefined,
+  key: string,
+  shownRunId: string | null,
+): IntentRecord<RunSubmission> {
+  const stored = loadIntent<RunSubmission>(store, key);
+  if (
+    stored.submission === null || !overtakenBy(shownRunId, stored.submission)
+  ) {
+    return stored;
+  }
+  clearIntent(store, key);
+  return loadIntent<RunSubmission>(store, key);
 }
 
 function revealStartRunSubmit() {

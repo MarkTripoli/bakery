@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import {
   MOCK_ORGANIZATION_ID,
+  MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
@@ -603,7 +604,7 @@ test("a run that finished without a pull request offers a new run with Deliver p
   await still(page, "finished-without-pull-request-new-run");
 });
 
-test("a run that finished with a pull request offers no new run", async ({ page }) => {
+test("a run that finished with an open pull request offers a new run that updates it", async ({ page }) => {
   const pullRequestsRead = page.waitForResponse((response) =>
     response.url().includes("/v1/pull-requests")
   );
@@ -631,8 +632,9 @@ test("a run that finished with a pull request offers no new run", async ({ page 
   );
   await pullRequestsRead;
   await expect(page.getByText("1 step in 29 s")).toBeVisible();
+  await expect(page.getByText("This run updates PR 1.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start a new run" }))
-    .toHaveCount(0);
+    .toBeVisible();
 });
 
 test("a pull request list that cannot be read says so and reads it again", async ({ page }) => {
@@ -686,4 +688,121 @@ test("a refused clear says why and the offer comes back", async ({ page }) => {
   ).toBeVisible();
   await expect(offer(page)).toBeVisible();
   await still(page, "start-fresh-refused");
+});
+
+const START_KEY =
+  `bakery.taskStartRun.intent:${MOCK_ORGANIZATION_ID}:${MOCK_PRINCIPAL_ID}:${RUN.taskId}`;
+const EARLIER_INTENT = "11111111-1111-4111-8111-111111111111";
+const EARLIER_RUN_BODY = {
+  presetId: "fixed-coding",
+  repositoryProfileId: uuid(7),
+  executionMode: "repository",
+};
+const NOT_CONFIRMED =
+  "The server did not confirm the run. Retry to replay the same request; no second run is created.";
+
+async function keepStartKey(page: Page, record: unknown) {
+  await page.addInitScript(
+    ([key, value]) => sessionStorage.setItem(key, value),
+    [START_KEY, JSON.stringify(record)] as const,
+  );
+}
+
+type Answer = "run" | "lost" | "held";
+
+async function answerStarts(
+  page: Page,
+  started: string[],
+  answers: Answer[] = [],
+  held?: Promise<void>,
+) {
+  await page.route(`**/v1/tasks/${RUN.taskId}/runs`, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const key = route.request().headers()["idempotency-key"] ?? "";
+    started.push(key);
+    const answer = answers[started.length - 1] ?? "run";
+    if (answer === "lost") return route.abort("connectionreset");
+    if (answer === "held") await held;
+    const id = key === `${EARLIER_INTENT}:run` ? RUN.runId : uuid(99);
+    return route.fulfill({
+      status: 201,
+      json: { ...runOf(RUN, { status: "running" }), id },
+    });
+  });
+}
+
+const startAgent = (page: Page) =>
+  page.getByRole("button", { name: "Start agent", exact: true });
+
+test("a start key left from the run the task shows does not hold back a new run", async ({ page }) => {
+  await keepStartKey(page, {
+    intent: EARLIER_INTENT,
+    submission: { run: EARLIER_RUN_BODY },
+  });
+  const started: string[] = [];
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await answerStarts(page, started);
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await expect(page.getByText(NOT_CONFIRMED)).toHaveCount(0);
+  await still(page, "start-new-run-after-earlier-start");
+  await startAgent(page).click();
+  await expect.poll(() => started.length).toBe(1);
+  expect(started[0]).not.toBe(`${EARLIER_INTENT}:run`);
+  expect(started[0]).toMatch(/:run$/);
+});
+
+test("a replay that answers with the run the task already showed starts a new run", async ({ page }) => {
+  await keepStartKey(page, {
+    intent: EARLIER_INTENT,
+    submission: { run: EARLIER_RUN_BODY, priorRunId: RUN.runId },
+  });
+  const started: string[] = [];
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await answerStarts(page, started);
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await page.getByRole("button", { name: "Retry run" }).click();
+  await expect.poll(() => started.length).toBe(2);
+  expect(started[0]).toBe(`${EARLIER_INTENT}:run`);
+  expect(started[1]).not.toBe(started[0]);
+  await expect(page.getByText(NOT_CONFIRMED)).toHaveCount(0);
+});
+
+test("a start whose answer was lost replays the same request on Retry run", async ({ page }) => {
+  const started: string[] = [];
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await answerStarts(page, started, ["lost", "run"]);
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await startAgent(page).click();
+  await expect(page.getByText(NOT_CONFIRMED)).toBeVisible();
+  await page.getByRole("button", { name: "Retry run" }).click();
+  await expect.poll(() => started.length).toBe(2);
+  expect(started[1]).toBe(started[0]);
+  await expect(page.getByText(NOT_CONFIRMED)).toHaveCount(0);
+  expect(started).toHaveLength(2);
+});
+
+test("a confirmed start clears its key even when the form closed before the answer", async ({ page }) => {
+  const started: string[] = [];
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => release = resolve);
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await answerStarts(page, started, ["held"], held);
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await startAgent(page).click();
+  await expect.poll(() => started.length).toBe(1);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/tasks");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toHaveCount(0);
+  const answered = page.waitForResponse((response) =>
+    response.request().method() === "POST" &&
+    response.url().endsWith(`/v1/tasks/${RUN.taskId}/runs`)
+  );
+  release();
+  await answered;
+  await expect.poll(() =>
+    page.evaluate((key) => sessionStorage.getItem(key), START_KEY)
+  ).toBeNull();
 });
