@@ -9,6 +9,7 @@ import {
   withWorkerFixture,
   type WorkerAssignment,
 } from "../helpers/worker-execution/scenarios.ts";
+import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import {
   adminRequest,
   readExecutionState,
@@ -424,6 +425,59 @@ test("a missing-commit fault stops being retried after three extra attempts (#20
     }
     assertEquals(statuses, ["queued", "queued", "queued", "failed"]);
     assertEquals((await lifecycle(fixture, job)).maxAttempts, 4);
+  }));
+
+test("a check job that cannot find its commit goes back to the queue under a higher fence and another machine claims it (#2147)", () =>
+  withWorkerFixture(async (fixture) => {
+    const first = await registeredWorker(fixture, {
+      name: "retry-check-first-machine",
+    });
+    const second = await registeredWorker(fixture, {
+      name: "retry-check-second-machine",
+    });
+    const job = await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.jobs set max_attempts = 1
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    const claimed = await claimAssignment(fixture, first, {
+      supportedActions: ["quality.check"],
+    });
+    assertEquals(claimed.jobId, job.jobId);
+    assertEquals(
+      (await failAttempt(
+        fixture,
+        first,
+        claimed,
+        true,
+        "CHECK_REVISION_UNAVAILABLE",
+      )).status,
+      200,
+    );
+
+    const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    assertEquals(state.job.status, "queued");
+    assert(BigInt(state.job.currentFence) > BigInt(claimed.fence));
+    assertEquals(state.attempts.map((attempt) => attempt.status), ["failed"]);
+    const queued = await lifecycle(fixture, job);
+    assertEquals(queued.jobStatus, "queued");
+    assertEquals(queued.runStatus, "running");
+    assert(queued.stepStatus !== "failed");
+    assertEquals(queued.maxAttempts, 2);
+
+    const again = await claimAssignment(fixture, second, {
+      supportedActions: ["quality.check"],
+    });
+    assertEquals(again.jobId, job.jobId);
+    assert(BigInt(again.fence) > BigInt(claimed.fence));
+    const claimedAgain = await lifecycle(fixture, job);
+    assertEquals(claimedAgain.jobStatus, "leased");
+    assertEquals(claimedAgain.runStatus, "running");
   }));
 
 test("an artifact publish fault on the only attempt is retried with one more attempt (#2032)", () =>

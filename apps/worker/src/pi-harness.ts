@@ -89,6 +89,8 @@ import {
   publishHarnessPatch,
   pumpHarnessOutput,
   readRepairInput,
+  adoptRescuedWork,
+  harnessStepScope,
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
@@ -1891,6 +1893,7 @@ async function executePiHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
+  await adoptRescuedWork(restore);
   const formatting = repair === undefined
     ? undefined
     : await formatRepairWorktree(repair, worktree, signal);
@@ -2839,7 +2842,11 @@ export function createPiHarnessExecutor(
               restore,
             ),
           guard?.stateDir,
-          { jobId: assignment.jobId, fence: assignment.fence },
+          {
+            jobId: assignment.jobId,
+            fence: assignment.fence,
+            stepScope: harnessStepScope(assignment),
+          },
         ).finally(() => {
           activeControl = undefined;
           harnessBusy.release();

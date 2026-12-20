@@ -80,7 +80,9 @@ import {
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
 import {
+  CHECK_NOT_RUN_END_CODE,
   stepTimeStopSentence,
+  UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
   workingTimeStopSentence,
 } from "@bakery/contracts/review-evidence";
@@ -2271,6 +2273,50 @@ async function completeStopStep(
       owner,
     );
     return { key, terminal: true };
+  }
+
+  if (stop.reason === UNBUILT_PHASE_STOP_SENTENCE) {
+    const failedCheck = await transaction.query<{ stepKey: string }>(
+      `select step.step_key as "stepKey"
+         from bakery.run_steps step
+         join bakery.jobs job
+           on job.organization_id = step.organization_id
+          and job.run_step_id = step.id
+        where step.organization_id = $1 and step.run_id = $2
+          and step.status = 'failed' and step.iteration = 0
+          and job.action = 'quality.check'
+        order by step.finished_at desc nulls last, step.created_at desc
+        limit 1`,
+      [row.organizationId, row.runId],
+    );
+    const checkKey = failedCheck.rows[0]?.stepKey;
+    const endContext = checkKey === undefined
+      ? undefined
+      : await loadRunEndContext(transaction, row.runId);
+    if (checkKey !== undefined && endContext !== undefined) {
+      await endPlanRunFailed(
+        transaction,
+        endContext,
+        owner,
+        CHECK_NOT_RUN_END_CODE,
+        { stepKey: checkKey, stepOutcome: "failed" },
+      );
+      const settled = await transaction.query(
+        `update bakery.run_steps
+            set status = 'completed',
+                output = jsonb_build_object('outcome', 'failed'),
+                started_at = coalesce(started_at, clock_timestamp()),
+                finished_at = clock_timestamp(),
+                updated_at = clock_timestamp(), version = version + 1
+          where organization_id = $1 and id = $2
+            and status not in ('completed', 'failed', 'canceled', 'skipped', 'needs_human')`,
+        [row.organizationId, row.runStepId],
+      );
+      if (settled.rowCount !== 1) {
+        throw new Error("WORKFLOW_STOP_STEP_UPDATE_FAILED");
+      }
+      return { key, terminal: true };
+    }
   }
 
   const reason = await verificationStopReason(transaction, row, stop.reason);
