@@ -2,6 +2,7 @@ import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
+import { deterministicWorkflowFailure } from "../workflow-adapter/bakery-postgres-store.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
@@ -43,6 +44,17 @@ function refusalReason(error: StandardError): string {
   return typeof issue === "string" ? issue : error.code;
 }
 
+export function unrecordedPullRequestReason(
+  failureCode: string,
+  headBranch: string,
+  headSha: string | undefined,
+): string {
+  const landed = headSha === undefined
+    ? `The push to ${headBranch} landed before this step failed.`
+    : `The push landed: ${headBranch} is at ${headSha}.`;
+  return `Bakery could not record the pull request (${failureCode}). ${landed} Retry this step; do not re-run the task.`;
+}
+
 function changesOf(error: StandardError): string | null {
   const changes = (error.params as { changes?: unknown } | undefined)?.changes;
   return Array.isArray(changes) && changes.length > 0
@@ -54,6 +66,7 @@ async function runOpen(
   database: PgDatabase,
   dependencies: ReconcileDependencies,
   request: EngineStepRequest,
+  open: typeof openPullRequestForRun = openPullRequestForRun,
 ): Promise<EngineStepResult> {
   const parsed = contractSchemas.OpenPullRequestInput.safeParse(request.input);
   if (!parsed.success) {
@@ -138,7 +151,7 @@ async function runOpen(
     title = structured.title;
   }
   try {
-    const pullRequest = await openPullRequestForRun(database, dependencies, {
+    const pullRequest = await open(database, dependencies, {
       organizationId: request.organizationId,
       taskId: request.taskId,
       runId: request.runId,
@@ -158,7 +171,18 @@ async function runOpen(
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {
-    if (!(error instanceof StandardError)) throw error;
+    if (!(error instanceof StandardError)) {
+      const failureCode = deterministicWorkflowFailure(error);
+      if (failureCode === null) throw error;
+      return failed(
+        "OPEN_PULL_REQUEST_FAILED",
+        unrecordedPullRequestReason(
+          failureCode,
+          parsed.data.headBranch,
+          parsed.data.headSha,
+        ),
+      );
+    }
     if (RETRYABLE.has(error.code)) return { kind: "pending" };
     const reason = refusalReason(error);
     const changes = changesOf(error);
@@ -181,10 +205,12 @@ export function createOpenPullRequestStepRunner(
   deps: Readonly<{
     database: PgDatabase;
     registration: ReconcileDependencies;
+    open?: typeof openPullRequestForRun;
   }>,
 ): EngineStepRunner {
   return {
     handles: (action) => action === OPEN_PULL_REQUEST_STEP,
-    run: (request) => runOpen(deps.database, deps.registration, request),
+    run: (request) =>
+      runOpen(deps.database, deps.registration, request, deps.open),
   };
 }

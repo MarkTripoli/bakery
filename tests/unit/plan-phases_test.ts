@@ -147,6 +147,20 @@ test("a run whose plan step listed no phases fails instead of skipping the build
   assertEquals(error.code, "plan_phases_missing");
 });
 
+test("a plan written again after a request for changes that listed no phases fails too (#1985)", async () => {
+  const runtime = await snapshot();
+  const error = assertThrows(
+    () =>
+      nextPlanStep(runtime, {
+        inputs: {},
+        task: {},
+        rows: [planRow({ stepKey: "plan_signoff.revise@1.rewrite" })],
+      }),
+    PlanStateError,
+  );
+  assertEquals(error.code, "plan_phases_missing");
+});
+
 test("a small-change run stops before the build when its plan has more than one phase (#429)", async () => {
   const runtime = await snapshot();
   const next = (count: number) =>

@@ -254,6 +254,20 @@ function planGateApproval(
   return only?.uses === "human.approval" ? only : undefined;
 }
 
+function revisablePlanGate(
+  node: Record<string, unknown>,
+): readonly unknown[] | undefined {
+  if (typeof node.when !== "string" || node.when.trim() !== PLAN_GATE) {
+    return undefined;
+  }
+  const then = Array.isArray(node.then) ? node.then : [];
+  const other = Array.isArray(node.else) ? node.else : [];
+  return then.length > 1 && other.length === 0 &&
+      record(then[0]).uses === "human.approval"
+    ? then
+    : undefined;
+}
+
 /** Every action the shared registry knows, by the name a step runs it under. */
 const KNOWN_ACTIONS: ReadonlySet<string> = new Set(Object.keys(ACTION_TITLES));
 
@@ -477,6 +491,10 @@ function drawNode(
     );
   }
   if (kind === "branch") {
+    const revisable = revisablePlanGate(node);
+    if (revisable !== undefined) {
+      return drawNodes(revisable, counter, [...path, "then"]);
+    }
     const only = planGateApproval(node) ?? singleCheckStop(node);
     if (only !== undefined) {
       const id = text(node.id);
