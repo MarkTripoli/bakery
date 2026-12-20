@@ -619,6 +619,7 @@ export async function resultRoute(
             placementFault: isPlacementFault(faultPayload?.code),
             busyFault: isBusyFault(faultPayload?.code),
             documentRefusal: isDocumentRefusal(faultPayload?.code),
+            usageRecorded: resultInput.usage !== undefined,
           });
         const refusal =
           retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"

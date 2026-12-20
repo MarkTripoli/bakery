@@ -897,6 +897,19 @@ export function busyFaultBackoffSeconds(spent: number): number {
   return BUSY_FAULT_BACKOFF_SECONDS[index - 1] ?? 0;
 }
 export const DOCUMENT_REFUSED_FAULT_CODE = "FREEFORM_DOCUMENT_REFUSED";
+export const STEP_FAULT_RETRY_ACTIONS: readonly string[] = Object.freeze([
+  "harness.implement",
+  "harness.repair",
+  "review.independent",
+  "agent.freeform",
+]);
+export const STEP_FAULT_RETRY_LIMIT = 2;
+export const STEP_FAULT_BACKOFF_SECONDS = 30;
+
+export function isStepFaultRetryAction(action: unknown): boolean {
+  return typeof action === "string" &&
+    STEP_FAULT_RETRY_ACTIONS.includes(action);
+}
 export const DOCUMENT_REPAIR_LIMIT = 2;
 
 export function isPlacementFault(code: unknown): boolean {
@@ -919,6 +932,21 @@ async function failedAttemptsWithFault(
       where organization_id = $1 and job_id = $2 and status = 'failed'
         and result->'fault'->>'code' = any($3::text[])`,
     [organizationId, jobId, codes],
+  );
+  return Number(spent.rows[0]?.spent ?? "0");
+}
+
+async function failedRetryableAttempts(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  jobId: string,
+): Promise<number> {
+  const spent = await transaction.query<{ spent: string }>(
+    `select count(*)::text as spent
+       from bakery.job_attempts
+      where organization_id = $1 and job_id = $2 and status = 'failed'
+        and result->'fault'->>'retryable' = 'true'`,
+    [organizationId, jobId],
   );
   return Number(spent.rows[0]?.spent ?? "0");
 }
@@ -949,8 +977,10 @@ async function extraAttemptAllowed(
   options: {
     organizationId: string;
     jobId: string;
+    action: string;
     placementFault?: boolean;
     documentRefusal?: boolean;
+    usageRecorded?: boolean;
   },
 ): Promise<boolean> {
   if (options.placementFault === true) {
@@ -968,6 +998,15 @@ async function extraAttemptAllowed(
       options.jobId,
       [DOCUMENT_REFUSED_FAULT_CODE],
     ) <= DOCUMENT_REPAIR_LIMIT;
+  }
+  if (
+    options.usageRecorded !== true && isStepFaultRetryAction(options.action)
+  ) {
+    return await failedRetryableAttempts(
+      transaction,
+      options.organizationId,
+      options.jobId,
+    ) <= STEP_FAULT_RETRY_LIMIT;
   }
   return false;
 }
@@ -995,6 +1034,7 @@ export async function requeueRetryableAttemptFailure(
     placementFault?: boolean;
     busyFault?: boolean;
     documentRefusal?: boolean;
+    usageRecorded?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
@@ -1029,9 +1069,14 @@ export async function requeueRetryableAttemptFailure(
   );
   if (!budget || budget.live !== 0) return false;
   const extraAttempt = budget.terminal >= row.maxAttempts;
-  if (extraAttempt && !await extraAttemptAllowed(transaction, options)) {
+  if (
+    extraAttempt &&
+    !await extraAttemptAllowed(transaction, { ...options, action: row.action })
+  ) {
     return false;
   }
+  const stepFaultRetry = extraAttempt && options.placementFault !== true &&
+    options.documentRefusal !== true;
   const delaySeconds = options.busyFault === true &&
       !await otherMachineOnline(transaction, options)
     ? busyFaultBackoffSeconds(
@@ -1042,6 +1087,8 @@ export async function requeueRetryableAttemptFailure(
         PLACEMENT_FAULT_CODES,
       ),
     )
+    : stepFaultRetry
+    ? STEP_FAULT_BACKOFF_SECONDS
     : 0;
   const context = await loadWorkflowLifecycleContext(
     transaction,
@@ -1065,7 +1112,7 @@ export async function requeueRetryableAttemptFailure(
       options.jobId,
       options.fence,
       extraAttempt ? 1 : 0,
-      options.placementFault === true,
+      options.placementFault === true || stepFaultRetry,
       delaySeconds,
     ],
   );

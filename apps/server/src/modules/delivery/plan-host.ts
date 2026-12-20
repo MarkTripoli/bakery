@@ -53,6 +53,11 @@ async function loadLimitExtras(
   return extras;
 }
 
+const REVIEW_JOB_STOP_REASONS: ReadonlySet<string> = new Set([
+  "reviewer_unavailable",
+  "review_failed",
+]);
+
 const REVIEW_STOP_OPERATIONS = [
   REVIEW_STOP_OPERATION,
   VERDICT_STOP_OPERATION,
@@ -138,12 +143,15 @@ export async function readPlanHost(
     organizationId,
     runId,
   });
-  const answered = latest !== null && latest.decision === "stop" &&
-    (latest.reason === "reviewer_unavailable" ||
-      latest.reason === "review_failed") &&
+  const reviewJobStop = latest !== null && latest.decision === "stop" &&
+    REVIEW_JOB_STOP_REASONS.has(latest.reason);
+  const answered = reviewJobStop &&
     await stopAnsweredByRetry(transaction, run, latest.id);
   const stopped = latest?.decision === "stop" && !answered;
-  if (stopped && latest.reason === "repair_cycles_exhausted") {
+  if (
+    stopped &&
+    (reviewJobStop || latest.reason === "repair_cycles_exhausted")
+  ) {
     return { halt: PLAN_DELIVERY_STOPPED_CODE };
   }
   if (
