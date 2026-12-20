@@ -9,6 +9,8 @@ import type { openPullRequestForRun } from "../../apps/server/src/modules/delive
 type PullRequestOutput = Awaited<ReturnType<typeof openPullRequestForRun>>;
 import type { ReconcileDependencies } from "../../apps/server/src/modules/integrations/reconcile.ts";
 import { registerPullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
+import { createTranslator } from "@bakery/i18n";
+import { endedRunLine } from "../../apps/web/src/pages/task-timeline.ts";
 import { stepFaultOf } from "../../apps/web/src/pages/task-run-wait/run-wait.ts";
 import type {
   PgDatabase,
@@ -125,16 +127,27 @@ test("a denied pull request update surfaces as an error the step reports", async
   assertEquals(message.includes("retry this step"), true);
 });
 
-test("the stored push landed reason is the message the run page failure card shows", () => {
+test("the run page failure card words OPEN_PULL_REQUEST_FAILED as a push that landed, and keeps the stored reason in its details", () => {
+  const t = createTranslator({ locale: "en", surface: "unit" });
   const reason = unexpectedFailureReason(
     new Error("boom"),
     "bakery/run-earlier",
     undefined,
   );
-  const fault = stepFaultOf({
-    code: "OPEN_PULL_REQUEST_FAILED",
-    message: reason,
-  });
+  const error = { code: "OPEN_PULL_REQUEST_FAILED", message: reason };
+  const failed = { status: "failed" as const, stepKey: "deliver.open", error };
+  const line = endedRunLine(
+    t,
+    { status: "failed", seatLimitStop: false },
+    [{ ...failed, passes: [] }],
+    true,
+  );
+  assertEquals(line.kind, "reason");
+  const text = (line as { text: string }).text;
+  assertEquals(text.includes("The push landed"), true);
+  assertEquals(text.includes("Retry this step"), true);
+  assertEquals(text.startsWith("tasks.run."), false);
+  const fault = stepFaultOf(error);
   assertEquals(fault.code, "OPEN_PULL_REQUEST_FAILED");
   assertEquals(fault.message, reason);
   assertEquals(reason.includes("push to bakery/run-earlier landed"), true);

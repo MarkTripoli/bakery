@@ -49,6 +49,7 @@ const REASON_KEYS = {
   RUN_BUNDLE_TIPS_MISMATCH: "tasks.run.stepReason.pushCommitMismatch",
   RUN_BUNDLE_BASE_MISSING: "tasks.run.stepReason.pushBaseMissing",
   RUN_BRANCH_EXISTS: "tasks.run.stepReason.pushBranchExists",
+  OPEN_PULL_REQUEST_FAILED: "tasks.run.stepReason.pullRequestNotRecorded",
   PUBLICATION_GATE_REFUSED: "tasks.run.stepReason.publicationRefused",
   PULL_REQUEST_DESCRIPTION_REFUSED:
     "tasks.run.stepReason.pullRequestDescriptionRefused",
