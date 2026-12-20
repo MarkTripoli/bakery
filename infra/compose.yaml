@@ -325,6 +325,34 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  trace-retention:
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
+    command:
+      - sh
+      - -c
+      - while true; do pnpm --silent run trace-retention; sleep 21600; done
+    environment:
+      DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
+      BAKERY_INNGEST_DATABASE_URL: postgres://inngest:${BAKERY_LOCAL_INNGEST_PASSWORD:-bakery-local-inngest}@postgres:5432/inngest
+      BAKERY_TRACE_RETENTION_DAYS: ${BAKERY_TRACE_RETENTION_DAYS:-7}
+    volumes:
+      - ..:/workspace:ro
+    networks:
+      - infra
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   server:
     pull_policy: build
     build:

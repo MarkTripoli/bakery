@@ -512,7 +512,28 @@ export function readAgentSpawnConfig(
   };
 }
 
+export const TRACE_RETENTION_DAYS_VARIABLE = "BAKERY_TRACE_RETENTION_DAYS";
+export const DEFAULT_TRACE_RETENTION_DAYS = 7;
+
+export const TraceRetentionDaysSchema = z.number().int().min(1).max(3650)
+  .describe(
+    "Days a workflow trace is kept in the Inngest database before the trace-retention task removes it.",
+  );
+
+export function readTraceRetentionDays(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env[TRACE_RETENTION_DAYS_VARIABLE]?.trim();
+  if (raw === undefined || raw === "") return DEFAULT_TRACE_RETENTION_DAYS;
+  const parsed = TraceRetentionDaysSchema.safeParse(
+    /^\d+$/.test(raw) ? Number(raw) : Number.NaN,
+  );
+  if (!parsed.success) throw new Error("TRACE_RETENTION_DAYS_INVALID");
+  return parsed.data;
+}
+
 export type RuntimeConfig = {
+  traceRetentionDays: number;
   agentSpawn?: AgentSpawnConfig;
   sentry?: SentryConfig;
   environment: RuntimeEnvironment;
@@ -1075,6 +1096,12 @@ export function readRuntimeConfig(
       AGENT_SPAWN_MAX_STEERS,
     );
   }
+  let traceRetentionDays = DEFAULT_TRACE_RETENTION_DAYS;
+  try {
+    traceRetentionDays = readTraceRetentionDays(env);
+  } catch {
+    invalidConfig.push(TRACE_RETENTION_DAYS_VARIABLE);
+  }
   let budget: BudgetRuntimeConfig | undefined;
   if (budgetConfigured) {
     const missingBudget = budgetNames.filter((name) => !env[name]?.trim());
@@ -1280,6 +1307,7 @@ export function readRuntimeConfig(
     sentry: readSentryConfig(env, kind, environment),
     ...(draftIsolationLauncher ? { draftIsolationLauncher } : {}),
     ...(draftWorkerPoolSize === undefined ? {} : { draftWorkerPoolSize }),
+    traceRetentionDays,
     ...(budget ? { budget } : {}),
     ...(agentSpawn ? { agentSpawn } : {}),
     ...(configuredSecretsKey?.success
