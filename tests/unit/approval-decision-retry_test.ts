@@ -77,15 +77,21 @@ test("a different decision on a decided approval is refused and not recorded", (
   }
   assertNotEquals(refused, undefined);
   assertEquals(
-    recordedDecisionReplay(decidedRow({ decision: null, answer_digest: null }), "x"),
+    recordedDecisionReplay(
+      decidedRow({ decision: null, answer_digest: null }),
+      "x",
+    ),
     undefined,
   );
 });
 
 test("a slow database answers 503 with Retry-After, never 500 or 504", async () => {
-  const slow = Object.assign(new Error("canceling statement due to statement timeout"), {
-    code: "57014",
-  });
+  const slow = Object.assign(
+    new Error("canceling statement due to statement timeout"),
+    {
+      code: "57014",
+    },
+  );
   const context = {
     params: { id: APPROVAL_ID },
     requestId: "request",
@@ -128,8 +134,17 @@ test("a slow database answers 503 with Retry-After, never 500 or 504", async () 
 });
 
 test("only database timeouts and exhaustion count as busy", () => {
-  assertEquals(isDatabaseBusy(Object.assign(new Error("x"), { code: "55P03" })), true);
-  assertEquals(isDatabaseBusy(new Error("timeout exceeded when trying to connect")), true);
+  assertEquals(
+    isDatabaseBusy(Object.assign(new Error("x"), { code: "55P03" })),
+    true,
+  );
+  assertEquals(
+    isDatabaseBusy(new Error("timeout exceeded when trying to connect")),
+    true,
+  );
   assertEquals(isDatabaseBusy(new Error("boom")), false);
-  assertEquals(isDatabaseBusy(Object.assign(new Error("x"), { code: "23505" })), false);
+  assertEquals(
+    isDatabaseBusy(Object.assign(new Error("x"), { code: "23505" })),
+    false,
+  );
 });
