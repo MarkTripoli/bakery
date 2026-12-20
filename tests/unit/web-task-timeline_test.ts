@@ -560,6 +560,18 @@ test("every step failure the server words itself has a Bakery sentence (#1020)",
   assertEquals(unworded(codes), ["TOOL_CALL_FILE_PROBE_REFUSED"]);
   assertEquals(
     knownFailureWords(t, {
+      error: { code: "WORKER_RESTARTED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.workerRestarted",
+  );
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "ATTEMPT_BUDGET_EXHAUSTED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.attemptsUsed",
+  );
+  assertEquals(
+    knownFailureWords(t, {
       error: { code: "PUBLICATION_GATE_REFUSED", message: "recorded" },
     }),
     "tasks.run.stepReason.publicationRefused",
