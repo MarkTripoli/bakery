@@ -3055,6 +3055,31 @@ export async function formatRepairWorktree(
   };
 }
 
+export async function publishFormatterOnlyRepair(
+  formatting: RepairFormatting | undefined,
+  options: HarnessPatchPublicationOptions,
+): Promise<ExecutionOutcome | undefined> {
+  if (
+    formatting === undefined || !formatting.formatted ||
+    formatting.request.failedChecks.length > 0 ||
+    formatting.request.findings.some((finding) => finding.blocking)
+  ) return undefined;
+  const publication = await publishHarnessPatch({
+    ...options,
+    requireChanges: true,
+  });
+  if ("status" in publication) return publication;
+  return {
+    status: "completed",
+    result: {
+      baseSha: options.baseSha,
+      headSha: publication.headSha,
+      sessionId: options.assignment.agentSessionId!,
+      artifacts: publication.artifacts,
+    } as unknown as Extract<ExecutionOutcome, { status: "completed" }>["result"],
+  };
+}
+
 async function resetFailedFormatter(
   repair: RepairRequest,
   worktree: string,

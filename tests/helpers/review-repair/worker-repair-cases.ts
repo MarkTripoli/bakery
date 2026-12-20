@@ -302,6 +302,13 @@ done
   },
 ];
 
+function fakeFormatter(aux: string): Promise<string> {
+  return writeExecutable(
+    join(aux, "fake-format"),
+    `#!/bin/sh\nprintf formatted > formatted.txt\n`,
+  );
+}
+
 async function exists(path: string): Promise<boolean> {
   try {
     await lstat(path);
@@ -443,6 +450,102 @@ export function registerWorkerRepairCases(): void {
               }
             },
           );
+        }
+      },
+    );
+
+    repairTest(
+      `${adapter.name} formats a format-only failure and skips the agent`,
+      async () => {
+        const repository = await candidateRepository();
+        try {
+          const formatter = await fakeFormatter(repository.aux);
+          const profile = await reviewProfile({
+            baseSha: repository.baseSha,
+            commands: [{ id: "format", argv: [formatter, "--check"] }],
+          });
+          const driver = await adapter.build(repository, "edit");
+          const assignment = repairAssignment(
+            profile,
+            inputFor(repository, {
+              findings: [],
+              failedChecks: [failedCheck({ checkId: "format" })],
+            }),
+          );
+          const result = workerActionOutputSchema("harness.repair").parse(
+            completed(
+              await driver.executor.execute(
+                assignment,
+                new AbortController().signal,
+              ),
+            ),
+          ) as Record<string, unknown>;
+          assertFalse(await exists(driver.ranPath), "the agent was invoked");
+          assertEquals(result.baseSha, repository.revision);
+          assertEquals(
+            result.headSha,
+            await gitText(repository.dir, ["rev-parse", "HEAD"]),
+          );
+          assert(result.headSha !== repository.revision);
+          assertEquals(
+            await gitText(repository.dir, [
+              "show",
+              "HEAD:formatted.txt",
+            ]),
+            "formatted",
+          );
+          assertEquals(
+            await gitText(repository.dir, ["status", "--porcelain"]),
+            "",
+          );
+        } finally {
+          await disposeRepository(repository);
+        }
+      },
+    );
+
+    repairTest(
+      `${adapter.name} formats first and gives the agent only the lint failure`,
+      async () => {
+        const repository = await candidateRepository();
+        try {
+          const formatter = await fakeFormatter(repository.aux);
+          const profile = await reviewProfile({
+            baseSha: repository.baseSha,
+            commands: [
+              { id: "format", argv: [formatter, "--check"] },
+              { id: "lint", argv: ["deno", "lint", "--quiet"] },
+            ],
+          });
+          const driver = await adapter.build(repository, "edit");
+          const assignment = repairAssignment(
+            profile,
+            inputFor(repository, {
+              findings: [],
+              failedChecks: [
+                failedCheck({ checkId: "format" }),
+                failedCheck({ checkId: "lint" }),
+              ],
+            }),
+          );
+          workerActionOutputSchema("harness.repair").parse(
+            completed(
+              await driver.executor.execute(
+                assignment,
+                new AbortController().signal,
+              ),
+            ),
+          );
+          assert(await exists(driver.ranPath), "the agent did not run");
+          const prompt = await driver.prompt();
+          assertStringIncludes(prompt, '"checkId": "lint"');
+          assertFalse(prompt.includes('"checkId": "format"'));
+          assertEquals(
+            await gitText(repository.dir, ["show", "HEAD:formatted.txt"]),
+            "formatted",
+          );
+        } finally {
+          await disposeRepository(repository);
         }
       },
     );

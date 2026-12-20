@@ -63,6 +63,8 @@ import {
 import {
   applyRepairMoves,
   buildRepairPrompt,
+  formatRepairWorktree,
+  publishFormatterOnlyRepair,
   repairMustChangeFiles,
   repairNoChangesDetail,
   createHarnessBusyLatch,
@@ -1889,11 +1891,37 @@ async function executePiHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
+  const formatting = repair === undefined
+    ? undefined
+    : await formatRepairWorktree(repair, worktree, signal);
+  const formatOnly = await publishFormatterOnlyRepair(formatting, {
+    assignment,
+    repository: worktree,
+    baseSha,
+    signal,
+    publish: options.publishFor(assignment),
+    commitMessage: repair === undefined
+      ? ""
+      : repairCommitMessage(repair.revision),
+    commitUserEmail: "bakery-harness@bakery.local",
+    commitUserName: "Bakery Pi Harness",
+    artifactName: `pi-patch-${assignment.jobId}-${assignment.fence}.diff`,
+    source: "pi-harness",
+    commitFailureCode: "PI_HARNESS_COMMIT_FAILED",
+    commitFailureRetryable: false,
+    digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+    gitFailurePrefix: "PI_HARNESS",
+    secrets: restore.secrets,
+    restoreTarget: restore,
+    restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+    faultTitle: "The Pi harness could not complete the bounded task",
+  });
+  if (formatOnly) return formatOnly;
   const prompt = withBaseNotMergedNote(
     repair !== undefined
       ? buildRepairPrompt(
         await withFailedCheckOutput(
-          repair,
+          formatting?.request ?? repair,
           assignment,
           options.readAttemptContext,
         ),
