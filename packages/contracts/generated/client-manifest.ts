@@ -61687,6 +61687,63 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version of the enrollment record."
+              },
+              "startupFailure": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Reason code the worker stopped with."
+                      },
+                      "path": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The missing path the worker named, or null when it named none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerStartupFailure.path may be null in this transport value."
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Short message the worker gave."
+                      },
+                      "fixStep": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Plain step the server derived from the reason code that fixes the problem."
+                      },
+                      "reportedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "UTC timestamp when the server stored the report."
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "path",
+                      "message",
+                      "fixStep",
+                      "reportedAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Why the worker started with this setup code stopped before it could connect, or null when it reported nothing."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerEnrollmentSummary.startupFailure may be null in the safe projection."
               }
             },
             "required": [
@@ -94577,6 +94634,63 @@ export const clientManifest = {
             }
           ],
           "description": "EnrollmentStatus.snapshotCursor may be null in the safe projection."
+        },
+        "startupFailure": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Reason code the worker stopped with."
+                },
+                "path": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The missing path the worker named, or null when it named none."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerStartupFailure.path may be null in this transport value."
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Short message the worker gave."
+                },
+                "fixStep": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Plain step the server derived from the reason code that fixes the problem."
+                },
+                "reportedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "UTC timestamp when the server stored the report."
+                }
+              },
+              "required": [
+                "code",
+                "path",
+                "message",
+                "fixStep",
+                "reportedAt"
+              ],
+              "additionalProperties": false,
+              "description": "Why the worker started with this enrollment's setup code stopped before it could connect, or null when it reported nothing."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "EnrollmentStatus.startupFailure may be null in the safe projection."
         }
       },
       "required": [
