@@ -170,6 +170,17 @@ export function stageWait(
     : "automatic";
 }
 
+export function runStartedAfter(
+  run: { createdAt: string; startedAt?: string | null } | undefined,
+  turn: { finishedAt: string | null; updatedAt: string },
+): boolean {
+  if (run === undefined) return false;
+  const began = Date.parse(run.startedAt ?? run.createdAt);
+  const ended = Date.parse(turn.finishedAt ?? turn.updatedAt);
+  if (Number.isNaN(began) || Number.isNaN(ended)) return false;
+  return began > ended;
+}
+
 export function stageHold(
   task: Pick<TaskResponse, "currentRunId">,
   questions: readonly Pick<

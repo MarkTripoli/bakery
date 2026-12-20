@@ -290,6 +290,21 @@ test("an unreadable clone reports unknown with a path-free reason", async () => 
   assertFalse((check.reason ?? "").includes(missing));
 });
 
+test("a missing workspace folder is named and the clone is requested", async () => {
+  const stateDir = await makeTempDir({ prefix: "bakery-wt-absent-" });
+  const absent = `${stateDir}/no-such-folder`;
+  const check = await harnessWorktreeCheck(
+    { repository: absent, stateDir },
+    createHarnessBusyLatch(),
+  );
+  assertEquals(check.status, "fail");
+  assertEquals(
+    check.reason,
+    `The agent workspace folder ${absent} does not exist. Clone the repository there, then check again.`,
+  );
+  assertFalse((check.reason ?? "").includes("HARNESS_WORKTREE_UNREADABLE"));
+});
+
 async function fakeExecutor(
   dir: string,
   releaseFile: string,
