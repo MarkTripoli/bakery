@@ -3,10 +3,22 @@ import type { WorkerResponse } from "../api/client.ts";
 
 type WorkerVersionFields = Pick<
   WorkerResponse,
-  "workerVersion" | "serverWorkerVersion" | "workerUpdate"
+  "workerVersion" | "serverWorkerVersion" | "workerUpdate" | "waitingRunNames"
 >;
 
-function updateTextKey(update: WorkerVersionFields["workerUpdate"]): string {
+function runNames(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((name): name is string => typeof name === "string")
+    : [];
+}
+
+function updateTextKey(
+  update: WorkerVersionFields["workerUpdate"],
+  runs: readonly string[],
+): string {
+  if (update?.state === "waiting_for_idle" && runs.length > 0) {
+    return "machines.worker.update.waiting_for_idle_runs";
+  }
   return update?.state === "rolled_back" && update.reason === "integrity"
     ? "machines.worker.update.rolled_back_integrity"
     : `machines.worker.update.${update?.state}`;
@@ -21,9 +33,11 @@ export function workerUpdateText(
   const state = row.workerUpdate?.state;
   if (!version || !server || server === version) return undefined;
   if (!state || state === "current") return undefined;
-  return translate(updateTextKey(row.workerUpdate) as never, {
+  const runs = runNames(row.waitingRunNames);
+  return translate(updateTextKey(row.workerUpdate, runs) as never, {
     target: row.workerUpdate?.targetVersion ?? server,
     version,
+    runs: runs.join(", "),
   });
 }
 

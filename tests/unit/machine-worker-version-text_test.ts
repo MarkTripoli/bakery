@@ -26,6 +26,33 @@ function row(
   };
 }
 
+test("a busy machine says it is waiting to update and names the runs", () => {
+  const waiting = {
+    ...row(null),
+    workerUpdate: {
+      state: "waiting_for_idle" as const,
+      targetVersion: "1.1.0",
+      detail: null,
+      reason: null,
+      reportedAt: "2026-12-08T00:00:00.000Z",
+    },
+    waitingRunNames: ["Fix login", "Add export"],
+  };
+  const text =
+    ((key: string, values: Record<string, string>) =>
+      key === "machines.worker.update.waiting_for_idle_runs"
+        ? `Waiting to update: ${values.runs}`
+        : key) as never;
+  assertEquals(
+    workerUpdateText(waiting, text),
+    "Waiting to update: Fix login, Add export",
+  );
+  assertEquals(
+    workerUpdateText({ ...waiting, waitingRunNames: [] }, text),
+    "machines.worker.update.waiting_for_idle",
+  );
+});
+
 test("a release that failed its integrity check reads differently from one that would not start", () => {
   assertEquals(
     workerUpdateText(
