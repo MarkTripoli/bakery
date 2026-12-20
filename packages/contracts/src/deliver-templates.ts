@@ -10,7 +10,6 @@ import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import {
   reviewStopSentence,
   revisionStopSentence,
-  SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
   VERIFICATION_SLOT,
@@ -108,6 +107,13 @@ const CANDIDATE_CHECKOUT: Json = Object.freeze({
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const artifactOf = (id: string) => `$step.${id}.outputs.${id}`;
 
+export const OUTLINED_CHANGE_OFFER_PROMPT =
+  "This plan has more than one phase, and Deliver: small change builds one. Approve to continue as Deliver: outlined change (deliver-lean) and build every phase of this plan in this run, or reject to stop the run.";
+export const OUTLINED_CHANGE_OFFER_CONTINUE = "Continue as outlined change";
+export const OUTLINED_CHANGE_OFFER_STOP = "Stop the run";
+
+export const OUTLINED_CHANGE_OFFER_STEP = "plan_size.offer_outlined_change";
+
 function onePhaseOnly(planStep: string): Json {
   return Object.freeze({
     id: "plan_size",
@@ -116,14 +122,16 @@ function onePhaseOnly(planStep: string): Json {
       when: `${artifactOf(planStep)}.facts.phaseCount > 1`,
       then: Object.freeze([
         Object.freeze({
-          id: "stop_before_building",
-          name: "Check the plan has one phase",
+          id: "offer_outlined_change",
+          name: "Offer Deliver: outlined change",
           description:
-            "Stops the run before the build if the plan has more than one phase.",
-          uses: "workflow.stop",
+            "Asks whether to build every phase of this plan, as Deliver: outlined change does, when the plan has more than one phase. Stopping the run ends it.",
+          uses: "human.approval",
           with: Object.freeze({
-            outcome: "needs_human",
-            reason: SINGLE_PHASE_STOP_SENTENCE,
+            prompt: OUTLINED_CHANGE_OFFER_PROMPT,
+            approveLabel: OUTLINED_CHANGE_OFFER_CONTINUE,
+            rejectLabel: OUTLINED_CHANGE_OFFER_STOP,
+            allowRequestChanges: false,
           }),
         }),
       ]),

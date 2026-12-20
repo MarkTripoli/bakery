@@ -75278,6 +75278,12 @@
                           "type": "string",
                           "const": "fixed",
                           "description": "Fixed workflow; no toolchain discovery."
+                        },
+                        "affectedTestsCommandId": {
+                          "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
                         }
                       },
                       "required": [
@@ -82481,6 +82487,12 @@
                                           "type": "string",
                                           "const": "fixed",
                                           "description": "Fixed workflow; no toolchain discovery."
+                                        },
+                                        "affectedTestsCommandId": {
+                                          "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100
                                         }
                                       },
                                       "required": [
@@ -199178,6 +199190,12 @@
                               "type": "string",
                               "const": "fixed",
                               "description": "Fixed workflow; no toolchain discovery."
+                            },
+                            "affectedTestsCommandId": {
+                              "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
                             }
                           },
                           "required": [
@@ -220367,6 +220385,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -221026,6 +221050,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -222628,6 +222658,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -223631,6 +223667,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -224290,6 +224332,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -225833,6 +225881,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -226492,6 +226546,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -228034,6 +228094,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -228693,6 +228759,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -230292,6 +230364,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -230951,6 +231029,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -232654,6 +232738,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -233313,6 +233403,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -234884,6 +234980,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -235543,6 +235645,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -237135,6 +237243,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -237794,6 +237908,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -239476,6 +239596,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -240135,6 +240261,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -241681,6 +241813,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -242340,6 +242478,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -243882,6 +244026,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -244541,6 +244691,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -246221,6 +246377,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -246880,6 +247042,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -248416,6 +248584,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -249075,6 +249249,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -250652,6 +250832,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -251311,6 +251497,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -252919,6 +253111,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -253578,6 +253776,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -255179,6 +255383,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -255838,6 +256048,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -257394,6 +257610,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -258053,6 +258275,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -259653,6 +259881,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -260312,6 +260546,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -349637,6 +349877,12 @@
                       "type": "string",
                       "const": "fixed",
                       "description": "Fixed workflow; no toolchain discovery."
+                    },
+                    "affectedTestsCommandId": {
+                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
                     }
                   },
                   "required": [
@@ -356864,6 +357110,12 @@
                                       "type": "string",
                                       "const": "fixed",
                                       "description": "Fixed workflow; no toolchain discovery."
+                                    },
+                                    "affectedTestsCommandId": {
+                                      "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -473905,6 +474157,12 @@
                           "type": "string",
                           "const": "fixed",
                           "description": "Fixed workflow; no toolchain discovery."
+                        },
+                        "affectedTestsCommandId": {
+                          "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
                         }
                       },
                       "required": [
@@ -495140,6 +495398,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -495799,6 +496063,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -497401,6 +497671,12 @@
                               "type": "string",
                               "const": "fixed",
                               "description": "Fixed workflow; no toolchain discovery."
+                            },
+                            "affectedTestsCommandId": {
+                              "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
                             }
                           },
                           "required": [
@@ -498404,6 +498680,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -499063,6 +499345,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -500606,6 +500894,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -501265,6 +501559,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -502807,6 +503107,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -503466,6 +503772,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -505065,6 +505377,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -505724,6 +506042,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -507427,6 +507751,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -508086,6 +508416,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -509657,6 +509993,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -510316,6 +510658,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -511908,6 +512256,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -512567,6 +512921,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -514249,6 +514609,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -514908,6 +515274,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -516454,6 +516826,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -517113,6 +517491,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -518655,6 +519039,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -519314,6 +519704,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -520994,6 +521390,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -521653,6 +522055,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -523189,6 +523597,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -523848,6 +524262,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -525425,6 +525845,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -526084,6 +526510,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -527692,6 +528124,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -528351,6 +528789,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -529952,6 +530396,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -530611,6 +531061,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -532167,6 +532623,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -532826,6 +533288,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -534426,6 +534894,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -535085,6 +535559,12 @@
                                   "type": "string",
                                   "const": "fixed",
                                   "description": "Fixed workflow; no toolchain discovery."
+                                },
+                                "affectedTestsCommandId": {
+                                  "description": "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [

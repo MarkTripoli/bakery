@@ -2358,19 +2358,77 @@ function claudeCredentials(
   });
 }
 
+export const CLAUDE_START_UNAVAILABLE_REASON =
+  "Claude could not start on this machine. Run `claude --version` there to see why.";
+const CLAUDE_START_OK_TTL_MS = 300_000;
+const CLAUDE_START_FAIL_TTL_MS = 15_000;
+const CLAUDE_START_WAIT_MS = 5_000;
+
+export async function claudeStarts(
+  options: ClaudeHarnessOptions,
+): Promise<boolean> {
+  let home: string | undefined;
+  try {
+    home = await mkdtemp(join(tmpdir(), "bakery-claude-start-"));
+    const probe = await probeHarnessVersion(
+      options.claudeExecutable ?? "claude",
+      options.repository ?? home,
+      { HOME: await prepareHarnessHome(home) },
+      new AbortController().signal,
+      CLAUDE_START_WAIT_MS,
+    );
+    return probe.version !== undefined;
+  } catch {
+    return false;
+  } finally {
+    if (home !== undefined) await rm(home, { recursive: true, force: true });
+  }
+}
+
+function cachedClaudeStart(
+  options: ClaudeHarnessOptions,
+): () => Promise<boolean> {
+  let last: { readonly ok: boolean; readonly at: number } | undefined;
+  let pending: Promise<boolean> | undefined;
+  return async () => {
+    const now = Date.now();
+    if (
+      last !== undefined &&
+      now - last.at <
+        (last.ok ? CLAUDE_START_OK_TTL_MS : CLAUDE_START_FAIL_TTL_MS)
+    ) {
+      return last.ok;
+    }
+    pending ??= claudeStarts(options).then((ok) => {
+      last = { ok, at: Date.now() };
+      return ok;
+    }).finally(() => {
+      pending = undefined;
+    });
+    return await pending;
+  };
+}
+
 async function claudeModelCheck(
   options: ClaudeHarnessOptions,
+  starts: () => Promise<boolean>,
 ): Promise<WorkerInventoryCheck> {
   const available = await anyAccountHomeReady(
     options.accountHomes,
     options.authSourceDir,
     claudeAuthSourceAvailable,
   );
+  const started = available ? await starts() : true;
+  const reason = !available
+    ? CLAUDE_AUTH_UNAVAILABLE_REASON
+    : started
+    ? undefined
+    : CLAUDE_START_UNAVAILABLE_REASON;
   return {
     checkId: CLAUDE_MODEL_CHECK_ID,
     checkVersion: CLAUDE_MODEL_CHECK_VERSION,
-    status: available ? "pass" : "fail",
-    ...(available ? {} : { reason: CLAUDE_AUTH_UNAVAILABLE_REASON }),
+    status: reason === undefined ? "pass" : "fail",
+    ...(reason === undefined ? {} : { reason }),
     observedAt: new Date().toISOString(),
   };
 }
@@ -2408,6 +2466,7 @@ export function createClaudeHarnessExecutor(
   const inner = options.inner;
   const harnessBusy = createHarnessBusyLatch(options.repository);
   const guard = harnessWorktreeGuard(options);
+  const claudeStart = cachedClaudeStart(options);
   return {
     supportedActions: [
       ...new Set([
@@ -2455,7 +2514,7 @@ export function createClaudeHarnessExecutor(
       const delegated = await inner?.readinessChecks?.() ?? [];
       const checks = [
         ...delegated.filter((check) => check.checkId !== CLAUDE_MODEL_CHECK_ID),
-        await claudeModelCheck(options),
+        await claudeModelCheck(options, claudeStart),
       ];
       return await harnessReadinessChecks(checks, guard, harnessBusy);
     },
