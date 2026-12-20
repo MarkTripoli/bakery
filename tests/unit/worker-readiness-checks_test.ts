@@ -549,6 +549,33 @@ test("supervisor re-bases on STATE_CONFLICT using the next heartbeat revision", 
     );
   }));
 
+test("a machine whose Claude start check fails reports the start reason and is not asked for model work", () =>
+  withDirectory(async (directory) => {
+    await writeFile(`${directory}/.credentials.json`, "{}");
+    const claude = createClaudeHarnessExecutor({
+      publishFor: () => {
+        throw new Error("UNUSED");
+      },
+      repositoryFor: () => directory,
+      authSourceDir: directory,
+      claudeExecutable: await stubClaude(directory, "exit 1"),
+    });
+    const harness = await startHarness(directory, {
+      checks: () => claude.readinessChecks!(),
+      revision: () => 1,
+      inventory: () => receipt(1),
+      capabilities: ["git", "model"],
+      stopWhen: (state) => state.claims.length >= 1,
+    });
+    const [model] = capabilityChecks(
+      harness.reports[0].checks as WorkerInventoryCheck[],
+    );
+    assertEquals(model.checkId, "capability:model");
+    assertEquals(model.status, "fail");
+    assertEquals(model.reason, CLAUDE_START_UNAVAILABLE_REASON);
+    assertEquals(harness.claims[0].capabilities, ["git"]);
+  }));
+
 test("a dirty harness clone reports a needs-attention git check and drops git from claims", () =>
   withDirectory(async (directory) => {
     const scratch = await prepareScratchRepository("bakery-readiness-dirty-");
