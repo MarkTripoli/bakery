@@ -8,9 +8,9 @@ import { isQuiesced } from "./maintenance.ts";
 
 export const TRACE_TABLES = ["spans", "traces", "trace_runs"] as const;
 export const TRACE_TIME_COLUMNS = [
-  "timestamp",
-  "created_at",
   "start_time",
+  "timestamp",
+  "ended_at",
 ] as const;
 export const TRACE_DELETE_BATCH_SIZE = 5000;
 
@@ -21,7 +21,27 @@ export type TraceRetentionResult = {
   readonly databaseBytes: number;
 };
 
-type TraceTarget = { readonly table: string; readonly column: string };
+type TraceTimeKind = "timestamptz" | "timestamp" | "unix_ms";
+
+type TraceTarget = {
+  readonly table: string;
+  readonly column: string;
+  readonly kind: TraceTimeKind;
+};
+
+const TIME_KINDS: Readonly<Record<string, TraceTimeKind>> = {
+  "timestamp with time zone": "timestamptz",
+  "timestamp without time zone": "timestamp",
+  bigint: "unix_ms",
+};
+
+function olderThanCutoff(column: string, kind: TraceTimeKind): string {
+  if (kind === "unix_ms") return `(${column} > 0 and ${column} < $1::bigint)`;
+  if (kind === "timestamp") {
+    return `${column} < ($1::timestamptz at time zone 'UTC')`;
+  }
+  return `${column} < $1::timestamptz`;
+}
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
@@ -35,23 +55,29 @@ async function findTargets(
   schema: string,
 ): Promise<TraceTarget[]> {
   const result = await database.query<
-    { table: string; column: string }
+    { table: string; column: string; type: string }
   >(
-    `select table_name as "table", column_name as "column"
+    `select table_name as "table", column_name as "column", data_type as "type"
        from information_schema.columns
       where table_schema = $1
         and table_name = any($2::text[])
         and column_name = any($3::text[])
-        and data_type in ('timestamp with time zone', 'timestamp without time zone')`,
+        and data_type in ('timestamp with time zone', 'timestamp without time zone', 'bigint')`,
     [schema, [...TRACE_TABLES], [...TRACE_TIME_COLUMNS]],
   );
   const targets: TraceTarget[] = [];
   for (const table of TRACE_TABLES) {
-    const columns = result.rows
-      .filter((row) => row.table === table)
-      .map((row) => row.column);
-    const column = TRACE_TIME_COLUMNS.find((name) => columns.includes(name));
-    if (column) targets.push({ table, column });
+    const rows = result.rows.filter((row) => row.table === table);
+    const match = TRACE_TIME_COLUMNS
+      .map((name) => rows.find((row) => row.column === name))
+      .find((row) => row !== undefined && TIME_KINDS[row.type] !== undefined);
+    if (match) {
+      targets.push({
+        table,
+        column: match.column,
+        kind: TIME_KINDS[match.type] as TraceTimeKind,
+      });
+    }
   }
   return targets;
 }
@@ -88,8 +114,8 @@ export async function deleteOldTraces(
   const schema = input.schema ?? "public";
   const batchSize = input.batchSize ?? TRACE_DELETE_BATCH_SIZE;
   const now = input.now ?? new Date();
-  const cutoff = new Date(now.getTime() - input.retentionDays * 86_400_000)
-    .toISOString();
+  const cutoffMs = now.getTime() - input.retentionDays * 86_400_000;
+  const cutoff = new Date(cutoffMs).toISOString();
   const targets = await findTargets(database, schema);
   if (targets.length === 0) {
     throw new Error(
@@ -109,10 +135,10 @@ export async function deleteOldTraces(
         `delete from ${table}
           where ctid = any(array(
             select ctid from ${table}
-             where ${column} < $1::timestamptz
+             where ${olderThanCutoff(column, target.kind)}
              limit $2
           ))`,
-        [cutoff, batchSize],
+        [target.kind === "unix_ms" ? cutoffMs : cutoff, batchSize],
       );
       const count = result.rowCount ?? 0;
       trimmed += count;

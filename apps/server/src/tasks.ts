@@ -167,7 +167,12 @@ if (task === "agent-releases") {
 }
 
 if (task === "trace-retention") {
-  const inngestDatabaseUrl = process.env.BAKERY_INNGEST_DATABASE_URL?.trim();
+  const traceEnvironment = readEnvironmentSnapshot([
+    "BAKERY_INNGEST_DATABASE_URL",
+    "BAKERY_TRACE_RETENTION_DAYS",
+  ]);
+  const inngestDatabaseUrl = traceEnvironment.BAKERY_INNGEST_DATABASE_URL
+    ?.trim();
   if (!inngestDatabaseUrl) {
     console.error(
       "bakery-server trace-retention: INNGEST_DATABASE_URL_REQUIRED",
@@ -176,7 +181,7 @@ if (task === "trace-retention") {
   }
   let retentionDays: number;
   try {
-    retentionDays = readTraceRetentionDays(process.env);
+    retentionDays = readTraceRetentionDays(traceEnvironment);
   } catch {
     console.error(
       "bakery-server trace-retention: TRACE_RETENTION_DAYS_INVALID",
