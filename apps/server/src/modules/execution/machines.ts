@@ -299,8 +299,6 @@ async function safeWorkerProjection(
         and status in ('leased', 'running', 'canceling', 'quarantined')`,
     [host.organization_id, host.id],
   );
-  // Titles of the tasks whose runs this machine still holds, so the page can
-  // name what an update is waiting for.
   const waitingRuns = await transaction.query<{ title: string }>(
     `select task.title
        from bakery.job_attempts attempt

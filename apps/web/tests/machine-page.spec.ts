@@ -60,7 +60,6 @@ type Fixture = {
   changeRefusal: number | null;
   maintenanceReads: number;
   maintenanceReadFails: boolean;
-  /** Worker build facts: a machine behind the server and what it waits for. */
   workerBuild?: Record<string, unknown>;
 };
 

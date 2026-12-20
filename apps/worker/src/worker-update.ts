@@ -532,9 +532,6 @@ export async function createWorkerUpdater(
     report: () => report,
     claimsClosed: () => closed,
     async accept(build) {
-      // A worker that is behind the server takes no new claim from the moment
-      // it learns of the newer build, not only after the checks below settle.
-      // `settle` reopens claims for any state that is not an update in progress.
       if (
         build && build.version !== env.version &&
         failedVersion !== build.version

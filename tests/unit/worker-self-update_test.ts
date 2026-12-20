@@ -250,15 +250,12 @@ test("a worker behind the server takes no claim from learning of the build until
     });
     assert(made !== null);
     update = made;
-    // Busy: the build is accepted but the last run is still going.
     f.idle.value = false;
     const first = update.accept(f.build);
-    // Closed at once, before any check has settled.
     assertEquals(update.claimsClosed(), true);
     await first;
     assertEquals(update.report().state, "waiting_for_idle");
     assertEquals(update.claimsClosed(), true);
-    // The last run ends: claims stay closed through the update start.
     f.idle.value = true;
     await update.accept(f.build);
     assertEquals(update.report().state, "restarting");
@@ -270,9 +267,6 @@ test("a worker behind the server takes no claim from learning of the build until
   }
 });
 
-// The gate is per worker: each updater asks only its own host whether it is
-// idle. No deployment-wide "no unfinished runs" check exists anywhere in the
-// update path, so a busy worker never holds back an idle one.
 test("an idle worker updates while another worker on the same server build is busy", async () => {
   const busy = await fixture();
   const idle = await fixture();
