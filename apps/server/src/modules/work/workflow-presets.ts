@@ -679,9 +679,12 @@ export function presetOutput(
 
 function assertSomethingToWrite(
   preset: WorkflowPresetDefinition,
-  task: Readonly<{ description: string }>,
+  task: Readonly<{ description: string; request?: string | null }>,
 ): void {
-  if (!presetNeedsRepository(preset) && task.description.trim() === "") {
+  if (
+    !presetNeedsRepository(preset) && task.description.trim() === "" &&
+    (task.request ?? "").trim() === ""
+  ) {
     throw unprocessable(["inputs", "brief"], "brief_required");
   }
 }
@@ -774,6 +777,8 @@ export function presetBriefInputs(
     task_type: string;
     repository_id?: string | null;
     referenceNotes?: string | null;
+    request?: string | null;
+    teamNotes?: string | null;
   },
   approvedPlan?: ApprovedPlanForInstructions | null,
   roomBytes: number = Number.POSITIVE_INFINITY,
@@ -787,9 +792,16 @@ export function presetBriefInputs(
   } & BriefLists;
   instructions: string;
 } {
+  const briefDescription = [
+    task.request ? `Request for this run: ${task.request}` : "",
+    task.request && task.description !== ""
+      ? `Task brief (background):\n${task.description}`
+      : task.description,
+    task.teamNotes ? `Team notes since the last run:\n${task.teamNotes}` : "",
+  ].filter((part) => part !== "").join("\n\n");
   const base = {
     title: task.title,
-    description: task.description,
+    description: briefDescription,
     taskType: task.task_type,
     ...briefLists(task.description),
   };
@@ -804,6 +816,8 @@ export function presetBriefInputs(
         title: task.title,
         description: task.description,
         referenceNotes: task.referenceNotes,
+        request: task.request,
+        teamNotes: task.teamNotes,
         approvedPlan,
       }),
       budgetBytes - reservedBytes,

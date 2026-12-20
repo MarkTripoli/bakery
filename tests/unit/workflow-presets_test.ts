@@ -42,6 +42,7 @@ import {
   presetOutput,
   repeatAround,
 } from "../../apps/server/src/modules/work/workflow-presets.ts";
+import { renderTeamNotes } from "../../apps/server/src/modules/work/team-notes.ts";
 import { implementPrompt } from "../../apps/worker/src/implement-prompt.ts";
 
 const repositoryId = "00000000-0000-4000-8000-0000000000a1";
@@ -376,6 +377,50 @@ test("implement instructions render title and description with no plan", () => {
     renderImplementInstructions({ title: "T", description: "" }),
     "Task: T",
   );
+});
+
+test("a run request leads the instructions and the brief stays as background", () => {
+  const text = renderImplementInstructions({
+    title: "T",
+    description: "Old brief",
+    request: "Add a retry",
+  });
+  assertEquals(
+    text,
+    "Task: T\n\nRequest for this run: Add a retry\n\nTask brief (background):\nOld brief",
+  );
+});
+
+test("the edited brief is the one the planning input carries", () => {
+  const inputs = presetBriefInputs({
+    title: "T",
+    description: "Edited brief",
+    task_type: "feature",
+  });
+  assertEquals(inputs.brief.description, "Edited brief");
+  assert(inputs.instructions.includes("Edited brief"));
+});
+
+test("a run request and team notes reach the planning input", () => {
+  const inputs = presetBriefInputs({
+    title: "T",
+    description: "Old brief",
+    task_type: "feature",
+    request: "Add a retry",
+    teamNotes: renderTeamNotes(["Use the queue helper", "  "]),
+  });
+  assert(inputs.instructions.includes("Request for this run: Add a retry"));
+  assert(
+    inputs.instructions.includes(
+      "Team notes since the last run:\n- Use the queue helper",
+    ),
+  );
+  assert(inputs.brief.description.startsWith("Request for this run: Add a retry"));
+  assert(inputs.brief.description.includes("- Use the queue helper"));
+});
+
+test("no team notes render as nothing", () => {
+  assertEquals(renderTeamNotes([" ", ""]), null);
 });
 
 test("implement instructions render the approved plan deterministically", () => {

@@ -2035,6 +2035,43 @@ test("the typed message is still there after the new run starts", async ({ page 
   await expect(field).toHaveValue("Keep this note");
 });
 
+test("the New run form sends the typed request with the run", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: Record<string, unknown>[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: runFixture("running") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("textbox", { name: "What should this run do?" }).fill(
+    "  Add a retry to the uploader  ",
+  );
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({ request: "Add a retry to the uploader" });
+});
+
+test("the New run form sends no request when the box is empty", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: Record<string, unknown>[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: runFixture("running") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).not.toHaveProperty("request");
+});
+
 test("Agent sends an agent request", async ({ page }) => {
   const state = await open(page);
   await page.getByLabel("Agent", { exact: true }).check({ force: true });

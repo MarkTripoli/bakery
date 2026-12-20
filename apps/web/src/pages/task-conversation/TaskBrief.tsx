@@ -73,7 +73,8 @@ export function TaskBrief(props: TaskBriefProps) {
   });
   const references = tagged ? read.data?.items : [];
   const waiting = references === undefined;
-  const runStarted = task.status !== "draft" && task.currentRunId !== null;
+  const runStarted = task.status !== "draft" && task.currentRunId !== null &&
+    !editable;
   if (editing && (editable || runStarted) && references !== undefined) {
     return (
       <TaskBriefForm

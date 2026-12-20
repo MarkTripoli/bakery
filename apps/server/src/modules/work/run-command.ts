@@ -64,6 +64,7 @@ import {
 import { requestRunStart } from "./run-start.ts";
 import { resolveRunTarget, withTargetFirst } from "./task-targets.ts";
 import { readRunReferences } from "./task-references.ts";
+import { readTeamNotes } from "./team-notes.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { resolveDependencyReadiness } from "./dependency-readiness.ts";
 import {
@@ -1548,7 +1549,13 @@ export async function createRunCommand(
     { organizationId, principalId, context },
     task.id,
   );
-  const briefed = { ...task, referenceNotes: references.notes };
+  const teamNotes = await readTeamNotes(transaction, organizationId, task);
+  const briefed = {
+    ...task,
+    referenceNotes: references.notes,
+    request: input.request ?? null,
+    teamNotes,
+  };
   const suppliedInputs = preset
     ? {
       ...presetRunInputs(preset, briefed, approvedPlan, gates),
