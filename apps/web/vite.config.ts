@@ -1,30 +1,13 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig, loadEnv, type ProxyOptions } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { readSentryConfig } from "@bakery/config/sentry";
 import { readSentrySourcemapUpload } from "@bakery/config/sentry-build";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { proxyConfiguration } from "./server-proxy.ts";
 
 const appRoot = fileURLToPath(new URL(".", import.meta.url));
-
-function proxyConfiguration(target: string): Record<string, ProxyOptions> {
-  return Object.fromEntries(
-    [
-      "/health",
-      "/livez",
-      "/readyz",
-      "/v1",
-      "/api",
-      "/mcp",
-      "/.well-known/oauth-protected-resource",
-      "/.well-known/oauth-authorization-server",
-    ].map((path) => [
-      path,
-      { target, ws: path === "/v1" },
-    ]),
-  );
-}
 
 export default defineConfig(({ mode, command }) => {
   const env = { ...loadEnv(mode, appRoot, ""), ...process.env };

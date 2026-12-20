@@ -122,6 +122,10 @@ export type ScenarioOptions = PolicyOptions & {
   context?: (base: ExecutionContext) => unknown;
   /** How long ago the attempt began; the window durations must fit in. */
   attemptAge?: string;
+  reclaim?: (
+    first: WorkerAssignment,
+    worker: RegisteredWorker,
+  ) => Promise<WorkerAssignment>;
 };
 
 /** Seeds, claims and rewrites one `quality.check` job; see the file comment. */
@@ -146,9 +150,13 @@ export async function seedCheckScenario(
       },
     },
   );
-  const assignment = await claimAssignment(fixture, worker, {
+  const firstClaim = await claimAssignment(fixture, worker, {
     supportedActions: ["quality.check"],
   });
+  assertEquals(firstClaim.jobId, job.jobId);
+  const assignment = options.reclaim
+    ? await options.reclaim(firstClaim, worker)
+    : firstClaim;
   assertEquals(assignment.jobId, job.jobId);
   const claimed = (assignment.input as Record<string, unknown>)
     .repositoryProfile as Record<string, unknown>;
