@@ -604,6 +604,90 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
   }
 });
 
+test("the real open step completes for a run that continues an earlier run's pull request, takes the row over, and completes again on retry", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const firstRun = await seedRun(fixture, seed);
+    const runner = createOpenPullRequestStepRunner({
+      database: fixture.runtimePgDatabase!,
+      registration: {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+    });
+    const branch = "bakery/continued-step-branch";
+    const step = (runId: string) => ({
+      organizationId: seed!.organizationId,
+      runId,
+      taskId: seed!.taskId,
+      repositoryId: seed!.repositoryId,
+      requestedBy: fixture.adminId,
+      traceId: crypto.randomUUID().replaceAll("-", ""),
+      stepKey: "deliver.open",
+      iteration: 1,
+      action: "delivery.open_pull_request",
+      input: { headBranch: branch, title: "Continued" },
+    });
+    const first = await runner.run(step(firstRun));
+    assertEquals(first.kind, "completed", JSON.stringify(first));
+    const opened = (first as {
+      output: { providerNumber: number; headSha: string };
+    }).output;
+    const nextRun = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      `insert into bakery.workflow_runs (id, organization_id, task_id,
+         workflow_version_id, requested_by, status, snapshot, budget_limit_usd,
+         application_id, repository_id, repository_profile_id,
+         repository_profile_revision, repository_profile_digest)
+       select $3, organization_id, task_id, workflow_version_id, requested_by,
+              'running',
+              snapshot || jsonb_build_object('continuesPullRequest',
+                jsonb_build_object('number', $4::int, 'repositoryId', $5::text,
+                  'branch', $6::text, 'headSha', $7::text)),
+              budget_limit_usd, application_id, repository_id,
+              repository_profile_id, repository_profile_revision,
+              repository_profile_digest
+         from bakery.workflow_runs
+        where organization_id = $1 and id = $2`,
+      [
+        seed.organizationId,
+        firstRun,
+        nextRun,
+        opened.providerNumber,
+        seed.repositoryId,
+        branch,
+        opened.headSha,
+      ],
+    );
+    const second = await runner.run(step(nextRun));
+    assertEquals(second.kind, "completed", JSON.stringify(second));
+    assertEquals(
+      (second as { output: { runId: string } }).output.runId,
+      nextRun,
+    );
+    const retried = await runner.run(step(nextRun));
+    assertEquals(retried.kind, "completed", JSON.stringify(retried));
+    assertEquals(fixture.github.openedPullRequests().length, 1);
+    const rows = await fixture.pgDatabase.query<{ run_id: string }>(
+      `select run_id from bakery.pull_requests
+        where organization_id = $1 and task_id = $2`,
+      [seed.organizationId, seed.taskId],
+    );
+    assertEquals(rows.rows.map((row) => row.run_id), [nextRun]);
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
 test("a continued run rewrites the open pull request's description for its new head and keeps only ticks for that head", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;

@@ -85,12 +85,12 @@ test("every built-in draws every step it runs: none dropped, none unreadable (#4
   }
 });
 
-test("the row counts the cards the diagram draws: the Deliver templates are 21, 24, 27 and 27 (#429)", () => {
+test("the row counts the cards the diagram draws: the Deliver templates are 24, 27, 30 and 30 (#429, #1985)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [21, 24, 27, 27],
+    [24, 27, 30, 30],
   );
 });
 
@@ -114,7 +114,7 @@ test("the small change's phase check is one card with its own name, not a Yes an
   ]);
   assertEquals(
     groupsOfTree(tree).map((group) => group.label),
-    ["each", "fix", "fix"],
+    ["repeat", "each", "fix", "fix"],
   );
 });
 
@@ -157,7 +157,7 @@ test("a sign-off on gates: plan is one approval card, and the run's last stop is
     }
     assertEquals(
       groupsOfTree(tree).map((group) => group.label),
-      ["each", "fix", "fix"],
+      ["repeat", "each", "fix", "fix"],
       id,
     );
     const last = steps[steps.length - 1]!;
