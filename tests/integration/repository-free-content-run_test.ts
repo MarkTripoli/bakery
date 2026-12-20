@@ -49,8 +49,11 @@ type Agent = { agentId: string; versionId: string };
 async function activeAgent(
   fixture: WorkerFixture,
   label: string,
+  harness?: string,
 ): Promise<Agent> {
-  const versionId = await seedFundedCodingAgent(fixture, fixture, label);
+  const versionId = await seedFundedCodingAgent(fixture, fixture, label, {
+    harness,
+  });
   const agentId = (await fixture.pgDatabase.query<{ agent_id: string }>(
     "select agent_id from bakery.agent_versions where id = $1",
     [versionId],
@@ -529,8 +532,8 @@ async function storagePathOf(fixture: WorkerFixture, versionId: string) {
 
 test("the answering agent is chosen apart from the writer and reviewer, kept when a save leaves it out, and refused when unusable", () =>
   withWorkerFixture(async (fixture) => {
-    const answerer = await activeAgent(fixture, "answerer");
-    const writer = await activeAgent(fixture, "answer-writer");
+    const answerer = await activeAgent(fixture, "answerer", "claude_code");
+    const writer = await activeAgent(fixture, "answer-writer", "claude_code");
     const first = await expectJson<Defaults>(
       await save(fixture, writer.agentId, null, undefined, answerer.agentId),
       200,
@@ -558,12 +561,6 @@ test("the answering agent is chosen apart from the writer and reviewer, kept whe
       )).includes("agent_unknown"),
     );
     const codex = await activeAgent(fixture, "answer-codex");
-    await fixture.pgDatabase.query(
-      `update bakery.agent_versions
-          set config = jsonb_set(config, '{harness}', '"codex"')
-        where id = $1`,
-      [codex.versionId],
-    );
     assert(
       (await refusal(
         await save(fixture, writer.agentId, null, kept.version, codex.agentId),
@@ -599,7 +596,10 @@ test("the answering agent is chosen apart from the writer and reviewer, kept whe
       200,
     );
     assertEquals(codexWriter.writer?.agentId, codex.agentId);
-    assertEquals(codexWriter.answerer, null);
+    assertEquals(
+      [codexWriter.answerer?.agentId, codexWriter.answerer?.answersChat],
+      [codex.agentId, false],
+    );
   }));
 
 test("a content run of a task with no project files its documents under the No project folder and runs to publish", () =>

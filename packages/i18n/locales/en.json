@@ -7807,6 +7807,7 @@
   "tasks.chat.answerer.save": "Save",
   "tasks.chat.answerer.hint": "Only you see this chat. {agent} answers, using {model}.",
   "tasks.chat.answerer.hintNoModel": "Only you see this chat. {agent} answers.",
+  "tasks.chat.answerer.hintUnavailable": "Only you see this chat. {agent} can't answer here. Switch this chat to Claude Code with Change below",
   "tasks.chat.unconfigured.member": "Ask an organization administrator to choose one in Settings, Default agents.",
   "tasks.chat.actionFailed": "That didn't go through. Try again.",
   "tasks.chat.loadFailed.title": "Can't load this chat",

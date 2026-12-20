@@ -302,7 +302,11 @@ export async function seedFundedCodingAgent(
   fixture: Pick<WorkerFixture, "app" | "pgDatabase">,
   scope: PresetScope,
   label: string,
-  options: { maxUsdReservation?: number; priced?: boolean } = {},
+  options: {
+    maxUsdReservation?: number;
+    priced?: boolean;
+    harness?: string;
+  } = {},
 ): Promise<string> {
   const billing = presetBilling(label, options.maxUsdReservation);
   await enforceSpendLimits(fixture.pgDatabase, scope.organizationId);
@@ -310,7 +314,7 @@ export async function seedFundedCodingAgent(
     await seedProviderPricingSnapshot(fixture.pgDatabase, { billing });
   }
   return await createCodingAgent(fixture, scope, label, {
-    harness: "codex",
+    harness: options.harness ?? "codex",
     billing,
   });
 }

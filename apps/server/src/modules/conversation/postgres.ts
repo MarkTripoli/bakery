@@ -12,7 +12,6 @@ import {
   type PgTransactionClient,
 } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { LIVE_COORDINATOR_HARNESSES } from "./coordinator-harness.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import {
@@ -237,13 +236,10 @@ export async function resolveAnsweringAgent(
   >(
     `select definition.id as agent_id, definition.active_version_id
        from bakery.agent_definitions definition
-       join bakery.agent_versions version
-         on version.id = definition.active_version_id
-        and version.organization_id = definition.organization_id
        left join bakery.organization_agent_defaults defaults
          on defaults.organization_id = definition.organization_id
       where definition.organization_id = $1 and definition.enabled
-        and version.config->>'harness' = any($3::text[])
+        and definition.active_version_id is not null
         and (defaults.answering_agent_id = definition.id
           or definition.slug = $2
           or defaults.writer_agent_id = definition.id)
@@ -253,7 +249,7 @@ export async function resolveAnsweringAgent(
           else 2
         end
       limit 1`,
-    [organizationId, COORDINATOR_AGENT_SLUG, [...LIVE_COORDINATOR_HARNESSES]],
+    [organizationId, COORDINATOR_AGENT_SLUG],
   );
   const row = result.rows[0];
   return row === undefined
