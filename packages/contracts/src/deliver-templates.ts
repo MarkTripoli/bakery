@@ -110,6 +110,10 @@ const CANDIDATE_CHECKOUT: Json = Object.freeze({
   repositoryId: "$input.repositoryId",
   revision: "$delivery.headSha",
 });
+const VERIFIER_CHECKOUT: Json = Object.freeze({
+  ...CANDIDATE_CHECKOUT,
+  baseRevision: "$delivery.baseSha",
+});
 
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const artifactOf = (id: string) => `$step.${id}.outputs.${id}`;
@@ -737,7 +741,7 @@ function unbuiltPhaseStop(): Json {
 
 const VERIFY_FIX_STEP = "$step.verification_fix";
 const VERIFY_PROMPT =
-  "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.";
+  "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them. The diff from the run's base commit to the candidate follows; flag only comments and code that this diff adds, never ones already in the files at the base commit.";
 const VERIFY_BUDGET = { maxTurns: 50, timeout: "60m", maxCostUsd: 6 } as const;
 const REVERIFY_BUDGET = {
   maxTurns: 30,
@@ -759,7 +763,7 @@ function verifier(
     "verification",
     budget,
     "reviewer",
-    CANDIDATE_CHECKOUT,
+    VERIFIER_CHECKOUT,
   );
 }
 

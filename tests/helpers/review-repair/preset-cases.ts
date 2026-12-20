@@ -480,6 +480,7 @@ function registerPresetShapeCases(): void {
     assertEquals(
       Object.values(DELIVERY_REFERENCES).sort(),
       [
+        "$delivery.baseSha",
         "$delivery.blockingFindings",
         "$delivery.checkIds",
         "$delivery.failedChecks",

@@ -65,6 +65,7 @@ function liveDeliverySchema(): unknown {
     checkIds: checks?.properties?.["checks"],
     failedChecks: repair?.properties?.["failedChecks"],
     blockingFindings: repair?.properties?.["findings"],
+    baseSha: repair?.properties?.["revision"],
   };
   if (Object.values(properties).some((schema) => schema === undefined)) {
     return undefined;

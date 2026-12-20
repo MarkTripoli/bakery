@@ -2547,9 +2547,9 @@ export function createClaudeHarnessExecutor(
             supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
-          (workspace) =>
+          (workspace, given) =>
             executeClaudeFreeform(
-              assignment,
+              given,
               signal,
               output,
               attempt,

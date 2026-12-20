@@ -104,6 +104,7 @@ export const DELIVERY_REFERENCES = Object.freeze(
     failedChecks: "$delivery.failedChecks",
     /** Blocking findings of the latest independent review, blocker first. */
     blockingFindings: "$delivery.blockingFindings",
+    baseSha: "$delivery.baseSha",
   } as const,
 );
 
@@ -534,13 +535,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "378257daea2221301cc0c6636e879c8e80585fb2c9bd8ac43eed229f11592af5",
+      "10e4a114093c0f429e4d553ef54c530911bb60bfd039bd6883316453ab4c83c6",
     "deliver-lean":
-      "e2beb3f3130928ffad776ef39d851fc91d68b6690715fd68db87710cd0173636",
+      "395d2b3be79f2888ab13edbfa3d270f9c84ef49d6c5b132c13225c48187aafd3",
     "deliver-full":
-      "36328f60a324f9fbe288c20daee06461f69ed1472942489e38e4aa750928bb4e",
+      "5ba4a559381dbfd0712de52a5040f4c7372b4cead5aea490d7a3e39b24914c34",
     "deliver-prd":
-      "a2940f3d629f1c74161903a89747b3c0ff5be5cb31a758dcbdbb449f969fd2c2",
+      "db2b1122ad822a674062cb9bc4820c4bb4cd075182fe48414f807535cda93f8f",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -555,7 +556,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 20,
+    revision: 21,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",

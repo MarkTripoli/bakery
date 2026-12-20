@@ -94897,6 +94897,12 @@
               "type": "string",
               "minLength": 40,
               "maxLength": 40
+            },
+            "baseRevision": {
+              "description": "Full lowercase 40-character commit SHA the run started from; when present, the session is also given the diff from this commit to the revision, and fails before starting if this commit is missing from the workspace. FreeformInput.baseRevision must contain at least 40 characters. FreeformInput.baseRevision must contain at most 40 characters.",
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40
             }
           },
           "required": [
@@ -239580,6 +239586,12 @@
                       "minLength": 40,
                       "maxLength": 40
                     },
+                    "baseRevision": {
+                      "description": "Full lowercase 40-character commit SHA the run started from; when present, the session is also given the diff from this commit to the revision, and fails before starting if this commit is missing from the workspace. FreeformInput.baseRevision must contain at least 40 characters. FreeformInput.baseRevision must contain at most 40 characters.",
+                      "type": "string",
+                      "minLength": 40,
+                      "maxLength": 40
+                    },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
                       "type": "object",
@@ -369634,6 +369646,12 @@
         },
         "revision": {
           "description": "Full lowercase 40-character commit SHA the session reads from that repository; absent to read the commit the run started from, before a candidate exists. FreeformInput.revision must contain at least 40 characters. FreeformInput.revision must contain at most 40 characters.",
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40
+        },
+        "baseRevision": {
+          "description": "Full lowercase 40-character commit SHA the run started from; when present, the session is also given the diff from this commit to the revision, and fails before starting if this commit is missing from the workspace. FreeformInput.baseRevision must contain at least 40 characters. FreeformInput.baseRevision must contain at most 40 characters.",
           "type": "string",
           "minLength": 40,
           "maxLength": 40
@@ -514664,6 +514682,12 @@
                 },
                 "revision": {
                   "description": "Full lowercase 40-character commit SHA the session reads from that repository; absent to read the commit the run started from, before a candidate exists. FreeformInput.revision must contain at least 40 characters. FreeformInput.revision must contain at most 40 characters.",
+                  "type": "string",
+                  "minLength": 40,
+                  "maxLength": 40
+                },
+                "baseRevision": {
+                  "description": "Full lowercase 40-character commit SHA the run started from; when present, the session is also given the diff from this commit to the revision, and fails before starting if this commit is missing from the workspace. FreeformInput.baseRevision must contain at least 40 characters. FreeformInput.baseRevision must contain at most 40 characters.",
                   "type": "string",
                   "minLength": 40,
                   "maxLength": 40
