@@ -1031,7 +1031,7 @@ export const clientManifest = {
       "output": "Run",
       "event": "run.requested",
       "mcp": "bakery_runs_create",
-      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "idempotency": "Idempotency-Key required",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -1365,7 +1365,7 @@ export const clientManifest = {
       "output": "Run",
       "event": "run.control_requested",
       "mcp": "bakery_runs_control",
-      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "idempotency": "Idempotency-Key required",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
