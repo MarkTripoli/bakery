@@ -487,8 +487,9 @@ test("after a retryable answer, the retry creates the run once", async () => {
   const error = await assertRejects(() => harness.execute(), StandardError);
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
   assertEquals(created, 0);
-  await harness.execute();
+  await harness.execute().catch(() => undefined);
   assertEquals(created, 1);
+  assertEquals(calls, 2);
 });
 
 test("a refused check that is already running is waited for, not failed", async () => {
