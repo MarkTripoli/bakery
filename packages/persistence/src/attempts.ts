@@ -731,9 +731,29 @@ export async function reclaimExpiredAttempts(
     job_id: string;
     fence: string | number;
     currentFence: string | number;
+    restartLost: boolean;
   }>(
     `select attempt.id, attempt.organization_id, attempt.job_id,
-            attempt.fence, job.current_fence as "currentFence"
+            attempt.fence, job.current_fence as "currentFence",
+            (
+              (
+                attempt.status = 'quarantined' and exists (
+                  select 1 from bakery.audit_events audit
+                   where audit.organization_id = attempt.organization_id
+                     and audit.operation = 'workers.attempt_quarantined'
+                     and audit.resource_id = attempt.id::text
+                     and audit.details ->> 'reason' = 'heartbeat_reconciliation'
+                )
+              ) or (
+                attempt.status in ('leased', 'running', 'canceling') and exists (
+                  select 1 from bakery.worker_hosts host
+                   where host.organization_id = attempt.organization_id
+                     and host.id = attempt.worker_host_id
+                     and host.worker_session_id is distinct from
+                         attempt.worker_session_id
+                )
+              )
+            ) as "restartLost"
        from bakery.job_attempts attempt
        join bakery.jobs job
          on job.organization_id = attempt.organization_id
@@ -786,6 +806,33 @@ export async function reclaimExpiredAttempts(
       [candidate.organization_id, candidate.id],
     );
     if (!attemptUpdate.rows[0]) continue;
+    if (candidate.restartLost) {
+      const restartBump = await transaction.query<{ runStepId: string | null }>(
+        `update bakery.jobs
+            set max_attempts = max_attempts + 1,
+                updated_at = current_timestamp, version = version + 1
+          where organization_id = $1 and id = $2
+            and status in ('leased', 'running', 'awaiting_reconciliation')
+            and cancel_requested_at is null
+          returning run_step_id as "runStepId"`,
+        [candidate.organization_id, candidate.job_id],
+      );
+      const restartStepId = restartBump.rows[0]?.runStepId ?? null;
+      if (restartStepId) {
+        await transaction.query(
+          `update bakery.run_steps
+              set error = jsonb_build_object(
+                    'code', 'WORKER_RESTARTED',
+                    'message', 'Interrupted by a worker restart, running again.'
+                  ),
+                  updated_at = current_timestamp,
+                  version = version + 1
+            where organization_id = $1 and id = $2
+              and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
+          [candidate.organization_id, restartStepId],
+        );
+      }
+    }
     const budget = await transaction.query<{
       maxAttempts: number;
       terminalAttempts: string;
@@ -863,7 +910,10 @@ export async function reclaimExpiredAttempts(
       resourceId: candidate.id,
       requestId: eventMetadata.requestId,
       traceId: eventMetadata.traceId,
-      details: { jobId: candidate.job_id, reason: "lease_expired" },
+      details: {
+        jobId: candidate.job_id,
+        reason: candidate.restartLost ? "worker_restarted" : "lease_expired",
+      },
     });
   }
 }

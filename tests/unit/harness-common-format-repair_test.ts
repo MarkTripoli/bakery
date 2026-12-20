@@ -7,12 +7,21 @@ import {
   type HarnessPatchPublicationOptions,
   publishFormatterOnlyRepair,
   type RepairFailedCheck,
+  type RepairFormatterCache,
   type RepairRequest,
 } from "../../apps/worker/src/harness-common.ts";
+import { prepareCheckCache } from "../../apps/worker/src/check-network.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
 import { makeTempDir } from "../helpers/temp.ts";
-import { access, readlink, rm, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  readFile,
+  readlink,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -272,6 +281,335 @@ test("a format-only request whose formatter changes nothing ends with a named fa
   );
   assert(outcome?.status === "failed");
   assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
+});
+
+async function formatterScript(body: string): Promise<string> {
+  const directory = await makeTempDir({ prefix: "format-script-" });
+  const path = join(directory, "formatter.sh");
+  await writeFile(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  return path;
+}
+
+async function cacheFor(scope: RepairFormatterCache) {
+  return await prepareCheckCache(scope.stateDir, {
+    repositoryId: scope.repositoryId,
+    revision: scope.revision,
+    baseSha: scope.baseSha,
+  });
+}
+
+async function cacheScope(
+  secrets: string[] = [],
+): Promise<RepairFormatterCache> {
+  return {
+    stateDir: await makeTempDir({ prefix: "format-state-" }),
+    repositoryId: crypto.randomUUID(),
+    revision: "a".repeat(40),
+    baseSha: "b".repeat(40),
+    secrets,
+  };
+}
+
+test("the repair formatter runs with the cache and store the check used", async () => {
+  const repository = await prepareScratchRepository("format-cache-");
+  const scope = await cacheScope();
+  const expected = (await cacheFor(scope)).environment;
+  const script = await formatterScript(
+    'printf "%s|%s" "$pnpm_config_store_dir" "$COREPACK_HOME" > "$PWD/seen.txt"',
+  );
+  const result = await formatRepairWorktree(
+    request([failedCheck("format", [script, "--check"])]),
+    repository.dir,
+    new AbortController().signal,
+    undefined,
+    scope,
+  );
+  assert(result.formatted);
+  assertEquals(
+    await readFile(join(repository.dir, "seen.txt"), "utf8"),
+    `${expected.pnpm_config_store_dir}|${expected.COREPACK_HOME}`,
+  );
+});
+
+test("the repair formatter runs offline and pnpm does not install first", async () => {
+  const repository = await prepareScratchRepository("format-offline-");
+  const scope = await cacheScope();
+  const script = await formatterScript(
+    'printf "%s|%s|%s" "$COREPACK_ENABLE_NETWORK" "$COREPACK_ENABLE_DOWNLOAD_PROMPT" "$pnpm_config_verify_deps_before_run" > "$PWD/seen.txt"',
+  );
+  const result = await formatRepairWorktree(
+    request([failedCheck("format", [script, "--check"])]),
+    repository.dir,
+    new AbortController().signal,
+    undefined,
+    scope,
+  );
+  assert(result.formatted);
+  assertEquals(
+    await readFile(join(repository.dir, "seen.txt"), "utf8"),
+    "0|0|false",
+  );
+});
+
+test("the offline install runs before the formatter and its failure shows its output", async () => {
+  const repository = await prepareScratchRepository("format-install-");
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  const bin = await makeTempDir({ prefix: "format-fake-pnpm-" });
+  await writeFile(
+    join(bin, "pnpm"),
+    '#!/bin/sh\necho "offline install refused" >&2\nexit 1\n',
+    { mode: 0o755 },
+  );
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["dprint", "check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      await cacheScope(),
+    );
+    assertFalse(formatting.formatted);
+    assert(formatting.failure?.includes("--offline --frozen-lockfile"));
+    assert(formatting.failure?.includes("offline install refused"));
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+});
+
+test("the offline install succeeds, the formatter runs with the check cache and node_modules is removed", async () => {
+  const repository = await prepareScratchRepository("format-install-ok-");
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  const bin = await makeTempDir({ prefix: "format-fake-pnpm-ok-" });
+  const log = join(bin, "calls.log");
+  await writeFile(
+    join(bin, "pnpm"),
+    `#!/bin/sh\nprintf 'pnpm %s|%s|%s|%s\\n' "$*" "$COREPACK_HOME" "$pnpm_config_store_dir" "$COREPACK_ENABLE_NETWORK" >> "${log}"\nmkdir -p "$PWD/node_modules/.bin" && touch "$PWD/node_modules/.modules.yaml"\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  await writeFile(
+    join(bin, "dprint"),
+    `#!/bin/sh\nprintf 'dprint %s|%s|%s|%s|%s\\n' "$*" "$COREPACK_HOME" "$pnpm_config_store_dir" "$COREPACK_ENABLE_NETWORK" "$(ls -d "$PWD/node_modules" 2>/dev/null)" >> "${log}"\necho formatted > "$PWD/formatted.txt"\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  const scope = await cacheScope();
+  const expected = (await cacheFor(scope)).environment;
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["dprint", "check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      scope,
+    );
+    assert(formatting.formatted);
+    assertEquals(formatting.request.failedChecks, []);
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+  const calls = (await readFile(log, "utf8")).trim().split("\n");
+  const shared =
+    `${expected.COREPACK_HOME}|${expected.pnpm_config_store_dir}|0`;
+  assertEquals(calls.length, 2);
+  assertEquals(
+    calls[0],
+    `pnpm install --offline --frozen-lockfile|${shared}`,
+  );
+  assertEquals(
+    calls[1],
+    `dprint fmt|${shared}|${join(repository.dir, "node_modules")}`,
+  );
+  assertFalse(await present(join(repository.dir, "node_modules")));
+});
+
+const NO_NETWORK =
+  'echo "getaddrinfo ENOTFOUND registry.npmjs.org" >&2; exit 1';
+
+const OFFLINE_AWARE_PNPM = [
+  "#!/bin/sh",
+  'if [ "$COREPACK_ENABLE_NETWORK" != "0" ] && [ ! -f "$COREPACK_HOME/pnpm-ready" ]; then ' +
+  NO_NETWORK + "; fi",
+  'if [ "$1" = "install" ]; then',
+  '  case " $* " in *" --offline "*) ;; *) ' + NO_NETWORK + " ;; esac",
+  '  [ -f "$pnpm_config_store_dir/seeded" ] || { echo "ERR_PNPM_NO_OFFLINE_TARBALL" >&2; exit 1; }',
+  '  mkdir -p "$PWD/node_modules/.bin" && touch "$PWD/node_modules/.modules.yaml"',
+  "  exit 0",
+  "fi",
+  'if [ "$pnpm_config_verify_deps_before_run" != "false" ]; then ' +
+  NO_NETWORK + "; fi",
+  '[ -f "$PWD/node_modules/.modules.yaml" ] || { echo "dprint: not found" >&2; exit 1; }',
+  'echo "formatted $*" > "$PWD/formatted.txt"',
+  "exit 0",
+  "",
+].join("\n");
+
+test("the format repair passes with no network, from the check's corepack home and store", async () => {
+  const repository = await prepareScratchRepository("format-no-network-");
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  const scope = await cacheScope();
+  const cache = (await cacheFor(scope)).environment;
+  await writeFile(join(cache.COREPACK_HOME!, "pnpm-ready"), "");
+  await writeFile(join(cache.pnpm_config_store_dir!, "seeded"), "");
+  const bin = await makeTempDir({ prefix: "format-no-network-bin-" });
+  await writeFile(join(bin, "pnpm"), OFFLINE_AWARE_PNPM, { mode: 0o755 });
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["pnpm", "fmt:check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      scope,
+    );
+    assertEquals(formatting.failure, undefined);
+    assert(formatting.formatted);
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+  assertEquals(
+    await readFile(join(repository.dir, "formatted.txt"), "utf8"),
+    "formatted fmt\n",
+  );
+  assertFalse(await present(join(repository.dir, "node_modules")));
+});
+
+async function noNetworkRepair(
+  prefix: string,
+  prepare: (dir: string) => Promise<void>,
+): Promise<{ dir: string; installs: number }> {
+  const repository = await prepareScratchRepository(prefix);
+  await writeFile(
+    join(repository.dir, "pnpm-lock.yaml"),
+    "lockfileVersion: 9\n",
+  );
+  await prepare(repository.dir);
+  const scope = await cacheScope();
+  const cache = (await cacheFor(scope)).environment;
+  await writeFile(join(cache.COREPACK_HOME!, "pnpm-ready"), "");
+  await writeFile(join(cache.pnpm_config_store_dir!, "seeded"), "");
+  const bin = await makeTempDir({ prefix: `${prefix}bin-` });
+  const log = join(bin, "installs.log");
+  await writeFile(
+    join(bin, "pnpm"),
+    OFFLINE_AWARE_PNPM.replace(
+      'if [ "$1" = "install" ]; then',
+      `if [ "$1" = "install" ]; then echo install >> "${log}"`,
+    ),
+    { mode: 0o755 },
+  );
+  const inherited = process.env.PATH;
+  process.env.PATH = `${bin}:${inherited ?? ""}`;
+  try {
+    const formatting = await formatRepairWorktree(
+      request([failedCheck("format", ["pnpm", "fmt:check"])]),
+      repository.dir,
+      new AbortController().signal,
+      undefined,
+      scope,
+    );
+    assertEquals(formatting.failure, undefined);
+    assert(formatting.formatted);
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+  const installs = await present(log)
+    ? (await readFile(log, "utf8")).trim().split("\n").length
+    : 0;
+  return { dir: repository.dir, installs };
+}
+
+test("a node_modules folder with no finished install still gets the offline install", async () => {
+  const { installs } = await noNetworkRepair(
+    "format-stale-modules-",
+    async (dir) => {
+      await mkdir(join(dir, "node_modules", ".cache"), { recursive: true });
+      await writeFile(
+        join(dir, "node_modules", ".pnpm-workspace-state-v1.json"),
+        "{}",
+      );
+    },
+  );
+  assertEquals(installs, 1);
+});
+
+test("a fetched node_modules with a modules file but no bins still gets the offline install", async () => {
+  const { installs } = await noNetworkRepair(
+    "format-fetched-modules-",
+    async (dir) => {
+      await mkdir(join(dir, "node_modules", ".pnpm"), { recursive: true });
+      await writeFile(join(dir, "node_modules", ".modules.yaml"), "");
+    },
+  );
+  assertEquals(installs, 1);
+});
+
+test("a finished install is reused and kept", async () => {
+  const { dir, installs } = await noNetworkRepair(
+    "format-installed-modules-",
+    async (dir) => {
+      await mkdir(join(dir, "node_modules", ".bin"), { recursive: true });
+      await writeFile(join(dir, "node_modules", ".modules.yaml"), "");
+    },
+  );
+  assertEquals(installs, 0);
+  assert(await present(join(dir, "node_modules", ".modules.yaml")));
+});
+
+test("a formatter that exits non-zero keeps its output in the step error", async () => {
+  const repository = await prepareScratchRepository("format-output-");
+  const secret = "s3cr3t-token-value";
+  const scope = await cacheScope([secret]);
+  const script = await formatterScript(
+    `echo "stdout line ${secret}"\necho "stderr line" >&2\nexit 1`,
+  );
+  const formatting = await formatRepairWorktree(
+    request([failedCheck("format", [script, "--check"])]),
+    repository.dir,
+    new AbortController().signal,
+    undefined,
+    scope,
+  );
+  assertFalse(formatting.formatted);
+  assert(formatting.failure?.includes("exited with status 1"));
+  assert(formatting.failure?.includes("stdout line [redacted]"));
+  assert(formatting.failure?.includes("stderr line"));
+  assertFalse(formatting.failure?.includes(secret) ?? true);
+  const outcome = await publishFormatterOnlyRepair(
+    formatting,
+    publication(repository.dir, repository.baseSha),
+  );
+  assert(outcome?.status === "failed");
+  assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
+  assert(outcome.fault.detail.includes("stderr line"));
+});
+
+test("a formatter run reports output returned by an injected runner", async () => {
+  const repository = await prepareScratchRepository("format-injected-");
+  const formatting = await formatRepairWorktree(
+    request([FORMAT]),
+    repository.dir,
+    new AbortController().signal,
+    () => Promise.resolve({ code: 2, stderr: "bad quote" }),
+  );
+  assert(formatting.failure?.includes("status 2"));
+  assert(formatting.failure?.includes("bad quote"));
 });
 
 test("the formatter runs with the same package manager shims as the checks", async () => {

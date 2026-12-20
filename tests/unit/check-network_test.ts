@@ -195,7 +195,7 @@ test("cache variables point into the repository cache and carry no home or crede
     "DENO_DIR",
     "XDG_CACHE_HOME",
     "npm_config_cache",
-    "npm_config_store_dir",
+    "pnpm_config_store_dir",
   ]);
   for (const value of Object.values(environment)) {
     assert(value.startsWith("/state/check-caches/r/"), value);

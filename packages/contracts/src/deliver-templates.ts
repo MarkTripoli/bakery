@@ -51,6 +51,9 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
 const PHASE_HEADINGS =
   'Start each phase with a heading written "## Phase 1: Title", numbered from 1 with no gaps, at most twelve phases.';
 
+export const FOLLOW_WHOLE_DESCRIPTION_RULE =
+  "The whole task description is the request, including notes added after the first text. Follow every instruction in it, such as style rules. If the plan leaves out any part of the description, add a section headed `## Set aside` before the phases that quotes or names each part set aside and gives the reason. If nothing is set aside, say so in one line.";
+
 const RUN_DECISIONS = Object.freeze(["decisions", "$run.decisions"] as const);
 
 export const DELIVER_OUTPUT_KINDS = Object.freeze(
@@ -244,13 +247,15 @@ function revisableSignoff(
                 ...writer(
                   "rewrite",
                   [],
-                  `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS}`,
+                  `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
                   [
                     ["brief", BRIEF_REF],
                     [planStep, "$repeat.currentCandidate.plan"],
                   ],
                   planStep as DeliverOutput,
                   PLAN_BUDGET,
+                  "writer",
+                  BASE_CHECKOUT,
                 ),
                 name: `Write the ${subject} again`,
                 description:
@@ -336,7 +341,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["brief"],
-            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
+            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
             [["brief", BRIEF_REF]],
             "plan",
             PLAN_BUDGET,
@@ -365,7 +370,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "outline",
             ["research"],
-            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
+            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
             [["brief", BRIEF_REF], ["research", artifactOf("research")]],
             "outline",
             PLAN_BUDGET,
@@ -423,7 +428,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["outline"],
-            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
+            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
             [["brief", BRIEF_REF], ["outline", artifactOf("outline")], [
               "design",
               artifactOf("design"),
@@ -495,7 +500,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["tdd_signoff"],
-            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
+            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
             [["prd", artifactOf("prd")], ["tdd", artifactOf("tdd")]],
             "plan",
             RESEARCH_BUDGET,
@@ -817,8 +822,8 @@ function verificationFix(planRef: string): Json {
           with: Object.freeze({
             repositoryId: "$input.repositoryId",
             revision: "$repeat.currentCandidate.headSha",
-            findings: Object.freeze([]),
-            failedChecks: Object.freeze([]),
+            findings: "$delivery.blockingFindings",
+            failedChecks: "$delivery.failedChecks",
           }),
         }),
         checked(
@@ -827,10 +832,19 @@ function verificationFix(planRef: string): Json {
           "fix_the_verification_findings",
           repaired,
         ),
+        reviewed(
+          "review_the_verification_fix",
+          "Review the fix",
+          "check_the_verification_fix",
+          repaired,
+          `${VERIFY_FIX_STEP}.check_the_verification_fix`,
+          [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
+          { perPhase: false },
+        ),
         Object.freeze({
           ...verifier(
             "verify_the_fix",
-            ["check_the_verification_fix"],
+            ["review_the_verification_fix"],
             planRef,
             REVERIFY_BUDGET,
           ),
@@ -838,15 +852,6 @@ function verificationFix(planRef: string): Json {
           description:
             "Runs the plan's checks again against the fixed change and records what passed and failed.",
         }),
-        reviewed(
-          "review_the_verification_fix",
-          "Review the fix",
-          "verify_the_fix",
-          repaired,
-          `${VERIFY_FIX_STEP}.check_the_verification_fix`,
-          [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
-          { perPhase: false },
-        ),
       ]),
       outputs: Object.freeze({
         currentCandidate: verificationCandidate(

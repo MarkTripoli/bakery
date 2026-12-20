@@ -320,6 +320,8 @@ function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
 /** The actions a repeat must run to be named "Fix until it passes" (#62). */
 const FIX_ACTION = "harness.repair";
 const REVIEW_ACTION = "review.independent";
+const PROJECTION_ACTION = "delivery.candidate_evidence";
+const REVIEWER_ROLE = "reviewer";
 
 export type BlockKind =
   | "approval"
@@ -366,8 +368,17 @@ function fixLimitOf(node: Record<string, unknown>): number | undefined {
   const body = Array.isArray(node.steps) ? node.steps : [];
   const uses = body.map((step) => text(record(step).uses));
   if (!uses.includes(FIX_ACTION)) return undefined;
-  if (uses[uses.length - 1] !== REVIEW_ACTION) return undefined;
-  return maxOf(node);
+  const review = uses.lastIndexOf(REVIEW_ACTION);
+  if (review < 0) return undefined;
+  const trailing = body.slice(review + 1).some((step) =>
+    !followsReview(record(step))
+  );
+  return trailing ? undefined : maxOf(node);
+}
+
+function followsReview(step: Record<string, unknown>): boolean {
+  return text(step.uses) === PROJECTION_ACTION ||
+    text(step.role) === REVIEWER_ROLE;
 }
 
 function maxOf(node: Record<string, unknown>): number | undefined {

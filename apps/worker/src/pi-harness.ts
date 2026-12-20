@@ -64,6 +64,7 @@ import {
   applyRepairMoves,
   buildRepairPrompt,
   formatRepairWorktree,
+  repairFormatterCache,
   publishFormatterOnlyRepair,
   repairMustChangeFiles,
   repairNoChangesDetail,
@@ -1896,7 +1897,18 @@ async function executePiHarness(
   await adoptRescuedWork(restore);
   const formatting = repair === undefined
     ? undefined
-    : await formatRepairWorktree(repair, worktree, signal);
+    : await formatRepairWorktree(
+      repair,
+      worktree,
+      signal,
+      undefined,
+      repairFormatterCache(
+        assignment,
+        repair,
+        harnessWorktreeGuard(options)?.stateDir,
+        restore.secrets,
+      ),
+    );
   const formatOnly = await publishFormatterOnlyRepair(formatting, {
     assignment,
     repository: worktree,

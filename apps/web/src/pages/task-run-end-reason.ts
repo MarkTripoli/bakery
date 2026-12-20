@@ -35,6 +35,8 @@ function reasonText(
       return stepName === null
         ? t("tasks.run.endReason.reason.check_not_run")
         : t("tasks.run.endReason.reason.namedCheckNotRun", { step: stepName });
+    case "repair_findings_missing":
+      return t("tasks.run.endReason.reason.repair_findings_missing");
     case "run_failed":
       return t("tasks.run.endReason.reason.run_failed");
     case "run_canceled":

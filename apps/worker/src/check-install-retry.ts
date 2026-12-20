@@ -2,6 +2,11 @@ export { isDependencyInstall } from "@bakery/contracts/dependency-install";
 
 export const CHECK_INSTALL_NETWORK_CONCURRENCY = "16";
 
+export const CHECK_INSTALL_ENVIRONMENT: Readonly<Record<string, string>> =
+  Object.freeze({
+    pnpm_config_network_concurrency: CHECK_INSTALL_NETWORK_CONCURRENCY,
+  });
+
 export type InstallRetry = Readonly<{
   attempts: number;
   backoffMs: readonly number[];

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   DELIVER_TEMPLATE_AUDIT_GAPS,
@@ -7,6 +8,7 @@ import {
   type DeliverTemplateId,
   FIX_LOOP_ALLOWED_TRIES,
   FIX_LOOP_MAX_TRIES,
+  FOLLOW_WHOLE_DESCRIPTION_RULE,
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
   artifactKindDefinitionDefects,
@@ -541,7 +543,10 @@ function isJsonObject(
 
 async function runDeliver(
   statuses: readonly string[],
-  { builtHead = "head-0" }: { readonly builtHead?: string } = {},
+  { builtHead = "head-0", blockingFindings = [] }: {
+    readonly builtHead?: string;
+    readonly blockingFindings?: readonly JsonValue[];
+  } = {},
 ) {
   const { result } = await compileWorkflowDocumentDetailed(
     deliverTemplateDefinition("deliver-oneshot"),
@@ -625,7 +630,7 @@ async function runDeliver(
       delivery: {
         headSha: "head-0",
         checkIds: [],
-        blockingFindings: [],
+        blockingFindings: [...blockingFindings],
         failedChecks: [],
       },
       run: { decisions: [] },
@@ -659,6 +664,59 @@ test("a run whose verification asks for changes repairs on the same run and then
   assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
   assert(trace.includes("pr_description"));
   assert(trace.includes("open_pull_request"));
+});
+
+test("a verification fix is given the blocking findings of the last review, not an empty list (#2175)", async () => {
+  const finding = {
+    fingerprint: "f1",
+    severity: "blocker",
+    blocking: true,
+    path: "packages/contracts/src/workflow-presets.ts",
+    line: 550,
+    detail: "DELIVER_PRESET_DIGESTS still holds the revision-21 values.",
+  };
+  const { dispatched } = await runDeliver(["changes", "changes", "approve"], {
+    blockingFindings: [finding],
+  });
+  const repairs = dispatched.filter((step) =>
+    step.key.endsWith("fix_the_verification_findings")
+  ) as ActionDispatch[];
+  assertEquals(repairs.length, 2);
+  for (const repair of repairs) {
+    const given = repair.input as Record<string, unknown>;
+    assertEquals(given.findings, [finding]);
+  }
+});
+
+test("each verification fix round reviews the new head before the verifier judges it (#2149)", async () => {
+  const { trace } = await runDeliver(["changes", "changes", "approve"]);
+  for (const round of [1, 2]) {
+    const review = trace.indexOf(
+      `verification_fix@${round}.review_the_verification_fix`,
+    );
+    const verify = trace.indexOf(`verification_fix@${round}.verify_the_fix`);
+    assert(review >= 0 && verify >= 0, JSON.stringify(trace));
+    assert(review < verify, JSON.stringify(trace));
+  }
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const loop = (deliverTemplateDefinition(id) as unknown as {
+      steps: {
+        id: string;
+        repeat?: { steps: { id: string; needs?: string[] }[] };
+      }[];
+    }).steps.find((step) => step.id === "verification_fix")!;
+    const ids = loop.repeat!.steps.map((step) => step.id);
+    assert(
+      ids.indexOf("review_the_verification_fix") <
+        ids.indexOf("verify_the_fix"),
+      id,
+    );
+    assertEquals(
+      loop.repeat!.steps.find((step) => step.id === "verify_the_fix")!.needs,
+      ["review_the_verification_fix"],
+      id,
+    );
+  }
 });
 
 test("a phase that changed no file still has its checks and review run on the unchanged head (#2008)", async () => {
@@ -962,6 +1020,19 @@ test("request changes at the last sign-off redoes the document and asks again, a
       id,
     );
     assertEquals(stop.id, "unapproved", id);
+    const firstDraft = steps.find((step) =>
+      step.id === VARIANT_CHAINS[id].planStep
+    ) as { with: Record<string, unknown> };
+    const rewrite = revise.repeat?.steps[0].with ?? {};
+    assertEquals(rewrite.repositoryId, firstDraft.with.repositoryId, id);
+    assertEquals(rewrite.revision, firstDraft.with.revision, id);
+    assertEquals(rewrite.allowedTools, firstDraft.with.allowedTools, id);
+    assert(
+      String(rewrite.prompt).includes(
+        "The task repository at the run base commit is your current working directory",
+      ),
+      id,
+    );
     const earlier = steps.filter((step) =>
       typeof step.id === "string" && step.id !== signoff &&
       step.id.endsWith("_signoff")
@@ -1055,4 +1126,30 @@ test("an output slot may name a kebab-case kind key, and a trailing or doubled h
   for (const kind of ["render-", "render--cut", "-cut", "Plan", "a.b"]) {
     assert(!OUTPUT_SLOT_KIND.test(kind), kind);
   }
+});
+
+test("every Deliver planning prompt tells the planner the whole description is the request", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    assert(
+      JSON.stringify(deliverTemplateDefinition(id)).includes(
+        FOLLOW_WHOLE_DESCRIPTION_RULE,
+      ),
+      id,
+    );
+  }
+});
+
+test("the plan skill tells the planner to name what it set aside", async () => {
+  const text = await readFile(
+    new URL(
+      "../../apps/server/src/modules/catalog/bundled-skills/bakery-write-the-plan/SKILL.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert(
+    text.replace(/\s+/g, " ").includes(
+      "If the plan leaves out any part of the description, add a section headed `## Set aside` before the phases that quotes or names each part set aside and gives the reason. If nothing is set aside, say so in one line.",
+    ),
+  );
 });

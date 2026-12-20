@@ -471,6 +471,99 @@ test("accepted cancellation survives expired budget reclamation", () =>
     });
   }));
 
+test("a lease lost to a worker restart requeues the step without spending an attempt", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue2171-restart-requeue",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const assignment = await claimAssignment(fixture, worker);
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set max_attempts = 1
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.job_attempts
+          set worker_session_id = gen_random_uuid(),
+              lease_expires_at = clock_timestamp() - interval '1 second'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, assignment.attemptId],
+    );
+    await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        reclaimExpiredAttempts(
+          transaction,
+          fixture.organizationId,
+          undefined,
+          null,
+        ),
+    );
+    const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    assertEquals(state.job.status, "queued");
+    assertEquals(state.run.status !== "failed", true);
+    assertEquals(state.step.status !== "failed", true);
+    assertEquals(state.attempts[0].status, "lost");
+    const budget = await fixture.pgDatabase.query(
+      `select max_attempts as "maxAttempts"
+         from bakery.jobs
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    assertEquals(budget.rows[0].maxAttempts, 2);
+    assertEquals(
+      (state.step.error as { code?: string } | null)?.code,
+      "WORKER_RESTARTED",
+    );
+    const rerun = await claimAssignment(fixture, worker);
+    assertEquals(rerun.attemptId !== assignment.attemptId, true);
+  }));
+
+test("a lease that expires without a restart still exhausts the attempt budget", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue2171-budget-exhausted",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const assignment = await claimAssignment(fixture, worker);
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set max_attempts = 1
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.job_attempts
+          set lease_expires_at = clock_timestamp() - interval '1 second'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, assignment.attemptId],
+    );
+    await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        reclaimExpiredAttempts(
+          transaction,
+          fixture.organizationId,
+          undefined,
+          null,
+        ),
+    );
+    const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    assertEquals(state.job.status, "failed");
+    assertEquals(state.step.status, "failed");
+    assertEquals(state.run.status, "failed");
+  }));
+
 test("worker-scoped resume survives terminal attempt state", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {

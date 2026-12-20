@@ -7,6 +7,38 @@ const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
     "4a63e08a69d0d7f2aefaea23a85646302f886d65c21f0fb8601d8275c9e6e1be",
   "fixed-coding-reviewed@2":
     "4d58f2ae7bf98aa4fa7a51b2e087266e0e4c6985baa785eb2bdb985e4908b4b2",
+  "deliver-oneshot@25":
+    "c54c84e1937dfb6aff6cbd1db289ffd72eb1a0814cef2cbd100c75b8400d6fdd",
+  "deliver-lean@25":
+    "50bef0767d2f27f10051d1efb1292b02233b79c17243eb844a43392ce86fa5d7",
+  "deliver-full@25":
+    "d9bb94df3f6f4d75eee29a99225b5586b92a7d57b83c66f2790e8cd172a1e3b5",
+  "deliver-prd@25":
+    "865d8a7981066a5a6ed42ce713a2ded8170403514bf3f29be032bb5fe4f3350b",
+  "deliver-oneshot@24":
+    "a58c82a0ed635f405ef2f9eb32bc383053387b79e71217ccb83735cd8f18efdb",
+  "deliver-lean@24":
+    "f855cf0f9d73bd4cce51ead1e087746ae79959df698dc2981d02a43bdda4da5c",
+  "deliver-full@24":
+    "6ceabf0e1b0be65a84e45795ce56527580912005039da5d3cc29c9adc36f05e9",
+  "deliver-prd@24":
+    "c7df90f3a7f48c53f79cce6fbff4ed5fc9b64965bdb25cad7fb7d75c2762e96d",
+  "deliver-oneshot@23":
+    "5f312d420a6c967fe89f567cd3741cd0c01202c0f88a938533ff7ab2f6b98ff1",
+  "deliver-lean@23":
+    "6c081da3a8d6feb18f8699b1587ea8eb4252562c9a8565bbacac521c3317b774",
+  "deliver-full@23":
+    "f178dad27b79bfbe9305af9a4b105a8420342a969c346e7ec38276c0fe2cbfa4",
+  "deliver-prd@23":
+    "a7b77734fe71966f78834917899a578b3e5cba9f6f5259451a44552abfd95873",
+  "deliver-oneshot@22":
+    "6cb8c7b7cc5e8140534783619015559ddffffd0210282c087847e78a8d35cf40",
+  "deliver-lean@22":
+    "c39ea0db4304b1451f7c1af074b50ea003cd7bb786483545328fb97ec852752d",
+  "deliver-full@22":
+    "32dd5f892fb558d43863295ddb5384d3bafb13eba5863719d46f464a7f1a06a9",
+  "deliver-prd@22":
+    "aaca4f2ecbcb5ef61599261292316ad7eb1092c8b1da7a802785b881dfb98b99",
   "deliver-oneshot@21":
     "10e4a114093c0f429e4d553ef54c530911bb60bfd039bd6883316453ab4c83c6",
   "deliver-lean@21":

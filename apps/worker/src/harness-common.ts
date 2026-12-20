@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
 import {
+  access,
   appendFile,
   chmod,
   lstat,
@@ -30,6 +31,7 @@ import {
   linkPackageManagerShims,
   pathWithToolBin,
 } from "./check-package-manager.ts";
+import { prepareCheckCache } from "./check-network.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -457,6 +459,8 @@ export type HarnessCommandProbe = {
   code: number | null;
   firstLine?: string;
   lastLine?: string;
+  stdoutTail?: string;
+  stderrTail?: string;
   timedOut: boolean;
   teardown: HarnessGroupTeardown | "not-needed";
 };
@@ -480,6 +484,7 @@ export async function probeHarnessCommand(options: {
   readonly waitMs: number;
   readonly keepFirstLine: boolean;
   readonly keepLastLine?: boolean;
+  readonly keepOutputTail?: boolean;
 }): Promise<HarnessCommandProbe> {
   const { signal } = options;
   if (signal.aborted) {
@@ -518,11 +523,13 @@ export async function probeHarnessCommand(options: {
     "stdout",
     undefined,
     kills.cutLiveLeader,
-    options.keepFirstLine || options.keepLastLine
+    options.keepFirstLine || options.keepLastLine || options.keepOutputTail
       ? (channel, chunk) => {
         if (channel !== "stdout") return;
         if (options.keepFirstLine) append(chunk);
-        if (options.keepLastLine) keepTail("stdout", chunk);
+        if (options.keepLastLine || options.keepOutputTail) {
+          keepTail("stdout", chunk);
+        }
       }
       : undefined,
   );
@@ -531,7 +538,7 @@ export async function probeHarnessCommand(options: {
     "stderr",
     undefined,
     kills.cutLiveLeader,
-    options.keepLastLine
+    options.keepLastLine || options.keepOutputTail
       ? (channel, chunk) => {
         if (channel === "stderr") keepTail("stderr", chunk);
       }
@@ -555,7 +562,25 @@ export async function probeHarnessCommand(options: {
   signal.removeEventListener("abort", abort);
   await Promise.allSettled([output, stderr]);
   const teardown = teardownPromise ? await teardownPromise : "not-needed";
-  if (timedOut) return { code: null, timedOut: true, teardown };
+  const tailText = (bytes: Uint8Array): string | undefined => {
+    const text = new TextDecoder().decode(bytes).trim();
+    return text === "" ? undefined : text;
+  };
+  const stdoutTail = options.keepOutputTail
+    ? tailText(tails.stdout)
+    : undefined;
+  const stderrTail = options.keepOutputTail
+    ? tailText(tails.stderr)
+    : undefined;
+  if (timedOut) {
+    return {
+      code: null,
+      timedOut: true,
+      teardown,
+      ...(stdoutTail ? { stdoutTail } : {}),
+      ...(stderrTail ? { stderrTail } : {}),
+    };
+  }
   if (signal.aborted) return { code: null, timedOut: false, teardown };
   const firstLine = new TextDecoder().decode(stdout).trim().split(
     /\r?\n/,
@@ -572,6 +597,8 @@ export async function probeHarnessCommand(options: {
       ? { firstLine }
       : {}),
     ...(lastLine ? { lastLine } : {}),
+    ...(stdoutTail ? { stdoutTail } : {}),
+    ...(stderrTail ? { stderrTail } : {}),
   };
 }
 
@@ -3277,10 +3304,116 @@ export function formatFixArgv(
     packageScriptFix(check.argv);
 }
 
+export type RepairFormatterOutput = {
+  readonly code: number | null;
+  readonly stdout?: string;
+  readonly stderr?: string;
+};
+
 export type RepairFormatterRun = (
   argv: readonly string[],
   cwd: string,
-) => Promise<number | null>;
+) => Promise<number | null | RepairFormatterOutput>;
+
+export type RepairFormatterCache = {
+  readonly stateDir: string;
+  readonly repositoryId: string;
+  readonly revision: string;
+  readonly baseSha: string;
+  readonly secrets?: readonly string[];
+};
+
+export function repairFormatterCache(
+  assignment: JobAssignment,
+  repair: RepairRequest,
+  stateDir: string | undefined,
+  secrets: readonly string[],
+): RepairFormatterCache | undefined {
+  if (stateDir === undefined) return undefined;
+  const raw = assignment.input;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return undefined;
+  }
+  const profile = RepositoryExecutionContextSchema.safeParse(
+    (raw as Record<string, unknown>).repositoryProfile,
+  );
+  if (!profile.success || profile.data.baseSha === null) return undefined;
+  return {
+    stateDir,
+    repositoryId: profile.data.repositoryId,
+    revision: repair.revision,
+    baseSha: profile.data.baseSha,
+    secrets,
+  };
+}
+
+async function formatterCacheEnvironment(
+  cache: RepairFormatterCache | undefined,
+): Promise<
+  { environment: Readonly<Record<string, string>>; problem?: string }
+> {
+  if (cache === undefined) return { environment: {} };
+  try {
+    const prepared = await prepareCheckCache(cache.stateDir, {
+      repositoryId: cache.repositoryId,
+      revision: cache.revision,
+      baseSha: cache.baseSha,
+    });
+    return { environment: prepared.environment };
+  } catch (error) {
+    return {
+      environment: {},
+      problem: `The check cache could not be prepared: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    };
+  }
+}
+
+const OFFLINE_FORMATTER_ENVIRONMENT: Readonly<Record<string, string>> = {
+  COREPACK_ENABLE_NETWORK: "0",
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+  pnpm_config_verify_deps_before_run: "false",
+};
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function finishedInstall(modulesPath: string): Promise<boolean> {
+  return await pathExists(joinPath(modulesPath, ".modules.yaml")) &&
+    await pathExists(joinPath(modulesPath, ".bin"));
+}
+
+const FORMATTER_OUTPUT_MAX_CHARS = 2_000;
+
+function formatterOutputDetail(
+  output: RepairFormatterOutput,
+  secrets: readonly string[],
+): string {
+  const section = (label: string, text: string | undefined): string[] => {
+    if (text === undefined) return [];
+    const clean = redactSecrets(text, secrets)
+      .replace(/[^\P{Cc}\n\t]/gu, " ")
+      .trim()
+      .toWellFormed();
+    if (clean === "") return [];
+    const kept = clean.length > FORMATTER_OUTPUT_MAX_CHARS
+      ? clean.slice(clean.length - FORMATTER_OUTPUT_MAX_CHARS).toWellFormed()
+      : clean;
+    return [`${label}:\n${kept}`];
+  };
+  const sections = [
+    ...section("stdout", output.stdout),
+    ...section("stderr", output.stderr),
+  ];
+  return sections.length === 0 ? "" : `\n\n${sections.join("\n\n")}`;
+}
 
 export type RepairFormatting = {
   readonly request: RepairRequest;
@@ -3299,15 +3432,19 @@ async function worktreeIsDirty(worktree: string): Promise<boolean> {
 
 export async function formatterEnvironment(
   home: string,
-): Promise<{ readonly HOME: string; readonly PATH?: string }> {
+  cacheEnvironment: Readonly<Record<string, string>> = {},
+): Promise<HarnessChildEnvironment> {
   const shims = await linkPackageManagerShims(
     joinPath(home, "bin"),
     process.execPath,
   );
   const toolPath = pathWithToolBin(shims, process.env.PATH);
-  return toolPath === undefined
-    ? { HOME: home }
-    : { HOME: home, PATH: toolPath };
+  return {
+    HOME: home,
+    ...(toolPath === undefined ? {} : { PATH: toolPath }),
+    ...cacheEnvironment,
+    ...OFFLINE_FORMATTER_ENVIRONMENT,
+  };
 }
 
 export async function formatRepairWorktree(
@@ -3315,6 +3452,7 @@ export async function formatRepairWorktree(
   worktree: string,
   signal: AbortSignal,
   run?: RepairFormatterRun,
+  cache?: RepairFormatterCache,
 ): Promise<RepairFormatting> {
   const fixes = repair.failedChecks.flatMap((check) => {
     const argv = formatFixArgv(check);
@@ -3326,24 +3464,80 @@ export async function formatRepairWorktree(
   const home = run === undefined
     ? await mkdtemp(joinPath(tmpdir(), "bakery-format-"))
     : "";
+  const modulesPath = joinPath(worktree, "node_modules");
+  let installedModules = false;
   try {
+    const prepared = run === undefined
+      ? await formatterCacheEnvironment(cache)
+      : { environment: {} as Readonly<Record<string, string>> };
+    const cacheEnvironment = prepared.environment;
     const execute: RepairFormatterRun = run ?? (async (argv, cwd) => {
       const probe = await probeHarnessCommand({
         executable: argv[0]!,
         args: argv.slice(1),
         cwd,
-        environment: await formatterEnvironment(home),
+        environment: await formatterEnvironment(home, cacheEnvironment),
         signal,
         waitMs: FORMAT_FIX_WAIT_MS,
         keepFirstLine: false,
+        keepOutputTail: true,
       });
-      return probe.code;
+      return {
+        code: probe.code,
+        ...(probe.stdoutTail === undefined ? {} : { stdout: probe.stdoutTail }),
+        ...(probe.stderrTail === undefined ? {} : { stderr: probe.stderrTail }),
+      };
     });
+    if (
+      run === undefined &&
+      await pathExists(joinPath(worktree, "pnpm-lock.yaml")) &&
+      !await finishedInstall(modulesPath)
+    ) {
+      const installArgv = ["pnpm", "install", "--offline", "--frozen-lockfile"];
+      let installed: number | null | RepairFormatterOutput;
+      let installFailure: string | undefined;
+      try {
+        installed = await execute(installArgv, worktree);
+      } catch {
+        installed = null;
+        installFailure = `The offline install "${
+          installArgv.join(" ")
+        }" could not be started.`;
+      }
+      installedModules = true;
+      const installCode = installed === null || typeof installed === "number"
+        ? installed
+        : installed.code;
+      if (installFailure !== undefined || installCode !== 0) {
+        const output = installed !== null && typeof installed === "object"
+          ? formatterOutputDetail(installed, cache?.secrets ?? [])
+          : "";
+        return await resetFailedFormatter(
+          repair,
+          worktree,
+          `${
+            installFailure ??
+              `The offline install "${installArgv.join(" ")}" exited with ${
+                installCode === null ? "no status" : `status ${installCode}`
+              }.`
+          }${output}${
+            prepared.problem === undefined ? "" : `\n\n${prepared.problem}`
+          }`,
+        );
+      }
+    }
     for (const argv of fixes) {
       const command = argv.join(" ");
       let code: number | null;
+      let detail = "";
       try {
-        code = await execute(argv, worktree);
+        const result = await execute(argv, worktree);
+        if (result === null || typeof result === "number") {
+          code = result;
+        } else {
+          code = result.code;
+          detail = formatterOutputDetail(result, cache?.secrets ?? []);
+        }
       } catch {
         return await resetFailedFormatter(
           repair,
@@ -3357,11 +3551,16 @@ export async function formatRepairWorktree(
           worktree,
           `The formatter command "${command}" exited with ${
             code === null ? "no status" : `status ${code}`
-          }.`,
+          }.${detail}${
+            prepared.problem === undefined ? "" : `\n\n${prepared.problem}`
+          }`,
         );
       }
     }
   } finally {
+    if (installedModules) {
+      await rm(modulesPath, { recursive: true, force: true });
+    }
     if (home !== "") await rm(home, { recursive: true, force: true });
   }
   if (!await worktreeIsDirty(worktree)) {

@@ -796,7 +796,7 @@ export function presetBriefInputs(
   const briefDescription = [
     request ? `Request for this run: ${request}` : "",
     request && task.description !== ""
-      ? `Task brief (background):\n${task.description}`
+      ? `Task description (all of it is part of the request, including notes added after the first text):\n${task.description}`
       : task.description,
     task.teamNotes ? `Team notes since the last run:\n${task.teamNotes}` : "",
   ].filter((part) => part !== "").join("\n\n");

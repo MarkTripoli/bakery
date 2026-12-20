@@ -63,6 +63,7 @@ const REASON_KEYS = {
   MEMORY_SOURCE_BLANK: "tasks.run.stepReason.memoryBlank",
   MEMORY_SOURCE_TOO_LARGE: "tasks.run.stepReason.memoryTooLarge",
   ATTEMPT_BUDGET_EXHAUSTED: "tasks.run.stepReason.attemptsUsed",
+  WORKER_RESTARTED: "tasks.run.stepReason.workerRestarted",
   WORKFLOW_STEP_BOUND_EXHAUSTED: "tasks.run.stepReason.stepLimit",
   WORKFLOW_DATABASE_PERMISSION_DENIED: "tasks.run.stepReason.notSaved",
   ENGINE_STEP_TIMED_OUT: "tasks.run.stepReason.timedOut",

@@ -45,9 +45,11 @@ import {
   installState,
   saveSetupCodeCommand,
   startWorkerCommand,
+  WORKER_BWRAP_PROFILE_PATH,
   WORKER_NODE_MAJOR,
   WORKER_NODE_PATH,
   workerEnvironment,
+  WORKER_SANDBOX_NOTE_KEYS,
   workerSandboxCommand,
 } from "./machine-wizard.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
@@ -506,6 +508,16 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                     copyLabel={translate("machines.add.copy.sandbox")}
                     translate={translate}
                   />
+                  <ul
+                    className="list-disc pl-5 text-sm text-muted-foreground"
+                    data-testid="sandbox-notes"
+                  >
+                    {WORKER_SANDBOX_NOTE_KEYS.map((key) => (
+                      <li key={key}>
+                        {translate(key, { path: WORKER_BWRAP_PROFILE_PATH })}
+                      </li>
+                    ))}
+                  </ul>
                   <p className="text-sm text-muted-foreground">
                     {translate("machines.wizard.install.sandboxHint", {
                       version: WORKER_NODE_MAJOR,

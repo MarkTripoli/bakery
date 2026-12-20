@@ -1011,6 +1011,62 @@ async function currentBinding(
   }
 }
 
+function assertRequestedProfileMatches(
+  task: { repository_profile_id: string | null },
+  resolved: RepositoryExecutionPins,
+  requestedProfileId: string,
+): void {
+  if (resolved.repositoryProfileId.toLowerCase() === requestedProfileId) return;
+  const pinned = task.repository_profile_id;
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: {
+      reason: "repository_profile_mismatch",
+      ...(pinned === null ? {} : {
+        issues: [{
+          path: ["repositoryProfileId"],
+          code: "repository_profile_mismatch",
+          message:
+            `repositoryProfileId ${requestedProfileId} is not the profile this task is pinned to. Send repositoryProfileId ${pinned}, or omit the field to use the active profile.`,
+        }],
+      }),
+    },
+  });
+}
+
+async function assertRunProfileRequestable(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string,
+  requestedProfileId: string,
+  resolveBinding: ResolveBinding,
+): Promise<void> {
+  const result = await transaction.query<{
+    application_id: string | null;
+    repository_id: string | null;
+    repository_profile_id: string | null;
+  }>(
+    `select application_id, repository_id, repository_profile_id
+       from bakery.tasks
+      where organization_id = $1 and id = $2`,
+    [organizationId, taskId],
+  );
+  const task = result.rows[0];
+  if (
+    task === undefined || task.repository_id === null ||
+    task.application_id === null
+  ) return;
+  const requested = requestedProfileId.toLowerCase();
+  if (requested === task.repository_profile_id) return;
+  const resolved = await resolveBinding(
+    transaction,
+    organizationId,
+    task.application_id,
+    task.repository_id,
+  );
+  assertRequestedProfileMatches(task, resolved, requested);
+}
+
 export async function loadRunProfile(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -1038,12 +1094,7 @@ export async function loadRunProfile(
       task.repository_id,
     );
     const current = { ...resolved, repositoryProfileId: profileId };
-    if (resolved.repositoryProfileId.toLowerCase() !== profileId) {
-      throw new StandardError({
-        code: "STATE_CONFLICT",
-        params: { reason: "repository_profile_mismatch" },
-      });
-    }
+    assertRequestedProfileMatches(task, resolved, profileId);
     const repinned = await repinTaskToCurrentBase(
       transaction,
       organizationId,
@@ -1344,11 +1395,21 @@ export async function prepareRunBaseRefresh(
   context: ActionContext,
   input: RunCreateInput,
   runStartBase: RunStartBase,
+  resolveBinding: ResolveBinding = resolveExecutableBinding,
 ): Promise<AfterCommit | undefined> {
   if (input.executionMode !== "repository") return undefined;
   const { transaction, organizationId } = requireWorkTransaction(context);
   const taskId = context.params.id;
   if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (input.repositoryProfileId !== undefined) {
+    await assertRunProfileRequestable(
+      transaction,
+      organizationId,
+      taskId,
+      input.repositoryProfileId,
+      resolveBinding,
+    );
+  }
   const taskScope = await loadTaskScope(
     transaction,
     organizationId,

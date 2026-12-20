@@ -15,9 +15,8 @@ const sandboxCheck = join(scripts, "worker-sandbox.sh");
 
 type Host = {
   restriction: "0" | "1";
-  bwrap: boolean;
+  bwrap: "missing" | "works" | "denied";
   profile: boolean;
-  loaded: string | null;
 };
 
 async function check(host: Host) {
@@ -26,23 +25,23 @@ async function check(host: Host) {
     const restriction = join(directory, "restriction");
     const bwrap = join(directory, "bwrap");
     const profile = join(directory, "profile");
-    const loaded = join(directory, "profiles");
     await writeFile(restriction, `${host.restriction}\n`);
-    if (host.bwrap) {
-      await writeFile(bwrap, "#!/bin/sh\n");
+    if (host.bwrap !== "missing") {
+      const script = host.bwrap === "works"
+        ? '#!/bin/sh\n[ "$1" = "--unshare-user" ] || exit 2\nexit 0\n'
+        : "#!/bin/sh\necho 'bwrap: No permissions to create new namespace' >&2\nexit 1\n";
+      await writeFile(bwrap, script);
       await chmod(bwrap, 0o755);
     }
     if (host.profile) await writeFile(profile, "profile\n");
-    if (host.loaded !== null) await writeFile(loaded, host.loaded);
     const result = spawnSync("/usr/bin/bash", [
       "-c",
-      'source "$1" && worker_sandbox_problem "$2" "$3" "$4" "$5"',
+      'source "$1" && worker_sandbox_problem "$2" "$3" "$4"',
       "check",
       sandboxCheck,
       restriction,
       bwrap,
       profile,
-      loaded,
     ], { encoding: "utf8", env: { PATH: "/usr/bin:/bin" } });
     return { status: result.status, stderr: result.stderr, bwrap, profile };
   } finally {
@@ -50,55 +49,56 @@ async function check(host: Host) {
   }
 }
 
-const ready = "bakery-worker-bwrap (unconfined)\n";
-
 test("a restricted system without the worker's bwrap copy fails with one line naming it", async () => {
   const result = await check({
     restriction: "1",
-    bwrap: false,
+    bwrap: "missing",
     profile: true,
-    loaded: ready,
   });
   assertEquals(result.status, 71);
   const lines = result.stderr.trim().split("\n");
   assertEquals(lines.length, 1);
   assert(lines[0]!.startsWith("WORKER_SANDBOX_UNAVAILABLE: "));
   assert(lines[0]!.includes(`the Bubblewrap copy ${result.bwrap}`));
-  assert(!lines[0]!.includes("AppArmor"));
+  assert(!lines[0]!.includes("loaded bakery-worker-bwrap"));
   assert(lines[0]!.includes("Set it up by hand"));
 });
 
 test("a restricted system without the AppArmor profile names the profile", async () => {
   const result = await check({
     restriction: "1",
-    bwrap: true,
+    bwrap: "works",
     profile: false,
-    loaded: ready,
   });
   assertEquals(result.status, 71);
   assert(result.stderr.includes(`the AppArmor profile ${result.profile}`));
   assert(!result.stderr.includes("Bubblewrap copy"));
 });
 
-test("a written profile the kernel has not loaded is named as not loaded", async () => {
+test("a profile that is not loaded exits 71 and names the command and the restart", async () => {
   const result = await check({
     restriction: "1",
-    bwrap: true,
+    bwrap: "denied",
     profile: true,
-    loaded: "other-profile (enforce)\n",
   });
   assertEquals(result.status, 71);
+  const lines = result.stderr.trim().split("\n");
+  assertEquals(lines.length, 1);
   assert(
-    result.stderr.includes("a loaded bakery-worker-bwrap AppArmor profile"),
+    lines[0]!.includes("a loaded bakery-worker-bwrap AppArmor profile"),
+  );
+  assert(
+    lines[0]!.includes(
+      `sudo apparmor_parser -r -W ${result.profile} then restart the worker`,
+    ),
   );
 });
 
-test("a restricted system with the copy and a loaded profile starts", async () => {
+test("a loaded profile starts when bwrap runs with a user namespace, without reading any root-only file", async () => {
   const result = await check({
     restriction: "1",
-    bwrap: true,
+    bwrap: "works",
     profile: true,
-    loaded: ready,
   });
   assertEquals(result.status, 0);
   assertEquals(result.stderr, "");
@@ -107,12 +107,21 @@ test("a restricted system with the copy and a loaded profile starts", async () =
 test("an unrestricted system needs no copy", async () => {
   const result = await check({
     restriction: "0",
-    bwrap: false,
+    bwrap: "missing",
     profile: false,
-    loaded: null,
   });
   assertEquals(result.status, 0);
   assertEquals(result.stderr, "");
+});
+
+test("the check no longer reads the kernel's list of loaded profiles", async () => {
+  const runWorker = await readFile(join(scripts, "run-worker.sh"), "utf8");
+  const sandbox = await readFile(sandboxCheck, "utf8");
+  assert(!runWorker.includes("/sys/kernel/security/apparmor"));
+  assert(!sandbox.includes("/sys/kernel/security/apparmor"));
+  assert(
+    sandbox.includes('"${bwrap}" --unshare-user --ro-bind / / true'),
+  );
 });
 
 test("the by-hand step installs the copy and profile the worker checks for", async () => {

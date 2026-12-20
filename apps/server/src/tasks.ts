@@ -37,6 +37,7 @@ import {
   readEnvironmentSnapshot,
   readRuntimeConfig,
   readTestDatabaseResetOptions,
+  readTraceRetentionDays,
 } from "@bakery/config";
 import {
   closeDatabase,
@@ -118,6 +119,7 @@ const tasks = [
   "settings",
   "reset",
   "storage-purges",
+  "trace-retention",
   "restore-fence",
   "update",
   "probe-runner",
@@ -161,6 +163,43 @@ if (task === "agent-releases") {
     "./modules/execution/agent-releases.ts"
   );
   console.log(JSON.stringify(await runAgentReleasesTask(databaseConfig.url)));
+  process.exit(0);
+}
+
+if (task === "trace-retention") {
+  const traceEnvironment = readEnvironmentSnapshot([
+    "BAKERY_INNGEST_DATABASE_URL",
+    "BAKERY_TRACE_RETENTION_DAYS",
+  ]);
+  const inngestDatabaseUrl = traceEnvironment.BAKERY_INNGEST_DATABASE_URL
+    ?.trim();
+  if (!inngestDatabaseUrl) {
+    console.error(
+      "bakery-server trace-retention: INNGEST_DATABASE_URL_REQUIRED",
+    );
+    process.exit(78);
+  }
+  let retentionDays: number;
+  try {
+    retentionDays = readTraceRetentionDays(traceEnvironment);
+  } catch {
+    console.error(
+      "bakery-server trace-retention: TRACE_RETENTION_DAYS_INVALID",
+    );
+    process.exit(78);
+  }
+  const { runTraceRetentionTask } = await import(
+    "./platform/trace-retention-task.ts"
+  );
+  console.log(
+    JSON.stringify(
+      await runTraceRetentionTask(
+        databaseConfig.url,
+        inngestDatabaseUrl,
+        retentionDays,
+      ),
+    ),
+  );
   process.exit(0);
 }
 

@@ -76,6 +76,10 @@ import {
 } from "../work/run-end.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
 import {
+  REPAIR_FINDINGS_MISSING_CODE,
+  repairStepWithoutFindings,
+} from "./repair-findings-guard.ts";
+import {
   captureStepWorkspace,
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
@@ -1604,6 +1608,17 @@ async function findNextPlanKeys(
     return undefined;
   }
   const asked = answer.kind === "dispatch" ? [answer.step] : answer.steps;
+  const unfedRepair = repairStepWithoutFindings(asked, host.delivery);
+  if (unfedRepair !== undefined) {
+    await endPlanRunFailed(
+      transaction,
+      context,
+      activeOwner,
+      REPAIR_FINDINGS_MISSING_CODE,
+      { stepKey: unfedRepair.key },
+    );
+    return undefined;
+  }
   if (await stopWhenStepRanOut(transaction, context, activeOwner, asked)) {
     return undefined;
   }
