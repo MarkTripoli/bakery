@@ -37,7 +37,7 @@ function description(body: string): string {
   return `Title: fix(delivery): wait before retrying\n\n## Purpose\n\nx\n\n${body}\n\n## Verification\n\n- [ ] x\n`;
 }
 
-test("a head where only routine checks ran says no test ran", () => {
+test("a head where only routine checks ran names them but keeps them out of the table", () => {
   const prompt = pullRequestEvidencePrompt(
     evidenceOf(["install", "format", "lint", "typecheck"]),
   );
@@ -46,15 +46,66 @@ test("a head where only routine checks ran says no test ran", () => {
       "Checks that ran at this head: install, format, lint, typecheck.",
     ),
   );
-  assert(prompt.includes("no test ran"));
-  assert(prompt.includes("claim no test pass"));
+  for (const checkId of ["install", "format", "lint", "typecheck"]) {
+    assert(!prompt.includes(`| ${checkId} |`), checkId);
+  }
+  assert(prompt.includes("out of the Evidence section"));
 });
 
-test("a head with a test check still shows the table and names the checks", () => {
+test("a head with a test check shows the table and names the checks", () => {
   const prompt = pullRequestEvidencePrompt(evidenceOf(["lint", "unit"]));
+  assert(!prompt.includes("| lint |"));
   assert(prompt.includes("| unit |"));
   assert(prompt.includes("Checks that ran at this head: lint, unit."));
-  assert(!prompt.includes("no test ran"));
+});
+
+test("an approved review is its own row when only routine checks ran", () => {
+  const input = {
+    checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
+      checkId,
+      command: `deno task ${checkId}`,
+      exitCode: 0,
+      result: "passed",
+    })),
+    review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
+  };
+  const rows = renderEvidenceTable(input).split("\n");
+  assertEquals(rows.length, 7);
+  assertEquals(
+    rows[6],
+    "| independent review | none | none | [approved](/v1/runs/r/reviews#c) |",
+  );
+  assertEquals(
+    descriptionEvidenceRefusalOf(
+      description(`## Evidence @ aaaaaaa\n\n${renderEvidenceTable(input)}`),
+      input,
+    ),
+    null,
+  );
+});
+
+test("a review with no checks still produces the review row", () => {
+  const input = {
+    checks: [],
+    review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
+  };
+  assert(
+    renderEvidenceTable(input).includes(
+      "| independent review | none | none | [approved](/v1/runs/r/reviews#c) |",
+    ),
+  );
+});
+
+test("a table missing the review row is refused", () => {
+  const input = {
+    checks: [],
+    review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
+  };
+  const refusal = descriptionEvidenceRefusalOf(
+    description("## Evidence @ aaaaaaa\n\nNothing to show."),
+    input,
+  );
+  assert(refusal?.startsWith("description_evidence_table_mismatch: "));
 });
 
 test("a head with no checks and no review keeps the original sentence", () => {
