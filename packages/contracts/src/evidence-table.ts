@@ -36,8 +36,7 @@ export const EvidenceInputSchema = z.object({
 export type EvidenceCheck = z.output<typeof EvidenceCheckSchema>;
 export type EvidenceInput = z.output<typeof EvidenceInputSchema>;
 
-export const EVIDENCE_TABLE_HEADER =
-  "| Check | Command | Exit code | Result |";
+export const EVIDENCE_TABLE_HEADER = "| Check | Command | Exit code | Result |";
 export const EVIDENCE_TABLE_DIVIDER = "| --- | --- | --- | --- |";
 
 const EVIDENCE_SECTION_HEADING = /^##[ \t]+Evidence[ \t]+@/;
