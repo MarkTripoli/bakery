@@ -578,6 +578,154 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
     }
   }));
 
+test("a real check job that fails retryably until its attempts run out ends the run failed, and a retry reopens it (#2147)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "checkexhaust");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    const database = fixture.pgDatabase;
+    const task = await createPresetTask(fixture, fixture, repository, {
+      title: `check exhausts ${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const run = await expectJson<{ id: string }>(
+      await startPresetRun(fixture, fixture, task, repository, {
+        extra: { presetId: "deliver-oneshot", gates: "none" },
+      }),
+      201,
+    );
+    const plan = await claimAt(fixture, run.id, "plan");
+    const published = await answer(plan, ONE_PHASE_PLAN);
+    assert(published.status === "completed", JSON.stringify(published));
+    await plan.complete(published);
+    const { engine, owner } = plan;
+    try {
+      const build = await engine.findNext(run.id, owner);
+      assertEquals(build?.stepKey, "phases@1.build_the_phase");
+      await engine.admit(build!, owner);
+      const head = "a".repeat(40);
+      await database.query(
+        `update bakery.run_steps
+            set status = 'completed', output = $3::jsonb, finished_at = now()
+          where organization_id = $1 and run_id = $2 and step_key = $4`,
+        [
+          fixture.organizationId,
+          run.id,
+          JSON.stringify({
+            sessionId: crypto.randomUUID(),
+            baseSha: "b".repeat(40),
+            headSha: head,
+            artifacts: [],
+          }),
+          "phases@1.build_the_phase",
+        ],
+      );
+      const check = await engine.findNext(run.id, owner);
+      assertEquals(check?.stepKey, "phases@1.check_the_phase");
+      const admitted = await engine.admit(check!, owner);
+      assert(admitted.jobId !== undefined, JSON.stringify(admitted));
+
+      const jobState = async () =>
+        (await database.query<{ status: string; attempts: string }>(
+          `select job.status,
+                  (select count(*)::text from bakery.job_attempts attempt
+                    where attempt.job_id = job.id) as attempts
+             from bakery.jobs job where job.id = $1`,
+          [admitted.jobId],
+        )).rows[0];
+      const statuses: string[] = [];
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        await database.query(
+          `update bakery.jobs set available_at = clock_timestamp()
+            where id = $1`,
+          [admitted.jobId],
+        );
+        const claimed = await plan.claim("quality.check");
+        assertEquals(claimed.assignment.jobId, admitted.jobId);
+        const response = await claimed.complete({
+          status: "failed",
+          fault: {
+            type: "about:blank",
+            title: "Check runner unavailable",
+            status: 503,
+            detail: "The check could not run.",
+            code: "CHECK_RUNNER_UNAVAILABLE",
+            requestId: crypto.randomUUID(),
+            retryable: true,
+          },
+        });
+        assert(response !== undefined);
+        statuses.push((await jobState()).status);
+      }
+      assertEquals(statuses, ["queued", "queued", "failed"]);
+      assertEquals((await jobState()).attempts, "3");
+
+      const next = await engine.findNext(run.id, owner);
+      if (next !== undefined && next !== null) {
+        await engine.admit(next, owner);
+      }
+      const ended = await database.query<{ status: string }>(
+        `select status from bakery.workflow_runs where id = $1`,
+        [run.id],
+      );
+      assertEquals(ended.rows[0].status, "failed");
+      const failed = await database.query<{ id: string; status: string }>(
+        `select id, status from bakery.run_steps
+          where run_id = $1 and step_key = 'phases@1.check_the_phase'`,
+        [run.id],
+      );
+      assertEquals(failed.rows[0].status, "failed");
+      const canceled = await database.query<{ id: string }>(
+        `select id from bakery.run_steps
+          where run_id = $1 and status = 'canceled'`,
+        [run.id],
+      );
+      assertEquals(canceled.rows.length, 0);
+      const audits = await database.query<
+        { code: string; stepKey: string; stepOutcome: string }
+      >(
+        `select details ->> 'code' as code, details ->> 'stepKey' as "stepKey",
+                details ->> 'stepOutcome' as "stepOutcome"
+           from bakery.audit_events
+          where organization_id = $1 and operation = 'workflow.plan_failed'
+            and resource_id = $2`,
+        [fixture.organizationId, run.id],
+      );
+      assertEquals(audits.rows, [{
+        code: "check_not_run",
+        stepKey: "phases@1.check_the_phase",
+        stepOutcome: "failed",
+      }]);
+
+      const retried = await expectJson<{ status: string }>(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/runs/${run.id}/retries`,
+          { body: { fromStepId: failed.rows[0].id } },
+        ),
+        201,
+      );
+      assertEquals(retried.status, "queued");
+      const history = await database.query<{ id: string; status: string }>(
+        `select id, status from bakery.run_steps
+          where run_id = $1 and step_key = 'phases@1.check_the_phase'
+            and iteration < 0`,
+        [run.id],
+      );
+      assertEquals(history.rows, [{ id: failed.rows[0].id, status: "failed" }]);
+      const reopenedRun = await database.query<{ status: string }>(
+        `select status from bakery.workflow_runs where id = $1`,
+        [run.id],
+      );
+      assertEquals(reopenedRun.rows[0].status, "queued");
+    } finally {
+      await engine.releaseEngineOwner(owner);
+    }
+  }));
+
 test("a line added to the brief after a run started reaches the next build step's decisions (#2015)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "briefedit");

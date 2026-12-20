@@ -902,6 +902,7 @@ export const STEP_FAULT_RETRY_ACTIONS: readonly string[] = Object.freeze([
   "harness.repair",
   "review.independent",
   "agent.freeform",
+  "quality.check",
 ]);
 export const STEP_FAULT_RETRY_LIMIT = 2;
 export const STEP_FAULT_BACKOFF_SECONDS = 30;

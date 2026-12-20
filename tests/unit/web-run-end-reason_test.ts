@@ -25,6 +25,21 @@ test("a failed run says a step failed, in plain words and without the step key",
   );
 });
 
+test("a failed run whose check could not run says the check could not run, not that a phase did not build (#2147)", () => {
+  assertEquals(
+    endReasonLine(t, "failed", {
+      code: "check_not_run",
+      stepKey: "phases@1.check_the_phase",
+      stepOutcome: "failed",
+    }, "Check the phase"),
+    "Why it failed: Check the phase could not run, so the run failed and can be retried from that step",
+  );
+  assertEquals(
+    endReasonLine(t, "failed", { code: "check_not_run" }),
+    "Why it failed: the check could not run, so the run failed and can be retried from that step",
+  );
+});
+
 test("a failed run with only a code still says why", () => {
   assertEquals(
     endReasonLine(t, "failed", { code: "run_failed" }),
