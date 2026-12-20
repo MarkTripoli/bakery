@@ -92,6 +92,7 @@ import {
   type PlanRefusal,
   planRefusal,
   questionOptions,
+  runStartedAfter,
   stageEnding,
   stageHold,
   stagesOf,
@@ -1339,7 +1340,8 @@ export function TaskConversation(
                         onCancel={() => void cancelTurn()}
                       />
                     )}
-                    {!liveTurn && lastTurn?.status === "failed" && (
+                    {!liveTurn && lastTurn?.status === "failed" &&
+                      !runStartedAfter(taskRun, lastTurn) && (
                       lastTurn.failure?.code === NO_ANSWERING_AGENT
                         ? (
                           <NoAnsweringAgentNotice

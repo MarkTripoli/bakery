@@ -170,6 +170,21 @@ export function stageWait(
     : "automatic";
 }
 
+/**
+ * True when the task's current run began after the turn ended, so a failure on
+ * that turn is no longer the last thing that happened.
+ */
+export function runStartedAfter(
+  run: { createdAt: string; startedAt?: string | null } | undefined,
+  turn: { createdAt: string; finishedAt: string | null; updatedAt: string },
+): boolean {
+  if (run === undefined) return false;
+  const began = Date.parse(run.startedAt ?? run.createdAt);
+  const ended = Date.parse(turn.finishedAt ?? turn.updatedAt ?? turn.createdAt);
+  if (Number.isNaN(began) || Number.isNaN(ended)) return false;
+  return began > ended;
+}
+
 export function stageHold(
   task: Pick<TaskResponse, "currentRunId">,
   questions: readonly Pick<
