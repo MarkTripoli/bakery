@@ -28,7 +28,9 @@ export function FinishingSetup(
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [cursor, setCursor] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [canceledIds, setCanceledIds] = useState<readonly string[]>([]);
+  const [canceledNotice, setCanceledNotice] = useState(false);
   const firstOptions = workerEnrollmentsListQueryOptions(api, scope, {
     limit: 100,
   });
@@ -57,13 +59,15 @@ export function FinishingSetup(
     ...(first.data?.items ?? []),
     ...(continuation.data?.items ?? []),
   ].flatMap((row) => {
+    if (canceledIds.includes(row.enrollmentId)) return [];
     const state = installState(row, now);
     return state === "waiting" || state === "expired" ? [{ row, state }] : [];
   });
-  if (rows.length === 0 && !failed) return null;
+  if (rows.length === 0 && failed === null && !canceledNotice) return null;
 
   const cancel = async (row: EnrollmentRow) => {
-    setFailed(false);
+    setFailed(null);
+    setCanceledNotice(false);
     const result = await api.workerEnrollments.cancel({
       organizationId,
       id: row.enrollmentId,
@@ -71,10 +75,20 @@ export function FinishingSetup(
       idempotencyKey: crypto.randomUUID(),
     });
     if (!result.ok) {
-      setFailed(true);
+      setFailed(
+        result.error.kind === "problem" ? result.error.problem.detail : "",
+      );
       return;
     }
-    await queryClient.invalidateQueries({ queryKey: firstOptions.queryKey });
+    setCanceledIds((ids) => [...ids, row.enrollmentId]);
+    setCanceledNotice(true);
+    await queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "protected" &&
+        queryKey[1] === scope.sessionGeneration &&
+        queryKey[2] === (scope.organizationId ?? "none") &&
+        queryKey[3] === "workerEnrollments.list",
+    });
   };
 
   const heading = "px-1 text-base font-semibold text-foreground";
@@ -87,10 +101,18 @@ export function FinishingSetup(
         <h2 className={heading}>
           {translate("machines.finishing.title" as never)}
         </h2>
-        {failed
+        {failed !== null
           ? (
             <ArtifactNotice tone="error">
               {translate("machines.finishing.error" as never)}
+              {failed ? ` ${failed}` : ""}
+            </ArtifactNotice>
+          )
+          : null}
+        {canceledNotice
+          ? (
+            <ArtifactNotice tone="success">
+              {translate("machines.finishing.canceled" as never)}
             </ArtifactNotice>
           )
           : null}
