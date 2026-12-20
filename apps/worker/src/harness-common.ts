@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
 import {
+  access,
   appendFile,
   chmod,
   lstat,
@@ -3348,17 +3349,39 @@ export function repairFormatterCache(
 
 async function formatterCacheEnvironment(
   cache: RepairFormatterCache | undefined,
-): Promise<Readonly<Record<string, string>>> {
-  if (cache === undefined) return {};
+): Promise<
+  { environment: Readonly<Record<string, string>>; problem?: string }
+> {
+  if (cache === undefined) return { environment: {} };
   try {
     const prepared = await prepareCheckCache(cache.stateDir, {
       repositoryId: cache.repositoryId,
       revision: cache.revision,
       baseSha: cache.baseSha,
     });
-    return prepared.environment;
+    return { environment: prepared.environment };
+  } catch (error) {
+    return {
+      environment: {},
+      problem: `The check cache could not be prepared: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    };
+  }
+}
+
+const OFFLINE_FORMATTER_ENVIRONMENT: Readonly<Record<string, string>> = {
+  COREPACK_ENABLE_NETWORK: "0",
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+  npm_config_verify_deps_before_run: "false",
+};
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
   } catch {
-    return {};
+    return false;
   }
 }
 
@@ -3415,6 +3438,7 @@ export async function formatterEnvironment(
     HOME: home,
     ...(toolPath === undefined ? {} : { PATH: toolPath }),
     ...cacheEnvironment,
+    ...OFFLINE_FORMATTER_ENVIRONMENT,
   };
 }
 
@@ -3435,10 +3459,13 @@ export async function formatRepairWorktree(
   const home = run === undefined
     ? await mkdtemp(joinPath(tmpdir(), "bakery-format-"))
     : "";
+  const modulesPath = joinPath(worktree, "node_modules");
+  let installedModules = false;
   try {
-    const cacheEnvironment = run === undefined
+    const prepared = run === undefined
       ? await formatterCacheEnvironment(cache)
-      : {};
+      : { environment: {} as Readonly<Record<string, string>> };
+    const cacheEnvironment = prepared.environment;
     const execute: RepairFormatterRun = run ?? (async (argv, cwd) => {
       const probe = await probeHarnessCommand({
         executable: argv[0]!,
@@ -3456,6 +3483,44 @@ export async function formatRepairWorktree(
         ...(probe.stderrTail === undefined ? {} : { stderr: probe.stderrTail }),
       };
     });
+    if (
+      run === undefined &&
+      await pathExists(joinPath(worktree, "pnpm-lock.yaml")) &&
+      !await pathExists(modulesPath)
+    ) {
+      const installArgv = ["pnpm", "install", "--offline", "--frozen-lockfile"];
+      let installed: number | null | RepairFormatterOutput;
+      let installFailure: string | undefined;
+      try {
+        installed = await execute(installArgv, worktree);
+      } catch {
+        installed = null;
+        installFailure = `The offline install "${
+          installArgv.join(" ")
+        }" could not be started.`;
+      }
+      installedModules = true;
+      const installCode = installed === null || typeof installed === "number"
+        ? installed
+        : installed.code;
+      if (installFailure !== undefined || installCode !== 0) {
+        const output = installed !== null && typeof installed === "object"
+          ? formatterOutputDetail(installed, cache?.secrets ?? [])
+          : "";
+        return await resetFailedFormatter(
+          repair,
+          worktree,
+          `${
+            installFailure ??
+              `The offline install "${installArgv.join(" ")}" exited with ${
+                installCode === null ? "no status" : `status ${installCode}`
+              }.`
+          }${output}${
+            prepared.problem === undefined ? "" : `\n\n${prepared.problem}`
+          }`,
+        );
+      }
+    }
     for (const argv of fixes) {
       const command = argv.join(" ");
       let code: number | null;
@@ -3481,11 +3546,16 @@ export async function formatRepairWorktree(
           worktree,
           `The formatter command "${command}" exited with ${
             code === null ? "no status" : `status ${code}`
-          }.${detail}`,
+          }.${detail}${
+            prepared.problem === undefined ? "" : `\n\n${prepared.problem}`
+          }`,
         );
       }
     }
   } finally {
+    if (installedModules) {
+      await rm(modulesPath, { recursive: true, force: true });
+    }
     if (home !== "") await rm(home, { recursive: true, force: true });
   }
   if (!await worktreeIsDirty(worktree)) {
