@@ -895,6 +895,80 @@ export async function decideApproval(
   rawInput: unknown,
 ) {
   requireHumanPrincipal(context);
+  const { transaction } = requireWorkTransaction(context);
+  try {
+    await transaction.query(
+      `select set_config('statement_timeout', $1, true),
+              set_config('lock_timeout', $2, true)`,
+      [
+        `${DECISION_STATEMENT_TIMEOUT_MS}ms`,
+        `${DECISION_LOCK_TIMEOUT_MS}ms`,
+      ],
+    );
+    return await decideApprovalBounded(context, rawInput);
+  } catch (error) {
+    if (isDatabaseBusy(error)) {
+      throw new StandardError({
+        code: "DEPENDENCY_UNAVAILABLE",
+        params: { retryAfterSeconds: DECISION_RETRY_AFTER_SECONDS },
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
+export const DECISION_STATEMENT_TIMEOUT_MS = 8000;
+export const DECISION_LOCK_TIMEOUT_MS = 5000;
+export const DECISION_RETRY_AFTER_SECONDS = 5;
+
+const BUSY_SQLSTATES = new Set([
+  "57014",
+  "55P03",
+  "53300",
+  "53400",
+  "40001",
+  "40P01",
+  "57P01",
+  "57P03",
+  "08000",
+  "08001",
+  "08003",
+  "08004",
+  "08006",
+]);
+
+const BUSY_MESSAGE =
+  /timeout exceeded when trying to connect|connection terminated|too many clients|statement timeout|lock timeout|timed out/i;
+
+export function isDatabaseBusy(error: unknown): boolean {
+  if (error instanceof StandardError) return false;
+  if (typeof error !== "object" || error === null) return false;
+  const { code, name, message } = error as {
+    code?: unknown;
+    name?: unknown;
+    message?: unknown;
+  };
+  if (typeof code === "string" && BUSY_SQLSTATES.has(code)) return true;
+  if (name === "TimeoutError") return true;
+  return typeof message === "string" && BUSY_MESSAGE.test(message);
+}
+
+export function recordedDecisionReplay(
+  row: ApprovalRow,
+  digest: string,
+): ReturnType<typeof toApproval> | undefined {
+  if (row.decision === null || row.answer_digest === null) return undefined;
+  if (row.answer_digest === digest) return toApproval(row, false);
+  if (row.status === "answered") conflict("approval_decided");
+  return undefined;
+}
+
+async function decideApprovalBounded(
+  context: ActionContext,
+  rawInput: unknown,
+) {
+  requireHumanPrincipal(context);
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
@@ -1008,10 +1082,8 @@ export async function decideApproval(
   const digest = await sha256Hex(
     canonicalJson({ decision: input.decision, comment }),
   );
-  if (locked.status === "answered") {
-    if (locked.answer_digest === digest) return toApproval(locked, false);
-    conflict("approval_decided");
-  }
+  const recorded = recordedDecisionReplay(locked, digest);
+  if (recorded) return recorded;
   let row = locked;
   let expectedVersion = input.expectedVersion;
   let reissuedFrom: string | undefined;
