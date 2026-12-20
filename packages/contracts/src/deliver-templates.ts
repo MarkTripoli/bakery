@@ -80,6 +80,10 @@ function writer(
   role: "writer" | "reviewer" = "writer",
   reads: Json = {},
 ): Json {
+  const readsRepository = reads.repositoryId !== undefined;
+  const written = readsRepository && role === "writer"
+    ? `${prompt} ${REPOSITORY_READ_RULE}`
+    : prompt;
   return Object.freeze({
     id,
     needs: Object.freeze([...needs]),
@@ -88,13 +92,16 @@ function writer(
     inputs: stepInputs([...from, RUN_DECISIONS]),
     outputs: stepOutput(output),
     with: Object.freeze({
-      prompt: role === "reviewer" ? `${prompt} ${VERDICT_LINE_RULE}` : prompt,
+      prompt: role === "reviewer" ? `${written} ${VERDICT_LINE_RULE}` : written,
       ...reads,
       ...budget,
       allowedTools: FREEFORM_READ_ONLY_TOOLS,
     }),
   });
 }
+
+const REPOSITORY_READ_RULE =
+  "The task repository at the run base commit is your current working directory: list and read its files, and cite only paths you have seen there. If you cannot read it, stop and say the repository is not readable instead of guessing paths.";
 
 const BASE_CHECKOUT: Json = Object.freeze({
   repositoryId: "$input.repositoryId",
@@ -314,6 +321,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
       [["questions", from]],
       "research",
       RESEARCH_BUDGET,
+      "writer",
+      BASE_CHECKOUT,
     );
   switch (id) {
     case "deliver-oneshot":
@@ -327,6 +336,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             [["brief", BRIEF_REF]],
             "plan",
             PLAN_BUDGET,
+            "writer",
+            BASE_CHECKOUT,
           ),
           onePhaseOnly("plan"),
           revisableSignoff(
@@ -354,6 +365,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             [["brief", BRIEF_REF], ["research", artifactOf("research")]],
             "outline",
             PLAN_BUDGET,
+            "writer",
+            BASE_CHECKOUT,
           ),
           writer(
             "outline_review",
@@ -400,6 +413,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             [["brief", BRIEF_REF], ["design", artifactOf("design")]],
             "outline",
             PLAN_BUDGET,
+            "writer",
+            BASE_CHECKOUT,
           ),
           writer(
             "plan",
@@ -411,6 +426,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             ]],
             "plan",
             RESEARCH_BUDGET,
+            "writer",
+            BASE_CHECKOUT,
           ),
           writer(
             "plan_review",
@@ -442,6 +459,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             [["brief", BRIEF_REF]],
             "research",
             RESEARCH_BUDGET,
+            "writer",
+            BASE_CHECKOUT,
           ),
           writer(
             "prd",
@@ -476,6 +495,8 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             [["prd", artifactOf("prd")], ["tdd", artifactOf("tdd")]],
             "plan",
             RESEARCH_BUDGET,
+            "writer",
+            BASE_CHECKOUT,
           ),
           writer(
             "plan_review",

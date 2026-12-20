@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import {
   addWorktree,
   ATTEMPT_WORKTREE_LIMITS,
@@ -42,6 +43,15 @@ function fault(
   retryable: boolean,
 ): ExecutionOutcome {
   return harnessFault(code, detail, status, retryable, TITLE);
+}
+
+async function checkoutIsListable(worktree: string): Promise<boolean> {
+  try {
+    const entries = await readdir(worktree);
+    return entries.some((name) => name !== ".git");
+  } catch {
+    return false;
+  }
 }
 
 export async function sweepFreeformCheckouts(
@@ -117,6 +127,14 @@ async function inCheckout(
           503,
           true,
         );
+    }
+    if (!await checkoutIsListable(layout.worktree)) {
+      return fault(
+        "FREEFORM_CHECKOUT_UNREADABLE",
+        `No readable task repository at base commit ${revision}; no model started.`,
+        422,
+        false,
+      );
     }
     const gitMs = ATTEMPT_WORKTREE_LIMITS.gitMs;
     const before = await worktreeState(layout.worktree, gitMs);
