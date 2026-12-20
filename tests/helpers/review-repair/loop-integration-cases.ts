@@ -1049,6 +1049,11 @@ function registerReviewerFailureCases(): void {
             (await world.audits(REVIEW_STOP_OPERATION)).length,
             0,
           );
+          await world.fixture.pgDatabase.query(
+            `update bakery.jobs set available_at = clock_timestamp()
+              where organization_id = $1 and id = $2`,
+            [world.fixture.organizationId, jobId],
+          );
           turn = await turn.reclaim();
         }
         // The third failure is the last attempt: nothing re-queues it.
@@ -1060,16 +1065,10 @@ function registerReviewerFailureCases(): void {
         const decisions = await world.decisions();
         assertEquals(decisions.length, 1);
         assertEquals(decisions[0].reason, "reviewer_unavailable");
-        assertEquals(await jobStatus(world, jobId), "failed");
-        assertEquals(await world.runStatus(), "failed");
+        assertEquals(await jobStatus(world, jobId), "failed", "job");
+        assertEquals(await world.nextKey(), undefined);
+        assertEquals(await world.runStatus(), "failed", "run");
       }),
-    // Ignored: under the plan interpreter a retryable review fault records a
-    // stop decision on the first attempt, so this case fails at `attempt 1`
-    // (decisions 1, wanted 0). Production records a stop only when the result
-    // route decides the failure is final; that gate is not reached before the
-    // job is requeued in the plan path. Recorded in the #399 continuation as
-    // the one open plan review-fault defect; un-ignore when it is fixed.
-    { ignore: true },
   );
 }
 

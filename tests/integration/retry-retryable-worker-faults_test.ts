@@ -243,7 +243,7 @@ test("a non-retryable fault is terminal on attempt 1", () =>
     });
   }));
 
-test("a retryable fault with max_attempts 1 is terminal", () =>
+test("a retryable fault with max_attempts 1 is terminal outside a build or review step", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-single-attempt",
@@ -255,6 +255,11 @@ test("a retryable fault with max_attempts 1 is terminal", () =>
       { maxAttempts: 1 },
     );
     const assignment = await claimAssignment(fixture, worker);
+    await fixture.pgDatabase.query(
+      `update bakery.jobs set action = 'agent.freeform'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
     assertEquals(
       (await failAttempt(fixture, worker, assignment, true)).status,
       200,
@@ -267,6 +272,63 @@ test("a retryable fault with max_attempts 1 is terminal", () =>
       maxAttempts: 1,
     });
   }));
+
+async function readyNow(fixture: WorkerFixture, jobId: string) {
+  await fixture.pgDatabase.query(
+    `update bakery.jobs set available_at = clock_timestamp()
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId],
+  );
+}
+
+{
+  const code = "CLAUDE_HARNESS_CONTEXT_UNREADABLE";
+  test("a retryable fault on the only attempt of a build step is retried twice after a pause, then is terminal (#2127)", () =>
+    withWorkerFixture(async (fixture) => {
+      const worker = await registeredWorker(fixture, {
+        name: "retry-step-fault-build",
+      });
+      const job = await seedFundedModelJob(
+        fixture.pgDatabase,
+        fixture.organizationId,
+        fixture.principalId,
+        { maxAttempts: 1 },
+      );
+      const statuses: string[] = [];
+      const delays: number[] = [];
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        await readyNow(fixture, job.jobId);
+        const assignment = await claimAssignment(fixture, worker);
+        assertEquals(assignment.jobId, job.jobId);
+        assertEquals(
+          (await failAttempt(fixture, worker, assignment, true, code)).status,
+          200,
+        );
+        const now = await lifecycle(fixture, job);
+        statuses.push(now.jobStatus);
+        if (now.jobStatus === "queued") {
+          assertEquals(now.runStatus, "running");
+          const wait = (await fixture.pgDatabase.query<{ seconds: number }>(
+            `select extract(epoch from (available_at - clock_timestamp()))
+                      ::double precision as seconds
+               from bakery.jobs where organization_id = $1 and id = $2`,
+            [fixture.organizationId, job.jobId],
+          )).rows[0]?.seconds;
+          assert(wait !== undefined);
+          delays.push(Math.round(wait / 10) * 10);
+        }
+      }
+      assertEquals(statuses, ["queued", "queued", "failed"]);
+      assertEquals(delays, [30, 30]);
+      assertEquals(await lifecycle(fixture, job), {
+        jobStatus: "failed",
+        runStatus: "failed",
+        stepStatus: "failed",
+        taskStatus: "failed",
+        maxAttempts: 3,
+      });
+    }));
+}
 
 test("a missing-commit fault on the only attempt is retried with one more attempt (#2009)", () =>
   withWorkerFixture(async (fixture) => {

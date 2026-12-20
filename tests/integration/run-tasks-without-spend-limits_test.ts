@@ -274,7 +274,7 @@ test("spend limits off: usage of an agent with no billing is recorded with no re
         billing_type: "subscription",
         input_tokens: "5",
         cost_usd: null,
-        status: "failed",
+        status: "queued",
       }],
     );
   }));
