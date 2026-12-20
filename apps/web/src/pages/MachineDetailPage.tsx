@@ -630,7 +630,9 @@ export function MachineDetailPage(
           disabled={modeBusy || offline}
           className="self-start pointer-coarse:h-11"
           onClick={() =>
-            void changeMode(currentMode === "draining" ? "accepting" : "draining")}
+            void changeMode(
+              currentMode === "draining" ? "accepting" : "draining",
+            )}
         >
           {message(
             translate,

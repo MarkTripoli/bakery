@@ -1303,6 +1303,36 @@ test.describe("machine page: mode and Retire", () => {
     await expect(page.getByTestId("machine-drain-toggle")).toHaveText("Resume");
   });
 
+  test("the Draining chip follows the runs left on the page and in the list, down to Drained", async ({ page }) => {
+    const f = fixture({
+      desiredMode: "draining",
+      status: "draining",
+      unsettledAttemptCount: 2,
+    });
+    await open(page, f);
+    await page.route(
+      (url) => url.pathname === "/v1/workers",
+      (route) => route.fulfill(json({ items: [worker(f)], nextCursor: null })),
+    );
+    const badge = page.getByTestId("machine-detail-page").locator(
+      '[data-ui-component="badge"]',
+    );
+    const rowChip = page.locator('[data-slot="machine-row-summary"]');
+    for (
+      const [left, text] of [
+        [2, "Draining · 2 runs left"],
+        [1, "Draining · 1 run left"],
+        [0, "Drained"],
+      ] as const
+    ) {
+      f.facts = { ...f.facts, unsettledAttemptCount: left };
+      await page.goto(`/machines/${MACHINE_ID}`);
+      await expect(badge.filter({ hasText: text })).toHaveCount(1);
+      await page.goto("/machines");
+      await expect(rowChip).toContainText(text);
+    }
+  });
+
   test("Resume asks for the accepting mode", async ({ page }) => {
     const f = fixture({ desiredMode: "draining", status: "draining" });
     await open(page, f);
