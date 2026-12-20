@@ -191,7 +191,9 @@ test("every sign-off is a branch on gates: plan, so the steps after it run which
       assertEquals(branch.when, '$input.gates == "plan"', id);
       assertEquals(
         branch.then.map((step) => step.uses),
-        ["human.approval"],
+        node.id === VARIANT_CHAINS[id].signoff
+          ? ["human.approval", undefined, "workflow.stop"]
+          : ["human.approval"],
         id,
       );
       assertEquals(branch.else, [], id);
@@ -256,6 +258,8 @@ test("a template hands a step only the brief or a document an earlier writer pub
           from === "$repeat.currentCandidate.verification" ||
           from === "$step.verification_fix.currentCandidate.verification" ||
           from === "$run.decisions" ||
+          from === "$repeat.currentCandidate.plan" ||
+          /^\$step\.[a-z]+_signoff\.document$/.test(from) ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
       );
@@ -318,9 +322,10 @@ test("the build step reads the approved plan's document, not only the brief (#42
         steps: readonly { id: string; with: Record<string, unknown> }[];
       };
     };
+    const { signoff } = VARIANT_CHAINS[id];
     assertEquals(
       phases.forEach.items,
-      `$step.${planStep}.outputs.${planStep}.facts.phases`,
+      `$step.${signoff}.document.facts.phases`,
       id,
     );
     assertEquals(phases.forEach.as, "phase", id);
@@ -329,7 +334,7 @@ test("the build step reads the approved plan's document, not only the brief (#42
     )!;
     assertEquals(
       [build.with.planArtifact, build.with.phase],
-      [`$step.${planStep}.outputs.${planStep}.versionId`, "$each.phase"],
+      [`$step.${signoff}.document.versionId`, "$each.phase"],
       id,
     );
   }
@@ -699,7 +704,7 @@ function sharedStepsOf(id: DeliverTemplateId): string {
   const phases = steps.find((step) => step.id === "phases") as {
     forEach: { items: string };
   };
-  const [, plan, output] = /^\$step\.([a-z_]+)\.outputs\.([a-z_]+)\./.exec(
+  const [, plan, output] = /^\$step\.([a-z_]+)\.([a-z_]+)\./.exec(
     phases.forEach.items,
   )!;
   const shared = SHARED_STEP_IDS.map((stepId) => {
@@ -708,15 +713,15 @@ function sharedStepsOf(id: DeliverTemplateId): string {
     return stepId === "phases" ? { ...step, needs: [] } : step;
   });
   return JSON.stringify(shared).replaceAll(
-    `$step.${plan}.outputs.${output}`,
-    "$step.PLAN.outputs.PLAN",
+    `$step.${plan}.${output}`,
+    "$step.PLAN.PLAN",
   );
 }
 
 test("the four templates share the same build and finish steps, so none can drift from the others (#429, G14)", () => {
   const [first, ...others] = DELIVER_TEMPLATE_IDS;
   const expected = sharedStepsOf(first);
-  assert(expected.includes("$step.PLAN.outputs.PLAN"));
+  assert(expected.includes("$step.PLAN.PLAN"));
   for (const id of others) assertEquals(sharedStepsOf(id), expected, id);
 });
 
@@ -832,15 +837,76 @@ test("each variant runs one chain of steps, each needing the one before it, and 
     };
     assertEquals(phases.needs, [expected.signoff], id);
     assert(
-      phases.forEach.items.startsWith(
-        `$step.${expected.planStep}.outputs.`,
-      ),
+      phases.forEach.items.startsWith(`$step.${expected.signoff}.document.`),
       `${id}: phases read ${phases.forEach.items}`,
+    );
+    const exported = (steps.find((step) => step.id === expected.signoff) as {
+      branch: { outputs: { document: { then: string; else: string } } };
+    }).branch.outputs.document;
+    assertEquals(
+      exported.else,
+      `$step.${expected.planStep}.outputs.${expected.planStep}`,
+      id,
+    );
+    assertEquals(
+      exported.then,
+      `$step.${expected.signoff}.revise.currentCandidate.plan`,
+      id,
     );
     const signoff = steps.find((step) => step.id === expected.signoff) as {
       branch: { then: { with: { prompt: string } }[] };
     };
     assertEquals(signoff.branch.then[0].with.prompt, expected.approves, id);
+  }
+});
+
+test("request changes at the last sign-off redoes the document and asks again, a bounded number of times (#1985)", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const { signoff } = VARIANT_CHAINS[id];
+    const steps = deliverTemplateDefinition(id).steps as readonly Record<
+      string,
+      unknown
+    >[];
+    const gate = steps.find((step) => step.id === signoff) as {
+      branch: {
+        then: {
+          id: string;
+          with?: Record<string, unknown>;
+          repeat?: {
+            max: number;
+            until: string;
+            steps: { id: string; with?: Record<string, unknown> }[];
+          };
+        }[];
+      };
+    };
+    const [approve, revise, stop] = gate.branch.then;
+    assertEquals(approve.id, "approve", id);
+    assertEquals(approve.with?.onRequestChanges, "continue", id);
+    assertEquals(revise.id, "revise", id);
+    assertEquals(revise.repeat?.max, 3, id);
+    assertEquals(
+      revise.repeat?.until,
+      '$repeat.currentCandidate.decision != "request_changes"',
+      id,
+    );
+    assertEquals(revise.repeat?.steps.map((step) => step.id), [
+      "rewrite",
+      "approve_again",
+    ], id);
+    assertEquals(
+      revise.repeat?.steps[1].with?.onRequestChanges,
+      "continue",
+      id,
+    );
+    assertEquals(stop.id, "unapproved", id);
+    const earlier = steps.filter((step) =>
+      typeof step.id === "string" && step.id !== signoff &&
+      step.id.endsWith("_signoff")
+    ) as { branch: { then: { with: Record<string, unknown> }[] } }[];
+    for (const other of earlier) {
+      assertEquals(other.branch.then[0].with.onRequestChanges, undefined, id);
+    }
   }
 });
 

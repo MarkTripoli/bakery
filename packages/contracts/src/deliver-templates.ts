@@ -9,6 +9,7 @@ import {
 import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import {
   reviewStopSentence,
+  revisionStopSentence,
   UNBUILT_PHASE_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
   VERIFICATION_SLOT,
@@ -107,8 +108,8 @@ const BRIEF_REF = "$step.brief.artifact.versionId";
 const artifactOf = (id: string) => `$step.${id}.outputs.${id}`;
 
 export const OUTLINED_CHANGE_OFFER_PROMPT =
-  "This plan has more phases than Deliver runs in one go. Continue on Deliver: outlined change? It keeps this plan.";
-export const OUTLINED_CHANGE_OFFER_CONTINUE = "Continue on outlined change";
+  "This plan has more than one phase, and Deliver: small change builds one. Approve to continue as Deliver: outlined change (deliver-lean) and build every phase of this plan in this run, or reject to stop the run.";
+export const OUTLINED_CHANGE_OFFER_CONTINUE = "Continue as outlined change";
 export const OUTLINED_CHANGE_OFFER_STOP = "Stop the run";
 
 function onePhaseOnly(planStep: string): Json {
@@ -122,7 +123,7 @@ function onePhaseOnly(planStep: string): Json {
           id: "offer_outlined_change",
           name: "Offer Deliver: outlined change",
           description:
-            "Asks whether to build this plan's phases on Deliver: outlined change when the plan has more than one phase. Stopping the run ends it.",
+            "Asks whether to build every phase of this plan, as Deliver: outlined change does, when the plan has more than one phase. Stopping the run ends it.",
           uses: "human.approval",
           with: Object.freeze({
             prompt: OUTLINED_CHANGE_OFFER_PROMPT,
@@ -180,6 +181,112 @@ function signoff(id: string, needs: readonly string[], prompt: string): Json {
   });
 }
 
+export const PLAN_REVISION_MAX_ROUNDS = 3;
+
+type Revision = Readonly<{
+  planStep: string;
+  subject: "plan" | "outline";
+  rule: string;
+}>;
+
+function revisableSignoff(
+  id: string,
+  needs: readonly string[],
+  prompt: string,
+  revision: Revision,
+): Json {
+  const group = `$step.${id}`;
+  const revise = `${group}.revise`;
+  const { planStep, subject, rule } = revision;
+  const rewritten = `${revise}.rewrite.outputs.${planStep}`;
+  return Object.freeze({
+    id,
+    needs: Object.freeze([...needs]),
+    branch: Object.freeze({
+      when: '$input.gates == "plan"',
+      then: Object.freeze([
+        Object.freeze({
+          id: "approve",
+          uses: "human.approval",
+          with: Object.freeze({ prompt, onRequestChanges: "continue" }),
+        }),
+        Object.freeze({
+          id: "revise",
+          name: `Redo the ${subject}`,
+          description:
+            `When a person asks for changes, writes the ${subject} again from their note and asks for approval again.`,
+          needs: Object.freeze(["approve"]),
+          repeat: Object.freeze({
+            max: PLAN_REVISION_MAX_ROUNDS,
+            seed: Object.freeze({
+              currentCandidate: Object.freeze({
+                decision: `${group}.approve.decision`,
+                note: `${group}.approve.note`,
+                plan: artifactOf(planStep),
+              }),
+            }),
+            until: '$repeat.currentCandidate.decision != "request_changes"',
+            steps: Object.freeze([
+              Object.freeze({
+                ...writer(
+                  "rewrite",
+                  [],
+                  `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS}`,
+                  [
+                    ["brief", BRIEF_REF],
+                    [planStep, "$repeat.currentCandidate.plan"],
+                  ],
+                  planStep as DeliverOutput,
+                  PLAN_BUDGET,
+                ),
+                name: `Write the ${subject} again`,
+                description:
+                  `Writes the ${subject} again from the note of the person who asked for changes.`,
+              }),
+              Object.freeze({
+                id: "approve_again",
+                name: `Approve the new ${subject}`,
+                description:
+                  `Waits for a person to approve the ${subject} that was written again. Skipped if the run was started without waiting for approval.`,
+                needs: Object.freeze(["rewrite"]),
+                uses: "human.approval",
+                with: Object.freeze({ prompt, onRequestChanges: "continue" }),
+              }),
+            ]),
+            outputs: Object.freeze({
+              currentCandidate: Object.freeze({
+                decision: `${revise}.approve_again.decision`,
+                note: `${revise}.approve_again.note`,
+                plan: rewritten,
+              }),
+            }),
+          }),
+        }),
+        Object.freeze({
+          id: "unapproved",
+          name: `Stop without an approved ${subject}`,
+          description:
+            `Ends the run when the ${subject} was sent back every time it was allowed.`,
+          needs: Object.freeze(["revise"]),
+          if: `${revise}.currentCandidate.decision == "request_changes"`,
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: revisionStopSentence(subject),
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+      outputs: Object.freeze({
+        document: Object.freeze({
+          then: `${revise}.currentCandidate.plan`,
+          else: artifactOf(planStep),
+        }),
+      }),
+    }),
+  });
+}
+
 const PLAN_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 4 } as const;
 const RESEARCH_BUDGET = {
   maxTurns: 50,
@@ -220,10 +327,15 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             PLAN_BUDGET,
           ),
           onePhaseOnly("plan"),
-          signoff(
+          revisableSignoff(
             "plan_signoff",
             ["plan_size"],
             "Approve the plan before the build starts.",
+            {
+              planStep: "plan",
+              subject: "plan",
+              rule: "Keep it to exactly one phase. ",
+            },
           ),
         ],
       };
@@ -252,10 +364,11 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             BASE_CHECKOUT,
           ),
           reviewVerdict("outline_review", "outline"),
-          signoff(
+          revisableSignoff(
             "outline_signoff",
             ["outline_review_verdict"],
             "Approve the outline before the build starts.",
+            { planStep: "outline", subject: "outline", rule: "" },
           ),
         ],
       };
@@ -308,10 +421,11 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             BASE_CHECKOUT,
           ),
           reviewVerdict("plan_review", "plan"),
-          signoff(
+          revisableSignoff(
             "plan_signoff",
             ["plan_review_verdict"],
             "Approve the plan before the build starts.",
+            { planStep: "plan", subject: "plan", rule: "" },
           ),
         ],
       };
@@ -372,10 +486,11 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
             BASE_CHECKOUT,
           ),
           reviewVerdict("plan_review", "plan"),
-          signoff(
+          revisableSignoff(
             "plan_signoff",
             ["plan_review_verdict"],
             "Approve the plan before the build starts.",
+            { planStep: "plan", subject: "plan", rule: "" },
           ),
         ],
       };
@@ -487,12 +602,12 @@ function reviewRuling(): Json {
   });
 }
 
-function buildPhase(planStep: string): Json[] {
+function buildPhase(planRef: string): Json[] {
   const built = `${PHASE_STEP}.build_the_phase`;
   const repaired = `${FIX_STEP}.fix_the_review_findings`;
   const documents = [
     ["brief", BRIEF_REF],
-    ["plan", artifactOf(planStep)],
+    ["plan", planRef],
   ] as const;
   return [
     Object.freeze({
@@ -502,7 +617,7 @@ function buildPhase(planStep: string): Json[] {
       inputs: stepInputs([...documents, RUN_DECISIONS]),
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
-        planArtifact: `${artifactOf(planStep)}.versionId`,
+        planArtifact: `${planRef}.versionId`,
         phase: "$each.phase",
       }),
     }),
@@ -610,14 +725,14 @@ const REVERIFY_BUDGET = {
 function verifier(
   id: string,
   needs: readonly string[],
-  planStep: string,
+  planRef: string,
   budget: typeof VERIFY_BUDGET | typeof REVERIFY_BUDGET = VERIFY_BUDGET,
 ): Json {
   return writer(
     id,
     needs,
     VERIFY_PROMPT,
-    [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
+    [["brief", BRIEF_REF], ["plan", planRef]],
     "verification",
     budget,
     "reviewer",
@@ -637,12 +752,12 @@ function verificationCandidate(
   });
 }
 
-function verificationFix(planStep: string): Json {
+function verificationFix(planRef: string): Json {
   const repaired = `${VERIFY_FIX_STEP}.fix_the_verification_findings`;
   const reverified = `${VERIFY_FIX_STEP}.verify_the_fix`;
   const documents = [
     ["brief", BRIEF_REF],
-    ["plan", artifactOf(planStep)],
+    ["plan", planRef],
   ] as const;
   return Object.freeze({
     id: "verification_fix",
@@ -689,7 +804,7 @@ function verificationFix(planStep: string): Json {
           ...verifier(
             "verify_the_fix",
             ["check_the_verification_fix"],
-            planStep,
+            planRef,
             REVERIFY_BUDGET,
           ),
           name: "Verify the fix",
@@ -741,22 +856,23 @@ function unverifiedStop(): Json {
   });
 }
 
-function tail(planStep: string, afterSignoff: string): Json[] {
+function tail(afterSignoff: string): Json[] {
+  const planRef = `$step.${afterSignoff}.document`;
   return [
     Object.freeze({
       id: "phases",
       name: "Build each phase",
       needs: Object.freeze([afterSignoff]),
       forEach: Object.freeze({
-        items: `${artifactOf(planStep)}.facts.phases`,
+        items: `${planRef}.facts.phases`,
         max: MAX_DOCUMENT_PHASES,
         as: "phase",
-        steps: Object.freeze(buildPhase(planStep)),
+        steps: Object.freeze(buildPhase(planRef)),
       }),
     }),
     unbuiltPhaseStop(),
-    verifier("verification", ["build_result"], planStep),
-    verificationFix(planStep),
+    verifier("verification", ["build_result"], planRef),
+    verificationFix(planRef),
     unverifiedStop(),
     writer(
       "pr_description",
@@ -764,7 +880,7 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       `Write the pull request for this change. ${PULL_REQUEST_TITLE_LINE_RULE} Fill in the repository's own pull request template if it has one (look in .github and the repository's authoring guide): what the change does and why, how it was checked (from the verification), and what the reviewer should look at first. Link only to the repository named below, never to a placeholder such as OWNER/REPOSITORY. The answer in plain words comes first in the prose: when the template has a Purpose section it is Purpose's first sentence, and nothing but the template's own first line comes before the Purpose heading; without a template it is the first sentence of the description. When the brief names an issue, end Purpose (or, without a template, that opening paragraph) with a line "Closes #<number>". ${PULL_REQUEST_EVIDENCE_RULE} Keep it short.`,
       [
         ["brief", BRIEF_REF],
-        ["plan", artifactOf(planStep)],
+        ["plan", planRef],
         ["verification", `${VERIFY_FIX_STEP}.currentCandidate.verification`],
       ],
       "pr_description",
@@ -950,7 +1066,7 @@ function present(
 export function deliverTemplateDefinition(
   id: DeliverTemplateId,
 ): WorkflowPresetDocument {
-  const { steps, plan } = prefix(id);
+  const { steps } = prefix(id);
   const last = steps[steps.length - 1].id as string;
   return Object.freeze({
     apiVersion: "bakery.dev/v1" as const,
@@ -977,7 +1093,7 @@ export function deliverTemplateDefinition(
         }),
       }),
       ...present(id, steps),
-      ...present(id, tail(plan, last)),
+      ...present(id, tail(last)),
     ]),
   }) as unknown as WorkflowPresetDocument;
 }

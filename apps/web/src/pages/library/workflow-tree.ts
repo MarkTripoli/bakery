@@ -227,13 +227,19 @@ const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.verification_fix\.currentCandidate\.status == "changes"$/,
 ];
 
+const PHASE_COUNT_OFFER =
+  /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/;
+
 function singleCheckStop(
   node: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
   const when = typeof node.when === "string" ? node.when.trim() : "";
   if (!SINGLE_STOP_CHECKS.some((check) => check.test(when))) return undefined;
   const only = onlyThenStep(node);
-  return only?.uses === "workflow.stop" ? only : undefined;
+  if (only?.uses === "workflow.stop") return only;
+  return only?.uses === "human.approval" && PHASE_COUNT_OFFER.test(when)
+    ? only
+    : undefined;
 }
 
 function onlyThenStep(
@@ -252,6 +258,20 @@ function planGateApproval(
   }
   const only = onlyThenStep(node);
   return only?.uses === "human.approval" ? only : undefined;
+}
+
+function revisablePlanGate(
+  node: Record<string, unknown>,
+): readonly unknown[] | undefined {
+  if (typeof node.when !== "string" || node.when.trim() !== PLAN_GATE) {
+    return undefined;
+  }
+  const then = Array.isArray(node.then) ? node.then : [];
+  const other = Array.isArray(node.else) ? node.else : [];
+  return then.length > 1 && other.length === 0 &&
+      record(then[0]).uses === "human.approval"
+    ? then
+    : undefined;
 }
 
 /** Every action the shared registry knows, by the name a step runs it under. */
@@ -477,6 +497,10 @@ function drawNode(
     );
   }
   if (kind === "branch") {
+    const revisable = revisablePlanGate(node);
+    if (revisable !== undefined) {
+      return drawNodes(revisable, counter, [...path, "then"]);
+    }
     const only = planGateApproval(node) ?? singleCheckStop(node);
     if (only !== undefined) {
       const id = text(node.id);

@@ -85,12 +85,12 @@ test("every built-in draws every step it runs: none dropped, none unreadable (#4
   }
 });
 
-test("the row counts the cards the diagram draws: the Deliver templates are 21, 24, 27 and 27 (#429)", () => {
+test("the row counts the cards the diagram draws: the Deliver templates are 24, 27, 30 and 30 (#429, #1985)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [21, 24, 27, 27],
+    [24, 27, 30, 30],
   );
 });
 
@@ -104,17 +104,17 @@ test("a plan review's stop is one card with its own name (#429)", () => {
   ]);
 });
 
-test("the small change's phase check is one card with its own name, not a Yes and an Otherwise arm (#429)", () => {
+test("the small change's phase check is one offer card with its own name, not a Yes and an Otherwise arm (#429, #2001)", () => {
   const tree = treeOf(preset("deliver-oneshot"));
   const check = stepsOfTree(tree).find((step) => step.id === "plan_size");
   assertEquals([check?.uses, check?.name, check?.end], [
-    "workflow.stop",
-    "Check the plan has one phase",
+    "human.approval",
+    "Offer Deliver: outlined change",
     undefined,
   ]);
   assertEquals(
     groupsOfTree(tree).map((group) => group.label),
-    ["each", "fix", "fix"],
+    ["repeat", "each", "fix", "fix"],
   );
 });
 
@@ -149,7 +149,9 @@ test("a sign-off on gates: plan is one approval card, and the run's last stop is
   ) {
     const tree = treeOf(preset(id));
     const steps = stepsOfTree(tree);
-    const approvals = steps.filter((step) => step.uses === "human.approval");
+    const approvals = steps.filter((step) =>
+      step.uses === "human.approval" && step.id !== "plan_size"
+    );
     assert(approvals.length >= 1, id);
     for (const approval of approvals) {
       assert(approval.name?.startsWith("Approve "), `${id}: ${approval.id}`);
@@ -157,7 +159,7 @@ test("a sign-off on gates: plan is one approval card, and the run's last stop is
     }
     assertEquals(
       groupsOfTree(tree).map((group) => group.label),
-      ["each", "fix", "fix"],
+      ["repeat", "each", "fix", "fix"],
       id,
     );
     const last = steps[steps.length - 1]!;

@@ -32,7 +32,9 @@ const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
 
 const SIGN_OFF_STEPS = {
   "plan_signoff.approve": "plan",
+  "plan_signoff.revise.approve_again": "plan",
   "outline_signoff.approve": "outline",
+  "outline_signoff.revise.approve_again": "outline",
   "design_signoff.approve": "design",
   "prd_signoff.approve": "requirements",
   "tdd_signoff.approve": "technicalDesign",
@@ -57,9 +59,13 @@ export function loopedStep(
   return match === null ? null : { pass: Number(match[1]), leaf: match[2]! };
 }
 
+const LOOP_PASS = /@\d+(?=\.|$)/g;
+
 export function signOffOf(stepKey: string): SignOff | undefined {
+  const unlooped = stepKey.replace(LOOP_PASS, "");
   const leaf = loopedStep(stepKey)?.leaf ?? stepKey;
-  return SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
+  return SIGN_OFF_STEPS[unlooped as keyof typeof SIGN_OFF_STEPS] ??
+    SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
 }
 
 export function presetStepMessage(stepKey: string): MessageKey | undefined {
@@ -69,13 +75,24 @@ export function presetStepMessage(stepKey: string): MessageKey | undefined {
     : PRESET_REPAIR_STEPS[repair as keyof typeof PRESET_REPAIR_STEPS];
 }
 
+const REWRITTEN_DOCUMENT_STEPS: Readonly<Record<string, string>> = {
+  "plan_signoff.revise.rewrite": "plan",
+  "outline_signoff.revise.rewrite": "outline",
+};
+
 export function loopedStepTitle(
   t: Translator,
   stepKey: string,
   leaf: string,
 ): string {
   const preset = presetStepMessage(stepKey);
-  return preset === undefined ? unplacedStepTitle(t, leaf) : t(preset);
+  if (preset !== undefined) return t(preset);
+  const unlooped = stepKey.replace(LOOP_PASS, "");
+  const placed = SIGN_OFF_STEPS[unlooped as keyof typeof SIGN_OFF_STEPS] ===
+      undefined
+    ? REWRITTEN_DOCUMENT_STEPS[unlooped] ?? leaf
+    : unlooped;
+  return unplacedStepTitle(t, placed);
 }
 
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
