@@ -1,9 +1,10 @@
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   adoptRescuedWork,
+  harnessStepScope,
   harnessFault,
   harnessRestoreMarkerPath,
   recordHarnessRestoreTarget,
@@ -180,14 +181,18 @@ test("rejected secret patches never get rescued when reset fails, and rescue sca
   }
 });
 
-test("oversized failed patches keep their work in the rescue ref", async () => {
+test("a change too large for one bundle keeps its work in the rescue ref", async () => {
   const repo = await prepareScratchRepository("harness-rescue-large-");
   const jobId = "job-large-rescue";
   const fence = "fence-large-rescue";
   const rescuedRef = `refs/bakery/rescued/${jobId}-${fence}`;
   const largePath = `${repo.dir}/large-output.bin`;
   try {
-    await writeFile(largePath, "x".repeat(10 * 1024 * 1024 + 1));
+    const large = new Uint8Array(10 * 1024 * 1024 + 1);
+    for (let offset = 0; offset < large.length; offset += 65_536) {
+      crypto.getRandomValues(large.subarray(offset, offset + 65_536));
+    }
+    await writeFile(largePath, large);
     const publication = await withHarnessRestore(
       (target) => {
         target.worktree = repo.dir;
@@ -220,15 +225,18 @@ test("oversized failed patches keep their work in the rescue ref", async () => {
     }
     assertEquals(
       publication.fault.detail.includes(
-        `large-output.bin is larger than the 10 MiB artifact limit, so nothing was published.`,
+        `large-output.bin is larger than the 10 MiB artifact limit and the change does not fit one bundle, so nothing was published.`,
       ),
       true,
     );
     assertEquals(publication.fault.detail.includes(rescuedRef), true);
     assertEquals(
-      (await gitText(repo.dir, ["show", `${rescuedRef}:large-output.bin`]))
-        .length,
-      10 * 1024 * 1024 + 1,
+      await gitText(repo.dir, [
+        "cat-file",
+        "-s",
+        `${rescuedRef}:large-output.bin`,
+      ]),
+      String(10 * 1024 * 1024 + 1),
     );
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
   } finally {
@@ -456,6 +464,78 @@ test("a retry ignores a rescued ref of another job, of another base, or holding 
   } finally {
     await rm(repo.dir, { recursive: true });
   }
+});
+
+test("a new job for the same step adopts the work the job it replaced rescued", async () => {
+  const repo = await prepareScratchRepository("harness-rescue-step-");
+  const stepScope = harnessStepScope({
+    action: "harness.fix",
+    input: { bakeryRunId: "6f1c2d3e-0000-4000-8000-0000000000aa" },
+  });
+  try {
+    await writeFile(repo.notesPath, "regenerated contract\n");
+    await withHarnessRestore(
+      (target) => {
+        target.worktree = repo.dir;
+        target.baseSha = repo.baseSha;
+        target.secrets = [];
+        return Promise.resolve(
+          harnessFault("TEST_PATCH_TOO_LARGE", "too large", 422, false),
+        );
+      },
+      undefined,
+      { jobId: "6f1c2d3e-0000-4000-8000-000000000010", fence: "1", stepScope },
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+
+    const otherAction = harnessStepScope({
+      action: "harness.implement",
+      input: { bakeryRunId: "6f1c2d3e-0000-4000-8000-0000000000aa" },
+    });
+    assertEquals(
+      await adoptRescuedWork({
+        jobId: "6f1c2d3e-0000-4000-8000-000000000011",
+        fence: "1",
+        stepScope: otherAction,
+        worktree: repo.dir,
+        baseSha: repo.baseSha,
+      }),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+
+    const adopted = await adoptRescuedWork({
+      jobId: "6f1c2d3e-0000-4000-8000-000000000012",
+      fence: "1",
+      stepScope,
+      worktree: repo.dir,
+      baseSha: repo.baseSha,
+    });
+    assert(adopted?.startsWith("refs/bakery/rescued-step/"));
+    assertEquals(
+      await readFile(repo.notesPath, "utf8"),
+      "regenerated contract\n",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a step scope needs the run and names the action and phase", () => {
+  assertEquals(
+    harnessStepScope({ action: "harness.fix", input: {} }),
+    undefined,
+  );
+  const run = "6f1c2d3e-0000-4000-8000-0000000000aa";
+  const first = harnessStepScope({
+    action: "harness.implement",
+    input: { bakeryRunId: run, phase: { number: 1 } },
+  });
+  const second = harnessStepScope({
+    action: "harness.implement",
+    input: { bakeryRunId: run, phase: { number: 2 } },
+  });
+  assert(first !== undefined && first !== second);
 });
 
 async function publishedPatches(repo: {

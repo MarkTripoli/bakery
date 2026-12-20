@@ -206,6 +206,9 @@ for (const secrets of [[], ["unrelated-secret-value-0001"]]) {
       const patch = published.find((item) => item.artifactType === "patch");
       assert(patch !== undefined);
       assert(patch.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+      assertEquals(patch.metadata?.omittedPaths, ["contracts.json"]);
+      assertEquals(patch.metadata?.omittedPathCount, 1);
+      assert(new TextDecoder().decode(patch.bytes).includes("b/small.txt"));
       const bundle = published.find((item) =>
         item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
       );
@@ -239,6 +242,30 @@ for (const secrets of [[], ["unrelated-secret-value-0001"]]) {
   });
 }
 
+test("files each under the limit whose patch exceeds it publish through the bundle", async () => {
+  const repo = await prepareScratchRepository("harness-bundle-medium-");
+  try {
+    const share = Math.ceil(MAX_ARTIFACT_BYTES / 3);
+    for (const name of ["a.json", "b.json", "c.json", "d.json"]) {
+      await writeFile(`${repo.dir}/${name}`, repeatedJson(share));
+    }
+    await writeFile(`${repo.dir}/small.txt`, "small change");
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("headSha" in result);
+    const patch = published.find((item) => item.artifactType === "patch");
+    assert(patch !== undefined);
+    assert(patch.bytes.byteLength <= MAX_ARTIFACT_BYTES);
+    const omitted = patch.metadata?.omittedPaths;
+    assert(Array.isArray(omitted) && omitted.length > 0);
+    assert(!omitted.includes("small.txt"));
+    assert(
+      published.some((item) => item.mediaType === HARNESS_BUNDLE_MEDIA_TYPE),
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
 test("an oversized file whose bundle also exceeds the limit is a retryable fault", async () => {
   const repo = await prepareScratchRepository("harness-bundle-huge-");
   try {
@@ -250,7 +277,7 @@ test("an oversized file whose bundle also exceeds the limit is a retryable fault
     assert("status" in result);
     assert(result.status === "failed");
     assertEquals(result.fault.code, "HARNESS_BUNDLE_TOO_LARGE");
-    assertEquals(result.fault.retryable, true);
+    assertEquals(result.fault.retryable, false);
     assert(result.fault.detail.includes("contracts.json"));
     assertEquals(published.length, 0);
   } finally {
