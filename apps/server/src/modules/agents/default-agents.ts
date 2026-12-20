@@ -23,9 +23,16 @@ async function choice(
   transaction: PgTransactionClient,
   organizationId: string,
   agentId: string | null,
+  liveAnswerOnly = false,
 ) {
   if (agentId === null) return null;
-  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
+  const verdict = await judgeDefaultAgent(
+    transaction,
+    organizationId,
+    agentId,
+    ["model"],
+    liveAnswerOnly,
+  );
   if (verdict === null) return null;
   return {
     agentId,
@@ -75,12 +82,14 @@ async function projection(
       transaction,
       organizationId,
       answeringAgentId(stored),
+      true,
     ),
     answerer: await choice(
       transaction,
       organizationId,
       (await resolveAnsweringAgent(transaction, organizationId))?.agentId ??
         null,
+      true,
     ),
     version: stored?.version ?? 0,
   };
@@ -96,8 +105,15 @@ async function assertNewChoiceUsable(
   organizationId: string,
   field: string,
   agentId: string,
+  liveAnswerOnly = false,
 ): Promise<void> {
-  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
+  const verdict = await judgeDefaultAgent(
+    transaction,
+    organizationId,
+    agentId,
+    ["model"],
+    liveAnswerOnly,
+  );
   const path = [field];
   if (verdict === null) throw unprocessable(path, "agent_unknown");
   if (verdict.state !== "ready") {
@@ -151,6 +167,7 @@ export async function putAgentDefaults(
       organizationId,
       "answeringAgentId",
       answering,
+      true,
     );
   }
   const saved = await transaction.query<{ version: number }>(

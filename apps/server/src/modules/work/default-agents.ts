@@ -13,6 +13,7 @@ import {
   type FrozenStepAgent,
   resolveAgentVersionSelections,
 } from "./agent-run-admission.ts";
+import { canAnswerLiveTurn } from "../conversation/coordinator-harness.ts";
 import { findTrustedPricingSnapshot } from "./budget.ts";
 
 export const DEFAULT_AGENT_ROLES = ["writer", "reviewer"] as const;
@@ -76,6 +77,7 @@ export async function judgeDefaultAgent(
   organizationId: string,
   agentId: string,
   required: readonly string[] = ["model"],
+  liveAnswerOnly = false,
 ): Promise<DefaultAgentVerdict | null> {
   const found = await transaction.query<
     { name: string; enabled: boolean; active_version_id: string | null }
@@ -102,6 +104,9 @@ export async function judgeDefaultAgent(
       }],
     );
     const agent = resolved["default"]!;
+    if (liveAnswerOnly && !canAnswerLiveTurn(agent.config.harness)) {
+      return { state: "cannot_run_model", name, model: null };
+    }
     const billing = agent.config.billing;
     if (
       (billing === undefined ||
