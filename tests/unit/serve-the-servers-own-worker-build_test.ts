@@ -592,7 +592,7 @@ test("a heartbeat from an idle worker gets the build and records its own update 
 });
 
 test("the machine read carries workerVersion equal to serverWorkerVersion once the restarted worker heartbeats", async () => {
-  const { dir, buildDir, builds } = await fixture();
+  const { dir, buildDir } = await fixture();
   try {
     serveWorkerBuilds({
       directory: buildDir,
@@ -610,13 +610,13 @@ test("the machine read carries workerVersion equal to serverWorkerVersion once t
       capabilities: [],
       toolchain_versions: {},
       slots: 1,
-      status: "active",
-      desired_mode: "active",
+      status: "online",
+      desired_mode: "accepting",
       last_heartbeat_at: NOW,
       credential_generation: 1,
       inventory_revision: 1,
       archived_at: null,
-      cleanup_state: "none",
+      cleanup_state: "not_requested",
       cleanup_requested_at: null,
       cleanup_confirmed_at: null,
       created_at: NOW,
