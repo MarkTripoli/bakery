@@ -243,7 +243,7 @@ test("a non-retryable fault is terminal on attempt 1", () =>
     });
   }));
 
-test("a retryable fault with max_attempts 1 is terminal", () =>
+test("a retryable fault with max_attempts 1 is terminal outside a build or review step", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-single-attempt",
@@ -255,6 +255,11 @@ test("a retryable fault with max_attempts 1 is terminal", () =>
       { maxAttempts: 1 },
     );
     const assignment = await claimAssignment(fixture, worker);
+    await fixture.pgDatabase.query(
+      `update bakery.jobs set action = 'delivery.open_pull_request'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
     assertEquals(
       (await failAttempt(fixture, worker, assignment, true)).status,
       200,
@@ -267,6 +272,96 @@ test("a retryable fault with max_attempts 1 is terminal", () =>
       maxAttempts: 1,
     });
   }));
+
+async function readyNow(fixture: WorkerFixture, jobId: string) {
+  await fixture.pgDatabase.query(
+    `update bakery.jobs set available_at = clock_timestamp()
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId],
+  );
+}
+
+for (
+  const [step, action] of [
+    ["build", "harness.implement"],
+    ["fix", "harness.repair"],
+    ["review", "review.independent"],
+    ["verify", "agent.freeform"],
+  ] as const
+) {
+  test(`a retryable fault on the only attempt of a ${step} step is retried twice after a pause the engine waits out, then is terminal (#2127)`, () =>
+    withWorkerFixture(async (fixture) => {
+      const worker = await registeredWorker(fixture, {
+        name: `retry-step-fault-${step}`,
+      });
+      const job = await seedFundedModelJob(
+        fixture.pgDatabase,
+        fixture.organizationId,
+        fixture.principalId,
+        { maxAttempts: 1 },
+      );
+      const setAction = async (name: string) =>
+        await fixture.pgDatabase.query(
+          `update bakery.jobs set action = $3
+            where organization_id = $1 and id = $2`,
+          [fixture.organizationId, job.jobId, name],
+        );
+      const repository = createBakeryPostgresWorkflowRepository({
+        database: fixture.pgDatabase,
+        maxAttempts: 1,
+      });
+      const key = {
+        runId: job.runId,
+        stepKey: "worker",
+        iteration: 0,
+        actionVersion: job.workflowVersionId,
+      };
+      const heldBefore = await intentStatuses(fixture, job.runId);
+      const statuses: string[] = [];
+      const delays: number[] = [];
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        await readyNow(fixture, job.jobId);
+        await setAction("harness.implement");
+        const assignment = await claimAssignment(fixture, worker);
+        assertEquals(assignment.jobId, job.jobId);
+        await setAction(action);
+        assertEquals(
+          (await failAttempt(
+            fixture,
+            worker,
+            assignment,
+            true,
+            "CLAUDE_HARNESS_CONTEXT_UNREADABLE",
+          )).status,
+          200,
+        );
+        const now = await lifecycle(fixture, job);
+        statuses.push(now.jobStatus);
+        if (now.jobStatus === "queued") {
+          assertEquals(now.runStatus, "running");
+          assertEquals(await intentStatuses(fixture, job.runId), heldBefore);
+          const state = await repository.read(key);
+          assert(state !== undefined && state !== null);
+          assertEquals(state.terminalFailure, undefined);
+          assertEquals(state.admission?.terminal, false);
+          assert(state.nextRetryAt !== undefined);
+          delays.push(
+            Math.round((state.nextRetryAt.getTime() - Date.now()) / 10_000) *
+              10,
+          );
+        }
+      }
+      assertEquals(statuses, ["queued", "queued", "failed"]);
+      assertEquals(delays, [30, 30]);
+      assertEquals(await lifecycle(fixture, job), {
+        jobStatus: "failed",
+        runStatus: "failed",
+        stepStatus: "failed",
+        taskStatus: "failed",
+        maxAttempts: 3,
+      });
+    }));
+}
 
 test("a missing-commit fault on the only attempt is retried with one more attempt (#2009)", () =>
   withWorkerFixture(async (fixture) => {

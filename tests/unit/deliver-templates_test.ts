@@ -76,6 +76,44 @@ test("each Deliver template compiles in the published grammar with its own diges
   assertEquals(digests.size, 4);
 });
 
+function stepsOf(value: unknown, found: Record<string, unknown>[] = []) {
+  if (Array.isArray(value)) {
+    for (const item of value) stepsOf(item, found);
+  } else if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (typeof record.id === "string" && typeof record.uses === "string") {
+      found.push(record);
+    }
+    for (const child of Object.values(record)) stepsOf(child, found);
+  }
+  return found;
+}
+
+test("plan, research and outline steps read the task repository at the base commit (#2016)", () => {
+  const reading = new Set(["plan", "research", "outline"]);
+  let seen = 0;
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    for (const step of stepsOf(deliverTemplateDefinition(id))) {
+      if (step.uses !== "agent.freeform" || !reading.has(step.id as string)) {
+        continue;
+      }
+      seen++;
+      const given = step.with as Record<string, unknown>;
+      assertEquals(
+        given.repositoryId,
+        "$input.repositoryId",
+        `${id}/${step.id}`,
+      );
+      assertEquals(given.revision, undefined, `${id}/${step.id}`);
+      assert(
+        String(given.prompt).includes("not readable"),
+        `${id}/${step.id} prompt`,
+      );
+    }
+  }
+  assert(seen >= 6, `expected at least six reading steps, saw ${seen}`);
+});
+
 test("a pasted copy of a template is the same workflow: same semantic digest (#429)", async () => {
   for (const id of DELIVER_TEMPLATE_IDS) {
     const original = await compile(deliverTemplateDefinition(id));

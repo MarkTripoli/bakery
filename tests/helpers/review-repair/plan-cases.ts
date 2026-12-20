@@ -221,6 +221,51 @@ function registerRulingCases(): void {
   );
 
   loopTest(
+    "a reviewer that fails for good inside the fix loop fails the run with the reviewer stop, and Try again reruns that review (#2127)",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([blocker(12)]));
+        await world.repair(1, HEADS[1]);
+        await world.check(1, HEADS[1]);
+        const second = await world.review(1);
+        const response = await second.fail({
+          code: "REVIEWER_UNAVAILABLE",
+          retryable: false,
+        });
+        assertEquals(response.status, 200, await response.clone().text());
+        assertEquals(
+          (await world.decisions()).map((d) => [d.decision, d.reason]),
+          [["repair", "repair_selected"], ["stop", "reviewer_unavailable"]],
+        );
+        assertEquals(await world.nextKey(), undefined);
+        assertEquals(await world.runStatus(), "failed");
+        assertEquals(await planFailures(world), [PLAN_DELIVERY_STOPPED_CODE]);
+        assertEquals((await runRead(world)).workflowStop ?? null, null);
+        assertEquals((await gate(world)).reasons, [
+          "decision_stop:reviewer_unavailable",
+        ]);
+
+        const failed = (await world.steps()).find((step) =>
+          step.id === second.stepId
+        )!;
+        assertEquals(failed.status, "failed");
+        await expectJson(
+          await apiCall(
+            world.fixture,
+            world.fixture,
+            "POST",
+            `/v1/runs/${world.runId}/retries`,
+            { body: { fromStepId: failed.id } },
+          ),
+          201,
+        );
+        await world.resumeEngine();
+        assertEquals(await world.nextKey(), failed.step_key);
+      }, { plan: { repairs: 3, ruling: true } }),
+  );
+
+  loopTest(
     "a plan whose fix clears the review passes its ruling without stopping (#429)",
     () =>
       withReviewedRun(async (world) => {

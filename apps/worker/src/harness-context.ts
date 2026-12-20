@@ -105,6 +105,8 @@ async function preparePinnedInputs(options: {
   workDir: string;
   readAttemptContext?: ReadAttemptContext;
   readsLargeInputsOnDemand?: boolean;
+  readRetry?: Partial<ContextReadRetry>;
+  sleep?: (ms: number) => Promise<void>;
 }): Promise<
   | Omit<
     Extract<HarnessContext, { ok: true }>,
@@ -137,8 +139,18 @@ async function preparePinnedInputs(options: {
     };
   }
   const contextDir = join(options.attemptRoot, "context");
+  const retry = { ...DEFAULT_CONTEXT_READ_RETRY, ...options.readRetry };
+  const sleep = options.sleep ?? defaultSleep;
+  let tries = 0;
   try {
-    const slice = await read(options.assignment.attemptId, proof);
+    const slice = await readWithRetry(
+      () => read(options.assignment.attemptId, proof),
+      retry,
+      sleep,
+      (count) => {
+        tries = count;
+      },
+    );
     const fetch = await fetcherForAttempt(() =>
       Promise.resolve(servedBytes(slice))
     );
@@ -186,10 +198,54 @@ async function preparePinnedInputs(options: {
       code: "CONTEXT_UNREADABLE",
       detail: `The attempt's pinned inputs could not be read: ${
         error instanceof Error ? error.message : String(error)
-      }`,
+      } (after ${tries} ${tries === 1 ? "attempt" : "attempts"})`,
       status: 503,
       retryable: true,
     };
+  }
+}
+
+export type ContextReadRetry = Readonly<{
+  attempts: number;
+  backoffMs: number;
+}>;
+
+export const DEFAULT_CONTEXT_READ_RETRY: ContextReadRetry = {
+  attempts: 2,
+  backoffMs: 2_000,
+};
+
+const RETRYABLE_READ_CODES = new Set([
+  "WORKER_REQUEST_DEADLINE",
+  "WORKER_NETWORK_ERROR",
+]);
+
+function isRetryableRead(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { code, retryable } = error as { code?: unknown; retryable?: unknown };
+  if (typeof code === "string" && RETRYABLE_READ_CODES.has(code)) return true;
+  return retryable === true;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function readWithRetry(
+  read: () => Promise<AttemptContextSlice>,
+  retry: ContextReadRetry,
+  sleep: (ms: number) => Promise<void>,
+  onTry: (count: number) => void,
+): Promise<AttemptContextSlice> {
+  const attempts = Math.max(1, retry.attempts);
+  for (let count = 1;; count++) {
+    onTry(count);
+    try {
+      return await read();
+    } catch (error) {
+      if (count >= attempts || !isRetryableRead(error)) throw error;
+      await sleep(retry.backoffMs * 2 ** (count - 1));
+    }
   }
 }
 
