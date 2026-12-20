@@ -15,7 +15,10 @@ test("the trace retention setting defaults when unset or blank", () => {
 });
 
 test("the trace retention setting reads a whole number of days", () => {
-  assertEquals(readTraceRetentionDays({ BAKERY_TRACE_RETENTION_DAYS: "14" }), 14);
+  assertEquals(
+    readTraceRetentionDays({ BAKERY_TRACE_RETENTION_DAYS: "14" }),
+    14,
+  );
 });
 
 test("the trace retention setting refuses bad values", () => {

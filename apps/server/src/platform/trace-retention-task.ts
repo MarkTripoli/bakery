@@ -91,6 +91,14 @@ export async function deleteOldTraces(
   const cutoff = new Date(now.getTime() - input.retentionDays * 86_400_000)
     .toISOString();
   const targets = await findTargets(database, schema);
+  if (targets.length === 0) {
+    // A silent zero would hide a schema mismatch with the real Inngest tables.
+    throw new Error(
+      `TRACE_TABLES_NOT_FOUND: none of ${TRACE_TABLES.join(", ")} with a ${
+        TRACE_TIME_COLUMNS.join("/")
+      } column exist in schema ${schema}`,
+    );
+  }
   const tablesTrimmed: Record<string, number> = {};
   let rowsDeleted = 0;
   for (const target of targets) {
@@ -113,6 +121,12 @@ export async function deleteOldTraces(
     }
     tablesTrimmed[target.table] = trimmed;
     rowsDeleted += trimmed;
+  }
+  const found = new Set(targets.map((target) => target.table));
+  for (const table of TRACE_TABLES) {
+    if (!found.has(table)) {
+      console.warn(`trace-retention: table ${table} not found in ${schema}`);
+    }
   }
   const size = await measureTraceData(database, schema);
   return {
