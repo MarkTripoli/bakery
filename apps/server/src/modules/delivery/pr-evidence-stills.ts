@@ -69,8 +69,8 @@ export function prEvidenceStillUrl(
 }
 
 const VIEWPORT_LABEL = {
-  desktop: "Desktop 1440x900",
-  phone: "Phone 390x844",
+  desktop: "Desktop",
+  phone: "Phone",
 } as const;
 
 function labelOf(file: string): string {

@@ -83,7 +83,11 @@ import {
   selectChangedTests,
   withChangedTests,
 } from "./check-changed-tests.ts";
-import { changesVisibleUi, stillsDirectoryOf } from "./browser-stills.ts";
+import {
+  changesVisibleUi,
+  stillsDirectoryOf,
+  stillViewportsOf,
+} from "./browser-stills.ts";
 import {
   browserSpecsLaneFailedNotice,
   browserSpecsNotRunNotice,
@@ -978,6 +982,9 @@ async function executeCheck(
     let affectedCommandHandled = false;
     const affectedCommandId = profile.data.config.workflow
       .affectedTestsCommandId;
+    const stillViewports = stillViewportsOf(
+      profile.data.config.workflow.stills,
+    );
     const affectedCommandArgv = affectedCommandId === undefined
       ? null
       : policy.commands.find((command) => command.id === affectedCommandId)
@@ -1338,8 +1345,12 @@ async function executeCheck(
                 signal,
                 changedPaths: Array.isArray(changed) ? changed : [],
                 headSha: revision,
-                ...(Array.isArray(changed) && changesVisibleUi(changed)
-                  ? { stillsDir: stillsDirectoryOf(layout.worktree) }
+                ...(stillViewports !== null && Array.isArray(changed) &&
+                    changesVisibleUi(changed)
+                  ? {
+                    stillsDir: stillsDirectoryOf(layout.worktree),
+                    stillsViewports: stillViewports,
+                  }
                   : {}),
               });
             if (browser?.outcome === "aborted") {

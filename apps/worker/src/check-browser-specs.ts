@@ -14,7 +14,9 @@ import {
   collectStills,
   prepareStillsDirectory,
   type StillFile,
-  STILLS_ENVIRONMENT_NAME,
+  STILL_VIEWPORTS,
+  type StillViewports,
+  stillsEnvironment,
   stillsReport,
 } from "./browser-stills.ts";
 
@@ -92,6 +94,7 @@ export type BrowserSpecRun = {
 
 export type BrowserSpecRequest = {
   readonly stillsDir?: string;
+  readonly stillsViewports?: StillViewports;
   readonly headSha?: string;
   readonly worktree: string;
   readonly specs: readonly string[];
@@ -519,9 +522,10 @@ export function createBrowserSpecRunner(
           ...withoutDockerAccess(request.environment),
           ...withoutDockerAccess(stackValues),
           BAKERY_REAL_API: "1",
-          ...(request.stillsDir === undefined
-            ? {}
-            : { [STILLS_ENVIRONMENT_NAME]: request.stillsDir }),
+          ...(request.stillsDir === undefined ? {} : stillsEnvironment(
+            request.stillsDir,
+            request.stillsViewports ?? STILL_VIEWPORTS,
+          )),
         };
         if (request.stillsDir !== undefined) {
           await prepareStillsDirectory(request.stillsDir);

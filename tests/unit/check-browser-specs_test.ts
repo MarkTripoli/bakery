@@ -546,6 +546,11 @@ test("a stillsDir is prepared, handed to the specs and its stills are returned",
     assertEquals(run.outcome, "passed");
     assertEquals(calls[2]!.environment.BAKERY_STILLS_DIR, stillsDir);
     assertEquals(
+      calls[2]!.environment.BAKERY_STILLS_DESKTOP_VIEWPORT,
+      "1440x900",
+    );
+    assertEquals(calls[2]!.environment.BAKERY_STILLS_PHONE_VIEWPORT, "390x844");
+    assertEquals(
       run.stills?.map((still) => still.file),
       ["page-desktop-light.png", "page-phone-dark.png"],
     );
@@ -888,6 +893,49 @@ test("a check passes a stills directory only when the change touches visible UI"
     } finally {
       await disposeRun(run);
     }
+  }
+});
+
+test("a repository that turns stills off gets no stills directory on a UI change", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+    "apps/web/src/pages/Tasks.tsx": "export {};\n",
+  });
+  const requests: Parameters<BrowserSpecRunner["run"]>[0][] = [];
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    stills: { enabled: false },
+    browserSpecs: recordingRunner(requests),
+  });
+  try {
+    assertEquals(requests.length, 1);
+    assertEquals(requests[0]!.stillsDir, undefined);
+    assertEquals(requests[0]!.stillsViewports, undefined);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a repository's still viewports reach the browser run", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+    "apps/web/src/pages/Tasks.tsx": "export {};\n",
+  });
+  const requests: Parameters<BrowserSpecRunner["run"]>[0][] = [];
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    stills: { enabled: true, desktop: { width: 1920, height: 1080 } },
+    browserSpecs: recordingRunner(requests),
+  });
+  try {
+    assertEquals(requests[0]!.stillsViewports, {
+      desktop: { width: 1920, height: 1080 },
+      phone: { width: 390, height: 844 },
+    });
+  } finally {
+    await disposeRun(run);
   }
 });
 

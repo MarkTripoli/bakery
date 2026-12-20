@@ -43,10 +43,10 @@ test("the section names the head, orders desktop first and shows four stills", (
   assert(section.startsWith(`Stills at ${HEAD}`));
   const lines = section.split("\n").filter((line) => line.startsWith("- "));
   assertEquals(lines.length, 4);
-  assert(lines[0]!.startsWith("- Desktop 1440x900, light"));
-  assert(lines[1]!.startsWith("- Desktop 1440x900, dark"));
-  assert(lines[2]!.startsWith("- Phone 390x844, light"));
-  assert(lines[3]!.startsWith("- Phone 390x844, dark"));
+  assert(lines[0]!.startsWith("- Desktop, light"));
+  assert(lines[1]!.startsWith("- Desktop, dark"));
+  assert(lines[2]!.startsWith("- Phone, light"));
+  assert(lines[3]!.startsWith("- Phone, dark"));
   assert(lines.every((line) => line.includes(EVIDENCE)));
   assert(!section.includes("main"));
 });

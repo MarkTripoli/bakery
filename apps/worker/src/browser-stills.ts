@@ -12,6 +12,45 @@ export const STILL_VIEWPORTS = Object.freeze({
   phone: Object.freeze({ width: 390, height: 844 }),
 });
 
+export const STILL_VIEWPORT_ENVIRONMENT_NAMES = Object.freeze({
+  desktop: "BAKERY_STILLS_DESKTOP_VIEWPORT",
+  phone: "BAKERY_STILLS_PHONE_VIEWPORT",
+});
+
+export type StillViewport = Readonly<{ width: number; height: number }>;
+export type StillViewports = Readonly<
+  Record<keyof typeof STILL_VIEWPORTS, StillViewport>
+>;
+
+export type StillsSettings = Readonly<{
+  enabled: boolean;
+  desktop?: StillViewport;
+  phone?: StillViewport;
+}>;
+
+export function stillViewportsOf(
+  settings: StillsSettings | undefined,
+): StillViewports | null {
+  if (settings?.enabled === false) return null;
+  return {
+    desktop: settings?.desktop ?? STILL_VIEWPORTS.desktop,
+    phone: settings?.phone ?? STILL_VIEWPORTS.phone,
+  };
+}
+
+export function stillsEnvironment(
+  directory: string,
+  viewports: StillViewports,
+): Record<string, string> {
+  return {
+    [STILLS_ENVIRONMENT_NAME]: directory,
+    [STILL_VIEWPORT_ENVIRONMENT_NAMES.desktop]:
+      `${viewports.desktop.width}x${viewports.desktop.height}`,
+    [STILL_VIEWPORT_ENVIRONMENT_NAMES.phone]:
+      `${viewports.phone.width}x${viewports.phone.height}`,
+  };
+}
+
 const VISIBLE_UI_PATH = /^apps\/web\/src\/.+/;
 const NON_VISIBLE_UI_PATH =
   /(?:^|\/)(?:[^/]+\.(?:test|spec|stories)\.[cm]?[jt]sx?|__tests__\/.*)$/;

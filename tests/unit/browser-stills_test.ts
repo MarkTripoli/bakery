@@ -8,8 +8,11 @@ import {
   collectStills,
   STILL_VIEWPORTS,
   stillsCoverAllFour,
+  stillsEnvironment,
+  stillViewportsOf,
   stillsReport,
 } from "../../apps/worker/src/browser-stills.ts";
+import { RepositoryStillsSettingsSchema } from "../../packages/contracts/src/repository-profile-config.ts";
 
 test("only visible web source counts as a UI change", () => {
   assert(
@@ -27,6 +30,46 @@ test("only visible web source counts as a UI change", () => {
 test("the viewports are the ones the task names", () => {
   assertEquals(STILL_VIEWPORTS.desktop, { width: 1440, height: 900 });
   assertEquals(STILL_VIEWPORTS.phone, { width: 390, height: 844 });
+});
+
+test("a repository can turn stills off or change their viewports", () => {
+  assertEquals(stillViewportsOf(undefined), STILL_VIEWPORTS);
+  assertEquals(stillViewportsOf({ enabled: false }), null);
+  const viewports = stillViewportsOf({
+    enabled: true,
+    phone: { width: 412, height: 915 },
+  })!;
+  assertEquals(viewports.phone, { width: 412, height: 915 });
+  assertEquals(viewports.desktop, STILL_VIEWPORTS.desktop);
+  assertEquals(stillsEnvironment("/s", viewports), {
+    BAKERY_STILLS_DIR: "/s",
+    BAKERY_STILLS_DESKTOP_VIEWPORT: "1440x900",
+    BAKERY_STILLS_PHONE_VIEWPORT: "412x915",
+  });
+});
+
+test("the profile accepts stills settings and keeps phone and desktop apart", () => {
+  assert(RepositoryStillsSettingsSchema.safeParse({ enabled: false }).success);
+  assert(
+    RepositoryStillsSettingsSchema.safeParse({
+      enabled: true,
+      desktop: { width: 1280, height: 800 },
+      phone: { width: 360, height: 780 },
+    }).success,
+  );
+  assert(
+    !RepositoryStillsSettingsSchema.safeParse({
+      enabled: true,
+      phone: { width: 1024, height: 768 },
+    }).success,
+  );
+  assert(
+    !RepositoryStillsSettingsSchema.safeParse({
+      enabled: true,
+      desktop: { width: 600, height: 800 },
+    }).success,
+  );
+  assert(!RepositoryStillsSettingsSchema.safeParse({}).success);
 });
 
 test("collectStills lists still PNGs with digests and ignores the rest", async () => {
