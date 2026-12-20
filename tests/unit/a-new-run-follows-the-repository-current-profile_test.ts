@@ -6,9 +6,11 @@ import {
   canonicalJson,
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
+import type { RunStartBase } from "../../apps/server/src/modules/projects/base-refresh.ts";
 import {
   loadRunProfile,
   movedTaskPin,
+  prepareRunBaseRefresh,
   type ResolveBinding,
   runCreateAuditDetails,
 } from "../../apps/server/src/modules/work/run-command.ts";
@@ -161,6 +163,10 @@ test("a profile that is not the repository's active one is still refused", async
     StandardError,
   );
   assertEquals(error.params?.reason, "repository_profile_mismatch");
+  assertEquals(
+    JSON.stringify(error.params?.issues).includes(pinnedProfileId),
+    true,
+  );
   assertEquals(taskUpdates.length, 0);
 });
 
@@ -180,6 +186,83 @@ test("a profile of another repository is still refused", async () => {
   );
   assertEquals(error.params?.reason, "repository_profile_mismatch");
   assertEquals(taskUpdates.length, 0);
+});
+
+function prepareContext(taskRow: Record<string, unknown>) {
+  const transaction = {
+    query: (sql: string) => {
+      if (sql.includes("from bakery.tasks")) {
+        return Promise.resolve({ rows: [taskRow] });
+      }
+      throw new Error(`unexpected query: ${sql}`);
+    },
+  } as unknown as PgTransactionClient;
+  return {
+    params: { id: "00000000-0000-4000-8000-0000000000c1" },
+    signal: new AbortController().signal,
+    transaction,
+    authority: {
+      organizationId,
+      subject: { principalId: "00000000-0000-4000-8000-0000000000e1" },
+    },
+  } as unknown as Parameters<typeof prepareRunBaseRefresh>[0];
+}
+
+const pinnedTaskRow = {
+  application_id: applicationId,
+  repository_id: repositoryId,
+  repository_profile_id: pinnedProfileId,
+};
+
+function repositoryRun(repositoryProfileId: string) {
+  return {
+    executionMode: "repository",
+    repositoryProfileId,
+  } as unknown as Parameters<typeof prepareRunBaseRefresh>[1];
+}
+
+test("a wrong profile is refused at once, names the pinned profile and never waits on the refresh", async () => {
+  let refreshes = 0;
+  const neverResolves: RunStartBase = () => {
+    refreshes += 1;
+    return new Promise(() => {});
+  };
+  const error = await assertRejects(
+    () =>
+      prepareRunBaseRefresh(
+        prepareContext(pinnedTaskRow),
+        repositoryRun(staleProfileId),
+        neverResolves,
+        resolveActive,
+      ),
+    StandardError,
+  );
+  assertEquals(error.code, "STATE_CONFLICT");
+  assertEquals(error.params?.reason, "repository_profile_mismatch");
+  assertEquals(
+    JSON.stringify(error.params?.issues).includes(pinnedProfileId),
+    true,
+  );
+  assertEquals(refreshes, 0);
+});
+
+test("the pinned or the current profile still gets its base refresh", async () => {
+  for (const requested of [pinnedProfileId, activeProfileId.toUpperCase()]) {
+    let refreshes = 0;
+    const runStartBase: RunStartBase = () => {
+      refreshes += 1;
+      return Promise.resolve({ outcome: "unchanged", check: null } as never);
+    };
+    const after = await prepareRunBaseRefresh(
+      prepareContext(pinnedTaskRow),
+      repositoryRun(requested),
+      runStartBase,
+      resolveActive,
+    );
+    assertEquals(refreshes, 0);
+    await after?.();
+    assertEquals(refreshes, 1);
+  }
 });
 
 test("a task whose run is still going is not repinned", async () => {
