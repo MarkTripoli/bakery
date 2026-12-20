@@ -232,6 +232,61 @@ test("a newer server build is verified, self-checked and staged, and the switch 
   }
 });
 
+test("a worker behind the server takes no claim from learning of the build until it restarts", async () => {
+  const f = await fixture();
+  try {
+    const closedAt: boolean[] = [];
+    let update: Awaited<ReturnType<typeof updater>> | null = null;
+    const made = await createWorkerUpdater(environment(f), {
+      isIdle: () => {
+        closedAt.push(update?.claimsClosed() === true);
+        return f.idle.value;
+      },
+      beginRestart: () => {
+        closedAt.push(update?.claimsClosed() === true);
+        return Promise.resolve(true);
+      },
+      restart: () => {},
+    });
+    assert(made !== null);
+    update = made;
+    f.idle.value = false;
+    const first = update.accept(f.build);
+    assertEquals(update.claimsClosed(), true);
+    await first;
+    assertEquals(update.report().state, "waiting_for_idle");
+    assertEquals(update.claimsClosed(), true);
+    f.idle.value = true;
+    await update.accept(f.build);
+    assertEquals(update.report().state, "restarting");
+    assertEquals(update.claimsClosed(), true);
+    assert(closedAt.length >= 2);
+    assert(closedAt.every((closed) => closed));
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("an idle worker updates while another worker on the same server build is busy", async () => {
+  const busy = await fixture();
+  const idle = await fixture();
+  try {
+    busy.idle.value = false;
+    idle.idle.value = true;
+    const busyUpdate = await updater(busy);
+    const idleUpdate = await updater(idle);
+    await busyUpdate.accept(busy.build);
+    await idleUpdate.accept(idle.build);
+    assertEquals(busyUpdate.report().state, "waiting_for_idle");
+    assertEquals(busy.restarts, { begun: 0, restarted: 0 });
+    assertEquals(idleUpdate.report().state, "restarting");
+    assertEquals(idle.restarts, { begun: 1, restarted: 1 });
+  } finally {
+    await rm(busy.root, { recursive: true, force: true });
+    await rm(idle.root, { recursive: true, force: true });
+  }
+});
+
 test("without a pin written at link time nothing is downloaded and the machine reports needs_relink", async () => {
   const f = await fixture();
   try {

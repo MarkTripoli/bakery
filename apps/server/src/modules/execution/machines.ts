@@ -299,6 +299,28 @@ async function safeWorkerProjection(
         and status in ('leased', 'running', 'canceling', 'quarantined')`,
     [host.organization_id, host.id],
   );
+  const waitingRuns = await transaction.query<{ title: string }>(
+    `select task.title
+       from bakery.job_attempts attempt
+       join bakery.jobs job
+         on job.organization_id = attempt.organization_id
+        and job.id = attempt.job_id
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+       join bakery.workflow_runs run
+         on run.organization_id = step.organization_id
+        and run.id = step.run_id
+       join bakery.tasks task
+         on task.organization_id = run.organization_id
+        and task.id = run.task_id
+      where attempt.organization_id = $1 and attempt.worker_host_id = $2
+        and attempt.status in ('leased', 'running', 'canceling', 'quarantined')
+      group by task.id, task.title
+      order by min(attempt.created_at), task.id
+      limit 5`,
+    [host.organization_id, host.id],
+  );
   // Same database clock the heartbeat writes, so skew cannot flip stale.
   const now = host.now;
   const connectivity = connectivityState(host.last_heartbeat_at, now);
@@ -385,6 +407,7 @@ async function safeWorkerProjection(
         reportedAt: iso(host.worker_update_at),
       }
       : null,
+    waitingRunNames: waitingRuns.rows.map((row) => row.title),
     createdAt: iso(host.created_at),
     updatedAt: iso(host.updated_at),
     version: host.version,

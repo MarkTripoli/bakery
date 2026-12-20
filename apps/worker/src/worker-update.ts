@@ -532,6 +532,10 @@ export async function createWorkerUpdater(
     report: () => report,
     claimsClosed: () => closed,
     async accept(build) {
+      if (
+        build && build.version !== env.version &&
+        failedVersion !== build.version
+      ) closed = true;
       if (busy || report.state === "restarting") return;
       busy = true;
       try {

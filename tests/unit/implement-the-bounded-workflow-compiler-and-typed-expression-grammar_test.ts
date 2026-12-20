@@ -4304,6 +4304,14 @@ test("a block that repairs must review its own result, and nothing merges before
   // The engine's own projection may follow the review; a merge after it is fine.
   await accepted(workflow([block(repair, review, project), merge]));
   await accepted(workflow([block(repair, review), merge]));
+  await accepted(
+    workflow([block(repair, review, { ...noop("verify"), role: "reviewer" })]),
+  );
+  await runCases([[
+    "a writer step after the review",
+    workflow([block(repair, review, { ...noop("after"), role: "writer" })]),
+    [{ path: "/steps/0/repeat/steps/1", code: "fix_loop_review_not_last" }],
+  ]]);
   // Nothing changes for a workflow with no repair block.
   await accepted(workflow([merge]));
   await accepted(
