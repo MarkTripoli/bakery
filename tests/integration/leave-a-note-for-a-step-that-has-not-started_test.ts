@@ -4,6 +4,13 @@ import { buildWorkflowPlan } from "../../packages/contracts/src/workflow-compile
 import { WorkflowSemanticDocumentSchema } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
+  readExecutionState,
+  registeredWorker,
+  workerFixtureCapabilities,
+  workerRequest,
+} from "../helpers/worker-execution.ts";
+import { workerActionCapabilities } from "../../packages/contracts/src/contracts.ts";
+import {
   apiCall,
   createPresetTask,
   expectJson,
@@ -140,6 +147,54 @@ test("AC: a note left before a step starts is handed to its job once, and record
     assertEquals(jobs.length, 1);
     assertEquals(jobs[0].input.stepNotes, ["Prefer the existing helper."]);
     assertEquals((await deliveries(fixture, run.id)).length, 1);
+  }));
+
+test("AC: a worker claim of a step with a note left before it started succeeds and delivers the note in its input", () =>
+  withFixture(async (fixture) => {
+    const { run, firstKey } = await startedRun(fixture, "note-claim");
+    const sent = await note(fixture, run.id, firstKey, {
+      body: "Prefer the existing helper.",
+    });
+    assertEquals(sent.status, 201);
+    await admitFirstStep(fixture, run.id);
+    const [job] = await jobFor(fixture, run.id);
+    const action = (await fixture.pgDatabase.query<{ action: string }>(
+      `select action from bakery.jobs where id = $1`,
+      [job.id],
+    )).rows[0].action;
+
+    const capabilities = [
+      ...new Set([
+        ...workerFixtureCapabilities,
+        ...workerActionCapabilities(action),
+      ]),
+    ];
+    const worker = await registeredWorker(fixture, {
+      name: "note-claim-worker",
+      capabilities,
+    });
+    const claimKey = crypto.randomUUID();
+    const response = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      {
+        claimKey,
+        workerHostId: worker.registration.workerHostId,
+        capabilities,
+        supportedActions: [action],
+      },
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(response.status, 200, await response.clone().text());
+    const assignment = await response.json() as {
+      jobId: string;
+      input: { stepNotes?: string[] };
+    };
+    assertEquals(assignment.jobId, job.id);
+    assertEquals(assignment.input.stepNotes, ["Prefer the existing helper."]);
+    const state = await readExecutionState(fixture.pgDatabase, job.id);
+    assertEquals(state.job.status, "leased");
   }));
 
 test("AC: a started step refuses a note, and a replayed note is not written twice", () =>
