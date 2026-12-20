@@ -7075,6 +7075,117 @@ test("new runs reject stale task policy selections atomically", async () => {
   }
 });
 
+test("a task create naming an older profile of its repository is admitted on the current profile and another repository's profile is refused", async () => {
+  const fixture = await migrateTestDatabase();
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+    );
+    try {
+      const source = await harness.createRepository(false, {
+        profileConfig: fixedPolicyProfileConfig,
+        profileHeaders: { "If-Match": '"1"' },
+      });
+      await harness.onboard(source.repositoryId);
+      const assignment = await readInspectionAssignment(await harness.claim());
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      assertEquals((await harness.result(assignment, report)).status, 200);
+      const [active] = await fixture.owner`
+        select active_profile_id as "profileId", version
+          from bakery.repositories where id = ${source.repositoryId}`;
+      const changedConfig = {
+        ...fixedPolicyProfileConfig,
+        fixedPolicy: {
+          ...fixedPolicyDraft,
+          commands: fixedPolicyDraft.commands.map((command) =>
+            command.id === "test.required"
+              ? { ...command, argv: [...command.argv, "changed"] }
+              : command
+          ),
+        },
+      };
+      const changedResponse = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${source.repositoryId}/profiles`,
+        {
+          revision: 3,
+          config: changedConfig,
+          digest: await digestFor(changedConfig),
+        },
+        harness.organizationId,
+        { "If-Match": `"${active.version}"` },
+      );
+      assertEquals(changedResponse.status, 201, await changedResponse.text());
+      await harness.onboard(source.repositoryId);
+      const reinspection = await readInspectionAssignment(
+        await harness.claim(),
+      );
+      await harness.start(reinspection);
+      const reinspectionReport = await harness.report(
+        reinspection.input,
+        await receiveInspectionSource(harness, reinspection),
+      );
+      assertEquals(
+        (await harness.result(reinspection, reinspectionReport)).status,
+        200,
+      );
+      const [current] = await fixture.owner`
+        select active_profile_id as "profileId"
+          from bakery.repositories where id = ${source.repositoryId}`;
+      assertEquals(current.profileId !== active.profileId, true);
+
+      const admitted = await harness.memberRequest("POST", "/v1/tasks", {
+        applicationId: source.applicationId,
+        repositoryId: source.repositoryId,
+        repositoryProfileId: active.profileId,
+        taskType: "feature",
+        title: "older profile of the same repository",
+      });
+      assertEquals(admitted.status, 201, await admitted.clone().text());
+      const task = contractSchemas.Task.parse(await admitted.json());
+      const [stored] = await fixture.owner`
+        select repository_profile_id as "profileId"
+          from bakery.tasks where id = ${task.id}`;
+      assertEquals(stored.profileId, current.profileId);
+
+      const foreign = await harness.createRepository(false);
+      const [foreignActive] = await fixture.owner`
+        select active_profile_id as "profileId"
+          from bakery.repositories where id = ${foreign.repositoryId}`;
+      const countTasks = async () =>
+        (await fixture.owner`
+          select count(*)::int as count from bakery.tasks
+           where organization_id = ${harness.organizationId}`)[0].count;
+      const before = await countTasks();
+      const refused = await harness.memberRequest("POST", "/v1/tasks", {
+        applicationId: source.applicationId,
+        repositoryId: source.repositoryId,
+        repositoryProfileId: foreignActive.profileId,
+        taskType: "feature",
+        title: "profile of another repository",
+      });
+      assertEquals(refused.status, 409, await refused.clone().text());
+      const refusedBody = await refused.json();
+      assertEquals(refusedBody.reason, "repository_profile_selection_stale");
+      const refusedIssues = JSON.stringify(refusedBody.issues);
+      assertEquals(
+        refusedIssues.includes(foreignActive.profileId) &&
+          refusedIssues.includes(current.profileId),
+        true,
+        refusedIssues,
+      );
+      assertEquals(await countTasks(), before);
+    } finally {
+      await harness.close();
+    }
+  } finally {
+    await fixture.cleanup();
+  }
+});
+
 test("a connected repository the size of Bakery finishes its readiness check and names the links and too-large manifests it skipped", async () => {
   const fixture = await migrateTestDatabase();
   const gitRoot = await makeTempDir({ prefix: "connected-large-git-" });

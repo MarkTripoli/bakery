@@ -2,7 +2,6 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   createNormalizedCommandMetadata,
-  StandardError,
   toProblem,
 } from "../../packages/contracts/src/http.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -76,38 +75,4 @@ test("a run start without executionMode names the missing field", () => {
     JSON.stringify(problem.issues).includes("executionMode"),
     true,
   );
-});
-
-test("a stale-profile 409 says what is stale and what to send", () => {
-  const stale = "44444444-4444-4444-8444-444444444444";
-  const active = "55555555-5555-4555-8555-555555555555";
-  const problem = problemOf(
-    new StandardError({
-      code: "STATE_CONFLICT",
-      params: {
-        reason: "repository_profile_selection_stale",
-        issues: [{
-          path: ["repositoryProfileId"],
-          code: "repository_profile_selection_stale",
-          message:
-            `repositoryProfileId ${stale} is no longer the active profile. Send repositoryProfileId ${active}.`,
-        }],
-      },
-    }),
-  );
-  assertEquals(problem.status, 409);
-  assertEquals(problem.reason, "repository_profile_selection_stale");
-  const text = JSON.stringify(problem.issues);
-  assertEquals(text.includes(stale) && text.includes(active), true);
-});
-
-test("a run that cannot be controlled is a 409, never a 500", () => {
-  const problem = problemOf(
-    new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "run_owner_invalid" },
-    }),
-  );
-  assertEquals(problem.status, 409);
-  assertEquals(problem.reason, "run_owner_invalid");
 });

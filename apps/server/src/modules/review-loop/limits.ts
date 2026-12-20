@@ -66,3 +66,39 @@ export function planReviewRepeatKey(
   if (loops.length === 0) return null;
   return loops.reduce((best, loop) => loop.max > best.max ? loop : best).repeat;
 }
+
+type JsonNode = Readonly<Record<string, unknown>>;
+
+const isNode = (value: unknown): value is JsonNode =>
+  typeof value === "object" && value !== null;
+
+function nodesOf(value: unknown, kind: string): JsonNode[] {
+  if (!isNode(value)) return [];
+  const own = value["kind"] === kind ? [value] : [];
+  return [
+    ...own,
+    ...Object.values(value).flatMap((child) => nodesOf(child, kind)),
+  ];
+}
+
+const stepPaths = (value: unknown): string[] =>
+  nodesOf(value, "ref").flatMap((ref) =>
+    ref["root"] === "step" && Array.isArray(ref["path"])
+      ? [ref["path"].join(".")]
+      : []
+  );
+
+export function verdictRepairedByWorkflow(
+  document: WorkflowSemanticDocument,
+  stepKey: string,
+): boolean {
+  const { qualifiedId } = parseStepKey(stepKey);
+  return nodesOf(document.steps, "repeat").some((repeat) =>
+    stepPaths([
+      (repeat["seed"] as JsonNode | undefined)?.["currentCandidate"],
+      repeat["currentCandidate"],
+    ]).some((path) =>
+      path === qualifiedId || path.startsWith(`${qualifiedId}.`)
+    )
+  );
+}

@@ -372,8 +372,9 @@ test.describe("add a machine by hand", () => {
       sandboxStep.getByRole("button", { name: "Copy sandbox commands" }),
     ).toBeVisible();
     await expect(sandboxStep).toContainText(
-      "Every machine also needs Node 24 at /usr/bin/node.",
+      "Every machine also needs Node 24. The worker uses the file named by BAKERY_NODE, then the node on PATH, then /usr/bin/node.",
     );
+    await expect(sandboxStep).toContainText("BAKERY_WORKER_BWRAP");
     await expect(steps(page).nth(4)).toContainText("Start the Bakery worker");
     await still(page, "ubuntu-setup-steps", undefined, {
       scrollTo: sandboxStep,

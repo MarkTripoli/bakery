@@ -753,10 +753,9 @@ export function problemResponse(
     Vary: "Accept-Language",
   });
   if (options.allow) headers.set("Allow", options.allow);
-  // The wait the problem body already carries is also the header every client
-  // and proxy understands for a 503 (INSTALLATION_QUIESCED, #64).
   if (
-    problem.code === "INSTALLATION_QUIESCED" &&
+    (problem.code === "INSTALLATION_QUIESCED" ||
+      problem.code === "DEPENDENCY_UNAVAILABLE") &&
     typeof problem.retryAfterSeconds === "number"
   ) headers.set("Retry-After", String(problem.retryAfterSeconds));
   if (problem.code === "INSUFFICIENT_SCOPE") {

@@ -8,6 +8,7 @@ import {
   type PgTransactionClient,
 } from "@bakery/persistence";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
+import { isPostgresBusy } from "../../platform/postgres-errors.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -895,6 +896,49 @@ export async function decideApproval(
   rawInput: unknown,
 ) {
   requireHumanPrincipal(context);
+  const { transaction } = requireWorkTransaction(context);
+  try {
+    await transaction.query(
+      `select set_config('statement_timeout', $1, true),
+              set_config('lock_timeout', $2, true)`,
+      [
+        `${DECISION_STATEMENT_TIMEOUT_MS}ms`,
+        `${DECISION_LOCK_TIMEOUT_MS}ms`,
+      ],
+    );
+    return await decideApprovalBounded(context, rawInput);
+  } catch (error) {
+    if (isPostgresBusy(error)) {
+      throw new StandardError({
+        code: "DEPENDENCY_UNAVAILABLE",
+        params: { retryAfterSeconds: DECISION_RETRY_AFTER_SECONDS },
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
+export const DECISION_STATEMENT_TIMEOUT_MS = 8000;
+export const DECISION_LOCK_TIMEOUT_MS = 5000;
+export const DECISION_RETRY_AFTER_SECONDS = 5;
+
+const REPLAYABLE_DECISION_STATUSES = new Set(["answered", "consumed"]);
+
+export function recordedDecisionReplay(
+  row: ApprovalRow,
+  digest: string,
+): ReturnType<typeof toApproval> | undefined {
+  if (!REPLAYABLE_DECISION_STATUSES.has(row.status)) return undefined;
+  if (row.answer_digest === digest) return toApproval(row, false);
+  if (row.status === "answered") conflict("approval_decided");
+  return undefined;
+}
+
+async function decideApprovalBounded(
+  context: ActionContext,
+  rawInput: unknown,
+) {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
@@ -1008,10 +1052,8 @@ export async function decideApproval(
   const digest = await sha256Hex(
     canonicalJson({ decision: input.decision, comment }),
   );
-  if (locked.status === "answered") {
-    if (locked.answer_digest === digest) return toApproval(locked, false);
-    conflict("approval_decided");
-  }
+  const recorded = recordedDecisionReplay(locked, digest);
+  if (recorded) return recorded;
   let row = locked;
   let expectedVersion = input.expectedVersion;
   let reissuedFrom: string | undefined;

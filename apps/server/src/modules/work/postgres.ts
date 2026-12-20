@@ -447,18 +447,26 @@ export const createTaskCommand = async (
     activeBinding.repositoryProfileId !== value.repositoryProfileId &&
     chosenBranchBinding === null
   ) {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: {
-        reason: "repository_profile_selection_stale",
-        issues: [{
-          path: ["repositoryProfileId"],
-          code: "repository_profile_selection_stale",
-          message:
-            `repositoryProfileId ${value.repositoryProfileId} is no longer the active profile for this repository and is not a profile of a branch binding. Send repositoryProfileId ${activeBinding.repositoryProfileId}, or omit the field to use the active profile.`,
-        }],
-      },
-    });
+    const earlier = await transaction.query<{ id: string }>(
+      `select id from bakery.repository_profiles
+        where organization_id = $1 and application_id = $2
+          and repository_id = $3 and id = $4`,
+      [organizationId, applicationId, repositoryId, value.repositoryProfileId],
+    );
+    if (earlier.rows.length === 0) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: {
+          reason: "repository_profile_selection_stale",
+          issues: [{
+            path: ["repositoryProfileId"],
+            code: "repository_profile_selection_stale",
+            message:
+              `repositoryProfileId ${value.repositoryProfileId} is not a profile of this repository. Send repositoryProfileId ${activeBinding.repositoryProfileId}, or omit the field to use the active profile.`,
+          }],
+        },
+      });
+    }
   }
   const binding = chosenBranchBinding ?? activeBinding;
   // Absent policy stores null: the legacy policy where the plan stage is
