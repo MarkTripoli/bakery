@@ -756,6 +756,18 @@ test.describe("organization audit log", () => {
       .toBeFocused();
   });
 
+  test("with the side rail open each cell keeps its time and outcome inside its own column", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    const row = eventRow(page, "Ada Rivera").first();
+    await expect(row).toBeVisible();
+    const overflowing = await row.locator("td").evaluateAll((cells) =>
+      cells.filter((cell) => cell.scrollWidth > cell.clientWidth).length
+    );
+    expect(overflowing).toBe(0);
+  });
+
   test("Export sits in the side rail and retention is a quiet section below the log", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await organizationAuditFixture(page, { items: [orgRow(3)] });

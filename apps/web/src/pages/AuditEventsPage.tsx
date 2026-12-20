@@ -224,11 +224,11 @@ type ColumnId = (typeof COLUMN_IDS)[number];
 const COLUMN_LAYOUT: Readonly<
   Record<ColumnId, { header: MessageKey; className: string }>
 > = {
-  when: { header: "settings.audit.column.when", className: "w-1/5" },
-  actor: { header: "settings.audit.column.actor", className: "w-1/5" },
-  action: { header: "settings.audit.column.action", className: "w-2/9" },
+  when: { header: "settings.audit.column.when", className: "w-48" },
+  actor: { header: "settings.audit.column.actor", className: "w-1/7" },
+  action: { header: "settings.audit.column.action", className: "w-1/7" },
   target: { header: "settings.audit.column.target", className: "" },
-  outcome: { header: "settings.audit.column.outcome", className: "w-1/8" },
+  outcome: { header: "settings.audit.column.outcome", className: "w-24" },
 };
 const PLACEHOLDER_ROWS = [0, 1, 2, 3];
 
