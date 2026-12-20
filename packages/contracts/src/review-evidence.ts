@@ -155,6 +155,11 @@ export const SINGLE_PHASE_STOP_SENTENCE =
 export const UNBUILT_PHASE_STOP_SENTENCE =
   "A phase didn't build. Bakery didn't check the change, so read the failed step, then start a new run.";
 
+export const CHECK_NOT_RUN_STOP_SENTENCE =
+  "The check could not run. Bakery didn't check the change, so read the failed step, then retry it.";
+
+export const CHECK_NOT_RUN_END_CODE = "check_not_run";
+
 export const VERIFICATION_SLOT = "verification";
 
 export const UNVERIFIED_STOP_SENTENCE =
@@ -175,6 +180,7 @@ const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([
   revisionStopSentence("outline"),
   revisionStopSentence("plan"),
   UNBUILT_PHASE_STOP_SENTENCE,
+  CHECK_NOT_RUN_STOP_SENTENCE,
   UNVERIFIED_STOP_SENTENCE,
   ...Object.values(DELIVERY_STOP_ENDINGS).map((end) => end.sentence),
 ]);
