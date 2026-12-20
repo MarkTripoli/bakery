@@ -436,15 +436,18 @@ async function executeCodexHarness(
   });
   if (formatOnly) return formatOnly;
   const prompt = withBaseNotMergedNote(
-    repair !== undefined
-      ? buildRepairPrompt(
-        await withFailedCheckOutput(
-          formatting?.request ?? repair,
-          assignment,
-          options.readAttemptContext,
-        ),
-      )
-      : withStepNotes(implementPrompt(planArtifact, input), input),
+    withStepNotes(
+      repair !== undefined
+        ? buildRepairPrompt(
+          await withFailedCheckOutput(
+            formatting?.request ?? repair,
+            assignment,
+            options.readAttemptContext,
+          ),
+        )
+        : implementPrompt(planArtifact, input),
+      input,
+    ),
     baseMerge.skipped(),
   );
   const commitMessage = repair !== undefined

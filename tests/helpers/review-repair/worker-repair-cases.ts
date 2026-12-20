@@ -373,6 +373,22 @@ function inputFor(
 export function registerWorkerRepairCases(): void {
   for (const adapter of adapters) {
     repairTest(
+      `${adapter.name} repairs an input carrying plan notes and shows them in the prompt`,
+      () =>
+        withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
+          const note = "Plan sign-off decision: keep the scope narrow.";
+          const outcome = await driver.executor.execute(
+            repairAssignment(
+              profile,
+              inputFor(repository, { stepNotes: [note] }),
+            ),
+            new AbortController().signal,
+          );
+          workerActionOutputSchema("harness.repair").parse(completed(outcome));
+          assertStringIncludes(await driver.prompt(), note);
+        }),
+    );
+    repairTest(
       `${adapter.name} repairs the exact revision and commits it as a repair`,
       () =>
         withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
