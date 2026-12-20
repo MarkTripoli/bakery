@@ -84,6 +84,8 @@ import {
   probeHarnessVersion,
   publishHarnessPatch,
   readRepairInput,
+  adoptRescuedWork,
+  harnessStepScope,
   recordHarnessRestoreTarget,
   repairCommitMessage,
   repairDisputeResult,
@@ -392,6 +394,7 @@ async function executeCodexHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
+  await adoptRescuedWork(restore);
   const formatting = repair === undefined
     ? undefined
     : await formatRepairWorktree(repair, worktree, signal);
@@ -1159,7 +1162,11 @@ export function createCodexHarnessExecutor(
           (restore) =>
             executeCodexHarness(assignment, signal, output, attempt, restore),
           guard?.stateDir,
-          { jobId: assignment.jobId, fence: assignment.fence },
+          {
+            jobId: assignment.jobId,
+            fence: assignment.fence,
+            stepScope: harnessStepScope(assignment),
+          },
         ).finally(harnessBusy.release);
       });
     },
