@@ -230,7 +230,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "outline",
             ["research"],
-            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS}`,
+            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE}`,
             [["brief", BRIEF_REF], ["research", artifactOf("research")]],
             "outline",
             PLAN_BUDGET,

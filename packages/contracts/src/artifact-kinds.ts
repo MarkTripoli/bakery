@@ -173,7 +173,7 @@ export const PUBLISH_WITHOUT_ASKING_RULE =
 const PUBLISHES_PR_BODY =
   /\b(?:pr|pull[ -]request)\s+(?:body|description)\b.*\b(?:publish|publishing|post|posting|submit|submitting|open|opening|file|filing|send|sending)\b|\b(?:publish|publishing|post|posting|submit|submitting|open|opening|file|filing|send|sending)\b.*\b(?:pr|pull[ -]request)\s+(?:body|description)\b/i;
 const WAITS_FOR_USER =
-  /\b(?:ask|asks|asking|confirm|confirms|confirming|confirmation|wait|waits|waiting|pause|pauses|pausing|approval|approve|sign[ -]?off|check with|get(?:ting)? (?:the user's|user) (?:ok|okay|go-ahead))\b/i;
+  /\b(?:ask|asks|asking|confirm|confirms|confirming|confirmation|approval|approve|sign[ -]?off|check with|get(?:ting)? (?:the user's|user) (?:ok|okay|go-ahead))\b|\b(?:wait|waits|waiting|pause|pauses|pausing)\s+(?:\w+\s+){0,3}(?:user|owner|human|person|operator|reply|answer|go-ahead)\b/i;
 const DECLINES_TO_WAIT =
   /\b(?:without|never|do not|don't|must not|no step|not (?:to )?)\s*(?:\w+\s+){0,3}(?:ask|asking|confirm|confirming|wait|waiting|pause|pausing)\b/i;
 

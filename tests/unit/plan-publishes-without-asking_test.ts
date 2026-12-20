@@ -8,7 +8,10 @@ import {
   stepsAskingBeforePublishing,
   validateArtifactKindDocument,
 } from "../../packages/contracts/src/artifact-kinds.ts";
-import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
+import {
+  DELIVER_TEMPLATE_IDS,
+  deliverTemplateDefinition,
+} from "../../packages/contracts/src/deliver-templates.ts";
 
 const planKind = ArtifactKindDefinitionSchema.parse({
   key: "plan",
@@ -58,6 +61,15 @@ test("a step that says to publish without asking is not flagged", () => {
   );
 });
 
+test("a step that waits for the user before publishing the PR body is flagged, and waiting for CI is not", () => {
+  assertEquals(
+    stepsAskingBeforePublishing(
+      "Wait for the user to reply before posting the PR description.\nPublish the PR body, then wait for CI to finish.\nOpen the PR description and pause until the checks pass.",
+    ),
+    ["Wait for the user to reply before posting the PR description."],
+  );
+});
+
 test("a step inside a code block is not flagged", () => {
   assertEquals(
     stepsAskingBeforePublishing(
@@ -68,7 +80,7 @@ test("a step inside a code block is not flagged", () => {
 });
 
 test("every Deliver planning prompt tells the planner to publish without asking", () => {
-  const plans = (["deliver-oneshot", "deliver-full", "deliver-prd"] as const)
+  const plans = DELIVER_TEMPLATE_IDS
     .map((id) => JSON.stringify(deliverTemplateDefinition(id)));
   for (const definition of plans) {
     assert(definition.includes(PUBLISH_WITHOUT_ASKING_RULE));
