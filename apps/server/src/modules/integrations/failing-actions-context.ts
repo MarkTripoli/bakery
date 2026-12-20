@@ -3,7 +3,10 @@ import {
   type GitHubAppClient,
   GitHubReadFailure,
 } from "./github-app.ts";
-import { DEFAULT_JOB_LOG_TRIM_BYTES, trimJobLog } from "./github-actions-log-trim.ts";
+import {
+  DEFAULT_JOB_LOG_TRIM_BYTES,
+  trimJobLog,
+} from "./github-actions-log-trim.ts";
 
 /**
  * The failing jobs of a GitHub Actions run a task links, as text for the plan
@@ -45,7 +48,10 @@ export type FailingJobsContext =
   | { kind: "unavailable"; text: string }
   | { kind: "none"; text: string };
 
-type Reader = Pick<GitHubAppClient, "listActionsRunJobs" | "readActionsJobLogs">;
+type Reader = Pick<
+  GitHubAppClient,
+  "listActionsRunJobs" | "readActionsJobLogs"
+>;
 
 const FAILED = new Set(["failure", "timed_out"]);
 
@@ -85,9 +91,11 @@ export async function readFailingJobsContext(
         { token, fullName: run.fullName, runId: run.runId, page },
         signal,
       );
-      failed.push(...result.jobs.filter((job) =>
-        job.conclusion !== null && FAILED.has(job.conclusion)
-      ));
+      failed.push(
+        ...result.jobs.filter((job) =>
+          job.conclusion !== null && FAILED.has(job.conclusion)
+        ),
+      );
       if (!result.hasNext) break;
     }
   } catch (error) {
@@ -107,7 +115,9 @@ export async function readFailingJobsContext(
   const jobs = failed.slice(0, MAX_FAILING_JOBS);
   const perJob = Math.min(
     DEFAULT_JOB_LOG_TRIM_BYTES,
-    Math.floor((request.totalBytes ?? FAILING_CONTEXT_TOTAL_BYTES) / jobs.length),
+    Math.floor(
+      (request.totalBytes ?? FAILING_CONTEXT_TOTAL_BYTES) / jobs.length,
+    ),
   );
   const sections: string[] = [];
   for (const job of jobs) {
@@ -128,7 +138,9 @@ export async function readFailingJobsContext(
     }
     if (outcome.kind === "permission_refused") return refusal(run);
     if (outcome.kind === "gone") {
-      sections.push(`### Failing job: ${job.name}\n(its log is no longer available)`);
+      sections.push(
+        `### Failing job: ${job.name}\n(its log is no longer available)`,
+      );
       continue;
     }
     const trimmed = trimJobLog(job, outcome.text, { maxBytes: perJob });

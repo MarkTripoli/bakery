@@ -286,7 +286,13 @@ function pullRequestDescriptionDispatch(
     : pullRequestDescriptionRulesOf(BUILT_IN_ARTIFACT_KINDS.get(kind));
 }
 
-import type { FailingRunContextReader } from "../delivery/failing-run-context.ts";
+/**
+ * Text about the failing Actions run a task links, or undefined. It reads over
+ * HTTP, so the store calls it before a step transaction opens, never inside one.
+ */
+export type FailingRunContextReader = (
+  input: Readonly<{ runId: string }>,
+) => Promise<string | undefined>;
 
 export type VerificationEvidenceReader = (
   transaction: PgTransactionClient,
@@ -352,7 +358,7 @@ async function withVerificationEvidence(
  * task links, and their failing log lines. A refusal or outage is stated in
  * the same text, so the run carries on without the logs and says why.
  */
-async function withFailingRunContext(
+export async function withFailingRunContext(
   transaction: PgTransactionClient,
   options: {
     organizationId: string;
@@ -360,19 +366,14 @@ async function withFailingRunContext(
     runStepId: string;
     stepKey: string;
     value: JsonRecord;
-    readContext: FailingRunContextReader | undefined;
+    context: string | undefined;
   },
 ): Promise<JsonRecord> {
-  const { value, readContext } = options;
+  const { value, context } = options;
   if (
-    readContext === undefined || options.stepKey !== PLAN_STEP_KEY ||
-    typeof value.prompt !== "string"
+    context === undefined || context === "" ||
+    options.stepKey !== PLAN_STEP_KEY || typeof value.prompt !== "string"
   ) return value;
-  const context = await readContext(transaction, {
-    organizationId: options.organizationId,
-    runId: options.runId,
-  });
-  if (context === undefined || context === "") return value;
   await transaction.query(
     `update bakery.run_steps
         set dispatch = dispatch || jsonb_build_object('failingRunContext', $4::text)
@@ -3441,6 +3442,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
         owner,
       );
       if (delivery !== null) return delivery;
+      // Read outside the transaction: GitHub can be slow and must not hold locks.
+      const failingRunContext =
+        options.failingRunContext === undefined || key.stepKey !== PLAN_STEP_KEY
+          ? undefined
+          : await options.failingRunContext({ runId: key.runId });
       return await withPgTransaction(options.database, async (transaction) => {
         await lockExistingJob(transaction, key);
         const row = await loadLogical(
@@ -3667,7 +3673,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           runStepId: row.runStepId,
           stepKey: row.stepKey,
           value,
-          readContext: options.failingRunContext,
+          context: failingRunContext,
         });
         const input = profileContext.success
           ? { ...failingRun, repositoryProfile: profileContext.data }

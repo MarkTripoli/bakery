@@ -75,7 +75,12 @@ test("an oversized log keeps failing steps and states the cut", async () => {
     Array.from({ length: 2000 }, (_, i) => `${T}filler ${i}`).join("\n");
   const result = await readFailingJobsContext(
     reader(() => Promise.resolve({ kind: "read", text: big, droppedBytes: 0 })),
-    { token: "t", run: RUN, signal: AbortSignal.timeout(1000), totalBytes: 2048 },
+    {
+      token: "t",
+      run: RUN,
+      signal: AbortSignal.timeout(1000),
+      totalBytes: 2048,
+    },
   );
   assertEquals(result.kind, "context");
   assert(result.text.includes("[log cut:"));
