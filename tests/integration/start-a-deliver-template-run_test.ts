@@ -578,6 +578,110 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
     }
   }));
 
+test("a check that cannot run ends the run failed with check_not_run, and a retry from that step reopens it (#2147)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "checknotrun");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    const database = fixture.pgDatabase;
+    const engine = createBakeryPostgresWorkflowRepository({
+      database: fixture.runtimePgDatabase,
+      maxAttempts: 1,
+      budgetPolicy: presetBudgetPolicy,
+      planHost: readPlanHost,
+    });
+    const task = await createPresetTask(fixture, fixture, repository, {
+      title: `check not run ${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const run = await expectJson<{ id: string }>(
+      await startPresetRun(fixture, fixture, task, repository, {
+        extra: { presetId: "deliver-oneshot", gates: "none" },
+      }),
+      201,
+    );
+    const plan = await claimAt(fixture, run.id, "plan");
+    const published = await answer(plan, ONE_PHASE_PLAN);
+    assert(published.status === "completed", JSON.stringify(published));
+    await plan.complete(published);
+    try {
+      const next = await engine.findNext(run.id, plan.owner);
+      assertEquals(next?.stepKey, "phases@1.build_the_phase");
+      await engine.admit(next!, plan.owner);
+      await database.query(
+        `update bakery.jobs set status = 'failed', action = 'quality.check'
+          where run_step_id in
+            (select id from bakery.run_steps where run_id = $1)`,
+        [run.id],
+      );
+      await database.query(
+        `update bakery.run_steps set status = 'failed'
+          where run_id = $1 and step_key = 'phases@1.build_the_phase'`,
+        [run.id],
+      );
+      const stop = await engine.findNext(run.id, plan.owner);
+      assertEquals(stop?.stepKey, "build_result.stop_on_a_failed_phase");
+      await engine.admit(stop!, plan.owner);
+
+      const ended = await database.query<{ status: string }>(
+        `select status from bakery.workflow_runs where id = $1`,
+        [run.id],
+      );
+      assertEquals(ended.rows[0].status, "failed");
+      const audits = await database.query<
+        { code: string; stepKey: string; stepOutcome: string }
+      >(
+        `select details ->> 'code' as code, details ->> 'stepKey' as "stepKey",
+                details ->> 'stepOutcome' as "stepOutcome"
+           from bakery.audit_events
+          where organization_id = $1 and operation = 'workflow.plan_failed'
+            and resource_id = $2`,
+        [fixture.organizationId, run.id],
+      );
+      assertEquals(audits.rows, [{
+        code: "check_not_run",
+        stepKey: "phases@1.build_the_phase",
+        stepOutcome: "failed",
+      }]);
+      const failed = await database.query<{ id: string; status: string }>(
+        `select id, status from bakery.run_steps
+          where run_id = $1 and step_key = 'phases@1.build_the_phase'`,
+        [run.id],
+      );
+      assertEquals(failed.rows[0].status, "failed");
+      const canceled = await database.query<{ id: string }>(
+        `select id from bakery.run_steps
+          where run_id = $1 and status = 'canceled'`,
+        [run.id],
+      );
+      assertEquals(canceled.rows.length, 0);
+
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/runs/${run.id}/retries`,
+          { body: { fromStepId: failed.rows[0].id } },
+        ),
+        201,
+      );
+      const reopened = await database.query<{ status: string }>(
+        `select status from bakery.run_steps where id = $1`,
+        [failed.rows[0].id],
+      );
+      assert(reopened.rows[0].status !== "failed");
+      const reopenedRun = await database.query<{ status: string }>(
+        `select status from bakery.workflow_runs where id = $1`,
+        [run.id],
+      );
+      assert(reopenedRun.rows[0].status !== "failed");
+    } finally {
+      await engine.releaseEngineOwner(plan.owner);
+    }
+  }));
+
 test("a line added to the brief after a run started reaches the next build step's decisions (#2015)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "briefedit");
