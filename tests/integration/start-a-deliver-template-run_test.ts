@@ -282,8 +282,18 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
     );
     try {
       const stop = await engine.findNext(tooBig.run.id, tooBig.owner);
-      assertEquals(stop?.stepKey, "plan_size.stop_before_building");
+      assertEquals(stop?.stepKey, "plan_size.offer_outlined_change");
       await engine.admit(stop!, tooBig.owner);
+      const offer = (await database.query<{
+        status: string;
+        dispatch: { kind: string };
+      }>(
+        `select status, dispatch from bakery.run_steps
+          where run_id = $1 and step_key = 'plan_size.offer_outlined_change'`,
+        [tooBig.run.id],
+      )).rows[0];
+      assertEquals(offer.status, "waiting");
+      assertEquals(offer.dispatch.kind, "wait");
       const read = await expectJson<
         {
           status: string;
@@ -294,7 +304,8 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
         await apiCall(fixture, fixture, "GET", `/v1/runs/${tooBig.run.id}`),
         200,
       );
-      assertEquals(read.status, "canceled");
+      assert(read.status !== "canceled", "the run is offered, not cancelled");
+      assertEquals(read.workflowStop, null);
       const definition = (await database.query<{ name: string }>(
         `select name from bakery.workflow_definitions
           where organization_id = $1 and slug = $2`,
@@ -306,10 +317,6 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
       )).rows[0];
       assert(definition, "the Deliver template is materialized");
       assertEquals(read.workflowName, definition.name);
-      assertEquals(
-        read.workflowStop?.reason,
-        "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.",
-      );
     } finally {
       await engine.releaseEngineOwner(tooBig.owner);
     }
