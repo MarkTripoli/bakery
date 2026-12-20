@@ -318,11 +318,6 @@ export async function planStepNotes(
   return result.rows;
 }
 
-/**
- * Marks notes as handed to a job. `on conflict do nothing` on the unique note
- * and job pair keeps a note from being recorded twice for one job if two
- * admissions race.
- */
 export async function recordNotesDelivered(
   transaction: PgTransactionClient,
   input: { organizationId: string; jobId: string; noteIds: string[] },

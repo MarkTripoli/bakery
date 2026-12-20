@@ -110,11 +110,6 @@ async function seedSignOff(
 
 const REVISION = "a".repeat(40);
 
-/**
- * Starts a run of brief, plan (freeform) and one more step, finishes the plan
- * through the real worker path, and returns the engine positioned to admit the
- * last step, whose key is `build` (harness.implement) or `fix` (harness.repair).
- */
 async function runAfterPlan(fixture: Fixture, action: "build" | "fix") {
   const agent = await seedFundedCodingAgent(fixture, fixture, action);
   const repository = await onboardObserved(
