@@ -1,11 +1,4 @@
-import {
-  mkdir,
-  mkdtemp,
-  open,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -658,7 +651,9 @@ test("a crash while running the specs still takes the stack down and frees the l
     const calls: Call[] = [];
     let thrown = false;
     try {
-      await runner(stateDir, calls, { specsThrow: true }).run(request(stateDir));
+      await runner(stateDir, calls, { specsThrow: true }).run(
+        request(stateDir),
+      );
     } catch {
       thrown = true;
     }

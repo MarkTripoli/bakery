@@ -5,6 +5,10 @@ import {
   prEvidenceStillUrl,
   stillsEvidenceSection,
 } from "../../apps/server/src/modules/delivery/pr-evidence-stills.ts";
+import {
+  publishStills,
+  withStillsSection,
+} from "../../apps/server/src/modules/delivery/pr-evidence-publish.ts";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const EVIDENCE = "fedcba9876543210fedcba9876543210fedcba98";
@@ -48,6 +52,95 @@ test("the section names the head, orders desktop first and shows four stills", (
 
 test("no stills means no section", () => {
   assertEquals(stillsEvidenceSection({ ...input, stills: [] }), "");
+});
+
+function fakeGithub() {
+  const commits: { branch: string; path: string; token: string }[] = [];
+  return {
+    commits,
+    github: {
+      commitNewFile: (request: {
+        token: string;
+        branch: string;
+        path: string;
+      }) => {
+        commits.push({
+          branch: request.branch,
+          path: request.path,
+          token: request.token,
+        });
+        return Promise.resolve({
+          kind: "committed" as const,
+          commitSha: EVIDENCE,
+        });
+      },
+    },
+  };
+}
+
+const publishRequest = {
+  token: "t",
+  fullName: "MarkTripoli/bakery",
+  pullRequestNumber: 2100,
+  headSha: HEAD,
+  stills: input.stills.map((still) => ({
+    file: still.file,
+    content: new Uint8Array([1, 2, 3]),
+  })),
+};
+
+test("publishing commits four stills to pr-evidence and pins the body to the head", async () => {
+  const { commits, github } = fakeGithub();
+  const section = await publishStills(
+    github,
+    publishRequest,
+    new AbortController().signal,
+  );
+  assertEquals(commits.length, 4);
+  assert(commits.every((commit) => commit.branch === "pr-evidence"));
+  assert(commits.every((commit) =>
+    commit.path.startsWith("pr-2100/0123456/")
+  ));
+  const body = withStillsSection("Closes #1", section);
+  assert(body.startsWith("Closes #1\n\nStills at " + HEAD));
+  for (const view of ["desktop", "phone"]) {
+    for (const theme of ["light", "dark"]) {
+      assert(
+        body.includes(
+          `${EVIDENCE}/pr-2100/0123456/task-${view}-${theme}.png`,
+        ),
+      );
+    }
+  }
+});
+
+test("no stills means nothing is committed and the body is unchanged", async () => {
+  const { commits, github } = fakeGithub();
+  const section = await publishStills(
+    github,
+    { ...publishRequest, stills: [] },
+    new AbortController().signal,
+  );
+  assertEquals(section, "");
+  assertEquals(commits.length, 0);
+  assertEquals(withStillsSection("Closes #1", section), "Closes #1");
+});
+
+test("a refused commit fails the publication", async () => {
+  let failed = false;
+  try {
+    await publishStills(
+      {
+        commitNewFile: () =>
+          Promise.resolve({ kind: "refused" as const, status: 422 }),
+      },
+      publishRequest,
+      new AbortController().signal,
+    );
+  } catch {
+    failed = true;
+  }
+  assert(failed);
 });
 
 test("a bad sha, repository or file name is refused", () => {
