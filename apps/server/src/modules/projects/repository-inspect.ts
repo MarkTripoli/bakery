@@ -689,6 +689,31 @@ export async function repositoryInspectionSourceMetadata(
   };
 }
 
+export const DETECTED_UNIT_CHECK_ID = "unit";
+
+export const DETECTED_UNIT_SCRIPT = "test:unit";
+
+export function detectUnitTestCommand(
+  commands: ReadonlyArray<{
+    readonly id: string;
+    readonly argv: readonly string[];
+  }>,
+  manifest: Record<string, unknown> | null | undefined,
+): { id: string; argv: string[] } | undefined {
+  const scripts = manifest?.scripts;
+  if (
+    scripts === null || typeof scripts !== "object" || Array.isArray(scripts) ||
+    typeof (scripts as Record<string, unknown>)[DETECTED_UNIT_SCRIPT] !==
+      "string"
+  ) return undefined;
+  const covered = commands.some((command) =>
+    command.id === DETECTED_UNIT_CHECK_ID ||
+    command.argv.includes(DETECTED_UNIT_SCRIPT)
+  );
+  if (covered || commands.length >= 32) return undefined;
+  return { id: DETECTED_UNIT_CHECK_ID, argv: ["pnpm", DETECTED_UNIT_SCRIPT] };
+}
+
 export function deriveRepositoryInspectionConfig(
   baseline: RepositoryVersionedProfileConfig,
   envelope: RepositoryInspectionSourceEnvelope,
@@ -862,8 +887,21 @@ export function deriveRepositoryInspectionConfig(
     })),
     checks: boundedChecks,
   };
+  const detectedUnit = config.fixedPolicy === undefined
+    ? undefined
+    : detectUnitTestCommand(
+      config.fixedPolicy.commands,
+      objects.get("package.json"),
+    );
   const fixedPolicy = config.fixedPolicy === undefined ? undefined : {
     ...config.fixedPolicy,
+    ...(detectedUnit === undefined ? {} : {
+      commands: [...config.fixedPolicy.commands, detectedUnit],
+      decisions: [...config.fixedPolicy.decisions, {
+        commandId: detectedUnit.id,
+        mode: "require" as const,
+      }],
+    }),
     trustedChecker: {
       kind: "repository-inspection" as const,
       configDigest: createHash("sha256").update(canonicalJson(checkPolicy))
