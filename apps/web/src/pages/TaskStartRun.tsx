@@ -29,6 +29,7 @@ import {
   presetCopy,
   validBudget,
 } from "./task-composer-labels.ts";
+import { REPOSITORY_CHECK_IN_PROGRESS } from "@bakery/contracts/source-reasons";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,10 +64,13 @@ import {
 } from "./run-admission-refusal.ts";
 
 const DEFAULT_PRESET_ID = "fixed-coding";
+const CHECK_RETRY_SECONDS = 15;
+const CHECK_RETRY_LIMIT = 8;
 
 type Phase =
   | "idle"
   | "submitting"
+  | "checking"
   | "unknown"
   | "conflict"
   | "forbidden"
@@ -162,10 +166,13 @@ export function TaskStartRun(
     record.current?.submission ? "unknown" : "idle"
   );
   const alive = useRef(true);
+  const checkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const checkRetries = useRef(0);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      clearTimeout(checkTimer.current);
     };
   }, []);
   const intro = startRunIntro(previousRun);
@@ -264,6 +271,7 @@ export function TaskStartRun(
     });
     if (!alive.current) return;
     if (result.ok) {
+      checkRetries.current = 0;
       keepRefusal(null);
       if (key !== null) clearIntent(store, key);
       record.current = null;
@@ -273,6 +281,23 @@ export function TaskStartRun(
       });
       return;
     }
+    if (
+      result.error.kind === "problem" &&
+      result.error.problem.reason === REPOSITORY_CHECK_IN_PROGRESS &&
+      checkRetries.current < CHECK_RETRY_LIMIT
+    ) {
+      checkRetries.current += 1;
+      setPhase("checking");
+      clearTimeout(checkTimer.current);
+      checkTimer.current = setTimeout(
+        () => {
+          if (alive.current) void send(current);
+        },
+        (result.error.problem.retryAfterSeconds ?? CHECK_RETRY_SECONDS) * 1000,
+      );
+      return;
+    }
+    checkRetries.current = 0;
     const failure = classifyFailure(result.error);
     if (failure === "unknown") return setPhase("unknown");
     if (key !== null) clearIntent(store, key);
@@ -534,15 +559,19 @@ export function TaskStartRun(
             ? pickHintId
             : undefined}
           data-start-run="submit"
-          aria-busy={phase === "submitting" || undefined}
-          disabled={phase === "submitting" || spendPending ||
-            preset === undefined || profileMissing || noMachine}
+          aria-busy={phase === "submitting" || phase === "checking" ||
+            undefined}
+          disabled={phase === "submitting" || phase === "checking" ||
+            spendPending || preset === undefined || profileMissing ||
+            noMachine}
           onClick={start}
         >
-          {phase === "submitting"
+          {phase === "submitting" || phase === "checking"
             ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
             : null}
-          {phase === "submitting"
+          {phase === "checking"
+            ? t("tasks.startRun.checking")
+            : phase === "submitting"
             ? t("tasks.startRun.starting")
             : t("tasks.startRun.action")}
         </Button>

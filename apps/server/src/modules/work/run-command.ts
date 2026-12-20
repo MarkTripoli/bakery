@@ -89,10 +89,12 @@ import {
   isStartBranchProfile,
   resolveExecutableBinding,
 } from "../projects/binding.ts";
-import type {
-  RepositoryScope,
-  RunStartBase,
-  RunStartBaseResult,
+import { REPOSITORY_CHECK_IN_PROGRESS } from "@bakery/contracts/source-reasons";
+import {
+  type RepositoryScope,
+  RUN_START_BASE_RETRY_SECONDS,
+  type RunStartBase,
+  type RunStartBaseResult,
 } from "../projects/base-refresh.ts";
 import { readProjectScopeProfile } from "../projects/scope-profiles.ts";
 import {
@@ -981,6 +983,33 @@ export async function repinTaskToCurrentBase(
   });
 }
 
+async function currentBinding(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: TaskAdmissionRow,
+  resolveBinding: ResolveBinding,
+): Promise<RepositoryExecutionPins> {
+  try {
+    return await resolveBinding(
+      transaction,
+      organizationId,
+      requireTaskApplication(task),
+      task.repository_id as string,
+    );
+  } catch (error) {
+    if (
+      error instanceof StandardError && error.code === "STATE_CONFLICT" &&
+      error.params?.reason === "no_active_profile"
+    ) {
+      throw unprocessable(
+        ["repositoryProfileId"],
+        "repository_profile_required",
+      );
+    }
+    throw error;
+  }
+}
+
 export async function loadRunProfile(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -995,18 +1024,20 @@ export async function loadRunProfile(
       params: { reason: "repository_required" },
     });
   }
-  if (requestedProfileId === undefined) {
-    throw unprocessable(["repositoryProfileId"], "repository_profile_required");
-  }
-  const profileId = requestedProfileId.toLowerCase();
+  const requestedCurrent = requestedProfileId === undefined
+    ? await currentBinding(transaction, organizationId, task, resolveBinding)
+    : undefined;
+  const profileId = (requestedCurrent?.repositoryProfileId ??
+    requestedProfileId ?? "").toLowerCase();
   if (profileId !== task.repository_profile_id) {
-    const current = await resolveBinding(
+    const resolved = requestedCurrent ?? await resolveBinding(
       transaction,
       organizationId,
       requireTaskApplication(task),
       task.repository_id,
     );
-    if (current.repositoryProfileId !== profileId) {
+    const current = { ...resolved, repositoryProfileId: profileId };
+    if (resolved.repositoryProfileId.toLowerCase() !== profileId) {
       throw new StandardError({
         code: "STATE_CONFLICT",
         params: { reason: "repository_profile_mismatch" },
@@ -1286,7 +1317,16 @@ export async function refreshBaseForRun(
   signal: AbortSignal,
 ): Promise<RunStartBaseResult> {
   const result = await runStartBase(scope, signal);
-  if (result.outcome === "check_refused") {
+  if (result.check === "timed_out") {
+    throw new StandardError({
+      code: "DEPENDENCY_UNAVAILABLE",
+      params: {
+        reason: REPOSITORY_CHECK_IN_PROGRESS,
+        retryAfterSeconds: RUN_START_BASE_RETRY_SECONDS,
+      },
+    });
+  }
+  if (result.outcome === "check_refused" && result.check === null) {
     throw new StandardError({
       code: "DEPENDENCY_UNAVAILABLE",
       params: { reason: "base_refresh_failed", outcome: result.outcome },
