@@ -178,6 +178,22 @@ test("a full slot refuses before the gate is consulted", async () => {
   assertEquals(calls.jobLookups, 0);
 });
 
+test("a draining host with runs going claims nothing, and resumes with its slot count", async () => {
+  const running = {
+    status: "online",
+    heartbeatAgeSeconds: 5,
+    slots: 3,
+    activeAttempts: 2n,
+  };
+  const draining = claimWith({ ...running, desiredMode: "draining" });
+  assertEquals(await draining.result, { status: 204, replayed: false });
+  assertEquals(draining.calls.jobLookups, 0);
+  assertEquals(draining.gateOf()?.reason, "draining");
+  const resumed = claimWith({ ...running, desiredMode: "accepting" });
+  assertEquals(await resumed.result, { status: 204, replayed: false });
+  assertEquals(resumed.calls.jobLookups, 1);
+});
+
 test("a capability-only failure refuses just that capability", async () => {
   const { result, calls } = claimWith({
     status: "online",

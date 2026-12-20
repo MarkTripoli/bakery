@@ -99,6 +99,7 @@ import {
   hasReportedInventory,
   machineBadge,
   machineBadgeTone,
+  machineChip,
   machineReason,
   requestedMode,
 } from "./machine-state.ts";
@@ -497,6 +498,9 @@ export function MachineDetailPage(
     : "checking";
   const updating = isUnderway(softwareChange.card) &&
     (headerBadge === "ready" || headerBadge === "checking");
+  const headerChip = headerBadge === "finishing" && workerData
+    ? machineChip(workerData)
+    : { key: `machines.badge.${headerBadge}`, values: undefined };
   const changeMode = async (mode: MachineMode): Promise<boolean> => {
     if (!organizationId || !workerData) return false;
     setModeBusy(true);
@@ -788,14 +792,11 @@ export function MachineDetailPage(
                     ? "neutral"
                     : machineBadgeTone(headerBadge)}
                 >
-                  {message(
-                    translate,
-                    updating
-                      ? "machines.badge.updating"
-                      : signingInBadge
-                      ? "machines.badge.signingIn"
-                      : `machines.badge.${headerBadge}`,
-                  )}
+                  {updating
+                    ? message(translate, "machines.badge.updating")
+                    : signingInBadge
+                    ? message(translate, "machines.badge.signingIn")
+                    : message(translate, headerChip.key, headerChip.values)}
                 </ToneBadge>
               )
               : null}

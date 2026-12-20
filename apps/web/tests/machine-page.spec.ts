@@ -31,6 +31,7 @@ type Facts = {
   failedCheckIds: string[];
   version: number;
   unsettledAttemptCount?: number;
+  activeAttemptCount?: number;
 };
 
 type Fixture = {
@@ -414,7 +415,8 @@ function worker(f: Fixture) {
       ? {}
       : { unsettledAttemptCount: f.facts.unsettledAttemptCount }),
     lastHeartbeatAt: "2026-01-01T00:00:00.000Z",
-    activeAttemptCount: 0,
+    activeAttemptCount: f.facts.activeAttemptCount ??
+      Math.min(f.facts.unsettledAttemptCount ?? 0, 2),
     credentialGeneration: 1,
     archivedAt: null,
     cleanup: { state: "not_requested", requestedAt: null, confirmedAt: null },
@@ -451,7 +453,7 @@ test.describe("machine page: states", () => {
     await context.setOffline(true);
     await expect(page.getByText(/You are offline\. Last updated /))
       .toBeVisible();
-    for (const mode of ["Taking work", "Paused", "Finish and stop"]) {
+    for (const mode of ["Taking work", "Paused", "Drain"]) {
       await expect(page.getByRole("radio", { name: mode })).toBeDisabled();
     }
     await expect(
@@ -471,7 +473,7 @@ test.describe("machine page: states", () => {
     await expect(dialog).not.toContainText("You are offline.");
     await context.setOffline(true);
     await expect(dialog).toContainText("You are offline.");
-    for (const name of ["Retire now", "Finish and stop instead"]) {
+    for (const name of ["Retire now", "Drain instead"]) {
       await expect(dialog.getByRole("button", { name })).toBeDisabled();
     }
     await expect(dialog.getByRole("button", { name: "Cancel" }))
@@ -615,7 +617,7 @@ test.describe("machine page: the one banner", () => {
       facts: { status: "offline", desiredMode: "paused" },
       title: "It takes no new work until someone resumes it.",
       body: "It keeps the work it has.",
-      fix: "Take work again",
+      fix: "Resume",
       tone: "information",
     },
     {
@@ -623,7 +625,7 @@ test.describe("machine page: the one banner", () => {
       facts: { status: "draining", desiredMode: "draining" },
       title: "It takes no new work and stops once its current work is done.",
       body: null,
-      fix: "Take work again",
+      fix: "Resume",
       tone: "information",
     },
   ];
@@ -1013,7 +1015,7 @@ test.describe("machine page: every check and who retired it", () => {
 });
 
 test.describe("machine page: mode and Retire", () => {
-  test("an administrator changes the mode, and Take work again resumes it", async ({ page }) => {
+  test("an administrator changes the mode, and Resume resumes it", async ({ page }) => {
     const f = fixture();
     await open(page, f);
     const mode = page.getByTestId("machine-mode");
@@ -1031,7 +1033,7 @@ test.describe("machine page: mode and Retire", () => {
       "It takes no new work until someone resumes it.",
     );
     await shot(page, "machine-page-mode");
-    await banner(page).getByRole("button", { name: "Take work again" }).click();
+    await banner(page).getByRole("button", { name: "Resume" }).click();
     await expect(banner(page)).toHaveCount(0);
     expect(f.patches).toHaveLength(2);
     expect(f.patches[1]!.postDataJSON()).toEqual({ status: "online" });
@@ -1047,7 +1049,7 @@ test.describe("machine page: mode and Retire", () => {
     f.refuseWith = 412;
     await open(page, f);
     const mode = page.getByTestId("machine-mode");
-    await mode.getByRole("radio", { name: "Finish and stop" }).click({
+    await mode.getByRole("radio", { name: "Drain" }).click({
       force: true,
     });
     await expect(page.getByTestId("machine-mode-note")).toHaveText(
@@ -1075,11 +1077,11 @@ test.describe("machine page: mode and Retire", () => {
       'If it is running tasks, retiring now cuts them off. Bakery marks each one "Lost contact" when its time runs out.',
     );
     await expect(dialog).toContainText(
-      "To let them finish first, choose Finish and stop.",
+      "To let them finish first, choose Drain.",
     );
     await expect(dialog.getByRole("button")).toHaveText([
       "Cancel",
-      "Finish and stop instead",
+      "Drain instead",
       "Retire now",
     ]);
     await shot(page, "machine-page-retire", [], { windowOnly: true });
@@ -1099,13 +1101,13 @@ test.describe("machine page: mode and Retire", () => {
     await expect(page.getByTestId("machine-retire")).toHaveCount(0);
   });
 
-  test("Finish and stop instead sets the mode, closes the dialog and retires nothing", async ({ page }) => {
+  test("Drain instead sets the mode, closes the dialog and retires nothing", async ({ page }) => {
     const f = fixture();
     await open(page, f);
     await page.getByRole("button", { name: "Retire this machine" }).first()
       .click();
     await page.getByRole("alertdialog").getByRole("button", {
-      name: "Finish and stop instead",
+      name: "Drain instead",
     }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(banner(page)).toContainText(
@@ -1278,6 +1280,76 @@ test.describe("machine page: mode and Retire", () => {
     });
   }
 
+  test("Drain sets the draining mode", async ({ page }) => {
+    const f = fixture();
+    await open(page, f);
+    await page.getByTestId("machine-mode").getByRole("radio", { name: "Drain" })
+      .click();
+    await expect.poll(() => f.patches.length).toBe(1);
+    expect(f.patches[0]!.postDataJSON()).toEqual({ status: "draining" });
+  });
+
+  test("a draining machine shows Draining with its tasks left and a Resume button", async ({ page }) => {
+    await open(
+      page,
+      fixture({
+        desiredMode: "draining",
+        status: "draining",
+        unsettledAttemptCount: 2,
+      }),
+    );
+    const badge = page.getByTestId("machine-detail-page").locator(
+      '[data-ui-component="badge"]',
+    );
+    await expect(badge.filter({ hasText: "Draining · 2 tasks left" }))
+      .toHaveCount(1);
+    await expect(banner(page)).toContainText("It finishes 2 tasks");
+    await expect(page.locator('[data-ui-region="machine-readouts"]'))
+      .toContainText("2 of 2");
+    await expect(banner(page).getByRole("button", { name: "Resume" }))
+      .toBeVisible();
+    await shot(page, "detail-draining");
+  });
+
+  for (
+    const [left, text] of [
+      [2, "Draining · 2 tasks left"],
+      [1, "Draining · 1 task left"],
+      [0, "Drained"],
+    ] as const
+  ) {
+    test(`a draining machine with ${left} tasks left reads "${text}" on the page and in the list`, async ({ page }) => {
+      const f = fixture({
+        desiredMode: "draining",
+        status: "draining",
+        unsettledAttemptCount: left,
+      });
+      await open(page, f);
+      await page.route(
+        (url) => url.pathname === "/v1/workers",
+        (route) =>
+          route.fulfill(json({ items: [worker(f)], nextCursor: null })),
+      );
+      await expect(
+        page.getByTestId("machine-detail-page").locator(
+          '[data-ui-component="badge"]',
+        ).filter({ hasText: text }),
+      ).toHaveCount(1);
+      await page.goto("/machines");
+      await expect(page.locator('[data-slot="machine-row-summary"]'))
+        .toContainText(text);
+      if (left === 2) await shot(page, "list-draining");
+    });
+  }
+
+  test("Resume asks for the accepting mode", async ({ page }) => {
+    const f = fixture({ desiredMode: "draining", status: "draining" });
+    await open(page, f);
+    await banner(page).getByRole("button", { name: "Resume" }).click();
+    await expect.poll(() => f.patches.length).toBe(1);
+    expect(f.patches[0]!.postDataJSON()).toEqual({ status: "online" });
+  });
+
   for (const unsettled of [0, 2]) {
     test(`retiring a finishing machine with ${unsettled} tasks does not offer to finish`, async ({ page }) => {
       await open(
@@ -1292,7 +1364,7 @@ test.describe("machine page: mode and Retire", () => {
         .click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Retire fixture-host?");
-      await expect(dialog).not.toContainText("choose Finish and stop");
+      await expect(dialog).not.toContainText("choose Drain");
       await expect(dialog.getByRole("button")).toHaveText([
         "Cancel",
         "Retire now",
