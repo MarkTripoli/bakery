@@ -892,6 +892,54 @@ test("a check passes a stills directory only when the change touches visible UI"
   }
 });
 
+test("the stills a browser run took are published as PNG artifacts at the head", async () => {
+  const scratchRepo = await committedScratch({
+    "apps/web/tests/tasks.spec.ts": "spec\n",
+    "apps/web/src/pages/Tasks.tsx": "export {};\n",
+  });
+  const file = "tasks-desktop-light.png";
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    browserSpecs: {
+      run: async (request) => {
+        await mkdir(request.stillsDir!, { recursive: true });
+        await writeFile(join(request.stillsDir!, file), png);
+        return {
+          outcome: "passed",
+          exitCode: 0,
+          timedOut: false,
+          failing: [],
+          report: "",
+          durationMs: 0,
+          stills: [{
+            file,
+            name: "tasks",
+            viewport: "desktop",
+            scheme: "light",
+            sha256: "0".repeat(64),
+            bytes: png.byteLength,
+          }],
+        };
+      },
+    },
+  });
+  try {
+    const stills = run.publications.filter((publication) =>
+      publication.request.mediaType === "image/png"
+    );
+    assertEquals(stills.length, 1);
+    const request = stills[0]!.request;
+    assertEquals(request.name, file);
+    assertEquals(request.artifactType, "other");
+    assertEquals(request.subjectHeadSha, scratchRepo.revision);
+    assertEquals(Array.from(request.bytes), Array.from(png));
+  } finally {
+    await disposeRun(run);
+  }
+});
+
 test("a browser spec exit code with no named spec reaches the check evidence", async () => {
   const scratchRepo = await committedScratch({
     "apps/web/tests/tasks.spec.ts": "spec\n",

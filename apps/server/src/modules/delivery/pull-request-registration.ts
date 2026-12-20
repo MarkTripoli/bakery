@@ -1320,26 +1320,24 @@ export async function openPullRequestForRun(
   );
   const updatesContinued = continues && number === read.continued?.number;
   const defaultBody = read.task.description.slice(0, PULL_REQUEST_BODY_MAX);
-  const section = open.headSha === undefined
-    ? ""
-    : await publishStills(
-      dependencies.github,
-      {
-        token: await evidenceToken(
-          dependencies,
-          read.authority,
-          generation,
-          read.credentials,
-          read.stills.length,
-          signal,
-        ),
-        fullName: read.authority.displayName,
-        pullRequestNumber: number,
-        headSha: open.headSha,
-        stills: read.stills,
-      },
-      signal,
-    );
+  const section = open.headSha === undefined ? "" : await publishStills(
+    dependencies.github,
+    {
+      token: await evidenceToken(
+        dependencies,
+        read.authority,
+        generation,
+        read.credentials,
+        read.stills.length,
+        signal,
+      ),
+      fullName: read.authority.displayName,
+      pullRequestNumber: number,
+      headSha: open.headSha,
+      stills: read.stills,
+    },
+    signal,
+  );
   const intendedBody = section === ""
     ? open.body
     : withStillsSection(open.body ?? defaultBody, section);

@@ -5,6 +5,7 @@ import {
   prEvidenceStillUrl,
   stillsEvidenceSection,
 } from "../../apps/server/src/modules/delivery/pr-evidence-stills.ts";
+import { createFetchGitHubAppClient } from "../../apps/server/src/modules/integrations/github-app.ts";
 import {
   publishStills,
   withStillsSection,
@@ -98,9 +99,7 @@ test("publishing commits four stills to pr-evidence and pins the body to the hea
   );
   assertEquals(commits.length, 4);
   assert(commits.every((commit) => commit.branch === "pr-evidence"));
-  assert(commits.every((commit) =>
-    commit.path.startsWith("pr-2100/0123456/")
-  ));
+  assert(commits.every((commit) => commit.path.startsWith("pr-2100/0123456/")));
   const body = withStillsSection("Closes #1", section);
   assert(body.startsWith("Closes #1\n\nStills at " + HEAD));
   for (const view of ["desktop", "phone"]) {
@@ -141,6 +140,63 @@ test("a refused commit fails the publication", async () => {
     failed = true;
   }
   assert(failed);
+});
+
+function contentsClient(
+  existing: Uint8Array | null,
+  seen: { method: string; url: string }[],
+) {
+  return createFetchGitHubAppClient((input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const method = init?.method ?? "GET";
+    seen.push({ method, url });
+    if (method === "PUT") {
+      return Promise.resolve(
+        existing === null
+          ? Response.json({ commit: { sha: EVIDENCE } }, { status: 201 })
+          : Response.json({ message: "Invalid request" }, { status: 422 }),
+      );
+    }
+    if (url.includes("/commits?")) {
+      return Promise.resolve(Response.json([{ sha: EVIDENCE }]));
+    }
+    return Promise.resolve(
+      Response.json({ content: Buffer.from(existing!).toString("base64") }),
+    );
+  });
+}
+
+const commitRequest = {
+  token: "t",
+  fullName: "MarkTripoli/bakery",
+  branch: "pr-evidence",
+  path: "pr-2100/0123456/task-phone-dark.png",
+  message: "evidence",
+  content: new Uint8Array([1, 2, 3]),
+};
+
+test("committing a new file answers with the commit GitHub made", async () => {
+  const seen: { method: string; url: string }[] = [];
+  const outcome = await contentsClient(null, seen).commitNewFile(
+    commitRequest,
+    new AbortController().signal,
+  );
+  assertEquals(outcome, { kind: "committed", commitSha: EVIDENCE });
+  assertEquals(seen.map((call) => call.method), ["PUT"]);
+});
+
+test("a retry onto an identical existing file succeeds with its commit", async () => {
+  const seen: { method: string; url: string }[] = [];
+  const outcome = await contentsClient(new Uint8Array([1, 2, 3]), seen)
+    .commitNewFile(commitRequest, new AbortController().signal);
+  assertEquals(outcome, { kind: "committed", commitSha: EVIDENCE });
+  assertEquals(seen.map((call) => call.method), ["PUT", "GET", "GET"]);
+});
+
+test("an existing file with other content stays refused", async () => {
+  const outcome = await contentsClient(new Uint8Array([9, 9]), [])
+    .commitNewFile(commitRequest, new AbortController().signal);
+  assertEquals(outcome, { kind: "refused", status: 422 });
 });
 
 test("a bad sha, repository or file name is refused", () => {
