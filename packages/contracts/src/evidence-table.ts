@@ -82,7 +82,9 @@ function ranChecksSentence(
   ranCheckIds: readonly string[],
 ): string {
   if (ranCheckIds.length === 0) return "";
-  const named = `Checks that ran at this head: ${ranCheckIds.join(", ")}. Claim no pass for any check not named here.`;
+  const named = `Checks that ran at this head: ${
+    ranCheckIds.join(", ")
+  }. Claim no pass for any check not named here.`;
   return input.checks.length === 0
     ? `${named} Only routine checks ran, so no test ran: the description must claim no test pass.`
     : named;

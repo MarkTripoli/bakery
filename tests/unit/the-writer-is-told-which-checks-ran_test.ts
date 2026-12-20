@@ -42,7 +42,9 @@ test("a head where only routine checks ran says no test ran", () => {
     evidenceOf(["install", "format", "lint", "typecheck"]),
   );
   assert(
-    prompt.includes("Checks that ran at this head: install, format, lint, typecheck."),
+    prompt.includes(
+      "Checks that ran at this head: install, format, lint, typecheck.",
+    ),
   );
   assert(prompt.includes("no test ran"));
   assert(prompt.includes("claim no test pass"));
@@ -75,7 +77,9 @@ test("a rewrite without the claim is accepted", () => {
   const recorded = { checks: [], review: null };
   assertEquals(
     descriptionEvidenceRefusalOf(
-      description("## Evidence @ aaaaaaa\n\nNo test ran. Preview check pending."),
+      description(
+        "## Evidence @ aaaaaaa\n\nNo test ran. Preview check pending.",
+      ),
       recorded,
     ),
     null,
@@ -85,7 +89,12 @@ test("a rewrite without the claim is accepted", () => {
 test("a description that copies the recorded table is accepted", () => {
   const recorded = {
     checks: [
-      { checkId: "unit", command: "deno task unit", exitCode: 0, result: "passed" },
+      {
+        checkId: "unit",
+        command: "deno task unit",
+        exitCode: 0,
+        result: "passed",
+      },
     ],
     review: null,
   };
