@@ -1,7 +1,13 @@
 import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
-import { sourceChangesOf } from "../../apps/worker/src/check-base-run.ts";
+import { writeFile } from "node:fs/promises";
+import {
+  planBaseSource,
+  putBaseSource,
+  putHeadSource,
+  sourceChangesOf,
+} from "../../apps/worker/src/check-base-run.ts";
 import {
   committedScratch,
   completedResult,
@@ -122,4 +128,46 @@ test("source changes leave test files out and refuse unsafe paths", () => {
     ],
   );
   assertEquals(sourceChangesOf("M\t../escape.ts\n"), null);
+});
+
+test("helpers under a tests directory stay at the head during the base run", () => {
+  assertEquals(
+    sourceChangesOf(
+      "A\ttests/helpers/new-fixture.ts\nM\tapps/web/tests/support.ts\nM\tsrc/a.ts\n",
+    ),
+    [{ path: "src/a.ts", added: false, deleted: false }],
+  );
+});
+
+test("putting the head back leaves exactly the head tree without a cancellation signal", async () => {
+  const scratch = await committedScratch(
+    { "src/code.ts": "fixed\n", "src/added.ts": "new\n" },
+    undefined,
+    BASE,
+  );
+  await rm(`${scratch.dir}/src/gone.ts`);
+  await gitText(scratch.dir, ["commit", "-am", "drop gone"]);
+  const revision = await gitText(scratch.dir, ["rev-parse", "HEAD"]);
+  const live = new AbortController().signal;
+  const source = await planBaseSource(
+    scratch.dir,
+    scratch.baseSha,
+    revision,
+    10_000,
+    live,
+  );
+  if (typeof source !== "object") throw new Error(`NO_BASE_SOURCE:${source}`);
+  assertEquals(await putBaseSource(scratch.dir, source, 10_000, live), "ok");
+  assert(
+    (await gitText(scratch.dir, ["status", "--porcelain"])).includes(
+      "src/gone.ts",
+    ),
+  );
+  await writeFile(`${scratch.dir}/src/code.ts`, "scribbled\n");
+  assertEquals(
+    await putHeadSource(scratch.dir, source, revision, 10_000),
+    "ok",
+  );
+  assertEquals(await gitText(scratch.dir, ["status", "--porcelain"]), "");
+  await rm(scratch.dir, { recursive: true, force: true });
 });

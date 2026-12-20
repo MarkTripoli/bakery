@@ -9,6 +9,7 @@ import {
 export const BASE_SOURCE_CHANGE_LIMIT = 2000;
 
 const TEST_FILE = /(?:_test|\.test|\.spec)\.(?:ts|tsx|mts|js|mjs)$/;
+const TEST_DIRECTORY = /(?:^|\/)(?:tests?|__tests__)\//;
 const SAFE_PATH = /^[A-Za-z0-9_@+][A-Za-z0-9._@+/-]*$/;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
@@ -46,7 +47,7 @@ export function sourceChangesOf(nameStatus: string): SourceChange[] | null {
     if (status === undefined || path === undefined || extra !== undefined) {
       return null;
     }
-    if (TEST_FILE.test(path)) continue;
+    if (TEST_FILE.test(path) || TEST_DIRECTORY.test(path)) continue;
     if (!isSafePath(path)) return null;
     changes.push({
       path,
@@ -169,20 +170,38 @@ export async function putHeadSource(
   source: BaseSource,
   revision: string,
   gitMs: number,
-  signal: AbortSignal,
 ): Promise<GitStep> {
   const restored = await checkoutPaths(
     worktree,
     revision,
     source.changes.filter((change) => !change.deleted).map(({ path }) => path),
     gitMs,
-    signal,
+    new AbortController().signal,
   );
   if (restored !== "ok") return restored;
-  return await removePaths(
+  const deleted = source.changes.filter((change) => change.deleted).map((
+    { path },
+  ) => path);
+  const unstaged = await unstagePaths(worktree, revision, deleted, gitMs);
+  if (unstaged !== "ok") return unstaged;
+  return await removePaths(worktree, deleted);
+}
+
+async function unstagePaths(
+  worktree: string,
+  revision: string,
+  paths: readonly string[],
+  gitMs: number,
+): Promise<GitStep> {
+  if (paths.length === 0) return "ok";
+  const result = await git(
     worktree,
-    source.changes.filter((change) => change.deleted).map(({ path }) => path),
+    ["reset", "-q", revision, "--", ...paths],
+    gitMs,
+    new AbortController().signal,
   );
+  if (result === "aborted") return result;
+  return result.code === 0 ? "ok" : "failed";
 }
 
 export function baseTestRunPreamble(

@@ -1238,20 +1238,19 @@ async function executeCheck(
                   source,
                   revision,
                   limits.gitMs,
-                  signal,
                 );
-                if (swapped === "aborted" || restored === "aborted") {
-                  return provenCanceledOutcome();
-                }
-                if (ran?.kind === "aborted") {
-                  return harnessCanceledOutcome(ran.teardown);
-                }
-                if (restored === "failed") {
+                if (restored !== "ok") {
                   return checkFault(
                     "CHECK_HEAD_SOURCE_UNRESTORED",
                     "The change's source files could not be put back after the base run; no later command may run on a mixed tree.",
                     500,
                   );
+                }
+                if (ran?.kind === "aborted") {
+                  return harnessCanceledOutcome(ran.teardown);
+                }
+                if (swapped === "aborted" || signal.aborted) {
+                  return provenCanceledOutcome();
                 }
                 if (
                   ran?.kind === "finished" && ran.breach !== null &&
