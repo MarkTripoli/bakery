@@ -1342,22 +1342,22 @@ export function TaskConversation(
                     )}
                     {!liveTurn && lastTurn?.status === "failed" &&
                       !runStartedAfter(taskRun, lastTurn) && (
-                      lastTurn.failure?.code === NO_ANSWERING_AGENT
-                        ? (
-                          <NoAnsweringAgentNotice
-                            layout="bar"
-                            admin={canChooseAnsweringAgent}
-                          />
-                        )
-                        : (
-                          <Notice tone="error">
-                            {t("tasks.conversation.turn.failed", {
-                              detail: lastTurn.failure?.detail ??
-                                lastTurn.failure?.title ?? "",
-                            })}
-                          </Notice>
-                        )
-                    )}
+                        lastTurn.failure?.code === NO_ANSWERING_AGENT
+                          ? (
+                            <NoAnsweringAgentNotice
+                              layout="bar"
+                              admin={canChooseAnsweringAgent}
+                            />
+                          )
+                          : (
+                            <Notice tone="error">
+                              {t("tasks.conversation.turn.failed", {
+                                detail: lastTurn.failure?.detail ??
+                                  lastTurn.failure?.title ?? "",
+                              })}
+                            </Notice>
+                          )
+                      )}
                     {!liveTurn && lastTurn?.status === "canceled" && (
                       <Notice tone="neutral">
                         {t("tasks.conversation.turn.canceled")}

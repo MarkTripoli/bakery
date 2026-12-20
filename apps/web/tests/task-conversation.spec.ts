@@ -2145,7 +2145,9 @@ test("a failed turn newer than the run still shows its failure", async ({ page }
   });
   await expect(page.getByText("The last agent turn failed")).toBeVisible();
   await expect(
-    page.getByText("Live coordinator turns run on the claude_code harness only"),
+    page.getByText(
+      "Live coordinator turns run on the claude_code harness only",
+    ),
   ).toBeVisible();
 });
 
