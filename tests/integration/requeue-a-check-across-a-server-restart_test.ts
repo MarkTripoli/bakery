@@ -26,6 +26,7 @@ test("a check cut off by a server restart is requeued and its retry saves the ch
   await withWorkerFixture(async (fixture) => {
     const scenario = await seedCheckScenario(fixture);
     const first = scenario.assignment;
+    const stepBefore = (await scenario.state()).step.status;
     await fixture.pgDatabase.query(
       `update bakery.jobs set max_attempts = 1
         where organization_id = $1 and id = $2`,
@@ -53,7 +54,7 @@ test("a check cut off by a server restart is requeued and its retry saves the ch
       assertEquals(requeued.attempts.map((attempt) => attempt.status), [
         "failed",
       ]);
-      assertEquals(requeued.step.status, "running");
+      assertEquals(requeued.step.status, stepBefore);
       assertEquals(await scenario.rows(), []);
 
       const second = await claimAssignment(afterRestart, scenario.worker, {
