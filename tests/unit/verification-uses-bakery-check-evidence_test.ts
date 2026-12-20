@@ -219,7 +219,7 @@ test("a server overrule stops the run naming each saved gap", () => {
   );
 });
 
-test("the pull request writer's evidence leaves out the routine checks its rules forbid naming", () => {
+test("the pull request writer's evidence shows every check that ran, routine ones included", () => {
   const evidence = passing();
   const prompt = pullRequestEvidencePrompt({
     ...evidence,
@@ -230,10 +230,10 @@ test("the pull request writer's evidence leaves out the routine checks its rules
   });
   assert(prompt.includes("- unit-tests (require): passed"));
   for (const routine of ["install (", "format (", "lint (", "typecheck ("]) {
-    assert(!prompt.includes(routine), routine);
+    assert(prompt.includes(routine), routine);
   }
-  assert(prompt.includes("out of the Evidence section"));
-  assert(!prompt.includes("| install |"));
+  assert(!prompt.includes("out of the Evidence section"));
+  assert(prompt.includes("| install |"));
 });
 
 test("the pull request writer's input carries each shown check's command, exit code and result and the review link", () => {
@@ -275,7 +275,12 @@ test("the pull request writer's input carries each shown check's command, exit c
   const prompt = pullRequestEvidencePrompt(evidence);
   assert(
     prompt.includes(
-      "| unit-tests | `deno task test` | 0 | passed | [approved](/v1/runs/run-1/reviews#cycle-1) |",
+      "| unit-tests | `deno task test` | 0 | passed |",
+    ),
+  );
+  assert(
+    prompt.includes(
+      "| independent review | none | none | [approved](/v1/runs/run-1/reviews#cycle-1) |",
     ),
   );
 });
@@ -289,8 +294,9 @@ test("the evidence table has one row per check with the values copied exactly", 
     review: { verdict: "approved", link: "/v1/runs/r/reviews#c" },
   };
   assertEquals(evidenceTableRows(input), [
-    "| a | `deno task a` | 0 | passed | [approved](/v1/runs/r/reviews#c) |",
-    "| b | `deno task b` | 1 | failed | [approved](/v1/runs/r/reviews#c) |",
+    "| a | `deno task a` | 0 | passed |",
+    "| b | `deno task b` | 1 | failed |",
+    "| independent review | none | none | [approved](/v1/runs/r/reviews#c) |",
   ]);
 });
 
@@ -369,7 +375,7 @@ test("a body that drops the recorded evidence table is refused", () => {
   );
 });
 
-test("a run whose only checks are routine is not refused for missing checks", () => {
+test("a run whose only checks are routine has a row for each and is refused without them", () => {
   const evidence: VerificationEvidence = {
     ...passing(),
     checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
@@ -379,10 +385,17 @@ test("a run whose only checks are routine is not refused for missing checks", ()
     review: null,
   };
   const input = evidenceInputOf(evidence);
-  assertEquals(input.checks, []);
+  assertEquals(input.checks.length, 4);
   assertEquals(
     evidenceRefusal(
       "## Evidence @ abcdef1\n\nNothing to show.",
+      input,
+    )?.reason,
+    "description_evidence_table_mismatch",
+  );
+  assertEquals(
+    evidenceRefusal(
+      `## Evidence @ abcdef1\n\n${renderEvidenceTable(input)}`,
       input,
     ),
     null,

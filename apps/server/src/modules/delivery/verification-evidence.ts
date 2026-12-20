@@ -1,8 +1,4 @@
 import {
-  ROUTINE_CHECK_WORDS,
-  routineCheckPattern,
-} from "@bakery/contracts/description-policy";
-import {
   type EvidenceCheck,
   type EvidenceInput,
   evidenceInputPrompt,
@@ -16,12 +12,6 @@ import {
 } from "./candidate.ts";
 import type { StoredCycle } from "./review-store.ts";
 import type { CandidateChecksVerdict } from "./verdict.ts";
-
-const ROUTINE_EVIDENCE_CHECK = routineCheckPattern([
-  ...ROUTINE_CHECK_WORDS,
-  "install",
-  "format",
-]);
 
 export type VerificationCheck = Readonly<{
   checkId: string;
@@ -89,9 +79,7 @@ export function evidenceInputOf(
 ): EvidenceInput {
   const review = evidence.review;
   return {
-    checks: evidence.checks.filter((check) =>
-      !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
-    ).flatMap(toEvidenceChecks),
+    checks: evidence.checks.flatMap(toEvidenceChecks),
     review: review === null ? null : {
       verdict: reviewVerdictOf(review),
       link: review.link,
@@ -169,17 +157,13 @@ function reviewLine(review: VerificationReview | null): string {
 export function pullRequestEvidencePrompt(
   evidence: VerificationEvidence,
 ): string {
-  const shown = evidence.checks.filter((check) =>
-    !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
-  );
   return [
     `Bakery's evidence for the head commit ${evidence.revision}:`,
-    ...(shown.length === 0
-      ? ["- No check results beyond the routine ones"]
-      : shown.map(checkLine)),
-    ...flagLines(shown),
+    ...(evidence.checks.length === 0
+      ? ["- No check results recorded"]
+      : evidence.checks.map(checkLine)),
+    ...flagLines(evidence.checks),
     reviewLine(evidence.review),
-    "Leave routine checks such as install, format, lint and typecheck out of the Evidence section; CI shows them. Show the tests and the review that prove the change.",
     evidenceInputPrompt(
       evidenceInputOf(evidence),
       evidence.checks.map((check) => check.checkId),

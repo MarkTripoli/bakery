@@ -37,8 +37,8 @@ export type EvidenceCheck = z.output<typeof EvidenceCheckSchema>;
 export type EvidenceInput = z.output<typeof EvidenceInputSchema>;
 
 export const EVIDENCE_TABLE_HEADER =
-  "| Check | Command | Exit code | Result | Review verdict |";
-export const EVIDENCE_TABLE_DIVIDER = "| --- | --- | --- | --- | --- |";
+  "| Check | Command | Exit code | Result |";
+export const EVIDENCE_TABLE_DIVIDER = "| --- | --- | --- | --- |";
 
 const EVIDENCE_SECTION_HEADING = /^##[ \t]+Evidence[ \t]+@/;
 const ANY_SECTION_HEADING = /^##[ \t]/;
@@ -59,14 +59,16 @@ function cell(value: string): string {
 }
 
 export function evidenceTableRows(input: EvidenceInput): readonly string[] {
+  const checkRows = input.checks.map((check) =>
+    `| ${cell(check.checkId)} | \`${cell(check.command)}\` | ${
+      check.exitCode === null ? "none" : String(check.exitCode)
+    } | ${cell(check.result)} |`
+  );
+  if (input.checks.length === 0 && input.review === null) return [];
   const review = input.review === null
     ? "none recorded"
     : `[${cell(input.review.verdict)}](${input.review.link})`;
-  return input.checks.map((check) =>
-    `| ${cell(check.checkId)} | \`${cell(check.command)}\` | ${
-      check.exitCode === null ? "none" : String(check.exitCode)
-    } | ${cell(check.result)} | ${review} |`
-  );
+  return [...checkRows, `| independent review | none | none | ${review} |`];
 }
 
 export function renderEvidenceTable(input: EvidenceInput): string {
@@ -77,24 +79,18 @@ export function renderEvidenceTable(input: EvidenceInput): string {
   ].join("\n");
 }
 
-function ranChecksSentence(
-  input: EvidenceInput,
-  ranCheckIds: readonly string[],
-): string {
+function ranChecksSentence(ranCheckIds: readonly string[]): string {
   if (ranCheckIds.length === 0) return "";
-  const named = `Checks that ran at this head: ${
+  return `Checks that ran at this head: ${
     ranCheckIds.join(", ")
   }. Claim no pass for any check not named here.`;
-  return input.checks.length === 0
-    ? `${named} Only routine checks ran, so no test ran: the description must claim no test pass.`
-    : named;
 }
 
 export function evidenceInputPrompt(
   input: EvidenceInput,
   ranCheckIds: readonly string[] = [],
 ): string {
-  const ran = ranChecksSentence(input, ranCheckIds);
+  const ran = ranChecksSentence(ranCheckIds);
   if (input.checks.length === 0 && input.review === null) {
     const none =
       "Bakery recorded no check or review result for this head. Claim no pass and no approval.";
@@ -153,7 +149,7 @@ export function evidenceRefusal(
       };
     }
   }
-  if (input.checks.length === 0) return null;
+  if (input.checks.length === 0 && input.review === null) return null;
   const expected = [
     EVIDENCE_TABLE_HEADER,
     EVIDENCE_TABLE_DIVIDER,
