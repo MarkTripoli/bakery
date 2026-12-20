@@ -10817,6 +10817,16 @@ const transportSchemas = {
             "maxLength": 40
           },
           "description": "Full lowercase 40-character commit SHA the session reads from that repository; absent to read the commit the run started from, before a candidate exists."
+        },
+        {
+          "name": "baseRevision",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40
+          },
+          "description": "Full lowercase 40-character commit SHA the run started from; when present, the session is also given the diff from this commit to the revision, and fails before starting if this commit is missing from the workspace."
         }
       ]
     },

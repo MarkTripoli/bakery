@@ -2768,8 +2768,8 @@ export function createPiHarnessExecutor(
             supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
-          (workspace) =>
-            executePiFreeform(assignment, signal, output, attempt, workspace),
+          (workspace, given) =>
+            executePiFreeform(given, signal, output, attempt, workspace),
         );
       }
       if (assignment.action === RPI_RESEARCH_ACTION) {

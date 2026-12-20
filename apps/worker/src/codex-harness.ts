@@ -1086,9 +1086,9 @@ export function createCodexHarnessExecutor(
             supplyRevision: baseSupplierFor(options.readBaseBundle, assignment),
           },
           signal,
-          (workspace) =>
+          (workspace, given) =>
             executeCodexFreeform(
-              assignment,
+              given,
               signal,
               output,
               attempt,
