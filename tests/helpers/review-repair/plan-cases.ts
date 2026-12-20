@@ -141,7 +141,6 @@ export function registerPlanCases(): void {
   registerDisputeCases();
   registerFailedRepairCases();
   registerVerdictCases();
-  registerVerificationRepairCases();
   registerPullRequestDescriptionCases();
   registerRulingCases();
 }
@@ -320,9 +319,17 @@ function registerVerdictCases(): void {
   }
 }
 
-function registerVerificationRepairCases(): void {
-  const verify = async (world: LoopWorld, key: string, verdict: string) => {
+export function registerVerificationRepairCases(): void {
+  const verifier = async (world: LoopWorld) => {
     const claim = await claimingWorker(world.fixture);
+    return (key: string, verdict: string) => verify(world, claim, key, verdict);
+  };
+  const verify = async (
+    world: LoopWorld,
+    claim: Awaited<ReturnType<typeof claimingWorker>>,
+    key: string,
+    verdict: string,
+  ) => {
     assertEquals((await world.admitNext()).stepKey, key);
     const step = await claim("agent.freeform");
     const outcome = await answer(
@@ -349,7 +356,8 @@ function registerVerificationRepairCases(): void {
       withReviewedRun(async (world) => {
         const first = await world.review(0);
         await accept(first, first.report([]));
-        await verify(world, "verification", "changes");
+        const check = await verifier(world);
+        await check("verification", "changes");
         assertEquals(
           await world.nextKey(),
           "verification_fix@1.verify_the_fix",
@@ -357,7 +365,7 @@ function registerVerificationRepairCases(): void {
         assert(
           !(await decisions(world)).includes("stop:verifier_requested_changes"),
         );
-        await verify(world, "verification_fix@1.verify_the_fix", "approve");
+        await check("verification_fix@1.verify_the_fix", "approve");
         assertEquals(await world.nextKey(), undefined);
         assertEquals(await world.runStatus(), "completed");
         assertEquals(await planFailures(world), []);
@@ -370,9 +378,10 @@ function registerVerificationRepairCases(): void {
       withReviewedRun(async (world) => {
         const first = await world.review(0);
         await accept(first, first.report([]));
-        await verify(world, "verification", "changes");
-        await verify(world, "verification_fix@1.verify_the_fix", "changes");
-        await verify(world, "verification_fix@2.verify_the_fix", "changes");
+        const check = await verifier(world);
+        await check("verification", "changes");
+        await check("verification_fix@1.verify_the_fix", "changes");
+        await check("verification_fix@2.verify_the_fix", "changes");
         assertEquals(
           await world.nextKey(),
           "verification_result.stop_on_failed_verification",
