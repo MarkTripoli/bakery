@@ -11,6 +11,7 @@ import type { SkillMaterializer } from "./skill-materializer.ts";
 import { ensureRegistration, RegistrationStore } from "./registration.ts";
 import { EventSpool } from "./spool.ts";
 import {
+  isIdleForUpdate,
   createSupervisorState,
   type SupervisorAccountFolders,
   type SupervisorAgentDetection,
@@ -124,10 +125,7 @@ export class WorkerSupervisor {
   }
 
   isIdleForUpdate(): boolean {
-    const state = this.state;
-    return !state.draining && !state.stopping && state.active.size === 0 &&
-      state.spool.peek() === null && state.maintenance?.busy?.() !== true &&
-      state.maintenance?.claimsClosed() !== true;
+    return isIdleForUpdate(this.state);
   }
 
   async beginRestartForUpdate(): Promise<boolean> {

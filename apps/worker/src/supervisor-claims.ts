@@ -85,7 +85,8 @@ export async function runClaimLoop(
       state.controlState.admissionPaused ||
       // Maintenance keeps claims closed until every journal entry is done.
       state.maintenance?.claimsClosed() === true ||
-      state.workerUpdate?.claimsClosed() === true ||
+      (state.workerUpdate?.claimsClosed() === true &&
+        !registration.pendingClaim) ||
       !state.processSessionAcquired || claimHeldForReadiness(state)
     ) {
       await state.sleep(

@@ -195,3 +195,11 @@ export function createSupervisorState(options: {
     sessionReadyPromise: sessionReady.promise,
   };
 }
+
+export function isIdleForUpdate(state: SupervisorState): boolean {
+  return !state.draining && !state.stopping && state.active.size === 0 &&
+    state.inFlightClaimController === null &&
+    state.registration?.pendingClaim === undefined &&
+    state.spool.peek() === null && state.maintenance?.busy?.() !== true &&
+    state.maintenance?.claimsClosed() !== true;
+}

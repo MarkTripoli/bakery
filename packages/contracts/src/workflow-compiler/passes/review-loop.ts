@@ -12,6 +12,7 @@ const REVIEW_ACTION = "review.independent";
 const MERGE_ACTION = "delivery.merge";
 /** The engine completes this projection itself, so it may follow the review. */
 const PROJECTION_ACTION = "delivery.candidate_evidence";
+const REVIEWER_ROLE = "reviewer";
 
 const isAction = (
   node: WorkflowNode,
@@ -59,6 +60,10 @@ type Walk = {
   reviewSeen: boolean;
 };
 
+function runsAsReviewer(node: WorkflowNode): boolean {
+  return node.kind === "action" && node.role === REVIEWER_ROLE;
+}
+
 function checkFixLoop(walk: Walk, node: WorkflowRepeatNode): void {
   const reviews = node.steps.flatMap((step, index) =>
     isAction(step, REVIEW_ACTION) ? [index] : []
@@ -73,7 +78,7 @@ function checkFixLoop(walk: Walk, node: WorkflowRepeatNode): void {
   }
   const last = reviews[reviews.length - 1]!;
   const trailing = node.steps.slice(last + 1).some((step) =>
-    !isAction(step, PROJECTION_ACTION)
+    !isAction(step, PROJECTION_ACTION) && !runsAsReviewer(step)
   );
   if (trailing) {
     walk.collector.add(
@@ -98,15 +103,6 @@ function visit(walk: Walk, node: WorkflowNode): void {
   for (const child of childrenOf(node)) visit(walk, child);
 }
 
-/**
- * The shape rules of a repair block, which hold without a catalog. A repeat
- * whose own steps repair must review its own result (`fix_loop_review_missing`)
- * and the review must be its last step, the engine's candidate projection
- * aside (`fix_loop_review_not_last`). In a workflow that holds such a block, a
- * merge may not come before an independent review in authored order
- * (`merge_without_review`); a workflow with no repair block is left alone, so
- * a merge-only workflow still compiles. Pointers use only the authored location.
- */
 export function checkWorkflowReviewLoops(
   document: WorkflowSemanticDocument,
   locations: NodeLocations,

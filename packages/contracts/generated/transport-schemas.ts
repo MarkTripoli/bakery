@@ -29376,6 +29376,7 @@ const transportSchemas = {
         "workerVersion",
         "serverWorkerVersion",
         "workerUpdate",
+        "waitingRunNames",
         "createdAt",
         "updatedAt",
         "version"
@@ -29408,7 +29409,8 @@ const transportSchemas = {
         "version": "integer",
         "workerVersion": "string|null",
         "serverWorkerVersion": "string|null",
-        "workerUpdate": "WorkerHostUpdate|null"
+        "workerUpdate": "WorkerHostUpdate|null",
+        "waitingRunNames": "json"
       },
       "nullableFields": [
         "lastHeartbeatAt",
@@ -29448,7 +29450,8 @@ const transportSchemas = {
         "version": "Optimistic-concurrency version used when updating the record.",
         "workerVersion": "Worker release version the machine last reported in a heartbeat; null before it reports one.",
         "serverWorkerVersion": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot.",
-        "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
+        "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one.",
+        "waitingRunNames": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
       },
       "optionalFields": [
         "desiredMode",
@@ -29461,7 +29464,8 @@ const transportSchemas = {
         "retirement",
         "workerVersion",
         "serverWorkerVersion",
-        "workerUpdate"
+        "workerUpdate",
+        "waitingRunNames"
       ]
     },
     "Preview": {
