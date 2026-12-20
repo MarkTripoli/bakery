@@ -134,6 +134,15 @@ test("every Deliver planning prompt tells the planner to publish without asking"
   }
 });
 
+test("a plan with a Set aside section before the first phase passes the phase check", () => {
+  assertEquals(
+    check(
+      '## Set aside\n\n- "Add no code comments": nothing set aside.\n\n## Phase 1: Add the check\n\n1. Edit the validator.\n',
+    ),
+    [],
+  );
+});
+
 test("the plan skill tells the planner to publish without asking", async () => {
   const text = await readFile(
     new URL(
