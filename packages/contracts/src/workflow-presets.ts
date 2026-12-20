@@ -104,6 +104,8 @@ export const DELIVERY_REFERENCES = Object.freeze(
     failedChecks: "$delivery.failedChecks",
     /** Blocking findings of the latest independent review, blocker first. */
     blockingFindings: "$delivery.blockingFindings",
+    /** Base commit the run's pinned repository profile was observed at. */
+    baseSha: "$delivery.baseSha",
   } as const,
 );
 

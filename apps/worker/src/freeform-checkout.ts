@@ -278,14 +278,8 @@ export async function withFreeformWorkspace(
   if (field(assignment.input, "repositoryId") === undefined) {
     return await run(undefined, assignment);
   }
-  const candidate = field(assignment.input, "revision");
-  const profileBase = field(
-    field(assignment.input, "repositoryProfile"),
-    "baseSha",
-  );
-  const base = typeof candidate === "string" && typeof profileBase === "string"
-    ? profileBase
-    : undefined;
+  const named = field(assignment.input, "baseRevision");
+  const base = named === undefined ? undefined : String(named);
   if (base !== undefined && !CHECK_REVISION_PATTERN.test(base)) {
     return fault(
       "FREEFORM_CHECKOUT_BASE_UNAVAILABLE",

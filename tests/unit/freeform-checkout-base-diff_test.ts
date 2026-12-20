@@ -14,7 +14,7 @@ function assignment(base: string, revision: string): JobAssignment {
     input: {
       repositoryId: "repository-1",
       revision,
-      repositoryProfile: { baseSha: base },
+      baseRevision: base,
       prompt: "Verify the candidate.",
     },
   } as unknown as JobAssignment;

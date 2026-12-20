@@ -211,6 +211,7 @@ export function readFreeformRequest(
       "feedback",
       "repositoryId",
       "revision",
+      "baseRevision",
     ]
       .flatMap((key) =>
         key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : []

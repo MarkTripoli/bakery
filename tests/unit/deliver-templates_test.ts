@@ -89,6 +89,30 @@ function stepsOf(value: unknown, found: Record<string, unknown>[] = []) {
   return found;
 }
 
+test("the verifier carries the run's base commit and only steps that verify do (#2030)", () => {
+  let seen = 0;
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    for (const step of stepsOf(deliverTemplateDefinition(id))) {
+      if (step.uses !== "agent.freeform") continue;
+      const withBlock = step.with as Record<string, unknown>;
+      if (step.id === "verification" || step.id === "verify_the_fix") {
+        seen++;
+        assertEquals(withBlock.baseRevision, "$delivery.baseSha", id);
+        assertEquals(withBlock.revision, "$delivery.headSha", id);
+        assert(
+          (withBlock.prompt as string).includes(
+            "flag only comments and code that this diff adds",
+          ),
+          id,
+        );
+      } else {
+        assertEquals(withBlock.baseRevision, undefined, `${id}:${step.id}`);
+      }
+    }
+  }
+  assert(seen > 0);
+});
+
 test("plan, research and outline steps read the task repository at the base commit (#2016)", () => {
   const reading = new Set(["plan", "research", "outline"]);
   let seen = 0;

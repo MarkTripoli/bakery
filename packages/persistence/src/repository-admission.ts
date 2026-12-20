@@ -557,6 +557,10 @@ function resolveDeliveryReference(
       return candidateHeadSha(resolution.snapshot, resolution.stepOutputs);
     case DELIVERY_REFERENCES.checkIds:
       return deliveryCheckIds(resolution.snapshot);
+    case DELIVERY_REFERENCES.baseSha: {
+      const base = recordOf(resolution.snapshot.repositoryProfile)?.baseSha;
+      return typeof base === "string" && base.length > 0 ? base : unresolved();
+    }
     case DELIVERY_REFERENCES.failedChecks:
       return deliveryFailedChecks(resolution);
     case DELIVERY_REFERENCES.blockingFindings:
