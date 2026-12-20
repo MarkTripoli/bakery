@@ -259,11 +259,36 @@ const AWAITED_CHECK: ReadonlySet<BaseRefreshOutcome> = new Set([
   "check_running",
 ]);
 
+export const RUN_START_REQUEST_BUDGET_MS = 10_000;
+export const RUN_START_RESERVE_MS = 1_500;
+
+export function runStartWaitMs(options: {
+  capMs?: number;
+  budgetMs?: number;
+  reserveMs?: number;
+  elapsedMs: number;
+}): number {
+  const cap = options.capMs ?? RUN_START_BASE_WAIT_MS;
+  const budget = options.budgetMs ?? RUN_START_REQUEST_BUDGET_MS;
+  const reserve = options.reserveMs ?? RUN_START_RESERVE_MS;
+  return Math.max(0, Math.min(cap, budget - reserve - options.elapsedMs));
+}
+
+function endedByRequestDeadline(signal: AbortSignal): boolean {
+  return signal.aborted && signal.reason === "deadline";
+}
+
 export function createRunStartBase(
-  dependencies: BaseRefreshDependencies & { waitMs?: number; pollMs?: number },
+  dependencies: BaseRefreshDependencies & {
+    waitMs?: number;
+    pollMs?: number;
+    budgetMs?: number;
+    reserveMs?: number;
+  },
 ): RunStartBase {
   const refresh = createBaseRefresh(dependencies);
   return async (scope, signal) => {
+    const startedAt = Date.now();
     const outcome = await refresh(scope);
     const awaited = AWAITED_CHECK.has(outcome) ||
       (outcome === "check_refused" && await dependencies.transact(
@@ -275,12 +300,23 @@ export function createRunStartBase(
           ),
       ));
     if (!awaited) return { outcome, check: null };
-    const check = await waitForBaseCheck(dependencies.transact, scope, {
-      signal,
-      waitMs: dependencies.waitMs,
-      pollMs: dependencies.pollMs,
+    const waitMs = runStartWaitMs({
+      capMs: dependencies.waitMs,
+      budgetMs: dependencies.budgetMs,
+      reserveMs: dependencies.reserveMs,
+      elapsedMs: Date.now() - startedAt,
     });
-    return { outcome, check };
+    try {
+      const check = await waitForBaseCheck(dependencies.transact, scope, {
+        signal,
+        waitMs,
+        pollMs: dependencies.pollMs,
+      });
+      return { outcome, check };
+    } catch (error) {
+      if (endedByRequestDeadline(signal)) return { outcome, check: "timed_out" };
+      throw error;
+    }
   };
 }
 
