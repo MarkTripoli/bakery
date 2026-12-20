@@ -76,6 +76,22 @@ const ReportEvidenceSchema = z.object({
   "Immutable reference to the evidence artifact version of one observation.",
 );
 
+export type BaseTestRun = {
+  readonly exitCode: number | null;
+  readonly result: "failed" | "passed" | "unavailable";
+};
+
+export function baseTestRunOf(exitCode: number | null): BaseTestRun {
+  return {
+    exitCode,
+    result: exitCode === null
+      ? "unavailable"
+      : exitCode === 0
+      ? "passed"
+      : "failed",
+  };
+}
+
 const ReportObservationSchema = z.object({
   checkRunId: z.uuid().describe(
     "Row id the worker generated; it becomes the check_runs id and may never repeat.",
@@ -113,6 +129,14 @@ const ReportObservationSchema = z.object({
     ),
   ).min(1).max(CHECK_BLOCKED_HOSTS_MAX_ITEMS).optional().describe(
     "Hosts the command tried to reach that are not on the repository list; present only with the blocked_host reason.",
+  ),
+  baseExitCode: nullable(
+    z.number().int().min(0).max(255).describe(
+      "Exit code of the changed tests on the base commit.",
+    ),
+    "the base run could not finish.",
+  ).optional().describe(
+    "Exit code of the changed test files run on the base commit; present only when the command ran changed test files and passed on the head.",
   ),
 }).strict().describe("One worker-reported observation of a fixed command.");
 

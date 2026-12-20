@@ -129,7 +129,7 @@ test("tests outside the command's lane are not passed to it and are reported", a
     assert(evidence.stdout.includes("tests/integration/b_test.ts"));
     assert(evidence.stdout.includes("apps/worker/src/x.test.ts"));
     assert(evidence.stdout.includes("apps/web/tests/page.spec.ts"));
-    assert(!evidence.stdout.includes("rejected"));
+    assert(!/^rejected /m.test(evidence.stdout));
   } finally {
     await disposeRun(run);
   }

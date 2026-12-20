@@ -84487,6 +84487,21 @@
                                   "maxLength": 65536,
                                   "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                                 }
+                              },
+                              "baseExitCode": {
+                                "description": "CheckObservation.baseExitCode may be null in this transport value.",
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 255,
+                                    "description": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact. CheckObservation.baseExitCode must be at least 0. CheckObservation.baseExitCode must be at most 255."
+                                  },
+                                  {
+                                    "type": "null",
+                                    "description": "Null indicates that the value is unavailable."
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -195409,6 +195424,21 @@
                 "maxLength": 65536,
                 "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
               }
+            },
+            "baseExitCode": {
+              "description": "CheckObservation.baseExitCode may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255,
+                  "description": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact. CheckObservation.baseExitCode must be at least 0. CheckObservation.baseExitCode must be at most 255."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -339612,6 +339642,21 @@
                       "maxLength": 65536,
                       "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                     }
+                  },
+                  "baseExitCode": {
+                    "description": "CheckObservation.baseExitCode may be null in this transport value.",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 255,
+                        "description": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact. CheckObservation.baseExitCode must be at least 0. CheckObservation.baseExitCode must be at most 255."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -359140,6 +359185,21 @@
                               "maxLength": 65536,
                               "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                             }
+                          },
+                          "baseExitCode": {
+                            "description": "CheckObservation.baseExitCode may be null in this transport value.",
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 255,
+                                "description": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact. CheckObservation.baseExitCode must be at least 0. CheckObservation.baseExitCode must be at most 255."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Null indicates that the value is unavailable."
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -470406,6 +470466,21 @@
             "maxLength": 65536,
             "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
           }
+        },
+        "baseExitCode": {
+          "description": "CheckObservation.baseExitCode may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255,
+              "description": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact. CheckObservation.baseExitCode must be at least 0. CheckObservation.baseExitCode must be at most 255."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -614781,6 +614856,21 @@
                   "maxLength": 65536,
                   "description": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason. Each array item follows this format."
                 }
+              },
+              "baseExitCode": {
+                "description": "CheckObservation.baseExitCode may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255,
+                    "description": "Exit code of the changed test files run again on the base commit with the change's source files put back: non-zero means the new tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish. Present only when the command ran changed test files and passed on the head; the command and output are in the evidence artifact. CheckObservation.baseExitCode must be at least 0. CheckObservation.baseExitCode must be at most 255."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [

@@ -7714,6 +7714,20 @@
           "description": "Hosts a command check needed that are not on the repository list of hosts the checks may reach; set only with the blocked_host reason."
         },
         {
+          "name": "base_test_ran",
+          "type": "boolean",
+          "nullable": false,
+          "references": null,
+          "description": "True when the changed test files of a command check were run again on the base commit with the change's source files put back."
+        },
+        {
+          "name": "base_test_exit_code",
+          "type": "int?",
+          "nullable": true,
+          "references": null,
+          "description": "Exit code of that base run: non-zero means the changed tests fail without the change, 0 flags tests that pass without it, null means the base run could not finish or did not run."
+        },
+        {
           "name": "exit_code",
           "type": "int?",
           "nullable": true,

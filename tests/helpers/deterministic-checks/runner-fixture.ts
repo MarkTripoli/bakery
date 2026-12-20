@@ -275,20 +275,30 @@ export type CommittedScratch = {
 export async function committedScratch(
   files: Readonly<Record<string, string>> = {},
   markers?: string,
+  baseFiles: Readonly<Record<string, string>> = {},
 ): Promise<CommittedScratch> {
   const scratch = await prepareScratchRepository("bakery-check-runner-");
-  for (const [path, content] of Object.entries(files)) {
-    const target = join(scratch.dir, path);
-    await mkdir(join(target, ".."), { recursive: true });
-    await writeFile(target, content, {
-      mode: content.startsWith("#!") ? 0o755 : 0o644,
-    });
+  const writeAll = async (entries: Readonly<Record<string, string>>) => {
+    for (const [path, content] of Object.entries(entries)) {
+      const target = join(scratch.dir, path);
+      await mkdir(join(target, ".."), { recursive: true });
+      await writeFile(target, content, {
+        mode: content.startsWith("#!") ? 0o755 : 0o644,
+      });
+    }
+    await gitText(scratch.dir, ["add", "-A"]);
+  };
+  let baseSha = scratch.baseSha;
+  if (Object.keys(baseFiles).length > 0) {
+    await writeAll(baseFiles);
+    await gitText(scratch.dir, ["commit", "-m", "base"]);
+    baseSha = await gitText(scratch.dir, ["rev-parse", "HEAD"]);
   }
-  await gitText(scratch.dir, ["add", "-A"]);
+  await writeAll(files);
   await gitText(scratch.dir, ["commit", "-m", "candidate", "--allow-empty"]);
   return {
     dir: scratch.dir,
-    baseSha: scratch.baseSha,
+    baseSha,
     revision: await gitText(scratch.dir, ["rev-parse", "HEAD"]),
     markers: markers ??
       await makeTempDir({ prefix: "bakery-check-markers-" }),
@@ -335,6 +345,7 @@ export function completedResult(outcome: ExecutionOutcome): {
     durationMs: number;
     outputDigest: string | null;
     evidence: { artifactId: string; versionId: string; sha256: string } | null;
+    baseExitCode?: number | null;
   }>;
   headSha: string;
   baseSha: string;

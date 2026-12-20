@@ -66,6 +66,14 @@ import {
   planAffectedTests,
 } from "./check-affected-tests.ts";
 import {
+  type BaseTestRunRecord,
+  baseTestRunPreamble,
+  baseTestRunReport,
+  planBaseSource,
+  putBaseSource,
+  putHeadSource,
+} from "./check-base-run.ts";
+import {
   changedPaths,
   changedTestLane,
   changedTestsReport,
@@ -263,6 +271,7 @@ export type CheckObservation = {
   readonly outputDigest: string;
   readonly evidence: ArtifactRef;
   readonly blockedHosts?: readonly string[];
+  readonly baseExitCode?: number | null;
 };
 
 /** Artifact name for one check of one attempt; unique per job, fence and check. */
@@ -673,6 +682,7 @@ type Observed = {
   readonly stdout: TailBuffer | null;
   readonly stderr: TailBuffer | null;
   readonly blockedHosts?: readonly string[];
+  readonly baseExitCode?: number | null;
 };
 
 function notRun(reason: CheckReason): Observed {
@@ -1184,6 +1194,103 @@ async function executeCheck(
                 };
               }
             }
+            const changedTestFiles = selection?.run ?? [];
+            if (
+              changedTestFiles.length > 0 && run.kind === "finished" &&
+              observed.result === "passed" && remainingMs() > 0
+            ) {
+              const source = await planBaseSource(
+                layout.worktree,
+                baseSha,
+                revision,
+                limits.gitMs,
+                signal,
+              );
+              if (source === "aborted") return provenCanceledOutcome();
+              const baseArgv = withChangedTests(argv, changedTestFiles);
+              const command = baseArgv.join(" ");
+              let baseOutput: Uint8Array | null = null;
+              let baseRun: BaseTestRunRecord = {
+                baseSha: typeof source === "object" ? source.baseSha : baseSha,
+                command,
+                exitCode: null,
+                result: "unavailable",
+              };
+              if (typeof source === "object") {
+                const swapped = await putBaseSource(
+                  layout.worktree,
+                  source,
+                  limits.gitMs,
+                  signal,
+                );
+                const ran = swapped === "ok"
+                  ? await runOnce(
+                    baseArgv,
+                    baseTestRunPreamble(
+                      source.baseSha,
+                      changedTestFiles,
+                      source.changes.length,
+                    ),
+                  )
+                  : null;
+                const restored = await putHeadSource(
+                  layout.worktree,
+                  source,
+                  revision,
+                  limits.gitMs,
+                  signal,
+                );
+                if (swapped === "aborted" || restored === "aborted") {
+                  return provenCanceledOutcome();
+                }
+                if (ran?.kind === "aborted") {
+                  return harnessCanceledOutcome(ran.teardown);
+                }
+                if (restored === "failed") {
+                  return checkFault(
+                    "CHECK_HEAD_SOURCE_UNRESTORED",
+                    "The change's source files could not be put back after the base run; no later command may run on a mixed tree.",
+                    500,
+                  );
+                }
+                if (
+                  ran?.kind === "finished" && ran.breach !== null &&
+                  ran.teardown.status === "unconfirmed"
+                ) return harnessTeardownFault("CHECK", ran.teardown);
+                if (ran?.kind === "finished") {
+                  const baseObserved = observedFrom(ran);
+                  baseOutput = ran.stdout.bytes();
+                  baseRun = {
+                    ...baseRun,
+                    exitCode: baseObserved.exitCode,
+                    result: baseObserved.result === "passed"
+                      ? "passed"
+                      : baseObserved.reason === "exit_nonzero"
+                      ? "failed"
+                      : "unavailable",
+                  };
+                  observed = {
+                    ...observed,
+                    durationMs: observed.durationMs + baseObserved.durationMs,
+                  };
+                }
+              }
+              const report = new TextEncoder().encode(
+                baseTestRunReport(baseRun),
+              );
+              await output?.write("stdout", report);
+              const stdout = observed.stdout ??
+                new TailBuffer(limits.evidenceStreamBytes);
+              if (baseOutput !== null) stdout.push(baseOutput);
+              stdout.push(report);
+              observed = {
+                ...observed,
+                stdout,
+                baseExitCode: baseRun.result === "unavailable"
+                  ? null
+                  : baseRun.exitCode,
+              };
+            }
             const listArgv = observed.result === "failed" &&
                 observed.reason === "exit_nonzero" && remainingMs() > 0
               ? formatListArgv(planned.checkId, argv)
@@ -1351,6 +1458,9 @@ async function executeCheck(
         ...(observed.blockedHosts === undefined
           ? {}
           : { blockedHosts: observed.blockedHosts }),
+        ...(observed.baseExitCode === undefined
+          ? {}
+          : { baseExitCode: observed.baseExitCode }),
       });
     }
 
