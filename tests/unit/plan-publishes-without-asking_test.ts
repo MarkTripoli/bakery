@@ -44,7 +44,9 @@ test("a step that says no step waits for the user passes the check", () => {
 });
 
 test("a step that asks the user to confirm the body is still refused", () => {
-  const findings = check(`## Phase 1: Add the check\n\n1. ${WAITING_FIXTURE}\n`);
+  const findings = check(
+    `## Phase 1: Add the check\n\n1. ${WAITING_FIXTURE}\n`,
+  );
   assertEquals(refusesArtifactKindPublication(findings), true);
   assert(findings[0]!.message.includes(PUBLISH_WITHOUT_ASKING_RULE));
   assertEquals(stepsAskingBeforePublishing(WAITING_FIXTURE), [
