@@ -15,6 +15,7 @@ import {
   applyRepairMoves,
   buildRepairPrompt,
   buildUntouchedFindingsPrompt,
+  failureOutsideChangeLead,
   readRepairInput,
   repairCommitMessage,
   repairDisputeResult,
@@ -27,6 +28,7 @@ import {
   withFailedCheckOutput,
 } from "../../../apps/worker/src/repair-check-output.ts";
 import type { JobAssignment } from "../../../apps/worker/src/types.ts";
+import type { ReadAttemptContext } from "../../../apps/worker/src/harness-context.ts";
 import { gitText } from "../harness.ts";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
@@ -111,6 +113,7 @@ type Adapter = {
   readonly build: (
     repository: CandidateRepository,
     behavior: Behavior,
+    readAttemptContext?: ReadAttemptContext,
   ) => Promise<Driver>;
 };
 
@@ -156,7 +159,7 @@ const adapters: readonly Adapter[] = [
   {
     name: "codex",
     prefix: "CODEX_HARNESS",
-    build: async (repository, behavior) => {
+    build: async (repository, behavior, readAttemptContext) => {
       const aux = repository.aux;
       await mkdir(join(aux, "worker-state"), { mode: 0o700 });
       const ranPath = join(aux, "ran");
@@ -188,6 +191,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
           codexExecutable: executable,
           authSourceDir,
           timeLimitMs: 10_000,
+          readAttemptContext,
         }),
         ranPath,
         redactionAuth: authSourceDir,
@@ -198,7 +202,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
   {
     name: "claude",
     prefix: "CLAUDE_HARNESS",
-    build: async (repository, behavior) => {
+    build: async (repository, behavior, readAttemptContext) => {
       const aux = repository.aux;
       await mkdir(join(aux, "worker-state"), { mode: 0o700 });
       const ranPath = join(aux, "ran");
@@ -234,6 +238,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
           claudeExecutable: executable,
           authSourceDir,
           timeLimitMs: 10_000,
+          readAttemptContext,
         }),
         ranPath,
         redactionAuth: authSourceDir,
@@ -244,7 +249,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
   {
     name: "pi",
     prefix: "PI_HARNESS",
-    build: async (repository, behavior) => {
+    build: async (repository, behavior, readAttemptContext) => {
       const aux = repository.aux;
       await mkdir(join(aux, "worker-state"), { mode: 0o700 });
       const ranPath = join(aux, "ran");
@@ -295,6 +300,7 @@ done
           piExecutable: executable,
           piAgentSourceDir,
           timeLimitMs: 10_000,
+          readAttemptContext,
           capabilities: [],
         }),
         ranPath,
@@ -353,6 +359,111 @@ async function withRepair<T>(
     const profile = await reviewProfile({ baseSha: repository.baseSha });
     const driver = await adapter.build(repository, behavior);
     return await run({ repository, profile, driver });
+  } finally {
+    await disposeRepository(repository);
+  }
+}
+
+async function withBaseTest(
+  repository: CandidateRepository,
+  testSource: string,
+): Promise<{ baseSha: string; revision: string }> {
+  await gitText(repository.dir, ["checkout", "-q", repository.baseSha]);
+  await mkdir(join(repository.dir, "src"), { recursive: true });
+  await writeFile(
+    join(repository.dir, "src", "network_test.ts"),
+    testSource,
+  );
+  await gitText(repository.dir, ["add", "-A"]);
+  await gitText(repository.dir, ["commit", "-q", "-m", "base test"]);
+  const baseSha = await gitText(repository.dir, ["rev-parse", "HEAD"]);
+  await gitText(repository.dir, ["checkout", "-q", repository.revision]);
+  await gitText(repository.dir, [
+    "merge",
+    "-q",
+    "--no-edit",
+    "-m",
+    "take base",
+    baseSha,
+  ]);
+  return {
+    baseSha,
+    revision: await gitText(repository.dir, ["rev-parse", "HEAD"]),
+  };
+}
+
+async function pinnedUnitOutput(stdout: string): Promise<{
+  overrides: Partial<JobAssignment>;
+  read: ReadAttemptContext;
+}> {
+  const evidence = new TextEncoder().encode(JSON.stringify({
+    schema: "bakery.check-evidence/v1",
+    checkId: "unit",
+    stdout,
+    stderr: "",
+  }));
+  const digest = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", evidence)),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return {
+    overrides: {
+      leaseToken: "lease",
+      fence: "1",
+      workerSessionId: crypto.randomUUID(),
+      workerSessionGeneration: "1",
+      contextInputs: [{
+        entryKind: "file",
+        slot: "failed-check-1",
+        path: "failed-check-1/unit.json",
+        digest,
+        sizeBytes: evidence.byteLength,
+        mediaType: "application/json",
+        kind: "check",
+      }],
+    } as unknown as Partial<JobAssignment>,
+    read: () =>
+      Promise.resolve({
+        inputs: [{
+          artifactVersionId: crypto.randomUUID(),
+          artifactId: crypto.randomUUID(),
+          digest,
+          sizeBytes: evidence.byteLength,
+          mediaType: "application/json",
+          contentBase64: btoa(String.fromCharCode(...evidence)),
+        }],
+        facts: null,
+      }),
+  };
+}
+
+const UNRELATED_UNIT_OUTPUT =
+  "FAIL src/network_test.ts\nerror: AssertionError: the gateway refused\n";
+
+async function repairOfUnrelatedUnit(
+  adapter: Adapter,
+  testSource: string,
+): Promise<{ fault: Record<string, unknown>; head: string; revision: string }> {
+  const repository = await candidateRepository();
+  try {
+    const moved = await withBaseTest(repository, testSource);
+    const pinned = await pinnedUnitOutput(UNRELATED_UNIT_OUTPUT);
+    const driver = await adapter.build(repository, "none", pinned.read);
+    const fault = faultOf(
+      await driver.executor.execute(
+        repairAssignment(
+          await reviewProfile({ baseSha: moved.baseSha }),
+          inputFor(repository, { revision: moved.revision, findings: [] }),
+          pinned.overrides,
+        ),
+        new AbortController().signal,
+      ),
+    ) as Record<string, unknown>;
+    return {
+      fault,
+      head: await gitText(repository.dir, ["rev-parse", "HEAD"]),
+      revision: moved.revision,
+    };
   } finally {
     await disposeRepository(repository);
   }
@@ -787,6 +898,55 @@ export function registerWorkerRepairCases(): void {
             repository.revision,
           );
         }),
+    );
+
+    repairTest(
+      `${adapter.name} says a failed test the change did not touch is not its fault`,
+      async () => {
+        const { fault, head, revision } = await repairOfUnrelatedUnit(
+          adapter,
+          'import { ok } from "node:assert";\nok(false);\n',
+        );
+        assertEquals(fault.code, `${adapter.prefix}_FAILURE_OUTSIDE_CHANGE`);
+        assertEquals(fault.retryable, false);
+        assertStringIncludes(
+          String(fault.detail),
+          "The unit check fails in src/network_test.ts, which this change did not touch and which imports none of the files it changed",
+        );
+        assertStringIncludes(String(fault.detail), "not this change's fault");
+        assertEquals(head, revision);
+      },
+    );
+
+    repairTest(
+      `${adapter.name} names several outside checks and files in plain words`,
+      () => {
+        assertEquals(
+          failureOutsideChangeLead(["unit", "lint"], ["a.ts", "b.ts"]),
+          "The unit and lint checks fail in a.ts and b.ts, which this change did not touch",
+        );
+        assertEquals(
+          failureOutsideChangeLead(["unit", "lint", "types"], [
+            "a.ts",
+            "b.ts",
+            "c.ts",
+          ]),
+          "The unit, lint and types checks fail in a.ts, b.ts and c.ts, which this change did not touch",
+        );
+        return Promise.resolve();
+      },
+    );
+
+    repairTest(
+      `${adapter.name} keeps the no-change stop when the failed test imports the change`,
+      async () => {
+        const { fault } = await repairOfUnrelatedUnit(
+          adapter,
+          'import { feature } from "./feature.ts";\nfeature();\n',
+        );
+        assertEquals(fault.code, `${adapter.prefix}_NO_CHANGES`);
+        assertStringIncludes(String(fault.detail), "the gateway refused");
+      },
     );
 
     repairTest(
