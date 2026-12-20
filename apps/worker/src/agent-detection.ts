@@ -25,8 +25,8 @@ import {
 } from "./harness-common.ts";
 import type { WorkerInventoryComponent } from "./types.ts";
 
-export const AGENT_DETECTION_INTERVAL_MS = 900_000;
-export const AGENT_DETECTION_JITTER_MS = 60_000;
+export const AGENT_DETECTION_INTERVAL_MS = 60_000;
+export const AGENT_DETECTION_JITTER_MS = 5_000;
 export const AGENT_PROBE_TIMEOUT_MS = 5_000;
 const AGENT_DETECTION_ADAPTER_VERSION = "agent-detection-1";
 const VERSION_ARGS: readonly string[] = Object.freeze(["--version"]);

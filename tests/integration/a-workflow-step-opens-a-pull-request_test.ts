@@ -893,6 +893,296 @@ test("the real open step completes for a run that continues an earlier run's pul
   }
 });
 
+async function seedHeadStill(
+  fixture: Awaited<ReturnType<typeof openGitHubAppFixture>>,
+  seed: Seed,
+  runId: string,
+  name: string,
+  headSha: string,
+): Promise<void> {
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const artifactId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.artifacts (id, organization_id, task_id,
+       artifact_type, name)
+     values ($1, $2, $3, 'other', $4)`,
+    [artifactId, seed.organizationId, seed.taskId, name],
+  );
+  await fixture.pgDatabase.query(
+    `insert into bakery.artifact_versions (organization_id, artifact_id,
+       task_id, revision, author_id, subject_revision, metadata, content,
+       sha256, size_bytes, media_type, run_id, publication_status)
+     values ($1, $2, $3, 1, $4, $5, '{"immutable":true}', $6, $7, $8,
+       'image/png', $9, 'current')`,
+    [
+      seed.organizationId,
+      artifactId,
+      seed.taskId,
+      fixture.adminId,
+      headSha,
+      png,
+      await sha256Bytes(png),
+      png.byteLength,
+      runId,
+    ],
+  );
+}
+
+const STILL_VIEWS = ["desktop", "phone"] as const;
+const STILL_THEMES = ["light", "dark"] as const;
+
+function committingClient(
+  fixture: Awaited<ReturnType<typeof openGitHubAppFixture>>,
+  evidenceCommit: string,
+  committed: { branch: string; path: string; token: string }[],
+) {
+  return {
+    ...fixture.github.client,
+    commitNewFile: (
+      ...[request]: Parameters<typeof fixture.github.client.commitNewFile>
+    ) => {
+      committed.push({
+        branch: request.branch,
+        path: request.path,
+        token: request.token,
+      });
+      return Promise.resolve({
+        kind: "committed" as const,
+        commitSha: evidenceCommit,
+      });
+    },
+  };
+}
+
+test("a new pull request's body shows the four stills of its head, committed to pr-evidence", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const repositoryExternalId = Number(connection.selected[0]!.external_id);
+    const evidenceCommit = "fedcba9876543210fedcba9876543210fedcba98";
+    const stillName = (view: string, theme: string) =>
+      `task-${view}-${theme}.png`;
+    const seedStill = (name: string, headSha: string) =>
+      seedHeadStill(fixture, seed!, runId, name, headSha);
+    for (const view of ["desktop", "phone"]) {
+      for (const theme of ["light", "dark"]) {
+        await seedStill(stillName(view, theme), JUDGED_HEAD);
+      }
+    }
+    await seedStill("task-desktop-light-scrolled.png", OTHER_HEAD);
+    const committed: { branch: string; path: string; token: string }[] = [];
+    const client = {
+      ...fixture.github.client,
+      openPullRequest: async (
+        ...args: Parameters<typeof fixture.github.client.openPullRequest>
+      ) => {
+        const outcome = await fixture.github.client.openPullRequest(...args);
+        if (outcome.kind === "opened") {
+          fixture.github.pushPullRequestHead(
+            repositoryExternalId,
+            outcome.number,
+            {
+              headSha: JUDGED_HEAD,
+              additions: 1,
+              deletions: 0,
+              changedFiles: 1,
+            },
+            0,
+          );
+        }
+        return outcome;
+      },
+      commitNewFile: (
+        ...[request]: Parameters<typeof fixture.github.client.commitNewFile>
+      ) => {
+        committed.push({
+          branch: request.branch,
+          path: request.path,
+          token: request.token,
+        });
+        return Promise.resolve({
+          kind: "committed" as const,
+          commitSha: evidenceCommit,
+        });
+      },
+    };
+    const opened = await openPullRequestForRun(
+      fixture.runtimePgDatabase!,
+      {
+        database: fixture.runtimePgDatabase!,
+        github: client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+      {
+        organizationId: seed.organizationId,
+        taskId: seed.taskId,
+        runId,
+        principalId: fixture.adminId,
+        repositoryId: seed.repositoryId,
+        headBranch: "bakery/stills-branch",
+        title: "Stills",
+        headSha: JUDGED_HEAD,
+      },
+      AbortSignal.timeout(30_000),
+    );
+    assertEquals(opened.headSha, JUDGED_HEAD);
+    assertEquals(committed.length, 4);
+    assertEquals(
+      committed.every((commit) =>
+        commit.branch === "pr-evidence" &&
+        commit.path.startsWith(`pr-${opened.providerNumber}/0123456/`) &&
+        commit.token !== ""
+      ),
+      true,
+    );
+    const updates = fixture.github.updatedPullRequests();
+    assertEquals(updates.length, 1);
+    assertEquals(updates[0]!.number, opened.providerNumber);
+    assertEquals(updates[0]!.body.includes(`Stills at ${JUDGED_HEAD}`), true);
+    for (const view of ["desktop", "phone"]) {
+      for (const theme of ["light", "dark"]) {
+        assertEquals(
+          updates[0]!.body.includes(
+            `${evidenceCommit}/pr-${opened.providerNumber}/0123456/${
+              stillName(view, theme)
+            }`,
+          ),
+          true,
+          updates[0]!.body,
+        );
+      }
+    }
+    assertEquals(updates[0]!.body.includes("scrolled"), false);
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
+test("a continued run's new head puts its stills into the rewritten description", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const repositoryExternalId = Number(connection.selected[0]!.external_id);
+    const branch = "bakery/continued-stills-branch";
+    const evidenceCommit = "abcdefabcdefabcdefabcdefabcdefabcdefabcd";
+    const committed: { branch: string; path: string; token: string }[] = [];
+    const registration = {
+      database: fixture.runtimePgDatabase!,
+      github: committingClient(fixture, evidenceCommit, committed),
+      secretsKey: fixture.secretsKey,
+      broker: fixture.broker,
+    };
+    const body =
+      "## Evidence @ 18a0643a29\n\n## Verification\n\n- [ ] Tests cover (qa): y.";
+    const first = await openPullRequestForRun(
+      fixture.runtimePgDatabase!,
+      registration,
+      {
+        organizationId: seed.organizationId,
+        taskId: seed.taskId,
+        runId,
+        principalId: fixture.adminId,
+        repositoryId: seed.repositoryId,
+        headBranch: branch,
+        title: "first-round",
+        body,
+      },
+      AbortSignal.timeout(30_000),
+    );
+    assertEquals(committed.length, 0);
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set snapshot = snapshot || jsonb_build_object('continuesPullRequest',
+            jsonb_build_object('number', $3::int, 'repositoryId', $4::text,
+              'branch', $5::text, 'headSha', $6::text))
+        where organization_id = $1 and id = $2`,
+      [
+        seed.organizationId,
+        runId,
+        first.providerNumber,
+        seed.repositoryId,
+        branch,
+        first.headSha,
+      ],
+    );
+    const newHead = "d".repeat(40);
+    for (const view of STILL_VIEWS) {
+      for (const theme of STILL_THEMES) {
+        await seedHeadStill(
+          fixture,
+          seed,
+          runId,
+          `task-${view}-${theme}.png`,
+          newHead,
+        );
+      }
+    }
+    fixture.github.pushPullRequestHead(
+      repositoryExternalId,
+      first.providerNumber,
+      { headSha: newHead, additions: 2, deletions: 0, changedFiles: 1 },
+      1,
+    );
+    const second = await openPullRequestForRun(
+      fixture.runtimePgDatabase!,
+      registration,
+      {
+        organizationId: seed.organizationId,
+        taskId: seed.taskId,
+        runId,
+        principalId: fixture.adminId,
+        repositoryId: seed.repositoryId,
+        headBranch: branch,
+        title: "second-round",
+        body,
+        headSha: newHead,
+      },
+      AbortSignal.timeout(30_000),
+    );
+    assertEquals(second.providerNumber, first.providerNumber);
+    assertEquals(fixture.github.openedPullRequests().length, 1);
+    assertEquals(committed.length, 4);
+    assertEquals(
+      committed.every((commit) =>
+        commit.branch === "pr-evidence" &&
+        commit.path.startsWith(`pr-${first.providerNumber}/ddddddd/`)
+      ),
+      true,
+    );
+    const updates = fixture.github.updatedPullRequests();
+    assertEquals(updates.length, 1);
+    assertEquals(updates[0]!.body.includes(`Stills at ${newHead}`), true);
+    for (const view of STILL_VIEWS) {
+      for (const theme of STILL_THEMES) {
+        assertEquals(
+          updates[0]!.body.includes(
+            `${evidenceCommit}/pr-${first.providerNumber}/ddddddd/task-${view}-${theme}.png`,
+          ),
+          true,
+          updates[0]!.body,
+        );
+      }
+    }
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
 test("a continued run rewrites the open pull request's description for its new head and keeps only ticks for that head", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;

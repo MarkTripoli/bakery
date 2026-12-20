@@ -181,9 +181,13 @@ function executorFor(
     readonly authSourceDir?: string;
     readonly model?: string;
     readonly effort?: string;
+    readonly onSignInExpired?: () => void;
   } = {},
 ) {
   return createClaudeHarnessExecutor({
+    ...(options.onSignInExpired === undefined
+      ? {}
+      : { onSignInExpired: options.onSignInExpired }),
     publishFor: () => async (request) => {
       if (options.publicationCount) options.publicationCount.count++;
       return {
@@ -674,6 +678,7 @@ async function runClaudeStream(
   stream: string,
   exitCode: number,
   timeLimitMs = 5_000,
+  onSignInExpired?: () => void,
 ) {
   const scratch = await prepareScratchRepository(prefix);
   const fake = await fakeClaude(
@@ -687,6 +692,7 @@ exit ${exitCode}`,
   const publications = { count: 0 };
   const outcome = await executorFor(scratch.dir, fake, timeLimitMs, {
     publicationCount: publications,
+    ...(onSignInExpired === undefined ? {} : { onSignInExpired }),
   }).execute(await assignment(scratch.dir), new AbortController().signal);
   return { outcome, publications };
 }
@@ -840,6 +846,53 @@ test("Claude reports an authentication_failed stream as login_expired (#1962)", 
   const fault = claudeFault(outcome);
   assertEquals(fault.code, "login_expired");
   assertEquals(fault.retryable, false);
+});
+
+test("Claude reports a signed-out result as login_expired and re-detects once", async () => {
+  const signedOut = (text: string, isError = true) =>
+    `{"type":"result","subtype":"success","is_error":${isError},"result":"${text}","session_id":"${SESSION_ID}"}`;
+  for (
+    const text of [
+      "Not logged in · Please run /login",
+      "Invalid authentication credentials",
+    ]
+  ) {
+    let detections = 0;
+    for (const stream of [[QUOTA_INIT, signedOut(text)], [signedOut(text)]]) {
+      const { outcome } = await runClaudeStream(
+        "bakery-claude-signed-out-",
+        stream.join("\n"),
+        1,
+        5_000,
+        () => detections++,
+      );
+      const fault = claudeFault(outcome);
+      assertEquals(fault.code, "login_expired");
+      assertEquals(fault.retryable, false);
+    }
+    assertEquals(detections, 2);
+  }
+  let detections = 0;
+  const other = await runClaudeStream(
+    "bakery-claude-signed-out-other-",
+    [QUOTA_INIT, signedOut("Something else failed")].join("\n"),
+    1,
+    5_000,
+    () => detections++,
+  );
+  assertEquals(
+    claudeFault(other.outcome).code,
+    "CLAUDE_HARNESS_EXIT_NONZERO",
+  );
+  const ok = await runClaudeStream(
+    "bakery-claude-signed-out-ok-",
+    [QUOTA_INIT, signedOut("Not logged in", false)].join("\n"),
+    0,
+    5_000,
+    () => detections++,
+  );
+  assertEquals(ok.outcome.status, "completed");
+  assertEquals(detections, 0);
 });
 
 test("Claude quota while timed out keeps the timeout code (#425)", async () => {

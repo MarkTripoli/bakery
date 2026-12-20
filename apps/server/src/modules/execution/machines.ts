@@ -9,6 +9,7 @@ import {
   dispatchGate,
   evaluateReadiness,
   isFreshCheck,
+  loadHostAgentStates,
 } from "@bakery/persistence/machine-readiness";
 import {
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
@@ -326,6 +327,7 @@ async function safeWorkerProjection(
   const connectivity = connectivityState(host.last_heartbeat_at, now);
   const readiness = evaluateReadiness({
     now,
+    agents: await loadHostAgentStates(transaction, host.id),
     connectivity,
     status: host.status,
     desiredMode: host.desired_mode,
@@ -1016,6 +1018,7 @@ export async function dispatchBlockers(
       const connectivity = connectivityState(host.last_heartbeat_at, host.now);
       const projection = dispatchGate({
         now: host.now,
+        agents: await loadHostAgentStates(transaction, workerHostId),
         connectivity,
         status: host.status,
         desiredMode: host.desired_mode,

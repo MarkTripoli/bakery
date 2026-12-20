@@ -180,6 +180,41 @@ export const RepositoryFixedPolicySchema = RepositoryFixedPolicyCoreSchema
     "Effective immutable fixed repository policy with trusted checker digest.",
   );
 
+const stillViewport = (name: string) =>
+  z.object({
+    width: z.number().int().min(320).max(3840).describe(
+      `Width in CSS pixels of the ${name} still.`,
+    ),
+    height: z.number().int().min(320).max(4000).describe(
+      `Height in CSS pixels of the ${name} still.`,
+    ),
+  }).strict().describe(`Window size of the ${name} still.`);
+
+export const RepositoryStillsSettingsSchema = z.object({
+  enabled: z.boolean().describe(
+    "False turns the still capture off: the check step runs browser specs without a stills directory.",
+  ),
+  desktop: stillViewport("desktop").optional().describe(
+    "Desktop window size; absent means 1440x900.",
+  ),
+  phone: stillViewport("phone").optional().describe(
+    "Phone window size; absent means 390x844. The width must stay at most 743 so specs treat it as a phone.",
+  ),
+}).strict().refine(
+  (settings) => settings.phone === undefined || settings.phone.width <= 743,
+  { message: "The phone still width must be at most 743.", path: ["phone"] },
+).refine(
+  (settings) => settings.desktop === undefined || settings.desktop.width > 743,
+  {
+    message: "The desktop still width must be more than 743.",
+    path: ["desktop"],
+  },
+).describe("Repository settings for the evidence stills of UI changes.");
+
+export type RepositoryStillsSettings = z.output<
+  typeof RepositoryStillsSettingsSchema
+>;
+
 const RepositoryProfileBaseConfigSchema = z.object({
   workflow: z.object({
     kind: z.literal("fixed").describe(
@@ -189,6 +224,9 @@ const RepositoryProfileBaseConfigSchema = z.object({
       "Id of a fixed policy command that runs the affected unit tests.",
     ).optional().describe(
       "Id of the fixed policy command that runs the affected unit tests for the changed files; when set, the check step uses it instead of built-in selection. Absent means built-in selection and leaves the profile digest unchanged.",
+    ),
+    stills: RepositoryStillsSettingsSchema.optional().describe(
+      "Evidence stills a run takes when it changes visible UI. Absent means stills are on at desktop 1440x900 and phone 390x844, and leaves the profile digest unchanged.",
     ),
   }).strict().describe("Workflow selection."),
   branches: z.object({

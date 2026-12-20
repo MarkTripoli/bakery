@@ -59,11 +59,17 @@ import {
   resolveRepositoryId,
 } from "../integrations/pull-requests.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { type RemoteFact, upsertFact } from "../integrations/remote-facts.ts";
 import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
 import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
 import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import {
+  publishStills,
+  readHeadStills,
+  withStillsSection,
+} from "./pr-evidence-publish.ts";
 import { withVerificationTicksForHead } from "./continued-pull-request-body.ts";
 import {
   classifyReread,
@@ -429,6 +435,73 @@ async function openOnProvider(
     );
     signal.throwIfAborted();
     throw providerFailure(error);
+  }
+}
+
+const EVIDENCE_PERMISSIONS = {
+  metadata: "read",
+  contents: "write",
+} as const;
+
+async function evidenceToken(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  stillCount: number,
+  signal: AbortSignal,
+): Promise<string> {
+  if (stillCount === 0) return "";
+  const token = await mintInstallationToken(
+    dependencies,
+    tokenAuthorityOf(authority, generation, credentials),
+    EVIDENCE_PERMISSIONS,
+    signal,
+  );
+  if (token.kind === "refused") {
+    throw stateConflict("provider_evidence_authority_missing");
+  }
+  return token.token;
+}
+
+async function replaceBody(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  update: { number: number; body: string },
+  signal: AbortSignal,
+): Promise<void> {
+  const token = await mintInstallationToken(
+    dependencies,
+    tokenAuthorityOf(authority, generation, credentials),
+    OPEN_PERMISSIONS,
+    signal,
+  );
+  if (token.kind === "refused") {
+    throw stateConflict("provider_open_authority_missing");
+  }
+  let outcome;
+  try {
+    outcome = await dependencies.github.updatePullRequest({
+      token: token.token,
+      fullName: authority.displayName,
+      number: update.number,
+      body: update.body,
+    }, signal);
+  } catch (error) {
+    forgetFailedToken(
+      dependencies,
+      authority.connectionId,
+      token.token,
+      error,
+      signal,
+    );
+    signal.throwIfAborted();
+    throw providerFailure(error);
+  }
+  if (outcome.kind === "refused") {
+    throw stateConflict("pull_request_update_refused");
   }
 }
 
@@ -1176,9 +1249,13 @@ export async function runActor(
   return actor as OrganizationActor;
 }
 
+export type PullRequestRegistrationDependencies =
+  & ReconcileDependencies
+  & Readonly<{ blobStore?: OrganizationBlobStore }>;
+
 export async function openPullRequestForRun(
   database: PgDatabase,
-  dependencies: ReconcileDependencies,
+  dependencies: PullRequestRegistrationDependencies,
   open: RunPullRequestOpen,
   signal: AbortSignal,
 ): Promise<PullRequestOutput> {
@@ -1217,6 +1294,15 @@ export async function openPullRequestForRun(
       open.organizationId,
       open.runId,
     ),
+    stills: open.headSha === undefined ? [] : await readHeadStills(
+      transaction,
+      {
+        organizationId: open.organizationId,
+        taskId: open.taskId,
+        headSha: open.headSha,
+      },
+      dependencies.blobStore,
+    ),
   }));
   const continues = read.continued !== null &&
     read.continued.repositoryId === open.repositoryId &&
@@ -1238,7 +1324,39 @@ export async function openPullRequestForRun(
     signal,
   );
   const updatesContinued = continues && number === read.continued?.number;
-  const rewritten = updatesContinued && open.body !== undefined
+  const defaultBody = read.task.description.slice(0, PULL_REQUEST_BODY_MAX);
+  const section = open.headSha === undefined ? "" : await publishStills(
+    dependencies.github,
+    {
+      token: await evidenceToken(
+        dependencies,
+        read.authority,
+        generation,
+        read.credentials,
+        read.stills.length,
+        signal,
+      ),
+      fullName: read.authority.displayName,
+      pullRequestNumber: number,
+      headSha: open.headSha,
+      stills: read.stills,
+    },
+    signal,
+  );
+  const intendedBody = section === ""
+    ? open.body
+    : withStillsSection(open.body ?? defaultBody, section);
+  if (section !== "" && !updatesContinued) {
+    await replaceBody(
+      dependencies,
+      read.authority,
+      generation,
+      read.credentials,
+      { number, body: intendedBody! },
+      signal,
+    );
+  }
+  const rewritten = updatesContinued && intendedBody !== undefined
     ? await rewriteContinuedDescription(
       dependencies,
       read.authority,
@@ -1247,7 +1365,7 @@ export async function openPullRequestForRun(
       {
         number,
         ...(open.title === undefined ? {} : { title: open.title }),
-        body: open.body,
+        body: intendedBody,
       },
       open.headSha ?? null,
       signal,
@@ -1261,8 +1379,7 @@ export async function openPullRequestForRun(
       read.credentials,
       number,
       {
-        body: rewritten?.sent ?? open.body ??
-          read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+        body: rewritten?.sent ?? intendedBody ?? defaultBody,
         replaced: rewritten?.replaced ?? null,
       },
       signal,

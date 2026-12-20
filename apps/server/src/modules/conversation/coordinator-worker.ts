@@ -21,6 +21,7 @@ import {
   type StoredCheck,
   withPgTransaction,
 } from "@bakery/persistence";
+import { loadHostAgentStates } from "@bakery/persistence/machine-readiness";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { enqueueWorkerControlCommand } from "../execution/coordination.ts";
 import { reserveCoordinatorTurn } from "../work/budget.ts";
@@ -277,6 +278,7 @@ export async function readCoordinatorHostState(
       credentialGeneration: host.credential_generation,
       inventoryRevision: host.inventory_revision,
       checks: stored,
+      agents: await loadHostAgentStates(database, host.id),
     });
     if (gate.blockedCapabilities.includes("model")) credentialBlockedHosts++;
   }

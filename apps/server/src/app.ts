@@ -977,7 +977,13 @@ export function createApp(options: {
         }),
         createOpenPullRequestStepRunner({
           database: options.pgDatabase,
-          registration: { database: options.pgDatabase, ...integrations },
+          registration: {
+            database: options.pgDatabase,
+            ...integrations,
+            ...(skillFileStore
+              ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+              : {}),
+          },
         }),
         createPushRunBranchStepRunner({
           database: options.pgDatabase,
