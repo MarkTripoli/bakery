@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "338d7eef62fecefe875922a4aa1f6e868ac3240a"
+    "2b6a68902d1ed354777556d5fc9b090594b202da"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:4762300a32f659c0a104180810f7f84d61c6ab468623fb03c2f14d581dee0846",
-  "reason": "A rotated secret value holds between 1 and 4096 UTF-8 bytes, so SecretRotation.value maxLength drops from 100000 to 4096 (#1832), onto main 338d7eef. The earlier approval for 58be481f is displaced.",
+  "targetCompatibilityDigest": "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e",
+  "reason": "Every agent default choice now says whether it can answer a live chat turn, so AgentDefaultChoice gains the required answersChat field (#2012), onto main 2b6a6890. The earlier approval for 338d7eef is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "338d7eef62fecefe875922a4aa1f6e868ac3240a"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:4762300a32f659c0a104180810f7f84d61c6ab468623fb03c2f14d581dee0846",
+      "reason": "A rotated secret value holds between 1 and 4096 UTF-8 bytes, so SecretRotation.value maxLength drops from 100000 to 4096 (#1832), onto main 338d7eef. The earlier approval for 58be481f is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
