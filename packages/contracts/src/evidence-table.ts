@@ -11,7 +11,9 @@ export const EvidenceCheckSchema = z.object({
   result: z.string().min(1).describe(
     "Recorded outcome of the check, such as passed, failed or unavailable.",
   ),
-}).strict().describe("One check of the run with its command, exit code and result.");
+}).strict().describe(
+  "One check of the run with its command, exit code and result.",
+);
 
 export const EvidenceReviewSchema = z.object({
   verdict: z.string().min(1).describe(
@@ -34,12 +36,14 @@ export const EvidenceInputSchema = z.object({
 export type EvidenceCheck = z.output<typeof EvidenceCheckSchema>;
 export type EvidenceInput = z.output<typeof EvidenceInputSchema>;
 
-export const EVIDENCE_TABLE_HEADER = "| Check | Command | Exit code | Result | Review verdict |";
+export const EVIDENCE_TABLE_HEADER =
+  "| Check | Command | Exit code | Result | Review verdict |";
 export const EVIDENCE_TABLE_DIVIDER = "| --- | --- | --- | --- | --- |";
 
 const EVIDENCE_SECTION_HEADING = /^##[ \t]+Evidence[ \t]+@/;
 const ANY_SECTION_HEADING = /^##[ \t]/;
-const NEGATED = /\b(?:not|no|never|pending|fail(?:s|ed|ing)?|unavailable)\b|n't/i;
+const NEGATED =
+  /\b(?:not|no|never|pending|fail(?:s|ed|ing)?|unavailable)\b|n't/i;
 const CHECK_PASS_CLAIM =
   /\b(?:checks?|tests?|typecheck|lint|format|ci)\b[^\n]*\b(?:pass(?:ed|es|ing)?|green|succe(?:ss|eded|eds))\b/i;
 const REVIEW_APPROVAL_CLAIM =
@@ -95,7 +99,8 @@ function tableLines(lines: readonly string[]): readonly string[] {
 
 export type EvidenceRefusal =
   | "description_evidence_table_mismatch"
-  | "description_claims_pass_without_result";
+  | "description_claims_pass_without_result"
+  | "description_evidence_checks_missing";
 
 export function evidenceRefusal(
   body: string,
@@ -126,8 +131,18 @@ export function evidenceRefusal(
       };
     }
   }
-  if (input.checks.length === 0) return null;
-  const expected = [EVIDENCE_TABLE_HEADER, EVIDENCE_TABLE_DIVIDER, ...evidenceTableRows(input)];
+  if (input.checks.length === 0) {
+    return ran.length === 0 ? null : {
+      reason: "description_evidence_checks_missing",
+      message:
+        "Bakery's checks ran, but the recorded list of check results is empty. Bakery cannot build the Evidence table from it.",
+    };
+  }
+  const expected = [
+    EVIDENCE_TABLE_HEADER,
+    EVIDENCE_TABLE_DIVIDER,
+    ...evidenceTableRows(input),
+  ];
   const actual = tableLines(section);
   if (
     actual.length !== expected.length ||

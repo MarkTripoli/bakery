@@ -339,6 +339,18 @@ test("a body that claims a pass with no matching result is refused", () => {
   );
 });
 
+test("a body with no table is refused when checks ran but the recorded list is empty", () => {
+  const none = { checks: [], review: null };
+  const ran = [
+    { checkId: "a", command: "deno task a", exitCode: 0, result: "passed" },
+  ];
+  assertEquals(
+    evidenceRefusal("## Evidence @ abcdef1\n\nNothing to show.", none, ran)
+      ?.reason,
+    "description_evidence_checks_missing",
+  );
+});
+
 test("honest pending text is not a pass claim", () => {
   const none = { checks: [], review: null };
   assertEquals(

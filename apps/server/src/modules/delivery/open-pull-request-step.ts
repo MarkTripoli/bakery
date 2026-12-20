@@ -130,6 +130,13 @@ async function runOpen(
   let body = parsed.data.body;
   let title = parsed.data.title;
   if (descriptionRef !== null) {
+    const headSha = parsed.data.headSha;
+    if (headSha === undefined) {
+      return failed(
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        "description_without_head_sha",
+      );
+    }
     const description = await withPgTransaction(
       database,
       async (transaction) =>
@@ -153,8 +160,7 @@ async function runOpen(
     if (mismatch !== null) {
       return failed("PULL_REQUEST_DESCRIPTION_REFUSED", mismatch);
     }
-    if (parsed.data.headSha !== undefined && structured.evidenceSha !== undefined) {
-      const headSha = parsed.data.headSha;
+    {
       const recorded = await withPgTransaction(
         database,
         async (transaction) =>

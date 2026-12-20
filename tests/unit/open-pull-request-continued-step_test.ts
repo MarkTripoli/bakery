@@ -200,6 +200,26 @@ test("the open step fails with the push landed reason when recording is denied, 
   assertEquals(await runner.run(step), { kind: "completed", output });
 });
 
+test("the open step refuses a description reference that names no headSha", async () => {
+  const runner = runnerWith(() => Promise.reject(new Error("must not open")));
+  const result = await runner.run({
+    ...step,
+    input: {
+      headBranch: "bakery/run-earlier",
+      description: {
+        artifactId: "00000000-0000-4000-8000-0000000000f1",
+        versionId: "00000000-0000-4000-8000-0000000000f2",
+        sha256: "a".repeat(64),
+      },
+    },
+  });
+  assertEquals(result, {
+    kind: "failed",
+    code: "PULL_REQUEST_DESCRIPTION_REFUSED",
+    message: "description_without_head_sha",
+  });
+});
+
 test("the open step lets a transient recording error through so the engine retries it", async () => {
   const transient = new Error("Connection terminated unexpectedly");
   const runner = runnerWith(() => Promise.reject(transient));
