@@ -1,12 +1,16 @@
 import type { Translator } from "@bakery/i18n";
 import type { WorkerResponse } from "../api/client.ts";
 
-type WorkerVersionFields =
-  & Pick<
-    WorkerResponse,
-    "workerVersion" | "serverWorkerVersion" | "workerUpdate"
-  >
-  & { waitingRunNames?: readonly string[] };
+type WorkerVersionFields = Pick<
+  WorkerResponse,
+  "workerVersion" | "serverWorkerVersion" | "workerUpdate" | "waitingRunNames"
+>;
+
+function runNames(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((name): name is string => typeof name === "string")
+    : [];
+}
 
 function updateTextKey(
   update: WorkerVersionFields["workerUpdate"],
@@ -29,7 +33,7 @@ export function workerUpdateText(
   const state = row.workerUpdate?.state;
   if (!version || !server || server === version) return undefined;
   if (!state || state === "current") return undefined;
-  const runs = row.waitingRunNames ?? [];
+  const runs = runNames(row.waitingRunNames);
   return translate(updateTextKey(row.workerUpdate, runs) as never, {
     target: row.workerUpdate?.targetVersion ?? server,
     version,
