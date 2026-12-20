@@ -7,6 +7,7 @@ import {
 } from "../../packages/contracts/src/evidence-table.ts";
 import {
   evidenceInputOf,
+  ranChecksOf,
   type VerificationEvidence,
   verificationEvidenceGaps,
   pullRequestEvidencePrompt,
@@ -348,6 +349,27 @@ test("a body with no table is refused when checks ran but the recorded list is e
     evidenceRefusal("## Evidence @ abcdef1\n\nNothing to show.", none, ran)
       ?.reason,
     "description_evidence_checks_missing",
+  );
+});
+
+test("a run whose only checks are routine is not refused for missing checks", () => {
+  const evidence: VerificationEvidence = {
+    ...passing(),
+    checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
+      ...passing().checks[0],
+      checkId,
+    })),
+    review: null,
+  };
+  const input = evidenceInputOf(evidence);
+  assertEquals(input.checks, []);
+  assertEquals(
+    evidenceRefusal(
+      "## Evidence @ abcdef1\n\nNothing to show.",
+      input,
+      ranChecksOf(evidence),
+    ),
+    null,
   );
 });
 

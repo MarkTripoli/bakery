@@ -58,7 +58,9 @@ function toEvidenceCheck(check: VerificationCheck): EvidenceCheck {
 export function ranChecksOf(
   evidence: VerificationEvidence,
 ): readonly EvidenceCheck[] {
-  return evidence.checks.map(toEvidenceCheck);
+  return evidence.checks.filter((check) =>
+    !ROUTINE_EVIDENCE_CHECK.test(check.checkId)
+  ).map(toEvidenceCheck);
 }
 
 export function evidenceInputOf(
