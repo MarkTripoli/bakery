@@ -357,7 +357,12 @@ test("a retry of the same job starts from the work its failed attempt rescued", 
     );
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
 
-    const retry = { jobId, fence: "2", worktree: repo.dir, baseSha: repo.baseSha };
+    const retry = {
+      jobId,
+      fence: "2",
+      worktree: repo.dir,
+      baseSha: repo.baseSha,
+    };
     const adopted = await adoptRescuedWork(retry);
     assertEquals(adopted, `refs/bakery/rescued/${jobId}-1`);
     assertEquals(

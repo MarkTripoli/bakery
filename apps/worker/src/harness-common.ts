@@ -2459,7 +2459,9 @@ export async function adoptRescuedWork(
       await runRestoreStep(worktree, ["reset", "--hard", baseSha]);
       continue;
     }
-    console.warn(JSON.stringify({ event: "harness.rescued_work_adopted", ref }));
+    console.warn(
+      JSON.stringify({ event: "harness.rescued_work_adopted", ref }),
+    );
     return ref;
   }
   return null;
@@ -2590,7 +2592,9 @@ export async function publishHarnessPatch(
     if (!harnessBundleFits(renderedBundle.byteLength)) {
       return harnessFault(
         `${prefix}_BUNDLE_TOO_LARGE`,
-        `${oversized[0]!.path} is larger than the ${limitMiB} MiB artifact limit and the change does not fit one bundle, so nothing was published.`,
+        `${
+          oversized[0]!.path
+        } is larger than the ${limitMiB} MiB artifact limit and the change does not fit one bundle, so nothing was published.`,
         422,
         true,
         options.faultTitle,
