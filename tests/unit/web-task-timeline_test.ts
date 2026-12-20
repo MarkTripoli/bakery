@@ -862,6 +862,20 @@ test("a no-change fix round shows the agent's message and the failing lines on t
   assert(text.includes("error TS2304"));
 });
 
+test("a fix round whose failing test is outside the change says so on the run page (#2209)", () => {
+  const detail =
+    "The unit check fails in src/network_test.ts, which this change did not touch.";
+  const failed = step("f", {
+    stepKey: "fix",
+    status: "failed",
+    error: { code: "CLAUDE_HARNESS_FAILURE_OUTSIDE_CHANGE", detail },
+  });
+  assertEquals(
+    endedRunLine(t, { status: "failed", seatLimitStop: false }, [failed], true),
+    { kind: "reason", text: detail },
+  );
+});
+
 test("no ended run tells the person to ask the agent for a new run (#442)", async () => {
   const catalog = JSON.parse(
     await readFile(
