@@ -1188,6 +1188,7 @@
   "tasks.run.stepReason.memoryBlank": "This output is empty, so nothing was saved to memory.",
   "tasks.run.stepReason.memoryTooLarge": "This output is too large to save to memory.",
   "tasks.run.stepReason.attemptsUsed": "This step used all its tries.",
+  "tasks.run.stepReason.workerRestarted": "Interrupted by a worker restart, running again.",
   "tasks.run.stepReason.stepLimit": "The run reached its limit on steps.",
   "tasks.run.stepReason.notSaved": "Bakery couldn't save this step's records, so the run stopped. Start a new run; if it stops here again, contact your Bakery admin.",
   "tasks.run.stepReason.setup": "Bakery can't run this step as the workflow sets it up. Change the workflow, then start a new run.",
