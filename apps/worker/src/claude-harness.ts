@@ -47,6 +47,9 @@ import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   applyRepairMoves,
+  buildUntouchedFindingsPrompt,
+  untouchedFindingsFault,
+  untouchedFixedFindings,
   buildRepairPrompt,
   formatRepairWorktree,
   repairFormatterCache,
@@ -1699,7 +1702,7 @@ async function executeClaudeHarness(
     ],
     signal,
   });
-  const parser = new ClaudeStreamParser(
+  let parser = new ClaudeStreamParser(
     options.eventRecorder,
     checkpoints.request,
   );
@@ -1790,6 +1793,10 @@ async function executeClaudeHarness(
         false,
       );
     }
+    let retried = false;
+    let turnPrompt = `${prompt}${context.promptSection}`;
+    let patchSecrets: string[] = [];
+    for (;;) {
     const args = [
       "-p",
       "--output-format",
@@ -1820,7 +1827,7 @@ async function executeClaudeHarness(
     const claudeRun = runBoundedHarness({
       executable: claudeExecutable,
       cwd: worktree,
-      prompt: `${prompt}${context.promptSection}`,
+      prompt: turnPrompt,
       timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
       signal,
       output,
@@ -1943,7 +1950,7 @@ async function executeClaudeHarness(
       harnessVersion,
     ).catch(() => undefined);
 
-    const patchSecrets = [
+    patchSecrets = [
       assignment.leaseToken,
       ...(assignment.sessionCredential === undefined
         ? []
@@ -1961,6 +1968,26 @@ async function executeClaudeHarness(
         repair,
       );
       if (stale) return stale;
+      const missed = await untouchedFixedFindings(
+        worktree,
+        claudeFinalText(parser.state),
+        repair,
+      );
+      if (missed.length > 0) {
+        if (retried) {
+          return untouchedFindingsFault(CLAUDE_FAULT_NAMING, missed);
+        }
+        retried = true;
+        turnPrompt = buildUntouchedFindingsPrompt(missed);
+        resumeSession = sessionId;
+        parser = new ClaudeStreamParser(
+          options.eventRecorder,
+          checkpoints.request,
+        );
+        continue;
+      }
+    }
+    break;
     }
     const publication = await publishHarnessPatch({
       assignment,

@@ -14,9 +14,12 @@ import type { WorkerExecutor } from "../../../apps/worker/src/executor.ts";
 import {
   applyRepairMoves,
   buildRepairPrompt,
+  buildUntouchedFindingsPrompt,
   readRepairInput,
   repairCommitMessage,
   repairDisputeResult,
+  untouchedFindingsFault,
+  untouchedFixedFindings,
 } from "../../../apps/worker/src/harness-common.ts";
 import {
   checkOutputTail,
@@ -1070,6 +1073,144 @@ export function registerWorkerRepairCases(): void {
         assertEquals(
           await readFile(join(root, "migrations/0458_add.sql"), "utf8"),
           "select 1;\n",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  const untouchedRequest = {
+    revision: "0".repeat(40),
+    findings: [
+      finding({
+        fingerprint: fingerprintOf(1),
+        severity: "blocker",
+        path: "src/digests.ts",
+        detail: "The digests are stale.",
+      }),
+      finding({
+        fingerprint: fingerprintOf(2),
+        severity: "blocker",
+        path: "src/pins.ts",
+        detail: "No pins.",
+      }),
+    ],
+    failedChecks: [],
+  };
+  const untouchedRoot = async () => {
+    const root = await mkdtemp(join(tmpdir(), "bakery-untouched-"));
+    await mkdir(join(root, "src"), { recursive: true });
+    await writeFile(join(root, "src/digests.ts"), "a\n");
+    await writeFile(join(root, "src/pins.ts"), "a\n");
+    await commitAll(root);
+    return root;
+  };
+
+  repairTest(
+    "a finding marked fixed whose file is untouched is named for a repeat repair",
+    async () => {
+      const root = await untouchedRoot();
+      try {
+        await writeFile(join(root, "src/digests.ts"), "b\n");
+        const missed = await untouchedFixedFindings(
+          root,
+          "Fixed both.",
+          untouchedRequest,
+        );
+        assertEquals(missed.map(({ id }) => id), ["F2"]);
+        const prompt = buildUntouchedFindingsPrompt(missed);
+        assertStringIncludes(prompt, "F2");
+        assertStringIncludes(prompt, "src/pins.ts");
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a second repair that still misses the file fails the step",
+    async () => {
+      const root = await untouchedRoot();
+      try {
+        const missed = await untouchedFixedFindings(
+          root,
+          "Fixed both.",
+          untouchedRequest,
+        );
+        assertEquals(missed.length, 2);
+        const fault = untouchedFindingsFault(
+          { prefix: "TEST_HARNESS" },
+          missed,
+        );
+        assertStringIncludes(
+          JSON.stringify(fault),
+          "TEST_HARNESS_REPAIR_FIXED_FILE_UNTOUCHED",
+        );
+        assertStringIncludes(
+          JSON.stringify(fault),
+          "A finding was marked fixed but the change does not touch its file",
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a repair that touches every file it marks fixed goes on",
+    async () => {
+      const root = await untouchedRoot();
+      try {
+        await writeFile(join(root, "src/digests.ts"), "b\n");
+        await writeFile(join(root, "src/pins.ts"), "b\n");
+        assertEquals(
+          await untouchedFixedFindings(root, "Fixed.", untouchedRequest),
+          [],
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a disputed finding or a verification round needs no touched file",
+    async () => {
+      const root = await untouchedRoot();
+      try {
+        await writeFile(join(root, "src/digests.ts"), "b\n");
+        assertEquals(
+          await untouchedFixedFindings(
+            root,
+            "disputed F2: the pins already exist.",
+            untouchedRequest,
+          ),
+          [],
+        );
+        assertEquals(
+          await untouchedFixedFindings(root, "Done.", {
+            ...untouchedRequest,
+            verification: true,
+          }),
+          [],
+        );
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  repairTest(
+    "a finding whose file was removed counts as touched",
+    async () => {
+      const root = await untouchedRoot();
+      try {
+        await writeFile(join(root, "src/digests.ts"), "b\n");
+        await rm(join(root, "src/pins.ts"));
+        assertEquals(
+          await untouchedFixedFindings(root, "Fixed.", untouchedRequest),
+          [],
         );
       } finally {
         await rm(root, { recursive: true, force: true });
