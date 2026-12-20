@@ -604,7 +604,7 @@ test("a run that finished without a pull request offers a new run with Deliver p
   await still(page, "finished-without-pull-request-new-run");
 });
 
-test("a run that finished with a pull request offers no new run", async ({ page }) => {
+test("a run that finished with an open pull request offers a new run that updates it", async ({ page }) => {
   const pullRequestsRead = page.waitForResponse((response) =>
     response.url().includes("/v1/pull-requests")
   );
@@ -632,8 +632,9 @@ test("a run that finished with a pull request offers no new run", async ({ page 
   );
   await pullRequestsRead;
   await expect(page.getByText("1 step in 29 s")).toBeVisible();
+  await expect(page.getByText("This run updates PR 1.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start a new run" }))
-    .toHaveCount(0);
+    .toBeVisible();
 });
 
 test("a pull request list that cannot be read says so and reads it again", async ({ page }) => {
@@ -743,6 +744,7 @@ test("a start key left from the run the task shows does not hold back a new run"
   await answerStarts(page, started);
   await page.getByRole("button", { name: "Start a new run" }).click();
   await expect(page.getByText(NOT_CONFIRMED)).toHaveCount(0);
+  await still(page, "start-new-run-after-earlier-start");
   await startAgent(page).click();
   await expect.poll(() => started.length).toBe(1);
   expect(started[0]).not.toBe(`${EARLIER_INTENT}:run`);
