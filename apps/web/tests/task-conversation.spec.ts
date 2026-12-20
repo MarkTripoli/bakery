@@ -2114,6 +2114,61 @@ test("a failed turn shows its failure", async ({ page }) => {
     .toBeVisible();
 });
 
+const staleFailure = () =>
+  turn("failed", {
+    finishedAt: stamp(6),
+    updatedAt: stamp(6),
+    failure: {
+      type: "about:blank",
+      title: "Failed",
+      status: 500,
+      detail: "Live coordinator turns run on the claude_code harness only",
+      code: "coordinator_unavailable",
+      requestId: "00000000-0000-4000-8000-000000000110",
+      traceId: "00000000-0000-4000-8000-000000000111",
+      retryable: false,
+    },
+  });
+
+test("a run that starts after a failed turn clears the failure line", async ({ page }) => {
+  await openRun(page, "running", { turns: [staleFailure()] }, [stepFixture], {
+    createdAt: stamp(8),
+    startedAt: stamp(9),
+  });
+  await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
+});
+
+test("a failed turn newer than the run still shows its failure", async ({ page }) => {
+  await openRun(page, "running", { turns: [staleFailure()] }, [stepFixture], {
+    createdAt: stamp(1),
+    startedAt: stamp(2),
+  });
+  await expect(page.getByText("The last agent turn failed")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Live coordinator turns run on the claude_code harness only",
+    ),
+  ).toBeVisible();
+});
+
+test("a successful turn after a failed one clears the failure line", async ({ page }) => {
+  await open(
+    page,
+    world({
+      turns: [
+        turn("completed", {
+          id: "00000000-0000-4000-8000-000000000302",
+          finishedAt: stamp(9),
+          createdAt: stamp(8),
+          updatedAt: stamp(9),
+        }),
+        staleFailure(),
+      ],
+    }),
+  );
+  await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
+});
+
 const noAnsweringAgentTurn = () =>
   turn("failed", {
     failure: {
