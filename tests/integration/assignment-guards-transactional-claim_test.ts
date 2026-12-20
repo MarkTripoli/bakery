@@ -273,7 +273,8 @@ test("real claim durably rejects malformed work and reaches valid quality.check"
     assertEquals(malformedState.attempts, []);
     assertEquals(malformedState.step.error, {
       code: "INVALID_ASSIGNMENT_PAYLOAD",
-      message: "Queued assignment payload is invalid.",
+      message:
+        "Queued assignment payload is invalid. Rejected: agentVersionId. Retry the task after correcting it.",
     });
 
     const audit = await fixture.pgDatabase.query<{
@@ -314,6 +315,96 @@ test("real claim durably rejects malformed work and reaches valid quality.check"
       [fixture.organizationId],
     );
     assertEquals(attempts.rows.map((row) => row.jobId), [valid.jobId]);
+  }));
+
+test("a rejected payload fails only its own job and task, and leaves that task restartable with the reason shown", () =>
+  withWorkerFixture(async (fixture) => {
+    const capabilities = [
+      ...new Set([
+        ...workerFixtureCapabilities,
+        ...workerActionCapabilities("rpi.design"),
+      ]),
+    ];
+    const worker = await registeredWorker(fixture, {
+      name: "rejection-scope-and-retry",
+      capabilities,
+    });
+    const malformed = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "rpi.design",
+        priority: 2,
+        input: { researchArtifact: crypto.randomUUID() },
+      },
+    );
+    const valid = await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        priority: 1,
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "HEAD",
+          checks: ["fmt"],
+        },
+      },
+    );
+    const claimKey = crypto.randomUUID();
+    const response = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      {
+        claimKey,
+        workerHostId: worker.registration.workerHostId,
+        capabilities,
+        supportedActions: ["rpi.design", "quality.check"],
+      },
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(response.status, 200);
+
+    const taskStates = async (taskId: string, runId: string) => {
+      const task = await fixture.pgDatabase.query<
+        { status: string; currentRunId: string | null }
+      >(
+        `select status, current_run_id as "currentRunId"
+           from bakery.tasks where organization_id = $1 and id = $2`,
+        [fixture.organizationId, taskId],
+      );
+      const run = await fixture.pgDatabase.query<{ status: string }>(
+        `select status from bakery.workflow_runs
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, runId],
+      );
+      return { task: task.rows[0], run: run.rows[0]?.status };
+    };
+
+    const rejected = await taskStates(malformed.taskId, malformed.runId);
+    assertEquals(rejected.task?.status, "failed");
+    assertEquals(rejected.task?.currentRunId, malformed.runId);
+    assertEquals(rejected.run, "failed");
+    const rejectedState = await readExecutionState(
+      fixture.pgDatabase,
+      malformed.jobId,
+    );
+    assertEquals(rejectedState.step.error, {
+      code: "INVALID_ASSIGNMENT_PAYLOAD",
+      message:
+        "Queued assignment payload is invalid. Rejected: agentVersionId. Retry the task after correcting it.",
+    });
+
+    const untouched = await taskStates(valid.taskId, valid.runId);
+    assert(untouched.task?.status !== "failed");
+    assert(untouched.run !== "failed");
+    assertEquals(
+      (await readExecutionState(fixture.pgDatabase, valid.jobId)).job.status,
+      "leased",
+    );
   }));
 
 test("authenticated claim disposes legacy agent-policy and wrong-input jobs before valid work", () =>
@@ -415,10 +506,13 @@ test("authenticated claim disposes legacy agent-policy and wrong-input jobs befo
       assertEquals(state.job.status, "failed");
       assertEquals(state.job.currentFence, "1");
       assertEquals(state.attempts, []);
-      assertEquals(state.step.error, {
-        code: "INVALID_ASSIGNMENT_PAYLOAD",
-        message: "Queued assignment payload is invalid.",
-      });
+      const stepError = state.step.error as { code: string; message: string };
+      assertEquals(stepError.code, "INVALID_ASSIGNMENT_PAYLOAD");
+      assert(
+        stepError.message.startsWith(
+          "Queued assignment payload is invalid. Rejected: ",
+        ),
+      );
       const audit = await fixture.pgDatabase.query<{ count: string }>(
         `select count(*)::text as count from bakery.audit_events
           where organization_id = $1 and resource_id = $2
@@ -611,7 +705,8 @@ test("invalid-only claim durably fails, replays, and stays attempt-free", () =>
     assertEquals(afterFirst.step.status, "failed");
     assertEquals(afterFirst.step.error, {
       code: "INVALID_ASSIGNMENT_PAYLOAD",
-      message: "Queued assignment payload is invalid.",
+      message:
+        "Queued assignment payload is invalid. Rejected: agentVersionId. Retry the task after correcting it.",
     });
     assertEquals(afterFirst.attempts, []);
 
