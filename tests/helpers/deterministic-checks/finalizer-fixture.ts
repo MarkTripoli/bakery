@@ -122,7 +122,6 @@ export type ScenarioOptions = PolicyOptions & {
   context?: (base: ExecutionContext) => unknown;
   /** How long ago the attempt began; the window durations must fit in. */
   attemptAge?: string;
-  /** Runs between the first claim and the input rewrite; the scenario binds the claim it returns. */
   reclaim?: (
     first: WorkerAssignment,
     worker: RegisteredWorker,
