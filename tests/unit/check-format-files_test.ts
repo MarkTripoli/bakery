@@ -51,6 +51,9 @@ test("the listed files drop plugin compile lines and repeats", () => {
 
 test("the report names every file and is empty when there are none", () => {
   const report = formatFilesReport(["a.ts", "b.ts"]);
-  assertEquals(report.includes("Files that need formatting (2):\na.ts\nb.ts"), true);
+  assertEquals(
+    report.includes("Files that need formatting (2):\na.ts\nb.ts"),
+    true,
+  );
   assertEquals(formatFilesReport([]), "");
 });
