@@ -597,6 +597,48 @@ test("a run that is no longer open has no next step, and its old owner is refuse
     assertEquals((await rows(fixture, seeded)).length, 1);
   }));
 
+test("the engine owner fence: an ended and released run answers none, a lost owner on a live run throws, an active owner is served", () =>
+  withWorkerFixture(async (fixture) => {
+    const live = await seedPlanRun(fixture, await chain());
+    const active = await live.repository.findNext(live.job.runId, live.owner);
+    assertEquals(active?.stepKey, live.firstKey);
+    assertEquals(
+      (await live.repository.findNextSet(live.job.runId, live.owner)).length,
+      1,
+    );
+    const stale = { ...live.owner, token: "someone-else" };
+    await assertRejects(
+      () => live.repository.findNext(live.job.runId, stale),
+      Error,
+      "WORKFLOW_ENGINE_OWNER_LOST",
+    );
+    await assertRejects(
+      () => live.repository.findNextSet(live.job.runId, stale),
+      Error,
+      "WORKFLOW_ENGINE_OWNER_LOST",
+    );
+
+    const ended = await seedPlanRun(fixture, await chain());
+    await setRow(fixture, ended, ended.firstKey, "completed", { n: 1 });
+    await ended.repository.findNext(ended.job.runId, ended.owner);
+    await setRow(fixture, ended, "second", "completed", {});
+    assertEquals(
+      await ended.repository.findNext(ended.job.runId, ended.owner),
+      undefined,
+    );
+    const end = await state(fixture, ended);
+    assertEquals(end.run.status, "completed");
+    assertEquals(end.run.owner, null);
+    assertEquals(
+      await ended.repository.findNext(ended.job.runId, ended.owner),
+      undefined,
+    );
+    assertEquals(
+      await ended.repository.findNextSet(ended.job.runId, ended.owner),
+      [],
+    );
+  }));
+
 test("an engine failure between plan steps ends the run, by owner object and by token", () =>
   withWorkerFixture(async (fixture) => {
     for (const byToken of [false, true]) {
