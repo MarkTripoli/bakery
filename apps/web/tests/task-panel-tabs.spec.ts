@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { openPanelTab } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 
 const taskId = "00000000-0000-4000-8000-000000000012";
@@ -101,6 +103,8 @@ const checkArtifact = {
   version: 1,
 };
 
+const checkBody = '{"result":"passed"}';
+
 const checkVersion = {
   id: versionId,
   artifactId,
@@ -108,8 +112,8 @@ const checkVersion = {
   runStepId: stepId,
   authorId: "00000000-0000-4000-8000-000000000001",
   mediaType: "application/json",
-  sizeBytes: 40,
-  sha256: "a".repeat(64),
+  sizeBytes: Buffer.byteLength(checkBody),
+  sha256: createHash("sha256").update(checkBody).digest("hex"),
   subjectHeadSha: null,
   subjectBaseSha: null,
   metadata: {},
@@ -118,9 +122,90 @@ const checkVersion = {
   version: 1,
 };
 
+const patchArtifactId = "00000000-0000-4000-8000-000000000063";
+const patchVersionId = "00000000-0000-4000-8000-000000000064";
+
+const patchArtifact = {
+  ...checkArtifact,
+  id: patchArtifactId,
+  artifactType: "patch",
+  name: "change.patch",
+  currentVersionId: patchVersionId,
+};
+
+const patchVersion = {
+  ...checkVersion,
+  id: patchVersionId,
+  artifactId: patchArtifactId,
+};
+
+const decidedApproval = {
+  id: "00000000-0000-4000-8000-000000000050",
+  kind: "approval",
+  taskId,
+  conversationId: task.conversationId,
+  turnId: null,
+  runId: null,
+  prompt: "Approve the design before Bakery builds.",
+  status: "answered",
+  subjectType: "run_step",
+  subjectId: runId,
+  subjectDigest: "d".repeat(64),
+  scope: null,
+  policyDigest: "e".repeat(64),
+  decision: "approve",
+  decisionComment: "Looks right, go ahead",
+  decidedBy: "00000000-0000-4000-8000-000000000077",
+  decidedAt: "2026-01-01T00:05:00.000Z",
+  consumedAt: null,
+  consumedByRunId: null,
+  revokedAt: null,
+  revokedBy: null,
+  expiresAt: "2026-02-01T00:00:00.000Z",
+  createdAt: stamp,
+  updatedAt: stamp,
+  version: 2,
+  mayDecide: false,
+};
+
+const passedCheck = {
+  id: "00000000-0000-4000-8000-000000000101",
+  runId,
+  runStepId: null,
+  pullRequestId: null,
+  checkId: "unit-tests",
+  checkName: "unit-tests",
+  kind: "command",
+  ruleKey: null,
+  headSha: "4be19c2".padEnd(40, "a"),
+  baseSha: "a7254e7".padEnd(40, "c"),
+  profileDigest: null,
+  policyDigest: "c".repeat(64),
+  subjectDigest: "a".repeat(64),
+  checkerDigest: null,
+  titleDigest: null,
+  bodyDigest: null,
+  mergeMessageDigest: null,
+  commitSelectionDigest: null,
+  result: "passed",
+  reason: "verified",
+  exitCode: 0,
+  durationMs: 1000,
+  outputDigest: null,
+  evidenceVersionId: null,
+  providerRunId: null,
+  createdAt: stamp,
+  updatedAt: stamp,
+  version: 1,
+};
+
 const list = <T>(items: T[]) => ({ items, nextCursor: null });
 
-async function openTask(page: Page, artifacts: unknown[]) {
+async function openTask(
+  page: Page,
+  artifacts: unknown[],
+  prepare: (page: Page) => Promise<void> = async () => {},
+) {
   await page.route("**/v1/**", (route) => route.fulfill({ json: list([]) }));
   await mockAuthenticatedSession(page);
   await page.route(
@@ -147,27 +232,22 @@ async function openTask(page: Page, artifacts: unknown[]) {
     `**/v1/artifacts/${artifactId}/versions*`,
     (route) => route.fulfill({ json: list([checkVersion]) }),
   );
-  await page.goto(`/tasks/${taskId}`);
-}
-
-async function openPanelTab(page: Page, name: string) {
-  const panel = page.locator('[data-ui-region="tool-panel"]');
-  if (await panel.count() === 0) {
-    const buttons = page.locator('[data-ui-region="tool-buttons"]');
-    await expect(buttons).toBeVisible();
-    if (await buttons.getAttribute("role") === "group") {
-      await buttons.getByRole("button", { name, exact: true }).click();
-    } else {
-      await buttons.click();
-    }
-  }
-  await expect(panel).toBeVisible();
-  await panel.getByRole("tab", { name, exact: true }).click();
-  await expect(panel.getByRole("tab", { name, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await page.route(
+    `**/v1/artifacts/${patchArtifactId}/versions*`,
+    (route) => route.fulfill({ json: list([patchVersion]) }),
   );
-  return panel;
+  await page.route("**/v1/artifact-versions/*/content", (route) =>
+    route.fulfill({
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "content-length": String(Buffer.byteLength(checkBody)),
+        etag: `"${checkVersion.sha256}"`,
+      },
+      body: checkBody,
+    }));
+  await prepare(page);
+  await page.goto(`/tasks/${taskId}`);
 }
 
 test.describe("task page main column and right panel", () => {
@@ -217,4 +297,89 @@ test.describe("task page main column and right panel", () => {
     await row.getByRole("button", { name: "Open artifact" }).click();
     await expect(panel.locator('[data-slot="artifact-list"]')).toHaveCount(0);
   });
+
+  test("an opened artifact downloads its verified bytes", async ({ page }) => {
+    await openTask(page, [checkArtifact]);
+    const panel = await openPanelTab(page, "Artifacts");
+    await panel.getByRole("button", { name: "Open artifact" }).click();
+    const download = panel.getByRole("button", {
+      name: "Download",
+      exact: true,
+    });
+    await expect(download).toBeEnabled();
+    const [saved] = await Promise.all([
+      page.waitForEvent("download"),
+      download.click(),
+    ]);
+    expect(saved.suggestedFilename()).toContain("check-");
+  });
+
+  test("a decided approval shows in the main column with who, note and time", async ({ page }) => {
+    await openTask(page, [], async (prepared) => {
+      await prepared.route(
+        "**/v1/approvals?*",
+        (route) => route.fulfill({ json: list([decidedApproval]) }),
+      );
+    });
+    const outcome = page.locator(
+      `[data-message-id="approval-${decidedApproval.id}"]`,
+    );
+    await expect(outcome).toBeVisible();
+    await expect(outcome).toHaveAttribute("data-variant", "system");
+    await expect(outcome).toContainText(
+      "Approved by A teammate: Looks right, go ahead",
+    );
+    await expect(outcome.locator("time")).toHaveAttribute(
+      "datetime",
+      decidedApproval.decidedAt,
+    );
+    await still(page, "task-main-column-approval");
+  });
+
+  test("a check result appears in the Checks tab", async ({ page }) => {
+    await openTask(page, [], async (prepared) => {
+      await prepared.route(
+        `**/v1/runs/${runId}/checks*`,
+        (route) => route.fulfill({ json: list([passedCheck]) }),
+      );
+    });
+    const checks = await openPanelTab(page, "Checks");
+    await expect(checks.getByText("No checks have run yet")).toBeHidden();
+    await expect(checks.locator('[data-testid="delivery-section"]'))
+      .toBeVisible();
+  });
+
+  test("the revision content appears in the Related tab", async ({ page }) => {
+    await openTask(page, [patchArtifact]);
+    const related = await openPanelTab(page, "Related");
+    await expect(related.locator('[data-slot="run-revision"]')).toBeVisible();
+  });
 });
+
+for (
+  const viewport of [
+    { name: "1440x900", width: 1440, height: 900 },
+    { name: "390x844", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`task panel tabs at ${viewport.name}`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    for (const tab of ["Changes", "Checks", "Artifacts", "Related"]) {
+      test(`${tab} with a task that has checks and artifacts`, async ({ page }) => {
+        await openTask(page, [checkArtifact, patchArtifact], async (prepared) => {
+          await prepared.route(
+            `**/v1/runs/${runId}/checks*`,
+            (route) => route.fulfill({ json: list([passedCheck]) }),
+          );
+          await prepared.route(
+            "**/v1/approvals?*",
+            (route) => route.fulfill({ json: list([decidedApproval]) }),
+          );
+        });
+        const panel = await openPanelTab(page, tab);
+        await still(page, `task-tabs-${tab.toLowerCase()}`, panel);
+      });
+    }
+  });
+}

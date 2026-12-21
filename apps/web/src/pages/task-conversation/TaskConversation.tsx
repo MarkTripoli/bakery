@@ -807,6 +807,36 @@ export function TaskConversation(
       : message.messageType === "system"
       ? "system" as const
       : "agent" as const;
+  const decidedApprovals = (approvals.data?.items ?? [])
+    .filter((item) =>
+      item.subjectType === "run_step" &&
+      item.subjectId === task.currentRunId && item.decidedAt != null &&
+      decisionOf(item) !== null
+    )
+    .sort((a, b) => a.decidedAt!.localeCompare(b.decidedAt!));
+  const approvalOutcome = (item: (typeof decidedApprovals)[number]) => {
+    const choice = decisionOf(item)!;
+    const note = (item.decisionComment ?? "").trim();
+    const name = item.decidedBy === principalId
+      ? t("tasks.conversation.author.you")
+      : nameOf(item.decidedBy) ?? t("tasks.conversation.author.member");
+    return note === ""
+      ? t(`tasks.conversation.approval.${choice}`, { name })
+      : t(`tasks.conversation.approval.${choice}Note`, { name, note });
+  };
+  const approvalOutcomes = decidedApprovals.map((item) => (
+    <TranscriptMessage
+      key={`approval-${item.id}`}
+      id={`approval-${item.id}`}
+      author={t("tasks.conversation.author.system")}
+      time={time(item.decidedAt!)}
+      dateTime={item.decidedAt!}
+      variant="system"
+      mine={false}
+    >
+      {approvalOutcome(item)}
+    </TranscriptMessage>
+  ));
   // An unknown outcome is settled once the approval reads as no longer open:
   // the recorded decision (or the next approval) shows instead of a retry.
   const unknownSettled = decision?.phase === "unknown" &&
@@ -1077,7 +1107,8 @@ export function TaskConversation(
         {t("tasks.conversation.error")}
       </Notice>
     )
-    : transcript.length === 0 && !messages.hasNextPage
+    : transcript.length === 0 && approvalOutcomes.length === 0 &&
+        !messages.hasNextPage
     ? (
       <p
         data-ui-region="conversation-empty"
@@ -1130,6 +1161,7 @@ export function TaskConversation(
             <MessageProposals messageId={message.id} />
           </Fragment>
         ))}
+        {approvalOutcomes}
       </div>
     );
   return (

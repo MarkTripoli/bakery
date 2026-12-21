@@ -4,7 +4,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
-import { openRunTool, rawOutput } from "./helpers/run-view.ts";
+import { openPanelTab, openRunTool, rawOutput } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 const id = "00000000-0000-4000-8000-000000000012";
 const runId = "00000000-0000-4000-8000-000000000020";
@@ -1113,14 +1113,14 @@ test("current artifact metadata advances without reloading the task", async ({ p
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
   await page.goto(`/tasks/${id}`);
-  const card = page.locator('[data-ui-region="task-files"]');
-  await expect(card.getByText(/^Version 3 · /)).toBeVisible();
+  const card = await openPanelTab(page, "Artifacts");
+  await expect(card.getByText(/ · Version 3 · /)).toBeVisible();
   await expect(card).not.toContainText("sha256");
   revision = 4;
-  await expect(card.getByText(/^Version 4 · /)).toBeVisible({
+  await expect(card.getByText(/ · Version 4 · /)).toBeVisible({
     timeout: 10_000,
   });
-  await expect(card.getByText(/^Version 3 · /)).toHaveCount(0);
+  await expect(card.getByText(/ · Version 3 · /)).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Download", exact: true }))
     .toBeEnabled();
   await page.route(

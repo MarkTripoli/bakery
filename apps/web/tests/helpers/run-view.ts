@@ -36,6 +36,24 @@ export async function openRunTool(page: Page): Promise<Locator> {
   return runTool(page);
 }
 
+export async function openPanelTab(page: Page, name: string): Promise<Locator> {
+  const panel = page.locator('[data-ui-region="tool-panel"]');
+  if (await panel.count() === 0) {
+    const buttons = page.locator('[data-ui-region="tool-buttons"]');
+    await expect(buttons).toBeVisible();
+    if (await buttons.getAttribute("role") === "group") {
+      await buttons.getByRole("button", { name, exact: true }).click();
+    } else {
+      await buttons.click();
+    }
+  }
+  await expect(panel).toBeVisible();
+  const tab = panel.getByRole("tab", { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  return panel;
+}
+
 export async function closeTools(page: Page): Promise<void> {
   const panel = page.locator('[data-ui-region="tool-panel"]');
   if (await panel.count() === 0) return;

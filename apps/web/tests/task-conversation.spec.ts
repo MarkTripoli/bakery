@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import {
+  openPanelTab,
   openRunTool,
   rawOutput,
   runState,
@@ -8231,21 +8232,21 @@ test.describe("a written content task", () => {
       );
     }
     await page.reload();
-    const files = page.locator('[data-ui-region="task-files"]');
+    const files = await openPanelTab(page, "Artifacts");
     const cards = files.getByRole("listitem");
     await expect(cards).toHaveCount(5);
-    await expect(files.getByRole("heading", { name: "Files from this task" }))
-      .toBeVisible();
-    await expect(cards).toContainText([
-      "Task brief",
-      "Draft 1",
-      "Review",
-      "Draft 2 (revised)",
-      "Write the release note.md",
-    ]);
-    await expect(cards.nth(4).getByText("Published", { exact: true }))
-      .toBeVisible();
-    await expect(page.getByLabel("Task artifacts")).not.toContainText(
+    for (
+      const label of [
+        "Task brief",
+        "Draft 1",
+        "Review",
+        "Draft 2 (revised)",
+        "Write the release note.md",
+      ]
+    ) {
+      await expect(cards.filter({ hasText: label }).first()).toBeVisible();
+    }
+    await expect(files).not.toContainText(
       /freeform-|task-brief-|output-transcript|[0-9a-f]{8}-[0-9a-f]{4}-/,
     );
   });

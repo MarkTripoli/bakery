@@ -172,16 +172,14 @@ function ArtifactRow(
         <FileIcon aria-hidden="true" />
         <span className="min-w-0 break-words">{label.primary}</span>
       </Button>
-      {label.secondary === null
-        ? null
-        : (
-          <p
-            data-slot="artifact-file-name"
-            className="min-w-0 text-xs break-all text-muted-foreground"
-          >
-            {label.secondary}
-          </p>
-        )}
+      {label.secondary === null ? null : (
+        <p
+          data-slot="artifact-file-name"
+          className="min-w-0 text-xs break-all text-muted-foreground"
+        >
+          {label.secondary}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {current.state === "ready"
           ? t("tasks.tools.artifacts.rowMetaVersion", {
