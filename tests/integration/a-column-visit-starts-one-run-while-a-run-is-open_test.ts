@@ -75,10 +75,12 @@ const visitsOf = async (fixture: WorkerFixture, taskId: string) =>
   )).rows;
 
 const runCount = async (fixture: WorkerFixture, taskId: string) =>
-  Number((await fixture.pgDatabase.query<{ count: string }>(
-    `select count(*) as count from bakery.workflow_runs where task_id = $1`,
-    [taskId],
-  )).rows[0].count);
+  Number(
+    (await fixture.pgDatabase.query<{ count: string }>(
+      `select count(*) as count from bakery.workflow_runs where task_id = $1`,
+      [taskId],
+    )).rows[0].count,
+  );
 
 test("a task moving into a workflow column records one visit with the run it started", () =>
   withFixture(async (fixture) => {

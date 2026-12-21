@@ -713,7 +713,6 @@ test("consuming an approval returns the exact approved revision, which reaches t
           planning_only: false,
         },
         approvalId: approval.id,
-        runId: crypto.randomUUID(),
         requestId: crypto.randomUUID(),
         traceId: crypto.randomUUID(),
       });
@@ -759,7 +758,6 @@ test("consuming an approval returns the exact approved revision, which reaches t
                 planning_only: false,
               },
               approvalId: approval.id,
-              runId: crypto.randomUUID(),
               requestId: crypto.randomUUID(),
               traceId: crypto.randomUUID(),
             }),
