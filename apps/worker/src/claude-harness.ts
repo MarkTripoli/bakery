@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { isNotFound } from "@bakery/config/process";
 import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
+import { withCommentRule } from "./added-comments.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
@@ -1690,9 +1691,12 @@ async function executeClaudeHarness(
     );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repairWithOutput !== undefined
-        ? buildRepairPrompt(repairWithOutput)
-        : implementPrompt(planArtifact, input, { shell: false }),
+      await withCommentRule(
+        repairWithOutput !== undefined
+          ? buildRepairPrompt(repairWithOutput)
+          : implementPrompt(planArtifact, input, { shell: false }),
+        worktree,
+      ),
       input,
     ),
     baseMerge.skipped(),

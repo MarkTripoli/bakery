@@ -66,8 +66,16 @@ import {
   ReviewerModelOutputSchema,
   reviewerOutputJsonSchema,
   reviewPinsFromProfile,
+  type ReviewerFinding,
 } from "./review-report.ts";
 import { provenCanceledOutcome } from "./task-brief.ts";
+import {
+  type AddedComment,
+  commentFindings,
+  findAddedComments,
+  formatAddedComments,
+  repositoryForbidsComments,
+} from "./added-comments.ts";
 import type {
   JobAssignment,
   JsonValue,
@@ -425,6 +433,7 @@ export function reviewPrompt(input: {
   /** Symlinks that pointed outside the checkout and were removed before the run. */
   readonly removedSymlinks: number;
   readonly boundary: string;
+  readonly commentCheck?: readonly string[];
   readonly contextSection?: string;
   readonly skillSection?: string;
   readonly phase?: DocumentPhase;
@@ -458,6 +467,13 @@ export function reviewPrompt(input: {
     "Severity: blocker means the change is wrong or unsafe and must not ship; major means a significant defect that must be fixed before delivery; minor means a small defect worth fixing; note means an observation that needs no action. Only blocker and major findings block delivery.",
     "Each finding needs a severity, a short stable category, a short stable title without line numbers, a repository-relative path, a line number or null, and a detail of at most 500 characters saying what is wrong and how to fix it. An issue that is still present in a later review must keep the same category and title.",
     "You cannot approve anything. Bakery decides from your findings and from its own recorded check results; the check run ids below are only the identifiers of those results, and you cannot read them.",
+    ...(input.commentCheck === undefined ? [] : [
+      input.commentCheck.length === 0
+        ? "Bakery's deterministic comment check passed: the diff adds no comment lines."
+        : `Bakery's deterministic comment check failed and reports these added comment lines itself, so do not repeat them as findings:\n${
+          input.commentCheck.join("\n")
+        }`,
+    ]),
     "Answer with one structured object holding `findings`, empty when you found nothing that needs attention.",
     "",
     ...(input.skillSection
@@ -492,6 +508,13 @@ export function reviewPrompt(input: {
     "",
     "Answer now with the structured object only.",
   ].join("\n");
+}
+
+export function withCommentFindings(
+  findings: readonly ReviewerFinding[],
+  comments: readonly AddedComment[],
+): ReviewerFinding[] {
+  return [...commentFindings(comments), ...findings];
 }
 
 function structuredOutput(record: JsonObject): unknown {
@@ -736,6 +759,8 @@ async function executeReview(
     if (diff === "aborted") return provenCanceledOutcome();
     const diffFault = gitReadFault(diff, "diff");
     if (diffFault !== undefined) return diffFault;
+    const forbidsComments = await repositoryForbidsComments(layout.worktree);
+    const addedComments = forbidsComments ? findAddedComments(diff.text) : [];
 
     const configPath = join(layout.root, "config");
     try {
@@ -781,6 +806,13 @@ async function executeReview(
         ? diff.text
         : "(the candidate has no changes against the base commit)",
       diffTruncated: diff.truncated,
+      ...(forbidsComments
+        ? {
+          commentCheck: formatAddedComments(addedComments).split("\n").filter(
+            (line) => line.length > 0,
+          ),
+        }
+        : {}),
       removedSymlinks,
       boundary: crypto.randomUUID(),
     });
@@ -911,7 +943,7 @@ async function executeReview(
         baseSha: pins.baseSha,
         policyDigest: pins.policyDigest,
       },
-      answer.data.findings,
+      withCommentFindings(answer.data.findings, addedComments),
       givenFindingIds,
     );
     if (assembled.status === "findings_limit") {

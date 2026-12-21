@@ -22,6 +22,7 @@ import {
   piLargeInputExtension,
 } from "./pi-large-input-extension.ts";
 import type { ToolGatewayFactory } from "./tool-gateway.ts";
+import { withCommentRule } from "./added-comments.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   executeRpiFreeform,
@@ -1951,9 +1952,12 @@ async function executePiHarness(
     );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repairWithOutput !== undefined
-        ? buildRepairPrompt(repairWithOutput)
-        : implementPrompt(planArtifact, input),
+      await withCommentRule(
+        repairWithOutput !== undefined
+          ? buildRepairPrompt(repairWithOutput)
+          : implementPrompt(planArtifact, input),
+        worktree,
+      ),
       input,
     ),
     baseMerge.skipped(),
