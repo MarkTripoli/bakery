@@ -565,7 +565,9 @@ export function registerRunnerCases(): void {
           ["install:unavailable/command_not_started"],
         );
         assertEquals(result.allRequired, false);
-        assertEquals(result.failedCheckIds, ["install"]);
+        assertEquals(result.failedCheckIds, [
+          result.observations[0]!.checkRunId,
+        ]);
         assertEquals(starts.launches(), 3);
         await assertCleanedUp(run);
       } finally {

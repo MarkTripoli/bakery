@@ -40,7 +40,6 @@ export function reasonSentence(
   return { key: REASON_KEY[reason] };
 }
 
-/** The run-stop body for unavailable checks: names the check and its cause when known, else counts them. */
 export function checksUnavailableBody(
   t: Translator,
   now: Readonly<{
