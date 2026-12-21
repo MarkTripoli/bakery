@@ -36,7 +36,9 @@ const FAILED_FILE_LINE = /^failed file: \S+/;
 const DENO_ERROR_HEADER = /^.+ => \S+:\d+:\d+$/;
 const DENO_FAILED_LINE = /^.+ \.\.\. FAILED\b/;
 const DENO_ERROR_LINE = /^error: \S/;
-const STACK_FRAME = /^\s+at /;
+const DENO_SECTION_HEADING = /^ [A-Z]+ $/;
+const DENO_ERROR_BODY_MAX_LINES = 30;
+const STACK_FRAME =/^\s+at /;
 const INDENTED = /^\s+\S/;
 
 function clipped(text: string, maxChars: number): string {
@@ -45,12 +47,22 @@ function clipped(text: string, maxChars: number): string {
     : `${text.slice(0, Math.max(0, maxChars - 1))}…`.toWellFormed();
 }
 
+function nextNonBlank(
+  lines: readonly string[],
+  from: number,
+): string | undefined {
+  for (let index = from; index < lines.length; index += 1) {
+    if (lines[index]!.trim() !== "") return lines[index];
+  }
+  return undefined;
+}
+
 function detailLines(lines: readonly string[], from: number): string[] {
   const detail: string[] = [];
   for (let index = from; index < lines.length; index += 1) {
     const line = lines[index]!;
     if (line.trim() === "") {
-      const next = lines[index + 1];
+      const next = nextNonBlank(lines, index + 1);
       if (next === undefined || !INDENTED.test(next)) break;
       detail.push(line);
       continue;
@@ -67,7 +79,22 @@ function denoDetailLines(lines: readonly string[], from: number): string[] {
   if (first === undefined || !DENO_ERROR_LINE.test(first)) {
     return detailLines(lines, from);
   }
-  return [first, ...detailLines(lines, from + 1)];
+  return [first, ...denoErrorBody(lines, from + 1)];
+}
+
+function denoErrorBody(lines: readonly string[], from: number): string[] {
+  const body: string[] = [];
+  for (
+    let index = from;
+    index < lines.length && body.length < DENO_ERROR_BODY_MAX_LINES;
+    index += 1
+  ) {
+    const line = lines[index]!;
+    if (DENO_ERROR_HEADER.test(line) || DENO_SECTION_HEADING.test(line)) break;
+    body.push(line);
+    if (STACK_FRAME.test(line)) break;
+  }
+  return body;
 }
 
 export function failingTestDigest(
