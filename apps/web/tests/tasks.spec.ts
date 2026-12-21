@@ -4719,6 +4719,26 @@ function sideChatWorld() {
       turn.finishedAt = stamp();
       turn.version = (turn.version as number) + 1;
     },
+    fallback(text: string) {
+      sequence += 1;
+      counter += 1;
+      messages.push({
+        id: sideUuid(counter * 2 + 200),
+        conversationId: SIDE_CHAT_ID,
+        authorId: null,
+        agentSessionId: null,
+        messageType: "system",
+        body: text,
+        clientMessageId: `fallback-${counter}`,
+        replyToId: null,
+        createdAt: stamp(),
+        updatedAt: stamp(),
+        version: 1,
+        sequence: String(sequence),
+        intent: "agent_output",
+        commentContext: null,
+      });
+    },
     fail(detail: string) {
       const turn = turns.at(-1)!;
       turn.status = "failed";
@@ -5206,7 +5226,34 @@ test(
   },
 );
 
-test("a side chat whose answerer cannot answer says to switch with Change and does not offer it", async ({ page }) => {
+test("a side chat whose chosen agent cannot answer is answered by the next one with one line saying so", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, {
+    role: "admin",
+    answerer: DRAFTING,
+    agents: [DRAFTING, EDITING, OLD_DRAFTER, CODEX],
+  });
+  await field.fill("What is left?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.fallback("Codex agent can't answer here, so Drafting agent answered.");
+  world.answer("Only the docs are left.");
+  await expect(panel).toContainText("Only the docs are left.", {
+    timeout: 20_000,
+  });
+  const line = panel.locator(
+    '[data-ui-region="tool-chat-answerer-fallback"]',
+  );
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveText(
+    "Codex agent can't answer here, so Drafting agent answered.",
+  );
+  await expect(panel.getByText("Change below")).toHaveCount(0);
+  await expect(panel.getByText("The agent can't answer right now"))
+    .toHaveCount(0);
+  await windowStill(page, "task-chat-answerer-fallback");
+});
+
+test("a side chat whose answerer cannot answer says so and does not offer it", async ({ page }) => {
   const { panel } = await openChatTab(page, {
     role: "admin",
     answerer: CODEX,
@@ -5214,8 +5261,9 @@ test("a side chat whose answerer cannot answer says to switch with Change and do
   });
   const footnote = panel.locator('[data-slot="chat-footnote"]');
   await expect(footnote).toContainText(
-    "Only you see this chat. Codex agent can't answer here. Switch this chat to Claude Code with Change below",
+    "Only you see this chat. Codex agent can't answer here.",
   );
+  await expect(footnote).not.toContainText("Change below");
   await expect(footnote).not.toContainText("Codex agent answers");
   await expect(footnote).not.toContainText("claude_code harness");
   await windowStill(page, "task-chat-answerer-cannot-answer");

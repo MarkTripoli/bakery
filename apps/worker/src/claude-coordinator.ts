@@ -180,6 +180,12 @@ export async function executeClaudeCoordinatorTurn(
         "CLAUDE_COORDINATOR_EXIT_NONZERO",
         `claude exited with code ${call.code}.`,
       );
+    case "usage_limited":
+      return fault(
+        "CLAUDE_COORDINATOR_USAGE_LIMITED",
+        "The Claude Code provider reported no usage left or a rate limit.",
+        429,
+      );
     case "invalid_stream":
       return fault(
         "CLAUDE_COORDINATOR_EXIT_NONZERO",
