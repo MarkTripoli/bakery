@@ -284,7 +284,7 @@ for (
       if (viewport.width >= 1280) {
         const tops = await Promise.all(
           ["Issues merged", "Time", "Spend"].map(async (label) =>
-            (await page.getByLabel(label).boundingBox())!.y
+            (await page.getByLabel(label, { exact: true }).boundingBox())!.y
           ),
         );
         expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
