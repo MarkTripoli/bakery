@@ -139,6 +139,133 @@ export async function planAffectedTests(input: {
   });
 }
 
+export const INTEGRATION_LANE: ChangedTestLane = {
+  prefixes: ["tests/integration/"],
+  owns: (path) => TEST_FILE.test(path) && path.startsWith("tests/integration/"),
+};
+
+export const INTEGRATION_DATABASE_VARIABLES = {
+  DATABASE_URL: "BAKERY_TEST_DATABASE_URL",
+  BAKERY_APP_DATABASE_URL: "BAKERY_TEST_APP_DATABASE_URL",
+  BAKERY_ADMIN_DATABASE_URL: "BAKERY_TEST_ADMIN_DATABASE_URL",
+} as const;
+
+const RESET_CONFIRMATION = "BAKERY_TEST_DATABASE_RESET_CONFIRMATION";
+const ALLOW_REMOTE_RESET = "BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET";
+
+const SERVER_PATH = /^apps\/server\//;
+
+export type IntegrationSelection = {
+  readonly files: readonly string[];
+  readonly overflow: number;
+};
+
+export function changesServerCode(changed: readonly string[]): boolean {
+  return codeChanges(changed).some((path) => SERVER_PATH.test(path));
+}
+
+export function laneOwnsIntegration(lane: ChangedTestLane): boolean {
+  return lane.prefixes.some((prefix) =>
+    prefix.startsWith("tests/integration/") ||
+    "tests/integration/".startsWith(prefix)
+  );
+}
+
+export function selectIntegrationTests(input: {
+  readonly changed: readonly string[];
+  readonly tests: readonly AffectedTestSource[];
+}): IntegrationSelection {
+  if (!changesServerCode(input.changed)) return { files: [], overflow: 0 };
+  const selection = selectAffectedTests({
+    changed: input.changed.filter((path) => SERVER_PATH.test(path)),
+    tests: input.tests.filter((source) => INTEGRATION_LANE.owns(source.path)),
+  });
+  return selection.kind === "tests"
+    ? { files: selection.files, overflow: selection.overflow }
+    : { files: [], overflow: 0 };
+}
+
+export async function planIntegrationTests(input: {
+  readonly worktree: string;
+  readonly changed: readonly string[];
+  readonly gitMs: number;
+  readonly signal: AbortSignal;
+}): Promise<IntegrationSelection | "aborted"> {
+  if (!changesServerCode(input.changed)) return { files: [], overflow: 0 };
+  const tests = await readLaneTests(
+    input.worktree,
+    INTEGRATION_LANE,
+    input.gitMs,
+    input.signal,
+  );
+  if (tests === "aborted") return "aborted";
+  return selectIntegrationTests({
+    changed: input.changed,
+    tests: tests === "unavailable" ? [] : tests,
+  });
+}
+
+export function integrationDatabaseEnvironment(
+  source: Readonly<Record<string, string | undefined>>,
+): Record<string, string> | null {
+  const found: Record<string, string> = {};
+  for (
+    const [name, hostName] of Object.entries(INTEGRATION_DATABASE_VARIABLES)
+  ) {
+    const value = source[hostName];
+    if (value === undefined || value.length === 0) return null;
+    found[name] = value;
+  }
+  const confirmation = source[RESET_CONFIRMATION];
+  if (confirmation === undefined || confirmation.length === 0) return null;
+  found[RESET_CONFIRMATION] = confirmation;
+  const remote = source[ALLOW_REMOTE_RESET];
+  if (remote !== undefined && remote.length > 0) {
+    found[ALLOW_REMOTE_RESET] = remote;
+  }
+  return found;
+}
+
+export const INTEGRATION_COMMAND: readonly string[] = [
+  "pnpm",
+  "test:integration",
+];
+
+export function integrationArgv(
+  files: readonly string[],
+  command: readonly string[] = INTEGRATION_COMMAND,
+): string[] {
+  return [...command, ...files];
+}
+
+export function integrationTestsReport(
+  selection: IntegrationSelection,
+): string | undefined {
+  if (selection.files.length === 0) return undefined;
+  const lines = [
+    `[bakery] affected tests: running ${selection.files.length} integration test file${
+      selection.files.length === 1 ? "" : "s"
+    } covering the changed server files:`,
+    ...selection.files.map((file) => `  ${file}`),
+  ];
+  if (selection.overflow > 0) {
+    lines.push(
+      `[bakery] ${selection.overflow} affected integration test file${
+        selection.overflow === 1 ? "" : "s"
+      } not run because the limit is ${AFFECTED_TEST_FILE_LIMIT}.`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function integrationTestsNotRunNotice(
+  selection: IntegrationSelection,
+): string {
+  return `[bakery] integration tests selected but not run: no database on this host.\n${
+    selection.files.map((file) => `  ${file}`).join("\n")
+  }\n`;
+}
+
 export function affectedTestsReport(
   selection: AffectedTestSelection,
 ): string | undefined {
