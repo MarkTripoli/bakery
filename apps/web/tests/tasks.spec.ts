@@ -2650,8 +2650,10 @@ test("a task artifact opens in the viewer and pages through the file list", asyn
   await mockBytes(page, entries);
   await page.goto(`/tasks/${id}`);
   const artifacts = await openPanelTab(page, "Artifacts");
-  await artifacts.locator("[data-artifact]")
-    .filter({ hasText: "codex-patch-" })
+  const rows = artifacts.locator("[data-artifact]");
+  await expect(rows.filter({ hasText: "Codex patch 1" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "codex-patch-" })).toHaveCount(0);
+  await rows.filter({ hasText: "Codex patch 1" })
     .getByRole("button", { name: "Open artifact", exact: true })
     .click();
   const dialog = page.locator('[data-ui-region="tool-panel"]');
@@ -2670,10 +2672,7 @@ test("a task artifact opens in the viewer and pages through the file list", asyn
   await expect(dialog).toContainText(
     "Bakery can't show this kind of file here.",
   );
-  await showFile(
-    page,
-    "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
-  );
+  await showFile(page, "Codex patch 1");
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
