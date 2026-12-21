@@ -643,6 +643,7 @@ export type BakeryPostgresWorkflowRepository = Readonly<{
   rearmExpiredEngineOwners(
     limit: number,
   ): Promise<readonly EngineOwnerCandidate[]>;
+  failStuckEngineSteps(limit: number): Promise<number>;
   findNext(
     runId: string,
     owner?: EngineOwner,
@@ -2613,6 +2614,45 @@ const ENGINE_STEP_RETRY_MS = 10_000;
  */
 const ENGINE_STEP_WAIT_LIMIT_MS = 30 * 60_000;
 
+export const ENGINE_STEP_PAST_WAIT_LIMIT =
+  "ENGINE_STEP_TIMED_OUT:The step stayed pending past its wait limit.";
+
+export async function failStuckEngineStep(
+  transaction: PgTransactionClient,
+  step: Readonly<{ organizationId: string; runId: string; runStepId: string }>,
+): Promise<boolean> {
+  const stuck = await transaction.query<
+    { workflowVersionId: string; stepKey: string; iteration: number }
+  >(
+    `select run.workflow_version_id as "workflowVersionId",
+            step.step_key as "stepKey", step.iteration
+       from bakery.run_steps step
+       join bakery.workflow_runs run
+         on run.organization_id = step.organization_id
+        and run.id = step.run_id
+      where step.organization_id = $1 and step.run_id = $2 and step.id = $3
+        and run.status in ('queued', 'running')
+        and step.status = 'pending'
+        and step.dispatch ? 'stepWaitLimitMs'
+        and step.dispatch ? 'stepWaitingSince'
+        and (step.dispatch ->> 'stepWaitingSince')::timestamptz +
+              ((step.dispatch ->> 'stepWaitLimitMs')::bigint *
+                interval '1 millisecond') <= clock_timestamp()`,
+    [step.organizationId, step.runId, step.runStepId],
+  );
+  const found = stuck.rows[0];
+  if (found === undefined) return false;
+  const row = await loadLogical(transaction, {
+    runId: step.runId,
+    stepKey: found.stepKey,
+    iteration: found.iteration,
+    actionVersion: found.workflowVersionId,
+  }, true) as AdmissionStepRow;
+  if (row.jobId !== null) return false;
+  await projectFailure(transaction, row, ENGINE_STEP_PAST_WAIT_LIMIT);
+  return true;
+}
+
 /** When an engine-settled step first answered "not done", as recorded on the step row. */
 function stepWaitingSinceOf(dispatch: unknown): Date | null {
   const at = jsonRecord(dispatch)?.stepWaitingSince;
@@ -2894,6 +2934,8 @@ async function admitEngineStep(
                     at time zone 'UTC',
                   'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'
                 ),
+                'stepWaitLimitMs',
+                $4::integer,
                 'stepWaitingSince',
                 coalesce(
                   dispatch -> 'stepWaitingSince',
@@ -2912,6 +2954,7 @@ async function admitEngineStep(
         row.organizationId,
         row.runStepId,
         runner.pacing?.(due.action)?.retryMs ?? ENGINE_STEP_RETRY_MS,
+        runner.pacing?.(due.action)?.waitLimitMs ?? ENGINE_STEP_WAIT_LIMIT_MS,
       ],
     );
     const runUpdate = await transaction.query<{ version: number }>(
@@ -3145,6 +3188,40 @@ export function createBakeryPostgresWorkflowRepository(options: {
           [limit, MIN_ENGINE_OWNER_LEASE_MS],
         );
         return result.rows;
+      });
+    },
+    async failStuckEngineSteps(limit) {
+      if (!Number.isSafeInteger(limit) || limit < 1) {
+        throw new Error("WORKFLOW_RECONCILIATION_LIMIT_INVALID");
+      }
+      return await withPgTransaction(options.database, async (transaction) => {
+        const candidates = await transaction.query<
+          { organizationId: string; runId: string; runStepId: string }
+        >(
+          `select step.organization_id as "organizationId",
+                  step.run_id as "runId", step.id as "runStepId"
+             from bakery.run_steps step
+             join bakery.workflow_runs run
+               on run.organization_id = step.organization_id
+              and run.id = step.run_id
+            where run.kind = 'workflow'
+              and run.status in ('queued', 'running')
+              and step.status = 'pending'
+              and step.dispatch ? 'stepWaitLimitMs'
+              and step.dispatch ? 'stepWaitingSince'
+              and (step.dispatch ->> 'stepWaitingSince')::timestamptz +
+                    ((step.dispatch ->> 'stepWaitLimitMs')::bigint *
+                      interval '1 millisecond') <= clock_timestamp()
+            order by step.updated_at asc, step.id asc
+            limit $1
+            for update of run, step skip locked`,
+          [limit],
+        );
+        let failed = 0;
+        for (const candidate of candidates.rows) {
+          if (await failStuckEngineStep(transaction, candidate)) failed += 1;
+        }
+        return failed;
       });
     },
     async findNext(runId, owner) {
@@ -4770,6 +4847,10 @@ export function createBakeryWorkflowRecovery(options: {
       ],
     },
     async ({ step }) => {
+      const stuck = await step.run(
+        "fail-stuck-engine-steps",
+        () => repository.failStuckEngineSteps(limit),
+      );
       const candidates = await step.run(
         "rearm-expired-workflow-owners",
         () => repository.rearmExpiredEngineOwners(limit),
@@ -4783,7 +4864,7 @@ export function createBakeryWorkflowRecovery(options: {
           },
         );
       }
-      return { rearmed: candidates.length };
+      return { rearmed: candidates.length, stuck };
     },
   );
 }
