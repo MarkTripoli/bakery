@@ -157,6 +157,8 @@ const SETUP_CODES: readonly string[] = [
 
 const PREPARE_PREFIX = "DELIVERY_PREPARE_";
 
+const HARNESS_TIMEOUT = /^(?:CLAUDE|CODEX|PI)_HARNESS_TIMEOUT$/;
+
 function exactReasonKey(code: string) {
   return Object.hasOwn(REASON_KEYS, code)
     ? REASON_KEYS[code as keyof typeof REASON_KEYS]
@@ -205,6 +207,9 @@ export function bakeryReasonKey(code: string, fixesSetup: boolean) {
   }
   if (MCP_ANSWER_CODES.includes(code)) {
     return "tasks.run.stepReason.mcpUnusableAnswer" as const;
+  }
+  if (HARNESS_TIMEOUT.test(code)) {
+    return "tasks.run.stepReason.timedOut" as const;
   }
   return exactReasonKey(code) ?? detailedReasonKey(code) ??
     workerReasonKey(code) ?? startFreshReasonKey(code);
