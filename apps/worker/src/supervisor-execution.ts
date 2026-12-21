@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { WorkerRequestError } from "./client.ts";
 import {
   MAX_TERMINATION_CLEANUP_RETRIES_PER_HEARTBEAT,
@@ -724,6 +724,16 @@ async function jobBoundaryIsEmpty(
   }
 }
 
+async function noPluginJobOutlivedItsProcess(
+  stateDir: string,
+): Promise<boolean> {
+  try {
+    return (await readdir(`${stateDir}/plugin-jobs`)).length === 0;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  }
+}
+
 export async function retireEvidenceTheServerSettled(
   state: SupervisorState,
   reconciledAttemptIds: ReadonlySet<string>,
@@ -731,6 +741,7 @@ export async function retireEvidenceTheServerSettled(
   const earlier = state.evidenceFromEarlierProcess;
   if (earlier.size === 0) return;
   if (!(await jobBoundaryIsEmpty(state.config.nativeCgroupRoot))) return;
+  if (!(await noPluginJobOutlivedItsProcess(state.config.stateDir))) return;
   const spooled = new Set(state.spool.attemptIds());
   for (const [attemptId, evidence] of [...state.terminationEvidence]) {
     const confirmable = evidence.cleanupComplete === true &&

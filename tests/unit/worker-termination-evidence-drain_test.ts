@@ -17,7 +17,10 @@ const {
   supervisorConfig,
 } = cases;
 
-async function runFullStore(populated: "0" | "1") {
+async function runFullStore(
+  populated: "0" | "1",
+  leftoverPluginJob = false,
+) {
   const directory = await makeTempDir({ prefix: "worker-evidence-drain-" });
   const assignment = localAssignment();
   const store = new RegistrationStore(`${directory}/registration.json`);
@@ -82,6 +85,11 @@ async function runFullStore(populated: "0" | "1") {
   const cgroupRoot = `${directory}/jobs`;
   await mkdir(cgroupRoot);
   await writeFile(`${cgroupRoot}/cgroup.events`, `populated ${populated}\n`);
+  if (leftoverPluginJob) {
+    await mkdir(`${directory}/plugin-jobs/code-from-earlier-process`, {
+      recursive: true,
+    });
+  }
   const supervisor = new WorkerSupervisor({
     config: { ...supervisorConfig(directory), nativeCgroupRoot: cgroupRoot },
     client,
@@ -105,6 +113,21 @@ test("a full store with live job processes stays online and keeps every record",
   for (const body of heartbeatBodies) {
     assertEquals(body.activeAttemptIds?.includes(assignment.attemptId), false);
   }
+  assertEquals(
+    Object.keys(saved?.terminationEvidence ?? {}).length,
+    MAX_TERMINATION_EVIDENCE,
+  );
+  assert(saved?.activeAssignments?.[assignment.attemptId]);
+  assertEquals(saved?.capacityPaused, true);
+});
+
+test("a plugin job left by an earlier process keeps every record", async () => {
+  const { assignment, heartbeatBodies, saved, supervisor } = await runFullStore(
+    "0",
+    true,
+  );
+  assertEquals(supervisor.fatalReason, null);
+  assert(heartbeatBodies.length >= 1);
   assertEquals(
     Object.keys(saved?.terminationEvidence ?? {}).length,
     MAX_TERMINATION_EVIDENCE,
