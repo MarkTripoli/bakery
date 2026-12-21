@@ -8246,6 +8246,10 @@ test.describe("a written content task", () => {
     ) {
       await expect(cards.filter({ hasText: label }).first()).toBeVisible();
     }
+    await expect(
+      cards.filter({ hasText: "Write the release note.md" }).first()
+        .getByText("Published", { exact: true }),
+    ).toBeVisible();
     await expect(files).not.toContainText(
       /freeform-|task-brief-|output-transcript|[0-9a-f]{8}-[0-9a-f]{4}-/,
     );

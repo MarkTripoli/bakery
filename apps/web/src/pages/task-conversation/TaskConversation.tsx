@@ -1019,6 +1019,18 @@ export function TaskConversation(
           taskId={task.id}
           openId={artifactAt}
           openVersion={artifactVersion}
+          stepNames={content
+            ? [
+              {
+                stepKey: "draft",
+                label: t("tasks.artifactPane.draft.first"),
+              },
+              {
+                stepKey: "revise",
+                label: t("tasks.artifactPane.draft.revised"),
+              },
+            ]
+            : undefined}
           onOpen={showArtifact}
         />
       )

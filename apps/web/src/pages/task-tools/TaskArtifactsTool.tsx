@@ -6,6 +6,7 @@ import {
   LoadingRows,
   NothingHereState,
 } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -28,14 +29,17 @@ import { useTaskStepNames } from "../use-task-step-names.ts";
 import { artifactLabel } from "./artifact-label.ts";
 
 const SHOWN_ROWS = 20;
+
+export type StepName = Readonly<{ stepKey: string; label: string }>;
 import {
   currentVersionOf,
   currentVersionQueryOptions,
 } from "../task-attachments/current-version.ts";
 
 export function TaskArtifactsTool(
-  { taskId, openId, openVersion = null, onOpen }: Readonly<{
+  { taskId, openId, openVersion = null, stepNames, onOpen }: Readonly<{
     taskId: string;
+    stepNames?: readonly StepName[];
     openId: string | null;
     openVersion?: string | null;
     onOpen: (artifactId: string | null) => void;
@@ -119,6 +123,7 @@ export function TaskArtifactsTool(
             artifact={artifact}
             taskId={taskId}
             runs={runs}
+            stepNames={stepNames}
             onOpen={() => onOpen(artifact.id)}
           />
         ))}
@@ -140,10 +145,11 @@ export function TaskArtifactsTool(
 }
 
 function ArtifactRow(
-  { artifact, taskId, runs, onOpen }: Readonly<{
+  { artifact, taskId, runs, stepNames, onOpen }: Readonly<{
     artifact: ArtifactResponse;
     taskId: string;
     runs: readonly NamedRunSteps[];
+    stepNames: readonly StepName[] | undefined;
     onOpen: () => void;
   }>,
 ) {
@@ -158,12 +164,13 @@ function ArtifactRow(
   const type = kindText(artifact.artifactType, t);
   const age = relativeTime(artifact.updatedAt, locale, now).label;
   const version = current.state === "ready" ? current.version : undefined;
-  const stepTitle = runArtifactCard(artifact, version, runs, undefined).name;
-  const label = artifactLabel(artifact.name, type, stepTitle);
+  const card = runArtifactCard(artifact, version, runs, stepNames);
+  const label = artifactLabel(artifact.name, type, card.name);
   const { download, state: downloadState, tooLarge } = useArtifactDownload(
     artifact.name,
     version,
   );
+  if (card.hidden) return null;
   return (
     <div
       role="listitem"
@@ -179,6 +186,9 @@ function ArtifactRow(
         <FileIcon aria-hidden="true" />
         <span className="min-w-0 break-words">{label.primary}</span>
       </Button>
+      {card.published && (
+        <Badge variant="secondary">{t("tasks.run.artifact.published")}</Badge>
+      )}
       {label.secondary === null ? null : (
         <p
           data-slot="artifact-file-name"
