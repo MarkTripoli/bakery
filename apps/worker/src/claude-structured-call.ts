@@ -40,6 +40,7 @@ export type ClaudeStructuredCallOptions = Pick<
   | "stateDir"
   | "eventRecorder"
   | "readModelKey"
+  | "onSignInExpired"
 >;
 
 export type ClaudeStructuredCallRequest = Readonly<{
@@ -190,9 +191,11 @@ export async function runClaudeStructuredCall(
     }
     if (state.terminal !== "success") {
       const text = typeof record.result === "string" ? record.result : "";
-      return CREDENTIAL_FAILURE_PATTERN.test(text)
-        ? { kind: "credential_rejected", sessionId }
-        : { kind: "failure_result", sessionId };
+      if (!CREDENTIAL_FAILURE_PATTERN.test(text)) {
+        return { kind: "failure_result", sessionId };
+      }
+      options.onSignInExpired?.();
+      return { kind: "credential_rejected", sessionId };
     }
     return {
       kind: "answered",

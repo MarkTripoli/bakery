@@ -205,6 +205,7 @@ export type ReviewerClaudeOptions = {
   /** Wall-clock limit of one review run. */
   readonly timeLimitMs?: number;
   readonly groupKillExecutable?: string;
+  readonly onSignInExpired?: () => void;
 };
 
 export type ReviewerExecutorOptions = {
@@ -895,11 +896,11 @@ async function executeReview(
           "The Claude Code provider reported exhausted quota or rate limit.",
         );
       }
-      return unavailable(
-        CREDENTIAL_FAILURE_PATTERN.test(text)
-          ? "Claude Code rejected the worker credentials."
-          : "The Claude Code run ended with a failure result.",
-      );
+      if (CREDENTIAL_FAILURE_PATTERN.test(text)) {
+        claude.onSignInExpired?.();
+        return unavailable("Claude Code rejected the worker credentials.");
+      }
+      return unavailable("The Claude Code run ended with a failure result.");
     }
     if (run.code !== 0) {
       return unavailable(

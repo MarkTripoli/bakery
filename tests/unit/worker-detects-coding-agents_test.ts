@@ -261,6 +261,34 @@ test("a sign-in change is reported on the next scheduled tick", async () => {
   assertEquals(claude()?.signIn, "signed_in");
 });
 
+test("a rejected Claude credential reads signed out although auth status exits 0, until the credential file changes", async () => {
+  const fingerprint = { value: "100:10" as string | null };
+  const runner = scripted(ALL_SIGNED_IN_ONE_OUT);
+  const agents = new AgentDetector({
+    targets: [target("claude_code"), target("codex")],
+    run: runner.run,
+    credentialFingerprint: (agentKey) =>
+      agentKey === "claude_code" ? fingerprint.value : null,
+    now: () => new Date("2026-11-28T12:00:00.000Z"),
+    monotonicNow: () => 0,
+    random: () => 0,
+  });
+  const signIn = (key: string) =>
+    byKey(agents.inventoryComponents())[key]?.signIn;
+  await agents.detect("start");
+  assertEquals(signIn("harness.claude"), "signed_in");
+  agents.markCredentialRejected("claude_code");
+  await agents.detect("refresh");
+  assertEquals(signIn("harness.claude"), "signed_out");
+  await agents.detect("refresh");
+  assertEquals(signIn("harness.claude"), "signed_out");
+  fingerprint.value = "200:10";
+  await agents.detect("refresh");
+  assertEquals(signIn("harness.claude"), "signed_in");
+  await agents.detect("refresh");
+  assertEquals(signIn("harness.claude"), "signed_in");
+});
+
 test("a sign-in change or a fifteen-minute bucket changes the reported component status", () => {
   const base = {
     componentKey: "harness.claude",

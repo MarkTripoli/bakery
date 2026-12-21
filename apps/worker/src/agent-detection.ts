@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   ACP_KNOWN_AGENTS,
@@ -51,6 +51,19 @@ const SIGN_IN_BY_EXIT_CODE: ReadonlyMap<number, AgentSignInState> = new Map<
   [1, "signed_out"],
 ]);
 
+export type CredentialFingerprint = (
+  agentKey: CodingAgentKey,
+) => string | null;
+
+export function claudeCredentialFingerprint(directory: string): string | null {
+  try {
+    const stat = statSync(join(directory, ".credentials.json"));
+    return `${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    return null;
+  }
+}
+
 export type AgentProbeTarget = Readonly<{
   agentKey: MachineAgentKey;
   executable: string;
@@ -95,6 +108,7 @@ export function emptyAcpProbeDirectory(stateDir: string): string {
 export type AgentDetectorOptions = {
   targets: readonly AgentProbeTarget[];
   placementTargets?: PlacementSignInTargets;
+  credentialFingerprint?: CredentialFingerprint;
   acpAgents?: readonly AcpKnownAgent[];
   acpLocations?: AcpAgentLocations;
   handshake?: AcpHandshake;
@@ -237,6 +251,8 @@ export class AgentDetector {
   readonly #targets: readonly AgentProbeTarget[];
   readonly #run: AgentProgramRunner;
   readonly #placementTargets: PlacementSignInTargets;
+  readonly #credentialFingerprint: CredentialFingerprint;
+  readonly #rejected = new Map<CodingAgentKey, string | null>();
   readonly #now: () => Date;
   readonly #monotonicNow: () => number;
   readonly #random: () => number;
@@ -255,6 +271,7 @@ export class AgentDetector {
     this.#targets = options.targets;
     this.#run = options.run ?? runAgentProgram;
     this.#placementTargets = options.placementTargets ?? (() => null);
+    this.#credentialFingerprint = options.credentialFingerprint ?? (() => null);
     this.#now = options.now ?? (() => new Date());
     this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
     this.#random = options.random ?? Math.random;
@@ -300,6 +317,19 @@ export class AgentDetector {
         minimumVersion: REGISTRY_MINIMUM_VERSION,
         features: REGISTRY_FEATURES,
       }));
+  }
+
+  markCredentialRejected(agentKey: CodingAgentKey): void {
+    this.#rejected.set(agentKey, this.#credentialFingerprint(agentKey));
+  }
+
+  #credentialStillRejected(agentKey: CodingAgentKey): boolean {
+    if (!this.#rejected.has(agentKey)) return false;
+    if (this.#credentialFingerprint(agentKey) === this.#rejected.get(agentKey)) {
+      return true;
+    }
+    this.#rejected.delete(agentKey);
+    return false;
   }
 
   async stop(): Promise<void> {
@@ -432,6 +462,7 @@ export class AgentDetector {
     if (!isCodingAgentKey(target.agentKey)) return "unknown";
     const args = SIGN_IN_STATUS_ARGS[target.agentKey];
     if (args === null) return "unknown";
+    if (this.#credentialStillRejected(target.agentKey)) return "signed_out";
     const placements = this.#placementTargets(target.agentKey);
     if (placements === null) {
       return signInFrom(
