@@ -152,11 +152,14 @@ test("line numbers follow the new file across hunks and files", () => {
     "+// third",
     " keep",
   ].join("\n");
-  assertEquals(formatAddedComments(findAddedComments(diff)), [
-    "one.ts:6",
-    "one.ts:41",
-    "two.ts:1",
-  ].join("\n"));
+  assertEquals(
+    formatAddedComments(findAddedComments(diff)),
+    [
+      "one.ts:6",
+      "one.ts:41",
+      "two.ts:1",
+    ].join("\n"),
+  );
 });
 
 test("a deleted file adds nothing", () => {
