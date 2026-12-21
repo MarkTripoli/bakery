@@ -26,7 +26,6 @@ export async function admitStagePolicy(
     principalId: string;
     task: { id: string; approval_policy: unknown; planning_only: boolean };
     approvalId: string | undefined;
-    runId: string;
     requestId: string;
     traceId: string;
   },
@@ -39,7 +38,6 @@ export async function admitStagePolicy(
     organizationId: facts.organizationId,
     taskId: facts.task.id,
     approvalId: facts.approvalId,
-    runId: facts.runId,
     stage: PLAN_STAGE,
     policyDigest: await approvalPolicyDigest(policy),
     principalId: facts.principalId,

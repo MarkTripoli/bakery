@@ -1136,6 +1136,10 @@
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0120_coordination_plans.sql"
       },
+      "task_column_visits": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0466_task_column_visits.sql"
+      },
       "task_references": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0432_task_references.sql"
