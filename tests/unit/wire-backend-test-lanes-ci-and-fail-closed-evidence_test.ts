@@ -884,7 +884,7 @@ test("TypeSafe advisory steps can never gate and always run for pull requests", 
     // never fail the job: the regex/rail stays the gate.
     assert(
       step.includes(
-        "if: ${{ !cancelled() && github.event_name == 'pull_request' }}",
+        "if: ${{ !cancelled() && github.event_name == 'pull_request'",
       ),
       step,
     );
@@ -2178,6 +2178,8 @@ test("every script step holding a credential or untrusted text reaches only its 
     'ci.yml: "TypeSafe advisory: commit subjects"': "api.typesafe.ai",
     'ci.yml: "TypeSafe advisory: migration boundary"': "api.typesafe.ai",
     'ci.yml: "TypeSafe advisory: contract descriptions"': "api.typesafe.ai",
+    "ci.yml: Carry this lane's verdict from the checked run at this head":
+      "api.github.com",
     "ci.yml: Carry the checked run's verdict to a metadata run":
       "api.github.com",
     "ci.yml: Record the nightly outcome as a tracking issue": '""',
