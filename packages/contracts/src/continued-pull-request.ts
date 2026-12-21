@@ -50,3 +50,31 @@ export function continuedPullRequestOf(
   ) return null;
   return { number, repositoryId, branch, headSha };
 }
+
+export type ContinuedBranch = Readonly<{
+  repositoryId: string;
+  branch: string;
+  headSha: string;
+}>;
+
+export function continuedBranchOf(value: unknown): ContinuedBranch | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  const { repositoryId, branch, headSha } = value as Record<string, unknown>;
+  if (
+    typeof repositoryId !== "string" || typeof branch !== "string" ||
+    !isGitBranchName(branch) || typeof headSha !== "string" ||
+    !FULL_SHA.test(headSha)
+  ) return null;
+  return { repositoryId, branch, headSha };
+}
+
+export function runContinuesFrom(snapshot: unknown): string | null {
+  if (
+    snapshot === null || typeof snapshot !== "object" || Array.isArray(snapshot)
+  ) return null;
+  const record = snapshot as Record<string, unknown>;
+  return continuedPullRequestOf(record.continuesPullRequest ?? null)?.headSha ??
+    continuedBranchOf(record.continuesBranch ?? null)?.headSha ?? null;
+}
