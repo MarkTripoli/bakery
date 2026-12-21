@@ -48841,6 +48841,17 @@ export const clientManifest = {
                 "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
                 "type": "string",
                 "maxLength": 65536
+              },
+              "startPoint": {
+                "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "continues_branch",
+                  "start_fresh",
+                  "no_earlier_run",
+                  "earlier_run_pushed_no_branch",
+                  "earlier_branch_delivered"
+                ]
               }
             },
             "required": [
@@ -74063,6 +74074,17 @@ export const clientManifest = {
           "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
           "type": "string",
           "maxLength": 65536
+        },
+        "startPoint": {
+          "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "continues_branch",
+            "start_fresh",
+            "no_earlier_run",
+            "earlier_run_pushed_no_branch",
+            "earlier_branch_delivered"
+          ]
         }
       },
       "required": [

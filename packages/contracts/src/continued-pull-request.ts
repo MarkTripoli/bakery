@@ -50,3 +50,64 @@ export function continuedPullRequestOf(
   ) return null;
   return { number, repositoryId, branch, headSha };
 }
+
+export type ContinuedBranch = Readonly<{
+  repositoryId: string;
+  branch: string;
+  headSha: string;
+}>;
+
+export function continuedBranchOf(value: unknown): ContinuedBranch | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  const { repositoryId, branch, headSha } = value as Record<string, unknown>;
+  if (
+    typeof repositoryId !== "string" || typeof branch !== "string" ||
+    !isGitBranchName(branch) || typeof headSha !== "string" ||
+    !FULL_SHA.test(headSha)
+  ) return null;
+  return { repositoryId, branch, headSha };
+}
+
+export const RUN_START_POINTS = Object.freeze(
+  [
+    "continues_branch",
+    "start_fresh",
+    "no_earlier_run",
+    "earlier_run_pushed_no_branch",
+    "earlier_branch_delivered",
+  ] as const,
+);
+
+export type RunStartPointCode = (typeof RUN_START_POINTS)[number];
+
+export type StartFromBaseReason = Exclude<
+  RunStartPointCode,
+  "continues_branch"
+>;
+
+function isStartFromBaseReason(value: unknown): value is StartFromBaseReason {
+  return value !== "continues_branch" &&
+    (RUN_START_POINTS as readonly unknown[]).includes(value);
+}
+
+export function runStartPointOf(snapshot: unknown): RunStartPointCode | null {
+  if (
+    snapshot === null || typeof snapshot !== "object" || Array.isArray(snapshot)
+  ) return null;
+  if (runContinuesFrom(snapshot) !== null) return "continues_branch";
+  const fromBase = (snapshot as Record<string, unknown>).startsFromBase;
+  if (fromBase === null || typeof fromBase !== "object") return null;
+  const reason = (fromBase as Record<string, unknown>).reason;
+  return isStartFromBaseReason(reason) ? reason : null;
+}
+
+export function runContinuesFrom(snapshot: unknown): string | null {
+  if (
+    snapshot === null || typeof snapshot !== "object" || Array.isArray(snapshot)
+  ) return null;
+  const record = snapshot as Record<string, unknown>;
+  return continuedPullRequestOf(record.continuesPullRequest ?? null)?.headSha ??
+    continuedBranchOf(record.continuesBranch ?? null)?.headSha ?? null;
+}
