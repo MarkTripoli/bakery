@@ -96,33 +96,50 @@ async function priorDelivery(
   return prior.rows[0];
 }
 
-export async function startFromTrigger(
-  database: PgDatabase,
+type Authenticated = Readonly<{
+  located: LocatedRow & { active_version_id: string };
+  trigger: WebhookTrigger | FormTrigger;
+}>;
+
+async function authenticate(
+  transaction: PgTransactionClient,
   call: InboundCall,
-): Promise<StartedRun> {
-  return await withPgTransaction(database, async (transaction) => {
-    const found = await transaction.query<LocatedRow>(
-      `select d.organization_id, d.enabled, d.active_version_id, v.trigger
+  lock: "lock" | "read",
+): Promise<Authenticated> {
+  const found = (await transaction.query<LocatedRow>(
+    `select d.organization_id, d.enabled, d.active_version_id, v.trigger
          from bakery.automation_definitions d
          left join bakery.automation_versions v
            on v.organization_id = d.organization_id
           and v.id = d.active_version_id
         where d.id = $1
-        for update of d`,
-      [call.automationId],
-    );
-    const located = found.rows[0];
-    const trigger = located === undefined
-      ? null
-      : triggerOfKind(located.trigger, call.kind);
-    const authentic = await secretMatches(
-      call.secret,
-      trigger?.secretDigest ?? null,
-    );
-    if (
-      located === undefined || trigger === null || !authentic ||
-      !located.enabled || located.active_version_id === null
-    ) throw new StandardError({ code: "AUTH_INVALID" });
+        ${lock === "lock" ? "for update of d" : ""}`,
+    [call.automationId],
+  )).rows[0];
+  const trigger = found === undefined
+    ? null
+    : triggerOfKind(found.trigger, call.kind);
+  const authentic = await secretMatches(
+    call.secret,
+    trigger?.secretDigest ?? null,
+  );
+  if (
+    found === undefined || trigger === null || !authentic ||
+    !found.enabled || found.active_version_id === null
+  ) throw new StandardError({ code: "AUTH_INVALID" });
+  return {
+    located: { ...found, active_version_id: found.active_version_id },
+    trigger,
+  };
+}
+
+export async function startFromTrigger(
+  database: PgDatabase,
+  call: InboundCall,
+): Promise<StartedRun> {
+  return await withPgTransaction(database, async (transaction) => {
+    await authenticate(transaction, call, "read");
+    const { located, trigger } = await authenticate(transaction, call, "lock");
 
     const key = call.idempotencyKey === null
       ? null

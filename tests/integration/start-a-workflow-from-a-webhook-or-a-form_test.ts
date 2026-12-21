@@ -161,7 +161,9 @@ test("a wrong, missing or unknown secret is the same 401 and starts no run", () 
         { authorization: "Bearer whsec_wrong" },
         crypto.randomUUID(),
       ),
-      await call("form", body, { authorization: "Bearer whsec_wrong" }),
+      await call("form", { values: { instructions: "nope" } }, {
+        authorization: "Bearer whsec_wrong",
+      }),
     ];
     const problems: Problem[] = [];
     for (const attempt of attempts) {
