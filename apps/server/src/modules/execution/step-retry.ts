@@ -2,6 +2,7 @@ import { StandardError } from "@bakery/contracts/http";
 import { appendAudit, carriesPlanRuntime } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { reopenFailedRun } from "../work/run-reopen.ts";
+import { failStuckEngineStep } from "../workflow-adapter/bakery-postgres-store.ts";
 
 function conflict(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
@@ -38,6 +39,17 @@ export async function retryFailedStep(
   },
 ): Promise<void> {
   const { organizationId, runId, stepId } = input;
+  await transaction.query(
+    `select id from bakery.workflow_runs
+      where organization_id = $1 and id = $2
+        for update`,
+    [organizationId, runId],
+  );
+  await failStuckEngineStep(transaction, {
+    organizationId,
+    runId,
+    runStepId: stepId,
+  });
   const run = await transaction.query<{ status: string; snapshot: unknown }>(
     `select status, snapshot from bakery.workflow_runs
       where organization_id = $1 and id = $2

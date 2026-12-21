@@ -45,6 +45,8 @@ export const RUN_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 
 const PUSH_STEP_DEADLINE_MS = 60_000;
 
+export const PUSH_STEP_PACING = { retryMs: 10_000, waitLimitMs: 10 * 60_000 };
+
 const PUSH_PERMISSIONS = { metadata: "read", contents: "write" } as const;
 
 const RETRYABLE = new Set([
@@ -285,6 +287,8 @@ export function createPushRunBranchStepRunner(
 ): EngineStepRunner {
   return {
     handles: (action) => action === PUSH_RUN_BRANCH_STEP,
+    pacing: (action) =>
+      action === PUSH_RUN_BRANCH_STEP ? PUSH_STEP_PACING : undefined,
     run: (request) => runPush(deps, request),
   };
 }
