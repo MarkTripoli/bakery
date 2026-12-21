@@ -9,6 +9,7 @@ import {
   SOURCE_ID,
   uuid,
 } from "./helpers/issues-fixture.ts";
+import { expectListState } from "./helpers/list-state.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
@@ -44,11 +45,25 @@ for (
     test("shows only what can start by default, and everything open under All open, each row with one status and one reason", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/tasks/issues");
-      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
-        .toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Issues from GitHub", level: 1 }),
+      ).toBeVisible();
       await expect(page.getByText(
-        "Issues from your connected GitHub repositories, and whether Bakery can start on each.",
+        "Issues labelled bakery in your connected repositories. Start one, or select several and start them as a batch.",
       )).toBeVisible();
+      await expect(page.locator("[data-slot='page-hero-actions']")).toHaveCount(
+        0,
+      );
+      await expect(row(page, 201).getByRole("button", { name: /^Start work on/ }))
+        .toHaveText("Start");
+      await expect(page.getByText("0 selected")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start as a batch" }))
+        .toBeDisabled();
+      await row(page, 201).getByRole("checkbox").click();
+      await expect(page.getByText("1 selected")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start as a batch" }))
+        .toBeEnabled();
+      await row(page, 201).getByRole("checkbox").click();
       await expect(row(page, 201)).toContainText("Can start");
       // Every row's line starts with its repository.
       await expect(row(page, 201)).toContainText("acme/web");
@@ -84,7 +99,9 @@ for (
       expect(
         await ink(row(page, 201).getByRole("link")),
       ).toBe(
-        await ink(page.getByRole("heading", { name: "From issues", level: 1 })),
+        await ink(
+          page.getByRole("heading", { name: "Issues from GitHub", level: 1 }),
+        ),
       );
       await expect(
         row(page, 201).getByRole("button", {
@@ -103,7 +120,7 @@ for (
       await issuesFixture(page);
       await page.goto("/tasks/issues");
       const title = page.getByRole("heading", {
-        name: "From issues",
+        name: "Issues from GitHub",
         level: 1,
       });
       await expect(title).toBeVisible();
@@ -287,16 +304,18 @@ for (
       await still(page, "issues-list-needs-answer");
     });
 
-    test("nothing ready says why and offers All open", async ({ page }) => {
+    test("nothing ready says why and leads to connecting issues", async ({ page }) => {
       await issuesFixture(page, { open: OPEN.slice(1, 3) });
       await page.goto("/tasks/issues");
       await expect(
         page.getByRole("heading", { name: "No issue is ready to start" }),
       )
         .toBeVisible();
+      await expectListState(page.locator('[data-state="empty"]'), "empty");
       await shot(page, "issues-none-ready");
-      await page.getByRole("button", { name: "All open" }).click();
-      await expect(row(page, 202)).toBeVisible();
+      await page.getByRole("button", { name: "Connect or label issues" })
+        .click();
+      await expect(page).toHaveURL(/\/settings\/organization\/integrations/);
     });
 
     test("with no repository to take issues from, an administrator is told to choose one", async ({ page }) => {
@@ -584,6 +603,7 @@ for (
       await expect(error).toContainText("Issues could not be loaded.");
       await expect(error).toHaveAttribute("data-failure", "server-error");
       await expect(error.getByRole("alert")).toBeVisible();
+      await expectListState(error, "error", "server-error");
       await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);
       await page.mouse.move(700, 700);
       await still(page, "issues-error");
@@ -720,7 +740,7 @@ for (
         await page.goto("/tasks/issues");
         await chooseFilter(page, "All open");
         const title = await page.getByRole("heading", {
-          name: "From issues",
+          name: "Issues from GitHub",
           level: 1,
         }).boundingBox();
         expect(title!.height).toBeGreaterThan(1);

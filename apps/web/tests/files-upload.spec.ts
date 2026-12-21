@@ -508,8 +508,7 @@ test("a folder list shows the shared empty state with Upload as its action", asy
 
 test("a folder list shows the shared failed state with a retry", async ({ page }) => {
   await uploadServer(page, writable());
-  await page.route(entriesPath, (route) =>
-    refusal(route, 500, "INTERNAL"));
+  await page.route(entriesPath, (route) => refusal(route, 500, "INTERNAL"));
   await page.goto(FOLDER);
   await expect(listState(page, "error")).toBeVisible();
   await expect(
@@ -519,8 +518,7 @@ test("a folder list shows the shared failed state with a retry", async ({ page }
 
 test("a folder list shows the shared no-access state when forbidden", async ({ page }) => {
   await uploadServer(page, writable());
-  await page.route(entriesPath, (route) =>
-    refusal(route, 403, "FORBIDDEN"));
+  await page.route(entriesPath, (route) => refusal(route, 403, "FORBIDDEN"));
   await page.goto(FOLDER);
   await expect(listState(page, "no-access")).toBeVisible();
 });

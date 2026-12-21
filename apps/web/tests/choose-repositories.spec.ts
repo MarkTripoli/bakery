@@ -555,8 +555,9 @@ for (
     test("a member does not see the button", async ({ page }) => {
       await fixture(page, { role: "developer" });
       await page.goto("/tasks/issues");
-      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
-        .toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Issues from GitHub", level: 1 }),
+      ).toBeVisible();
       await expect(page.getByRole("button", { name: "Choose repositories" }))
         .toHaveCount(0);
     });

@@ -103,6 +103,7 @@ export function IssuesPage() {
     }
     setChoosingOpen(open);
   };
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [startFor, setStartFor] = useState<IssueRow | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [workStarted, setWorkStarted] = useState<number | null | false>(false);
@@ -264,6 +265,15 @@ export function IssuesPage() {
       : []),
   ].join(" ");
 
+  const toggleSelected = (row: IssueRow) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(row.id)) next.add(row.id);
+      return next;
+    });
+  const selectedCount = visible.filter((row) => selected.has(row.id)).length;
+  const startBatch = () => void navigate({ to: "/tasks/issues/batches/new" });
+
   const refreshButton = (
     <Button
       variant="outline"
@@ -330,8 +340,8 @@ export function IssuesPage() {
           <div className="flex min-w-0 flex-col gap-4">
             <WorkTabs selected="issues" />
             <PageHero
-              lead={translate("issues.description")}
-              title={translate("issues.title")}
+              lead={translate("issues.hero.lead")}
+              title={translate("issues.hero.title")}
             />
           </div>
           <IssueNoAccess page={translate("issues.title")} />
@@ -347,10 +357,10 @@ export function IssuesPage() {
         <div className="flex min-w-0 flex-col gap-4">
           <WorkTabs selected="issues" />
           <PageHero
-            actions={actions}
-            lead={translate("issues.description")}
-            title={translate("issues.title")}
+            lead={translate("issues.hero.lead")}
+            title={translate("issues.hero.title")}
           />
+          {actions}
         </div>
         <StartWorkNotices
           number={workStarted === false ? null : workStarted}
@@ -585,8 +595,11 @@ export function IssuesPage() {
                               body={emptyDescription}
                               action={filter === "canStart"
                                 ? {
-                                  label: translate("issues.filter.open"),
-                                  onClick: () => setFilter("open"),
+                                  label: translate("issues.empty.connect"),
+                                  onClick: () =>
+                                    void navigate({
+                                      to: "/settings/organization/integrations",
+                                    }),
                                 }
                                 : undefined}
                             />
@@ -598,6 +611,8 @@ export function IssuesPage() {
                                   offered={startOffered}
                                   repositoryOff={repositoryOff}
                                   inBatch={inBatch}
+                                  selected={selected}
+                                  onToggle={toggleSelected}
                                   onStart={(row) => {
                                     opener.current =
                                       document.activeElement instanceof
@@ -617,6 +632,28 @@ export function IssuesPage() {
                             </Panel>
                           )}
                       </div>
+                      {visible.length > 0 && !loading
+                        ? (
+                          <div
+                            className="flex flex-wrap items-center justify-between gap-3"
+                            data-testid="issues-batch-bar"
+                          >
+                            <p className="text-sm text-subtle" role="status">
+                              {translate("issues.batch.selected", {
+                                count: selectedCount,
+                              })}
+                            </p>
+                            <Button
+                              variant="outline"
+                              className="pointer-coarse:h-11"
+                              disabled={selectedCount === 0 || offline}
+                              onClick={startBatch}
+                            >
+                              {translate("issues.batch.startSelected")}
+                            </Button>
+                          </div>
+                        )
+                        : null}
                       {issues.isFetchNextPageError
                         ? (
                           <Notice tone="error">
