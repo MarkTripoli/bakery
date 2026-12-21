@@ -83,6 +83,12 @@ const REASON_KEYS = {
   TOOL_CALL_EFFECT_FAILED: "tasks.run.stepReason.serviceUnfinished",
   TOOL_CALL_FILE_MISSING: "tasks.run.stepReason.fileMissing",
   TOOL_CALL_FILE_REFUSED_SHAPE: "tasks.run.stepReason.fileShape",
+  HTTP_REQUEST_TOO_MANY_REDIRECTS: "tasks.run.stepReason.addressRedirects",
+  HTTP_REQUEST_ADDRESS_REFUSED: "tasks.run.stepReason.addressRefused",
+  HTTP_REQUEST_TIMED_OUT: "tasks.run.stepReason.addressTimedOut",
+  HTTP_REQUEST_UNREACHABLE: "tasks.run.stepReason.addressUnreachable",
+  DOCUMENT_WRITE_NOT_SAVED: "tasks.run.stepReason.documentNotSaved",
+  STEP_RUN_OFFLINE: "tasks.run.stepReason.runOffline",
 } as const;
 
 const DETAILED_REASON_KEYS = {
@@ -153,6 +159,12 @@ const SETUP_CODES: readonly string[] = [
   "TOOL_CALL_MCP_CLASSIFICATION_STALE",
   "TOOL_CALL_MCP_RECONCILE_UNPINNED",
   "TOOL_CALL_MCP_ASYNC_UNPINNED",
+  "HTTP_REQUEST_INPUT_INVALID",
+  "HTTP_REQUEST_ACTION_UNKNOWN",
+  "MESSAGE_SEND_INPUT_INVALID",
+  "MESSAGE_SEND_ACTION_UNKNOWN",
+  "DOCUMENT_WRITE_INPUT_INVALID",
+  "DOCUMENT_WRITE_ACTION_UNKNOWN",
 ];
 
 const PREPARE_PREFIX = "DELIVERY_PREPARE_";

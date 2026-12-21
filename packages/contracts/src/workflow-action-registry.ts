@@ -465,7 +465,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
     }),
     "workflow.decision": metadata({
       input: "WorkflowDecisionInput",
-      output: "WorkflowDecisionOutput",
+      output: "WorkflowDecisionInput",
       capabilities: [],
       cancel: "immediate",
       retry: { maxAttempts: 1, backoff: "0s", faults: [] },
