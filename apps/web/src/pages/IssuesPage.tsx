@@ -272,7 +272,15 @@ export function IssuesPage() {
       return next;
     });
   const selectedCount = visible.filter((row) => selected.has(row.id)).length;
-  const startBatch = () => void navigate({ to: "/tasks/issues/batches/new" });
+  const startBatch = () =>
+    void navigate({
+      to: "/tasks/issues/batches/new",
+      search: {
+        issues: visible
+          .filter((row) => selected.has(row.id))
+          .map((row) => row.id),
+      },
+    });
 
   const refreshButton = (
     <Button

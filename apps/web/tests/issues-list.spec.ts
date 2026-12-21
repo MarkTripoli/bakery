@@ -42,6 +42,16 @@ for (
         .toBeChecked();
     });
 
+    test("starting a batch hands the selected issues to the batch page", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/tasks/issues");
+      await row(page, 201).getByRole("checkbox").click();
+      await page.getByRole("button", { name: "Start as a batch" }).click();
+      await page.waitForURL(/\/tasks\/issues\/batches\/new/);
+      const issues = new URL(page.url()).searchParams.get("issues");
+      expect(JSON.parse(issues ?? "[]")).toEqual([uuid(201)]);
+    });
+
     test("shows only what can start by default, and everything open under All open, each row with one status and one reason", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/tasks/issues");
@@ -54,7 +64,9 @@ for (
       await expect(page.locator("[data-slot='page-hero-actions']")).toHaveCount(
         0,
       );
-      await expect(row(page, 201).getByRole("button", { name: /^Start work on/ }))
+      await expect(
+        row(page, 201).getByRole("button", { name: /^Start work on/ }),
+      )
         .toHaveText("Start");
       await expect(page.getByText("0 selected")).toBeVisible();
       await expect(page.getByRole("button", { name: "Start as a batch" }))

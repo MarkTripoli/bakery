@@ -1792,12 +1792,14 @@ const batchesRoute = createRoute({
 const batchNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/issues/batches/new",
-  // `?repository=<id>` preselects the repository.
   validateSearch: (search: Record<string, unknown>) => ({
     repository:
       typeof search.repository === "string" && search.repository !== ""
         ? search.repository
         : undefined,
+    issues: Array.isArray(search.issues)
+      ? search.issues.filter((id): id is string => typeof id === "string")
+      : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
