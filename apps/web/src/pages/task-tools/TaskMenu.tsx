@@ -32,10 +32,6 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
-import {
-  type PlanningOnlyControl,
-  PlanningOnlyItem,
-} from "../task-conversation/PlanningOnly.tsx";
 import { cn } from "@/lib/utils";
 
 type MenuNotice =
@@ -46,13 +42,12 @@ type MenuNotice =
   | null;
 
 export function TaskMenu(
-  { onCoordination, patch, planning, reference, runId, taskId }: Readonly<{
+  { onCoordination, patch, reference, runId, taskId }: Readonly<{
     taskId: string;
     reference: string;
     runId: string | null;
     patch: TaskPatch;
     onCoordination: (() => void) | null;
-    planning?: PlanningOnlyControl;
   }>,
 ) {
   const { translate: t } = useI18n();
@@ -156,14 +151,6 @@ export function TaskMenu(
                 {t("tasks.conversation.coordination.link")}
               </DropdownMenuItem>
             )}
-          {planning
-            ? (
-              <>
-                <DropdownMenuSeparator />
-                <PlanningOnlyItem control={planning} />
-              </>
-            )
-            : null}
           {canStop
             ? (
               <>

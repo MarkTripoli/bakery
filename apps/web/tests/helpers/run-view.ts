@@ -69,7 +69,7 @@ export async function backToThread(page: Page): Promise<void> {
 }
 
 export async function showRunSteps(page: Page): Promise<void> {
-  await backToThread(page);
+  await openRunTool(page);
   const toggle = runStepsToggle(page);
   await expect(toggle).toBeVisible();
   if (await toggle.getAttribute("aria-expanded") !== "true") {

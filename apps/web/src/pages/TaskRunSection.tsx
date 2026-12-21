@@ -1729,53 +1729,55 @@ export function TaskRunSection(
           />
         )
         : null}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        aria-label={t("tasks.run.updates")}
-        data-slot="run-updates"
-        className="sr-only"
-      >
-        {validRun && run.data
-          ? (
-            <>
-              {t("tasks.run.heading")}: {recutStopped
-                ? t("tasks.run.status.canceled")
-                : outcome !== null
-                ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
-                : stop !== null || lapsed !== null
-                ? t("tasks.run.stopped.badge")
-                : agentWait !== null
-                ? t("tasks.agentWait.badge")
-                : waitingOnModel
-                ? t("tasks.waiting.badge")
-                : t(`tasks.run.status.${run.data.status}`)}
-              {retriedStep !== null && !steps.isError && !invalidSteps &&
-                  steps.data?.items.some((step) =>
-                    step.stepKey === retriedStep.stepKey &&
-                    step.status === "completed"
+      <InRunDock place="live">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          aria-label={t("tasks.run.updates")}
+          data-slot="run-updates"
+          className="sr-only"
+        >
+          {validRun && run.data
+            ? (
+              <>
+                {t("tasks.run.heading")}: {recutStopped
+                  ? t("tasks.run.status.canceled")
+                  : outcome !== null
+                  ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
+                  : stop !== null || lapsed !== null
+                  ? t("tasks.run.stopped.badge")
+                  : agentWait !== null
+                  ? t("tasks.agentWait.badge")
+                  : waitingOnModel
+                  ? t("tasks.waiting.badge")
+                  : t(`tasks.run.status.${run.data.status}`)}
+                {retriedStep !== null && !steps.isError && !invalidSteps &&
+                    steps.data?.items.some((step) =>
+                      step.stepKey === retriedStep.stepKey &&
+                      step.status === "completed"
+                    )
+                  ? (
+                    <>
+                      . {t("tasks.run.retry.worked", {
+                        step: retriedStep.name,
+                      })}
+                    </>
                   )
-                ? (
-                  <>
-                    . {t("tasks.run.retry.worked", {
-                      step: retriedStep.name,
-                    })}
-                  </>
-                )
-                : null}
-              {stepUpdate && !threadShown && !steps.isError && !invalidSteps
-                ? (
-                  <>
-                    . {t("tasks.run.stepUpdate")}: {stepUpdate.name} —{" "}
-                    {t(`tasks.run.step.${stepUpdate.status}`)}
-                  </>
-                )
-                : null}
-            </>
-          )
-          : null}
-      </div>
+                  : null}
+                {stepUpdate && !threadShown && !steps.isError && !invalidSteps
+                  ? (
+                    <>
+                      . {t("tasks.run.stepUpdate")}: {stepUpdate.name} —{" "}
+                      {t(`tasks.run.step.${stepUpdate.status}`)}
+                    </>
+                  )
+                  : null}
+              </>
+            )
+            : null}
+        </div>
+      </InRunDock>
       {validRun && run.data
         ? (
           <RunRulesChangedNotice

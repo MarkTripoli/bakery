@@ -4722,6 +4722,8 @@
   "tasks.conversation.workflowPlan.review": "Review the plan",
   "tasks.conversation.workflowPlan.loading": "Loading the plan",
   "tasks.conversation.plan.revision": "Plan, version {revision}",
+  "tasks.conversation.plan.waiting": "Plan version {revision} needs your approval.",
+  "tasks.conversation.plan.reviewInPanel": "Review in panel",
   "tasks.conversation.plan.steps": "Plan steps",
   "tasks.conversation.plan.status.proposed": "Awaiting your decision",
   "tasks.conversation.plan.status.approved": "Approved",

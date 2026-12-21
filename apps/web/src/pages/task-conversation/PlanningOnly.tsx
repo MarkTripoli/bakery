@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
+import { ListTodoIcon } from "lucide-react";
+import { Toggle } from "@/components/ui/toggle";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export type PlanningOnlyControl = Readonly<{
@@ -20,34 +21,29 @@ export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
     : "tasks.conversation.stage.planningOnlyHint.off";
 }
 
-export function PlanningOnlyItem(
+export function PlanningOnlyToggle(
   { control }: Readonly<{ control: PlanningOnlyControl }>,
 ) {
   const { translate: t } = useI18n();
   const id = useId();
+  const hint = t(planningOnlyHintKey(control.on, control.runCurrent));
   return (
-    <DropdownMenuCheckboxItem
-      inset
-      checked={control.on}
-      disabled={control.disabled}
-      aria-labelledby={`${id}-label`}
-      aria-describedby={`${id}-hint`}
-      data-ui-region="planning-only"
-      className="items-start pointer-coarse:min-h-11"
-      onSelect={(event) => event.preventDefault()}
-      onCheckedChange={(value) => control.onChange(value === true)}
-    >
-      <span className="flex flex-col gap-0.5">
-        <span id={`${id}-label`}>
-          {t("tasks.conversation.stage.planningOnly")}
-        </span>
-        <span
-          id={`${id}-hint`}
-          className="text-xs leading-snug text-muted-foreground"
-        >
-          {t(planningOnlyHintKey(control.on, control.runCurrent))}
-        </span>
-      </span>
-    </DropdownMenuCheckboxItem>
+    <>
+      <Toggle
+        size="sm"
+        variant="outline"
+        pressed={control.on}
+        disabled={control.disabled}
+        aria-describedby={`${id}-hint`}
+        title={hint}
+        data-ui-region="planning-only"
+        className="rounded-full px-3 text-xs text-muted-foreground data-[state=on]:text-foreground pointer-coarse:h-11"
+        onPressedChange={control.onChange}
+      >
+        <ListTodoIcon aria-hidden="true" />
+        {t("tasks.conversation.stage.planningOnly")}
+      </Toggle>
+      <span id={`${id}-hint`} className="sr-only">{hint}</span>
+    </>
   );
 }

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { usePanelRef } from "react-resizable-panels";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -35,7 +36,11 @@ export type TaskFrameProps = Readonly<{
   composer: ReactNode;
   children: ReactNode;
   panel: ReactNode;
+  wide?: boolean;
 }>;
+
+const PANEL_SIZE = "42%";
+const WIDE_PANEL_SIZE = "65%";
 
 export function TaskFrame(
   {
@@ -53,8 +58,21 @@ export function TaskFrame(
     title,
     trailLabel,
     trailing,
+    wide = false,
   }: TaskFrameProps,
 ) {
+  const panelRef = usePanelRef();
+  const hasPanel = Boolean(panel);
+  const [sizedWide, setSizedWide] = useState(false);
+  useEffect(() => {
+    if (!hasPanel) {
+      setSizedWide(false);
+      return;
+    }
+    if (sizedWide === wide) return;
+    setSizedWide(wide);
+    panelRef.current?.resize(wide ? WIDE_PANEL_SIZE : PANEL_SIZE);
+  }, [hasPanel, panelRef, sizedWide, wide]);
   const heading = (
     <h1
       className={cn(
@@ -156,6 +174,7 @@ export function TaskFrame(
               <ResizableHandle withHandle />
               <ResizablePanel
                 id="task-tools"
+                panelRef={panelRef}
                 defaultSize="42"
                 minSize="25"
                 maxSize="65"

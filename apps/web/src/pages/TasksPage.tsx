@@ -72,6 +72,7 @@ import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./task-tools/open-artifact.ts";
+import { useOpenFirstDraft } from "./task-tools/first-draft.ts";
 import { preferredDeliverPreset } from "./task-delivery/run-after-finish.ts";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
@@ -379,6 +380,37 @@ function Detail(
                   {t("notifications.landing.partGone")}
                 </Notice>
               )}
+              <div aria-live="polite" role="status" className="sr-only">
+                {arrival}
+              </div>
+              <div
+                aria-live="polite"
+                role="status"
+                className="sr-only"
+                data-ui-region="step-approval-announcement"
+              >
+                {decisionNote}
+              </div>
+              {!online && (
+                <Notice tone="warning">
+                  {t("tasks.live.offline")}
+                </Notice>
+              )}
+              {query.isError && (
+                <Notice
+                  tone="warning"
+                  action={
+                    <Button
+                      variant="outline"
+                      onClick={() => void query.refetch()}
+                    >
+                      {t("tasks.live.retry")}
+                    </Button>
+                  }
+                >
+                  {t("tasks.detail.refreshFailed")}
+                </Notice>
+              )}
             </>
           }
           onReviewStep={() => {
@@ -427,7 +459,7 @@ function Detail(
                     runId={task.currentRunId}
                   />
                 )}
-                <TaskArtifactPane
+                <ContentDraftPane
                   key={task.currentRunId}
                   taskId={id}
                   runId={task.currentRunId}
@@ -437,39 +469,9 @@ function Detail(
               </>
             )
             : undefined}
+          given={<TaskArtifacts hideEmpty givenOnly taskId={id} />}
           extras={
             <>
-              <div aria-live="polite" role="status" className="sr-only">
-                {arrival}
-              </div>
-              <div
-                aria-live="polite"
-                role="status"
-                className="sr-only"
-                data-ui-region="step-approval-announcement"
-              >
-                {decisionNote}
-              </div>
-              {!online && (
-                <Notice tone="warning">
-                  {t("tasks.live.offline")}
-                </Notice>
-              )}
-              {query.isError && (
-                <Notice
-                  tone="warning"
-                  action={
-                    <Button
-                      variant="outline"
-                      onClick={() => void query.refetch()}
-                    >
-                      {t("tasks.live.retry")}
-                    </Button>
-                  }
-                >
-                  {t("tasks.detail.refreshFailed")}
-                </Notice>
-              )}
               <TaskLiveReads
                 task={task}
                 enabled={!query.isError && valid}
@@ -477,9 +479,6 @@ function Detail(
                 onReviewStep={reviewStep}
                 onConnectivity={setSyncConnectivity}
               />
-              {task.currentRunId
-                ? null
-                : <TaskArtifacts hideEmpty taskId={id} />}
             </>
           }
         />
@@ -970,8 +969,16 @@ function contentDrafts(t: ReturnType<typeof useI18n>["translate"]) {
   ];
 }
 
+function ContentDraftPane(
+  props: Omit<ComponentProps<typeof TaskArtifactPane>, "onShown">,
+) {
+  const openFirstDraft = useOpenFirstDraft(props.taskId);
+  return <TaskArtifactPane {...props} onShown={openFirstDraft} />;
+}
+
 function TaskArtifacts(
-  { hideEmpty = false, taskId }: {
+  { givenOnly = false, hideEmpty = false, taskId }: {
+    givenOnly?: boolean;
     hideEmpty?: boolean;
     taskId: string;
   },
@@ -1000,7 +1007,7 @@ function TaskArtifacts(
     query.data?.items.filter((artifact) =>
       artifact.artifactType !== ATTACHMENT_TYPE
     ) ?? [];
-  const outputs = listed;
+  const outputs = givenOnly ? [] : listed;
   const empty = query.data !== undefined && !attached.isPending && !failed &&
     outputs.length === 0 && !query.data.nextCursor &&
     attached.items.length === 0 && !attached.hasMore;

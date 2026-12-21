@@ -45,6 +45,7 @@ import { ActionMenu } from "../files/action-menu.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
+import { PanelWideToggle } from "../task-tools/PanelDetail.tsx";
 
 type Version = ArtifactVersionListResponse["items"][number];
 
@@ -624,6 +625,7 @@ function FilePanel(
                 >
                   <a href={path}>{openLabel}</a>
                 </Button>
+                <PanelWideToggle />
               </div>
             )}
         </div>

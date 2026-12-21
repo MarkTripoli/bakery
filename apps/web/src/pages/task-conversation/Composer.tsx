@@ -9,7 +9,11 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MentionField } from "../../mentions/useMentionField.tsx";
 import type { DraftIntent } from "./draft.ts";
 import { Notice } from "./Notice.tsx";
-import { useRunDock, useRunDockOutlet } from "../task-run-dock/run-dock.tsx";
+import { useRunDock } from "../task-run-dock/run-dock.tsx";
+import {
+  type PlanningOnlyControl,
+  PlanningOnlyToggle,
+} from "./PlanningOnly.tsx";
 import { NoMachineBanner, useNoMachine } from "../task-run-dock/no-machine.tsx";
 
 export const MESSAGE_MAX = 20_000;
@@ -24,6 +28,7 @@ export type ComposerProps = Readonly<{
   runPaused?: boolean;
   runBlocked?: boolean;
   mentionField: MentionField;
+  planning?: PlanningOnlyControl;
   onIntent: (value: DraftIntent) => void;
   onSend: () => void;
   onRetry: () => void;
@@ -39,6 +44,7 @@ export function Composer(
     runPaused = false,
     runBlocked = false,
     mentionField,
+    planning,
     onIntent,
     onSend,
     onRetry,
@@ -49,8 +55,6 @@ export function Composer(
   const id = useId();
   const dock = useRunDock();
   const startOffered = dock?.startOffered === true;
-  const starting = startOffered && dock.starting;
-  const startFields = useRunDockOutlet("startFields");
   const noMachine = useNoMachine();
   const tooLong = body.length > MESSAGE_MAX;
   const locked = phase === "sending" || phase === "unknown";
@@ -92,11 +96,11 @@ export function Composer(
       aria-label={t("tasks.conversation.composer.label")}
       aria-busy={phase === "sending" || undefined}
       data-state={phase === "sending" ? "sending" : "default"}
-      data-mode={starting ? "run" : "message"}
+      data-mode="message"
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSend && !starting) onSend();
+        if (canSend) onSend();
       }}
     >
       {mentionField.notice !== null && (
@@ -120,17 +124,8 @@ export function Composer(
             </div>
           )
           : null}
-        {starting
-          ? (
-            <div
-              {...startFields}
-              className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto px-4 pt-3.5 pb-1 sm:max-h-none sm:overflow-visible"
-            />
-          )
-          : null}
         <Textarea
           {...mentionField.fieldProps}
-          hidden={starting}
           id={MESSAGE_FIELD_ID}
           name="message"
           aria-label={t("tasks.conversation.composer.label")}
@@ -143,10 +138,7 @@ export function Composer(
           readOnly={locked}
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong ? `${id}-error` : `${id}-draft`}
-          className={cn(
-            "max-h-60 min-h-12 resize-none rounded-3xl border-0 bg-transparent px-4 pt-3.5 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent",
-            starting && "hidden",
-          )}
+          className="max-h-60 min-h-12 resize-none rounded-3xl border-0 bg-transparent px-4 pt-3.5 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
           onKeyDown={(event) => {
             mentionField.fieldProps.onKeyDown(event);
             if (event.defaultPrevented) return;
@@ -173,13 +165,10 @@ export function Composer(
             spacing={1}
             aria-label={t("tasks.conversation.intent.label")}
             className="*:rounded-full *:px-3 *:text-xs *:text-muted-foreground *:data-[state=on]:bg-muted *:data-[state=on]:text-foreground *:pointer-coarse:h-11"
-            value={starting ? "run" : intent}
+            value={intent}
             onValueChange={(value) => {
-              if (value === "run") dock?.setStarting(true);
-              if (value === "ask" || value === "discuss") {
-                dock?.setStarting(false);
-                onIntent(value);
-              }
+              if (value === "run") dock?.openStart();
+              if (value === "ask" || value === "discuss") onIntent(value);
             }}
           >
             <ToggleGroupItem
@@ -208,8 +197,9 @@ export function Composer(
               )
               : null}
           </ToggleGroup>
+          {planning ? <PlanningOnlyToggle control={planning} /> : null}
           <span className="ml-auto" />
-          {starting ? null : phase === "unknown"
+          {phase === "unknown"
             ? (
               <Button
                 type="button"

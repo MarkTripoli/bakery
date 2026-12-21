@@ -16,6 +16,7 @@ export type RunDockPlace =
   | "status"
   | "actions"
   | "startFields"
+  | "live"
   | "panel"
   | "checks"
   | "related";
@@ -31,12 +32,14 @@ type RunDock = Readonly<{
   offerStart: (offered: boolean) => void;
   arrivedToReply: boolean;
   openPanel: () => void;
+  openStart: () => void;
 }>;
 
 const NO_TARGETS: Targets = {
   status: null,
   actions: null,
   startFields: null,
+  live: null,
   panel: null,
   checks: null,
   related: null,
@@ -45,10 +48,11 @@ const NO_TARGETS: Targets = {
 const RunDockContext = createContext<RunDock | null>(null);
 
 export function RunDockProvider(
-  { arrivedToReply = false, children, onOpenPanel }: Readonly<{
+  { arrivedToReply = false, children, onOpenPanel, onOpenStart }: Readonly<{
     arrivedToReply?: boolean;
     children: ReactNode;
     onOpenPanel: () => void;
+    onOpenStart?: () => void;
   }>,
 ) {
   const [replying, setReplying] = useState(arrivedToReply);
@@ -68,6 +72,10 @@ export function RunDockProvider(
       setOffers((count) => Math.max(0, count + (offered ? 1 : -1))),
     [],
   );
+  const openStart = useCallback(() => {
+    setStarting(true);
+    onOpenStart?.();
+  }, [onOpenStart]);
   const dock = useMemo<RunDock>(
     () => ({
       targets,
@@ -78,8 +86,18 @@ export function RunDockProvider(
       offerStart,
       arrivedToReply: replying,
       openPanel: onOpenPanel,
+      openStart,
     }),
-    [targets, setTarget, starting, offers, offerStart, replying, onOpenPanel],
+    [
+      targets,
+      setTarget,
+      starting,
+      offers,
+      offerStart,
+      replying,
+      onOpenPanel,
+      openStart,
+    ],
   );
   return (
     <RunDockContext.Provider value={dock}>{children}</RunDockContext.Provider>

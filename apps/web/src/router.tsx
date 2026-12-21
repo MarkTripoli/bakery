@@ -154,6 +154,7 @@ import { RevokeClientPage } from "./pages/RevokeClientPage.tsx";
 import { NotificationOpening } from "./notifications/NotificationOpening.tsx";
 import { NotificationsPage } from "./notifications/NotificationsPage.tsx";
 import { type LandingSearch, landingSearch } from "./notifications/landing.ts";
+import { taskPanelSearch } from "./pages/task-tools/panel-item.ts";
 import {
   taskTargetOf,
   taskTargetSearch,
@@ -1707,8 +1708,10 @@ const taskNewRoute = createRoute({
 const taskDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/$taskId",
-  // `at`, `gone`, `n` and `r` carry a notification's landing (see landing.ts).
-  validateSearch: (search: Record<string, unknown>) => landingSearch(search),
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...landingSearch(search),
+    ...taskPanelSearch(search),
+  }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {

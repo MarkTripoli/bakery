@@ -14,6 +14,32 @@ export const PanelWide = createContext<
   Readonly<{ wide: boolean; toggle: () => void }> | null
 >(null);
 
+export function PanelWideToggle() {
+  const { translate: t } = useI18n();
+  const width = useContext(PanelWide);
+  const desktop = useShellViewport() === "desktop";
+  if (!desktop || width === null) return null;
+  const label = t(
+    width.wide ? "tasks.tools.detail.narrow" : "tasks.tools.detail.widen",
+  );
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="shrink-0"
+      aria-pressed={width.wide}
+      aria-label={label}
+      title={label}
+      data-slot="panel-widen"
+      onClick={width.toggle}
+    >
+      {width.wide
+        ? <Minimize2Icon aria-hidden="true" />
+        : <Maximize2Icon aria-hidden="true" />}
+    </Button>
+  );
+}
+
 export type PanelDetailProps = Readonly<{
   title: string;
   onBack: () => void;
@@ -26,8 +52,6 @@ export function PanelDetail(
   { children, fullPage, onBack, onDownload, title }: PanelDetailProps,
 ) {
   const { translate: t } = useI18n();
-  const width = useContext(PanelWide);
-  const desktop = useShellViewport() === "desktop";
   return (
     <section
       data-ui-region="panel-detail"
@@ -66,31 +90,7 @@ export function PanelDetail(
             </Button>
           )
           : null}
-        {desktop && width !== null
-          ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0"
-              aria-pressed={width.wide}
-              aria-label={t(
-                width.wide
-                  ? "tasks.tools.detail.narrow"
-                  : "tasks.tools.detail.widen",
-              )}
-              title={t(
-                width.wide
-                  ? "tasks.tools.detail.narrow"
-                  : "tasks.tools.detail.widen",
-              )}
-              onClick={width.toggle}
-            >
-              {width.wide
-                ? <Minimize2Icon aria-hidden="true" />
-                : <Maximize2Icon aria-hidden="true" />}
-            </Button>
-          )
-          : null}
+        <PanelWideToggle />
       </div>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       <Button

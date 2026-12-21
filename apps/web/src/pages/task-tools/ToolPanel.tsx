@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { Fragment, type ReactNode, useEffect } from "react";
 import { PanelRightIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,10 +7,34 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { TASK_TOOL_ICON, TASK_TOOLS, type TaskTool } from "./tools.ts";
+import {
+  TASK_SIDE_TOOLS,
+  TASK_TOOL_ICON,
+  TASK_TOOLS,
+  type TaskTool,
+} from "./tools.ts";
+
+const FIRST_SIDE_TOOL = TASK_SIDE_TOOLS[0];
+
+function typingInField(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable ||
+    target.closest("input, textarea, select") !== null;
+}
+
+function ToolDivider() {
+  return (
+    <Separator
+      orientation="vertical"
+      data-slot="tool-divider"
+      className="mx-1 h-5 self-center"
+    />
+  );
+}
 
 export type ToolPanelProps = Readonly<{
   tool: TaskTool | null;
@@ -26,6 +50,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
     if (!desktop || tool === null) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (typingInField(event.target)) return;
       if (document.querySelector("dialog[open], [role=dialog]")) return;
       onClose();
     };
@@ -69,15 +94,19 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
           {TASK_TOOLS.map((id) => {
             const Icon = TASK_TOOL_ICON[id];
             return (
-              <TabsTrigger
-                key={id}
-                value={id}
-                title={t(`tasks.tools.${id}.label`)}
-                className="size-10 flex-none p-0 hover:text-foreground/80 data-active:hover:text-foreground pointer-coarse:size-11 dark:hover:text-foreground/80 dark:data-active:hover:text-foreground"
-              >
-                <Icon aria-hidden="true" className="size-4.5" />
-                <span className="sr-only">{t(`tasks.tools.${id}.label`)}</span>
-              </TabsTrigger>
+              <Fragment key={id}>
+                {id === FIRST_SIDE_TOOL ? <ToolDivider /> : null}
+                <TabsTrigger
+                  value={id}
+                  title={t(`tasks.tools.${id}.label`)}
+                  className="size-10 flex-none p-0 hover:text-foreground/80 data-active:hover:text-foreground pointer-coarse:size-11 dark:hover:text-foreground/80 dark:data-active:hover:text-foreground"
+                >
+                  <Icon aria-hidden="true" className="size-4.5" />
+                  <span className="sr-only">
+                    {t(`tasks.tools.${id}.label`)}
+                  </span>
+                </TabsTrigger>
+              </Fragment>
             );
           })}
         </TabsList>
@@ -173,18 +202,20 @@ export function ToolButtons(
       {TASK_TOOLS.map((id) => {
         const Icon = TASK_TOOL_ICON[id];
         return (
-          <Button
-            key={id}
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t(`tasks.tools.${id}.label`)}
-            title={t(`tasks.tools.${id}.hint`)}
-            aria-pressed={tool === id}
-            className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground pointer-coarse:size-11"
-            onClick={() => onTool(tool === id ? null : id)}
-          >
-            <Icon aria-hidden="true" />
-          </Button>
+          <Fragment key={id}>
+            {id === FIRST_SIDE_TOOL ? <ToolDivider /> : null}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t(`tasks.tools.${id}.label`)}
+              title={t(`tasks.tools.${id}.hint`)}
+              aria-pressed={tool === id}
+              className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground pointer-coarse:size-11"
+              onClick={() => onTool(tool === id ? null : id)}
+            >
+              <Icon aria-hidden="true" />
+            </Button>
+          </Fragment>
         );
       })}
     </div>
