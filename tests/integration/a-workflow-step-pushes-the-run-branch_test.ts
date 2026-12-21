@@ -20,6 +20,7 @@ import {
   seedRun,
   seedViewer,
 } from "../helpers/workflow-step-run-seed.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 import {
   brokeredGitLauncher,
@@ -374,6 +375,33 @@ test("a delivery.push_run_branch step whose push exits non-zero fails at once wi
       failure.message,
     );
     assertEquals(await remoteBranch(remote, "bakery/rejected"), null);
+
+    const projectedMessage = `${failure.message}\nremote: second line: denied`;
+    await createBakeryPostgresWorkflowRepository({
+      database: fixture.pgDatabase,
+      maxAttempts: 3,
+    }).markEngineFailure(
+      runId,
+      `${failure.code}:${projectedMessage}`,
+    );
+    const stored = await fixture.pgDatabase.query<{
+      status: string;
+      error: { code: string; message: string };
+    }>(
+      `select status, error from bakery.run_steps
+        where run_id = $1 and step_key = 'implement'`,
+      [runId],
+    );
+    assertEquals(stored.rows[0]!.status, "failed");
+    assertEquals(stored.rows[0]!.error, {
+      code: "RUN_BRANCH_PUSH_FAILED",
+      message: projectedMessage,
+    });
+    assertEquals(stored.rows[0]!.error.message.includes("exited 1"), true);
+    assertEquals(
+      stored.rows[0]!.error.message.includes("remote: permission denied"),
+      true,
+    );
 
     const landedThenFailed: GitLauncherRunner = async (args, stdin) => {
       const result = await brokeredGitLauncher(args, stdin);
