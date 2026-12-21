@@ -352,6 +352,8 @@ export async function pushRunBranch(
         : "git_launcher_failed",
     };
   } finally {
-    await rm(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true, force: true, maxRetries: 3 }).catch(() =>
+      undefined
+    );
   }
 }

@@ -694,6 +694,30 @@ test("a push that exits non-zero fails with its command, exit code and scrubbed 
   }
 });
 
+test("a push that exits non-zero but leaves the remote at the head is already pushed", async () => {
+  const fixture = await openFixture();
+  try {
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha]),
+      headSha: fixture.headSha,
+      branch: "bakery/landed",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, {
+      ...record.deps,
+      runLauncher: async (args, stdin) => {
+        const run = await record.deps.runLauncher(args, stdin);
+        return args[0] === "push-auth" ? { ...run, code: 1 } : run;
+      },
+    });
+    assertEquals(result, { kind: "already_pushed" });
+    assertEquals(await remoteBranch(fixture, "bakery/landed"), fixture.headSha);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
 test("a regenerated contract file over the artifact limit reaches the run branch whole", async () => {
   const fixture = await openFixture();
   try {
