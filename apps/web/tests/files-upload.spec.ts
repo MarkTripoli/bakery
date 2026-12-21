@@ -475,6 +475,8 @@ test("an empty folder says how to add files (#446)", async ({ page }) => {
   await expect(page.getByText(/Upload files/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Upload", exact: true }))
     .toHaveCount(1);
+  await expect(page.getByTestId("files-upload-empty")).toBeVisible();
+  await expect(page.getByTestId("files-upload")).toHaveCount(0);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await still(page, "files-upload-empty-folder");
 });

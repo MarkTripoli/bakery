@@ -8,6 +8,7 @@ import {
   FilmIcon,
   FolderIcon,
   ImageIcon,
+  UploadIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -364,6 +365,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         data-testid={testId}
         onClick={() => chooseFiles({ multiple: true }, dropFiles)}
       >
+        <UploadIcon aria-hidden="true" />
         {translate("files.upload.action")}
       </Button>
     );
@@ -778,7 +780,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         : (
           <div className={phone && atTop ? "[&_h1]:sr-only" : undefined}>
             <PageHero
-              actions={emptyFolder ? undefined : folderActions("")}
+              actions={emptyFolder
+                ? newFolderButton("files-new-folder")
+                : folderActions("")}
               lead={atTop ? translate("files.description") : undefined}
               title={atTop ? translate("files.title") : folderTitle}
             />
@@ -904,7 +908,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     : dropFiles === null
     ? translate("files.empty.description")
     : undefined;
-  const emptyActions = folderActions("-empty");
+  const emptyActions = uploadButton("files-upload-empty");
   const listPane = (
     <DropArea
       onFiles={filePage ? null : dropFiles}

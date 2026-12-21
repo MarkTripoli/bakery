@@ -7482,7 +7482,7 @@
   "library.copy.stepsFailed": "The copy {name} was made, but its steps could not be added. It is in Library with no steps yet.",
   "library.copy.retry": "Try again",
   "library.copy.locked": "The copy already has this name.",
-  "library.templates.open": "Start from a template",
+  "library.templates.open": "Browse built-in",
   "library.templates.breadcrumb": "Templates",
   "library.templates.title": "Start from a template",
   "library.templates.lead": "Ready-made workflows for every team. Pick one, change what you need, then publish.",
