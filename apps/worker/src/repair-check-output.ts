@@ -35,6 +35,7 @@ const NODE_TEST_FAILURE = /^✖ (?!failing tests:).+$/;
 const FAILED_FILE_LINE = /^failed file: \S+/;
 const DENO_ERROR_HEADER = /^.+ => \S+:\d+:\d+$/;
 const DENO_FAILED_LINE = /^.+ \.\.\. FAILED\b/;
+const DENO_ERROR_LINE = /^error: \S/;
 const STACK_FRAME = /^\s+at /;
 const INDENTED = /^\s+\S/;
 
@@ -61,6 +62,14 @@ function detailLines(lines: readonly string[], from: number): string[] {
   return detail;
 }
 
+function denoDetailLines(lines: readonly string[], from: number): string[] {
+  const first = lines[from];
+  if (first === undefined || !DENO_ERROR_LINE.test(first)) {
+    return detailLines(lines, from);
+  }
+  return [first, ...detailLines(lines, from + 1)];
+}
+
 export function failingTestDigest(
   text: string,
   maxChars: number = FAILURE_DIGEST_MAX_CHARS,
@@ -82,7 +91,7 @@ export function failingTestDigest(
       continue;
     }
     if (DENO_ERROR_HEADER.test(line) || DENO_FAILED_LINE.test(line)) {
-      const head = [line, ...detailLines(lines, index + 1)];
+      const head = [line, ...denoDetailLines(lines, index + 1)];
       blocks.push(head.join("\n"));
     }
   }

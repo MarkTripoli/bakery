@@ -1778,6 +1778,64 @@ export function registerWorkerRepairCases(): void {
     },
   );
 
+  const DENO_FAILURE_OUTPUT = [
+    "running 2 tests from ./tests/unit/a_test.ts",
+    "adds numbers ... FAILED (3ms)",
+    "subtracts numbers ... ok (1ms)",
+    "",
+    " ERRORS ",
+    "",
+    "adds numbers => ./tests/unit/a_test.ts:4:6",
+    "error: AssertionError: Values are not equal.",
+    "",
+    "",
+    "    [Diff] Actual / Expected",
+    "",
+    "-   3",
+    "+   4",
+    "",
+    "  throw new AssertionError(message);",
+    "        ^",
+    "    at assertEquals (https://jsr.io/@std/assert/1.0.0/equals.ts:50:9)",
+    "    at ./tests/unit/a_test.ts:5:3",
+    "",
+    " FAILURES ",
+    "",
+    "adds numbers => ./tests/unit/a_test.ts:4:6",
+    "",
+    "FAILED | 1 passed | 1 failed (10ms)",
+  ].join("\n");
+
+  repairTest(
+    "repair: a deno failure keeps the unindented error line and its assertion text",
+    () => {
+      const digest = failingTestDigest(DENO_FAILURE_OUTPUT, 2_000);
+      assertStringIncludes(
+        digest,
+        "adds numbers => ./tests/unit/a_test.ts:4:6",
+      );
+      assertStringIncludes(
+        digest,
+        "error: AssertionError: Values are not equal.",
+      );
+      assertStringIncludes(digest, "+   4");
+      assertStringIncludes(digest, "adds numbers ... FAILED (3ms)");
+      assert(!digest.includes("subtracts numbers"));
+      const passingLog = "ok line ... ok (1ms)\n".repeat(600);
+      const output = checkOutputTail(
+        `${DENO_FAILURE_OUTPUT}\n${passingLog}`,
+        "",
+        REPAIR_CHECK_OUTPUT_MAX_CHARS,
+      );
+      assert(output.startsWith("[failing tests]\n"));
+      assertStringIncludes(
+        output,
+        "error: AssertionError: Values are not equal.",
+      );
+      return Promise.resolve();
+    },
+  );
+
   repairTest("repair: the failing test digest is bounded", () => {
     const oversize = [
       "test at tests/unit/a_test.ts:1:1",
@@ -1788,7 +1846,9 @@ export function registerWorkerRepairCases(): void {
     const many = Array.from(
       { length: 20 },
       (_, index) =>
-        `test at tests/unit/b_test.ts:${index + 1}:1\n✖ case ${index} (1ms)\n  AssertionError: boom ${index}\n      at f (b.ts:1:1)`,
+        `test at tests/unit/b_test.ts:${
+          index + 1
+        }:1\n✖ case ${index} (1ms)\n  AssertionError: boom ${index}\n      at f (b.ts:1:1)`,
     ).join("\n\n");
     const digest = failingTestDigest(`${oversize}\n\n${many}`, 1_000);
     assert(digest.length <= 1_000);
