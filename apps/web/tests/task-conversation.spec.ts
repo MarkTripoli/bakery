@@ -2264,6 +2264,9 @@ test("an agent turn answered by the next agent shows one muted line above the an
         message(3, "assistant", "Only the docs are left."),
       ],
       turns: [turn("completed", { finishedAt: stamp(3) })],
+      revisions: [],
+      approvals: [],
+      questions: [],
     }),
   );
   const line = page.locator('article[data-variant="system"]', {
@@ -2273,6 +2276,7 @@ test("an agent turn answered by the next agent shows one muted line above the an
   await expect(page.getByText("Only the docs are left.")).toBeVisible();
   await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
   await expect(page.getByText("Change below")).toHaveCount(0);
+  await page.getByText("Only the docs are left.").scrollIntoViewIfNeeded();
   await windowStill(page, "task-conversation-answerer-fallback");
 });
 
