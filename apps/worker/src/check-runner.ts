@@ -64,7 +64,12 @@ import {
 } from "./check-install-retry.ts";
 import {
   affectedTestsReport,
+  integrationArgv,
+  integrationTestsNotRunNotice,
+  integrationTestsReport,
+  laneOwnsIntegration,
   planAffectedTests,
+  planIntegrationTests,
 } from "./check-affected-tests.ts";
 import {
   type BaseTestRunRecord,
@@ -245,6 +250,9 @@ export type CheckExecutorOptions = {
   readonly installRetry?: InstallRetry;
   readonly nodePath?: string;
   readonly browserSpecs?: BrowserSpecRunner;
+  /** Database environment of a throwaway Postgres this host provides, if any. */
+  readonly integrationDatabase?: Readonly<Record<string, string>> | null;
+  readonly integrationCommand?: readonly string[];
 };
 
 type FixedPolicy = NonNullable<
@@ -980,6 +988,7 @@ async function executeCheck(
     const observations: CheckObservation[] = [];
     let browserSpecsHandled = false;
     let affectedCommandHandled = false;
+    let integrationHandled = false;
     const affectedCommandId = profile.data.config.workflow
       .affectedTestsCommandId;
     const stillViewports = stillViewportsOf(
@@ -1116,6 +1125,7 @@ async function executeCheck(
             const runOnce = async (
               runArgv: readonly string[] = primaryArgv,
               runPreamble: string | undefined = preamble,
+              runEnvironment: Readonly<Record<string, string>> = {},
             ) => {
               await linkPackageManagerShims(shimDirectory, nodePath);
               return await runCommand({
@@ -1123,7 +1133,11 @@ async function executeCheck(
                 preamble: runPreamble,
                 cwd: layout.worktree,
                 launch: session?.launch,
-                environment: { ...environment, ...ruleEnvironment },
+                environment: {
+                  ...environment,
+                  ...ruleEnvironment,
+                  ...runEnvironment,
+                },
                 deadlineMs: Math.min(
                   options.commandTimeLimitMs,
                   Math.max(1, Math.floor(remainingMs())),
@@ -1206,6 +1220,70 @@ async function executeCheck(
                   ...extraObserved,
                   durationMs: observed.durationMs + extraObserved.durationMs,
                 };
+              }
+            }
+            if (
+              lane !== undefined && !integrationHandled &&
+              affectedCommandArgv === null && !laneOwnsIntegration(lane) &&
+              Array.isArray(changed) && run.kind === "finished" &&
+              observed.result === "passed" && remainingMs() > 0
+            ) {
+              integrationHandled = true;
+              const integration = await planIntegrationTests({
+                worktree: layout.worktree,
+                changed,
+                gitMs: limits.gitMs,
+                signal,
+              });
+              if (integration === "aborted") return provenCanceledOutcome();
+              if (integration.files.length > 0) {
+                const database = options.integrationDatabase ?? null;
+                const stdout = observed.stdout ??
+                  new TailBuffer(limits.evidenceStreamBytes);
+                if (database === null) {
+                  const notice = new TextEncoder().encode(
+                    `\n${integrationTestsNotRunNotice(integration)}`,
+                  );
+                  await output?.write("stdout", notice);
+                  stdout.push(notice);
+                  observed = {
+                    ...observed,
+                    result: "unavailable",
+                    reason: "skipped",
+                    exitCode: null,
+                    stdout,
+                  };
+                } else {
+                  const integrationRun = await runOnce(
+                    integrationArgv(
+                      integration.files,
+                      options.integrationCommand,
+                    ),
+                    `\n${integrationTestsReport(integration) ?? ""}`,
+                    database,
+                  );
+                  if (integrationRun.kind === "aborted") {
+                    return harnessCanceledOutcome(integrationRun.teardown);
+                  }
+                  if (
+                    integrationRun.kind === "finished" &&
+                    integrationRun.breach !== null &&
+                    integrationRun.teardown.status === "unconfirmed"
+                  ) return harnessTeardownFault("CHECK", integrationRun.teardown);
+                  if (integrationRun.kind === "not_started") {
+                    observed = notRun("tool_missing");
+                  } else {
+                    const integrationObserved = withBlockedHosts(
+                      observedFrom(integrationRun),
+                      hosts,
+                    );
+                    observed = {
+                      ...integrationObserved,
+                      durationMs: observed.durationMs +
+                        integrationObserved.durationMs,
+                    };
+                  }
+                }
               }
             }
             const changedTestFiles = selection?.run ?? [];

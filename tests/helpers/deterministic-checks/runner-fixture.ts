@@ -392,6 +392,8 @@ export type RunOptions = {
   readonly installRetry?: CheckExecutorOptions["installRetry"];
   readonly nodePath?: string;
   readonly browserSpecs?: BrowserSpecRunner;
+  readonly integrationDatabase?: CheckExecutorOptions["integrationDatabase"];
+  readonly integrationCommand?: CheckExecutorOptions["integrationCommand"];
   readonly credentialPaths?: (state: {
     stateDir: string;
     registrationPath: string;
@@ -433,6 +435,8 @@ export async function runCheckExecutor(options: RunOptions): Promise<
       installRetry: options.installRetry,
       nodePath: options.nodePath,
       browserSpecs: options.browserSpecs,
+      integrationDatabase: options.integrationDatabase,
+      integrationCommand: options.integrationCommand,
     },
   );
   const base = checkAssignment({

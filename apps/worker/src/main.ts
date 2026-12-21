@@ -11,6 +11,7 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
+import { integrationDatabaseEnvironment } from "./check-affected-tests.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { agentUpdateAdapters } from "./agent-maintenance.ts";
 import {
@@ -504,6 +505,7 @@ export async function main(
           gatewayNonce,
           bwrap: config.checkBwrap,
         }),
+        integrationDatabase: integrationDatabaseEnvironment(process.env),
         browserSpecs:
           optionalEnvironmentValue(BROWSER_STACK_ENVIRONMENT_NAME) === "1"
             ? createBrowserSpecRunner({
