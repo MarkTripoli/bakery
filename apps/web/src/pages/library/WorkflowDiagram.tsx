@@ -566,7 +566,7 @@ export function WorkflowDiagram(
           kind={kindOf(node.uses)}
           title={titleOf(node)}
           selected={selectedId === node.id}
-          needsSetup={facts.drawing}
+          needsSetup={facts.drawing && runMark === undefined}
           tone={facts.tone}
           needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
           writtenInCode={node.code === undefined ? undefined : (
@@ -833,7 +833,7 @@ export function WorkflowDiagram(
           ? undefined
           : <IconGlyph name={facts.glyph as never} size="small" />}
         key={node.id}
-        needsSetup={facts.drawing}
+        needsSetup={facts.drawing && runMarks?.get(node.id) === undefined}
         needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
         onSelect={canManage ? () => onSelect(node.id) : undefined}
         selectLabel={markedName(node, marked)}
