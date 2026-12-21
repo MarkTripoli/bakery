@@ -569,6 +569,29 @@ test("checks_unavailable carries how many checks have no result", () => {
   );
 });
 
+test("checks_unavailable names the check that has no result and why", () => {
+  const model = deliveryModel(input({
+    checks: [
+      check({ id: "c1", checkId: "a", result: "passed" }),
+      check({
+        id: "c2",
+        checkId: "lint",
+        checkName: "Lint",
+        result: "unavailable",
+        reason: "command_not_started",
+      }),
+    ],
+    reviews: [review()],
+    decisions: [
+      decision({ ordinal: 0, decision: "stop", reason: "checks_unavailable" }),
+    ],
+  }));
+  assertEquals(
+    model.now.kind === "stopped" && model.now.unavailableNamed,
+    { name: "Lint", reason: "command_not_started" },
+  );
+});
+
 test("the card is clean, checks failed, checking or paused from the rows alone", () => {
   assertEquals(
     deliveryModel(input({

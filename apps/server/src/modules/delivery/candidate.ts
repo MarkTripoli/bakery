@@ -186,6 +186,7 @@ export async function evaluateReviewedChecks(
   {
     readonly verdict: CandidateChecksVerdict;
     readonly facts: DecisionCheckFact[];
+    readonly earlierPassedInstallCheckIds: string[];
   }
 > {
   const { organizationId, runId, pins } = input;
@@ -212,7 +213,24 @@ export async function evaluateReviewedChecks(
     new Map(rows.map((row) => [row.id, row.head_sha])),
     pins.headSha,
   );
-  return { verdict, facts: checkFactsOf(rows, pins.commands) };
+  const installCheckIds = pins.commands
+    .filter(({ argv }) => isDependencyInstall(argv))
+    .map(({ checkId }) => checkId);
+  const earlierPassedInstallCheckIds = installCheckIds.length === 0
+    ? []
+    : (await transaction.query<{ check_id: string }>(
+      `select distinct check_id
+         from bakery.check_runs
+        where organization_id = $1 and run_id = $2
+          and check_id = any($3::text[])
+          and result = 'passed' and head_sha <> $4`,
+      [organizationId, runId, installCheckIds, pins.headSha],
+    )).rows.map(({ check_id }) => check_id);
+  return {
+    verdict,
+    facts: checkFactsOf(rows, pins.commands),
+    earlierPassedInstallCheckIds,
+  };
 }
 
 export function checkFactsOf(
