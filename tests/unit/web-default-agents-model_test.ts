@@ -7,6 +7,7 @@ import type {
 import {
   agentOptionLabel,
   agentsByName,
+  answeringPreselection,
   chatAnswerers,
   nothingToChoose,
   sameDraft,
@@ -101,4 +102,32 @@ test("an option names the model of a ready agent and flags one that cannot run",
     agentOptionLabel(agent("2", "Old", "turned_off"), say),
     "settings.defaultAgents.option.turnedOff|Old|",
   );
+});
+
+test("the chat picker opens on the agent the footer says answers", () => {
+  const haiku = agent("1", "Claude", "ready");
+  const sonnet = agent("2", "Claude Sonnet", "ready");
+  const offSonnet = agent("2", "Claude Sonnet", "turned_off");
+  assertEquals(
+    answeringPreselection([haiku, sonnet], {
+      answering: haiku,
+      answerer: sonnet,
+    }),
+    sonnet,
+  );
+  assertEquals(
+    answeringPreselection([haiku, offSonnet], {
+      answering: null,
+      answerer: offSonnet,
+    }),
+    offSonnet,
+  );
+  assertEquals(
+    answeringPreselection([haiku, sonnet], {
+      answering: sonnet,
+      answerer: null,
+    }),
+    sonnet,
+  );
+  assertEquals(answeringPreselection([haiku, sonnet], unset), haiku);
 });

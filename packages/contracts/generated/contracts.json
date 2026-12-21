@@ -75579,6 +75579,236 @@
                 "description": "One workflow this conversation may refine, as it stood when the turn started."
               }
             },
+            "taskState": {
+              "description": "The task's real state; omitted when the conversation has no task.",
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Task title a person sees."
+                },
+                "status": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Task status, such as active or failed."
+                },
+                "brief": {
+                  "type": "string",
+                  "maxLength": 8000,
+                  "description": "Task brief (its description), cut at the limit."
+                },
+                "briefTruncated": {
+                  "type": "boolean",
+                  "description": "True when the brief was longer than the limit and was cut."
+                },
+                "approvedPlan": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "run_approval",
+                            "run_published",
+                            "task_revision"
+                          ],
+                          "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                        },
+                        "approved": {
+                          "type": "boolean",
+                          "description": "True when a person approved this plan."
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 10000,
+                          "description": "Plan text, cut at the limit."
+                        },
+                        "truncated": {
+                          "type": "boolean",
+                          "description": "True when the plan text was cut."
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "approved",
+                        "text",
+                        "truncated"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Latest plan of the task."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Explicit absent value."
+                    }
+                  ],
+                  "description": "Latest plan of the task, or null when it has none."
+                },
+                "latestRun": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Run identifier."
+                        },
+                        "workflowName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "Workflow name."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Workflow the run ran, or null when unknown."
+                        },
+                        "status": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "description": "Run status."
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80,
+                              "description": "Run outcome."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Run outcome, or null while it has none."
+                        },
+                        "outcomeReason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400,
+                              "description": "Why the run ended this way."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Why the run ended this way, or null."
+                        },
+                        "steps": {
+                          "maxItems": 40,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "stepKey": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "description": "Step key in the workflow."
+                              },
+                              "status": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "description": "Step status."
+                              },
+                              "failureReason": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 400,
+                                    "description": "Why the step failed."
+                                  },
+                                  {
+                                    "type": "null",
+                                    "description": "Explicit absent value."
+                                  }
+                                ],
+                                "description": "Why the step failed, or null when it did not."
+                              }
+                            },
+                            "required": [
+                              "stepKey",
+                              "status",
+                              "failureReason"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Latest attempt of one run step."
+                          },
+                          "description": "Latest attempt of each step, in workflow order."
+                        },
+                        "stepsOmitted": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Steps left out because of the limit."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "workflowName",
+                        "status",
+                        "outcome",
+                        "outcomeReason",
+                        "steps",
+                        "stepsOmitted"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The task's newest run."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Explicit absent value."
+                    }
+                  ],
+                  "description": "The task's newest run, or null when it never ran."
+                },
+                "openQuestions": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "Question or approval."
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "What the question asks, cut at the limit."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "prompt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One open question or approval on the task."
+                  },
+                  "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+                }
+              },
+              "required": [
+                "title",
+                "status",
+                "brief",
+                "briefTruncated",
+                "approvedPlan",
+                "latestRun",
+                "openQuestions"
+              ],
+              "additionalProperties": false
+            },
             "sideChat": {
               "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
               "type": "object",
@@ -221814,6 +222044,236 @@
                         "description": "One workflow this conversation may refine, as it stood when the turn started."
                       }
                     },
+                    "taskState": {
+                      "description": "The task's real state; omitted when the conversation has no task.",
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "Task title a person sees."
+                        },
+                        "status": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "description": "Task status, such as active or failed."
+                        },
+                        "brief": {
+                          "type": "string",
+                          "maxLength": 8000,
+                          "description": "Task brief (its description), cut at the limit."
+                        },
+                        "briefTruncated": {
+                          "type": "boolean",
+                          "description": "True when the brief was longer than the limit and was cut."
+                        },
+                        "approvedPlan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "run_approval",
+                                    "run_published",
+                                    "task_revision"
+                                  ],
+                                  "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                                },
+                                "approved": {
+                                  "type": "boolean",
+                                  "description": "True when a person approved this plan."
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "maxLength": 10000,
+                                  "description": "Plan text, cut at the limit."
+                                },
+                                "truncated": {
+                                  "type": "boolean",
+                                  "description": "True when the plan text was cut."
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "approved",
+                                "text",
+                                "truncated"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Latest plan of the task."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Latest plan of the task, or null when it has none."
+                        },
+                        "latestRun": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "description": "Run identifier."
+                                },
+                                "workflowName": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 200,
+                                      "description": "Workflow name."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Workflow the run ran, or null when unknown."
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "maxLength": 40,
+                                  "description": "Run status."
+                                },
+                                "outcome": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 80,
+                                      "description": "Run outcome."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Run outcome, or null while it has none."
+                                },
+                                "outcomeReason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 400,
+                                      "description": "Why the run ended this way."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Why the run ended this way, or null."
+                                },
+                                "steps": {
+                                  "maxItems": 40,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "stepKey": {
+                                        "type": "string",
+                                        "maxLength": 200,
+                                        "description": "Step key in the workflow."
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "maxLength": 40,
+                                        "description": "Step status."
+                                      },
+                                      "failureReason": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 400,
+                                            "description": "Why the step failed."
+                                          },
+                                          {
+                                            "type": "null",
+                                            "description": "Explicit absent value."
+                                          }
+                                        ],
+                                        "description": "Why the step failed, or null when it did not."
+                                      }
+                                    },
+                                    "required": [
+                                      "stepKey",
+                                      "status",
+                                      "failureReason"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "Latest attempt of one run step."
+                                  },
+                                  "description": "Latest attempt of each step, in workflow order."
+                                },
+                                "stepsOmitted": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Steps left out because of the limit."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "workflowName",
+                                "status",
+                                "outcome",
+                                "outcomeReason",
+                                "steps",
+                                "stepsOmitted"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The task's newest run."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "The task's newest run, or null when it never ran."
+                        },
+                        "openQuestions": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "description": "Question or approval."
+                              },
+                              "prompt": {
+                                "type": "string",
+                                "maxLength": 1000,
+                                "description": "What the question asks, cut at the limit."
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "prompt"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One open question or approval on the task."
+                          },
+                          "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "status",
+                        "brief",
+                        "briefTruncated",
+                        "approvedPlan",
+                        "latestRun",
+                        "openQuestions"
+                      ],
+                      "additionalProperties": false
+                    },
                     "sideChat": {
                       "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
                       "type": "object",
@@ -354133,6 +354593,236 @@
             "additionalProperties": false,
             "description": "One workflow this conversation may refine, as it stood when the turn started."
           }
+        },
+        "taskState": {
+          "description": "The task's real state; omitted when the conversation has no task.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Task title a person sees."
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Task status, such as active or failed."
+            },
+            "brief": {
+              "type": "string",
+              "maxLength": 8000,
+              "description": "Task brief (its description), cut at the limit."
+            },
+            "briefTruncated": {
+              "type": "boolean",
+              "description": "True when the brief was longer than the limit and was cut."
+            },
+            "approvedPlan": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "run_approval",
+                        "run_published",
+                        "task_revision"
+                      ],
+                      "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                    },
+                    "approved": {
+                      "type": "boolean",
+                      "description": "True when a person approved this plan."
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 10000,
+                      "description": "Plan text, cut at the limit."
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "True when the plan text was cut."
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "approved",
+                    "text",
+                    "truncated"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Latest plan of the task."
+                },
+                {
+                  "type": "null",
+                  "description": "Explicit absent value."
+                }
+              ],
+              "description": "Latest plan of the task, or null when it has none."
+            },
+            "latestRun": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Run identifier."
+                    },
+                    "workflowName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "Workflow name."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Workflow the run ran, or null when unknown."
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "Run status."
+                    },
+                    "outcome": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80,
+                          "description": "Run outcome."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Run outcome, or null while it has none."
+                    },
+                    "outcomeReason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400,
+                          "description": "Why the run ended this way."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Why the run ended this way, or null."
+                    },
+                    "steps": {
+                      "maxItems": 40,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stepKey": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Step key in the workflow."
+                          },
+                          "status": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "description": "Step status."
+                          },
+                          "failureReason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 400,
+                                "description": "Why the step failed."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Explicit absent value."
+                              }
+                            ],
+                            "description": "Why the step failed, or null when it did not."
+                          }
+                        },
+                        "required": [
+                          "stepKey",
+                          "status",
+                          "failureReason"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Latest attempt of one run step."
+                      },
+                      "description": "Latest attempt of each step, in workflow order."
+                    },
+                    "stepsOmitted": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Steps left out because of the limit."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workflowName",
+                    "status",
+                    "outcome",
+                    "outcomeReason",
+                    "steps",
+                    "stepsOmitted"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The task's newest run."
+                },
+                {
+                  "type": "null",
+                  "description": "Explicit absent value."
+                }
+              ],
+              "description": "The task's newest run, or null when it never ran."
+            },
+            "openQuestions": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "Question or approval."
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "What the question asks, cut at the limit."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "prompt"
+                ],
+                "additionalProperties": false,
+                "description": "One open question or approval on the task."
+              },
+              "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+            }
+          },
+          "required": [
+            "title",
+            "status",
+            "brief",
+            "briefTruncated",
+            "approvedPlan",
+            "latestRun",
+            "openQuestions"
+          ],
+          "additionalProperties": false
         },
         "sideChat": {
           "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
@@ -500784,6 +501474,236 @@
                     "additionalProperties": false,
                     "description": "One workflow this conversation may refine, as it stood when the turn started."
                   }
+                },
+                "taskState": {
+                  "description": "The task's real state; omitted when the conversation has no task.",
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "description": "Task title a person sees."
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "Task status, such as active or failed."
+                    },
+                    "brief": {
+                      "type": "string",
+                      "maxLength": 8000,
+                      "description": "Task brief (its description), cut at the limit."
+                    },
+                    "briefTruncated": {
+                      "type": "boolean",
+                      "description": "True when the brief was longer than the limit and was cut."
+                    },
+                    "approvedPlan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "run_approval",
+                                "run_published",
+                                "task_revision"
+                              ],
+                              "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                            },
+                            "approved": {
+                              "type": "boolean",
+                              "description": "True when a person approved this plan."
+                            },
+                            "text": {
+                              "type": "string",
+                              "maxLength": 10000,
+                              "description": "Plan text, cut at the limit."
+                            },
+                            "truncated": {
+                              "type": "boolean",
+                              "description": "True when the plan text was cut."
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "approved",
+                            "text",
+                            "truncated"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Latest plan of the task."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Latest plan of the task, or null when it has none."
+                    },
+                    "latestRun": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                              "description": "Run identifier."
+                            },
+                            "workflowName": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 200,
+                                  "description": "Workflow name."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Workflow the run ran, or null when unknown."
+                            },
+                            "status": {
+                              "type": "string",
+                              "maxLength": 40,
+                              "description": "Run status."
+                            },
+                            "outcome": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 80,
+                                  "description": "Run outcome."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Run outcome, or null while it has none."
+                            },
+                            "outcomeReason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 400,
+                                  "description": "Why the run ended this way."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Why the run ended this way, or null."
+                            },
+                            "steps": {
+                              "maxItems": 40,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "stepKey": {
+                                    "type": "string",
+                                    "maxLength": 200,
+                                    "description": "Step key in the workflow."
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "maxLength": 40,
+                                    "description": "Step status."
+                                  },
+                                  "failureReason": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 400,
+                                        "description": "Why the step failed."
+                                      },
+                                      {
+                                        "type": "null",
+                                        "description": "Explicit absent value."
+                                      }
+                                    ],
+                                    "description": "Why the step failed, or null when it did not."
+                                  }
+                                },
+                                "required": [
+                                  "stepKey",
+                                  "status",
+                                  "failureReason"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Latest attempt of one run step."
+                              },
+                              "description": "Latest attempt of each step, in workflow order."
+                            },
+                            "stepsOmitted": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Steps left out because of the limit."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "workflowName",
+                            "status",
+                            "outcome",
+                            "outcomeReason",
+                            "steps",
+                            "stepsOmitted"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The task's newest run."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "The task's newest run, or null when it never ran."
+                    },
+                    "openQuestions": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "description": "Question or approval."
+                          },
+                          "prompt": {
+                            "type": "string",
+                            "maxLength": 1000,
+                            "description": "What the question asks, cut at the limit."
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "prompt"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One open question or approval on the task."
+                      },
+                      "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "brief",
+                    "briefTruncated",
+                    "approvedPlan",
+                    "latestRun",
+                    "openQuestions"
+                  ],
+                  "additionalProperties": false
                 },
                 "sideChat": {
                   "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",

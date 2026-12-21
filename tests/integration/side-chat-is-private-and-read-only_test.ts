@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture, signSessionCookie } from "../helpers/auth.ts";
 import {
@@ -16,6 +17,11 @@ import type {
   CoordinatorTurnInput,
 } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import { processNextConversationTurn } from "../../apps/server/src/modules/conversation/turn-runtime.ts";
+import {
+  buildCoordinatorTurnJobInput,
+  COORDINATOR_TASK_BRIEF_MAX_CHARS,
+  CoordinatorTurnJobInputSchema,
+} from "../../packages/contracts/src/coordinator-turn.ts";
 
 type Colleague = Pick<Seed, "cookie" | "organizationId" | "principalId">;
 
@@ -377,4 +383,177 @@ test("a side question the agent answers with no reply fails the turn", () =>
     );
     assertEquals(turn.rows[0]?.status, "failed");
     assertEquals(turn.rows[0]?.failure.code, "side_chat_answer_missing");
+  }));
+
+async function seedTaskState(fixture: Fixture, seed: Seed, taskId: string) {
+  const db = fixture.pgDatabase;
+  const workflowId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  const runId = crypto.randomUUID();
+  const planStepId = crypto.randomUUID();
+  const artifactId = crypto.randomUUID();
+  const planVersionId = crypto.randomUUID();
+  const plan = "# Plan\n\n## Phase 1: Add the HTTP step\n\nWrite it.\n";
+  const content = Buffer.from(plan);
+  await db.query(
+    `update bakery.tasks set description = $3, status = 'failed'
+      where organization_id = $1 and id = $2`,
+    [seed.organizationId, taskId, "BRIEF-7c1e " + "x".repeat(9_000)],
+  );
+  await db.query(
+    `insert into bakery.workflow_definitions (id, organization_id, slug, name)
+     values ($1, $2, $3, 'Deliver')`,
+    [workflowId, seed.organizationId, `d-${workflowId}`],
+  );
+  await db.query(
+    `insert into bakery.workflow_versions (id, organization_id, workflow_id,
+       revision, source_yaml, normalized_spec, digest, status, created_by)
+     values ($1, $2, $3, 1, 'name: d', '{"name":"d"}', $4, 'published', $5)`,
+    [
+      versionId,
+      seed.organizationId,
+      workflowId,
+      `d-${versionId}`,
+      seed.principalId,
+    ],
+  );
+  await db.query(
+    `insert into bakery.workflow_runs (id, organization_id, task_id,
+       workflow_version_id, requested_by, status, snapshot, budget_limit_usd)
+     values ($1, $2, $3, $4, $5, 'failed', '{"name":"d"}', 0)`,
+    [runId, seed.organizationId, taskId, versionId, seed.principalId],
+  );
+  await db.query(
+    `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+       position, iteration, status, input, output)
+     values ($1, $2, $3, 'plan', 1, 0, 'completed', '{}', $4)`,
+    [
+      planStepId,
+      seed.organizationId,
+      runId,
+      JSON.stringify({ artifacts: [{ versionId: planVersionId }] }),
+    ],
+  );
+  await db.query(
+    `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+       position, iteration, status, input, error)
+     values ($1, $2, $3, 'verification', 2, 0, 'failed', '{}', $4)`,
+    [
+      crypto.randomUUID(),
+      seed.organizationId,
+      runId,
+      JSON.stringify({ code: "checks_failed", message: "pnpm lint exited 1" }),
+    ],
+  );
+  await db.query(
+    `insert into bakery.artifacts
+       (id, organization_id, task_id, artifact_type, name, revision, version)
+     values ($1, $2, $3, 'bakery-plan', 'Plan', 1, 1)`,
+    [artifactId, seed.organizationId, taskId],
+  );
+  await db.query(
+    `insert into bakery.artifact_versions
+       (id, organization_id, artifact_id, task_id, run_id, run_step_id,
+        revision, author_id, metadata, content, sha256, size_bytes, media_type)
+     values ($1, $2, $3, $4, $5, $6, 1, $7, '{}', $8, $9, $10, 'text/markdown')`,
+    [
+      planVersionId,
+      seed.organizationId,
+      artifactId,
+      taskId,
+      runId,
+      planStepId,
+      seed.principalId,
+      content,
+      createHash("sha256").update(content).digest("hex"),
+      content.byteLength,
+    ],
+  );
+  await db.query(
+    `insert into bakery.questions (organization_id, kind, conversation_id,
+       task_id, run_id, generation, prompt, status, decision, plan_version_id)
+     values ($1, 'approval', $2, $3, $4, 1, 'Approve the plan?', 'answered',
+             'approve', $5)`,
+    [seed.organizationId, seed.conversationId, taskId, runId, planVersionId],
+  );
+  await db.query(
+    `insert into bakery.questions (organization_id, kind, conversation_id,
+       task_id, generation, prompt)
+     values ($1, 'question', $2, $3, 1, 'Which port should it use?')`,
+    [seed.organizationId, seed.conversationId, taskId],
+  );
+  return { runId, plan };
+}
+
+test("both chats answer from the task's brief, approved plan, run steps and open questions", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "side-state");
+    const taskId = await seedTask(fixture, seed);
+    const { runId, plan } = await seedTaskState(fixture, seed, taskId);
+    const sideId = await openSideChat(fixture, seed, taskId);
+    const asked = await call(
+      fixture,
+      seed,
+      `/v1/conversations/${sideId}/messages`,
+      {
+        method: "POST",
+        body: {
+          body: "What is left to do?",
+          clientMessageId: crypto.randomUUID(),
+          intent: "agent_request",
+        },
+      },
+    );
+    assertEquals(asked.status, 201);
+    assertEquals(
+      (await sendMessage(fixture, seed, "agent_request", "What is left to do?"))
+        .status,
+      201,
+    );
+    const probe = answering([{ type: "reply", body: "Fix the lint step." }]);
+    for (const conversationId of [sideId, seed.conversationId]) {
+      const done = await processNextConversationTurn(
+        runtime(fixture, probe.executor),
+        { organizationId: seed.organizationId, conversationId },
+      );
+      assertEquals(done.kind, "processed");
+    }
+    assertEquals(probe.inputs.length, 2);
+    for (const input of probe.inputs) {
+      const state = input.taskState;
+      assert(state !== null && state !== undefined, "task state missing");
+      assertEquals(state.title, "Add a notes line");
+      assertEquals(state.status, "failed");
+      assert(state.brief.startsWith("BRIEF-7c1e "));
+      assertEquals(state.brief.length, COORDINATOR_TASK_BRIEF_MAX_CHARS);
+      assertEquals(state.briefTruncated, true);
+      assertEquals(state.approvedPlan, {
+        source: "run_approval",
+        approved: true,
+        text: plan,
+        truncated: false,
+      });
+      assertEquals(state.latestRun, {
+        id: runId,
+        workflowName: "Deliver",
+        status: "failed",
+        outcome: null,
+        outcomeReason: null,
+        steps: [
+          { stepKey: "plan", status: "completed", failureReason: null },
+          {
+            stepKey: "verification",
+            status: "failed",
+            failureReason: "checks_failed: pnpm lint exited 1",
+          },
+        ],
+        stepsOmitted: 0,
+      });
+      assertEquals(state.openQuestions, [
+        { kind: "question", prompt: "Which port should it use?" },
+      ]);
+      const job = buildCoordinatorTurnJobInput(input);
+      assertEquals(job.taskState, state);
+      assert(CoordinatorTurnJobInputSchema.safeParse(job).success);
+    }
   }));
