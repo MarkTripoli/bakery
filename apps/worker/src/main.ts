@@ -11,7 +11,7 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
-import { integrationDatabaseEnvironment } from "./check-affected-tests.ts";
+import { integrationDatabaseProviderFrom } from "./integration-database.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { agentUpdateAdapters } from "./agent-maintenance.ts";
 import {
@@ -484,6 +484,8 @@ export async function main(
       config.spoolPath,
       ...(config.enrollmentTokenPath ? [config.enrollmentTokenPath] : []),
     ];
+    const integrationDatabase = integrationDatabaseProviderFrom(process.env);
+    void integrationDatabase?.sweep().catch(() => undefined);
     // `quality.check` runs fixed policy commands in a detached worktree of the
     // harness repository, so it is advertised only when one is configured. It
     // wraps the executor below the harness adapters, so the test-only native
@@ -505,7 +507,7 @@ export async function main(
           gatewayNonce,
           bwrap: config.checkBwrap,
         }),
-        integrationDatabase: integrationDatabaseEnvironment(process.env),
+        integrationDatabase,
         browserSpecs:
           optionalEnvironmentValue(BROWSER_STACK_ENVIRONMENT_NAME) === "1"
             ? createBrowserSpecRunner({
