@@ -845,6 +845,45 @@ export function registerWorkerReviewerCases(): void {
   );
 
   reviewerTest(
+    "a rejected credential reports the sign-in expiry and another failure does not",
+    async () => {
+      const failure = (result: string) =>
+        resultLine({
+          subtype: "error_during_execution",
+          is_error: true,
+          result,
+        });
+      const expiries = { count: 0 };
+      const expiriesAfter = async (result: string) => {
+        expiries.count = 0;
+        await withReview([initLine(), failure(result)], async (context) => {
+          const review = reviewerOver(context.rig, context.fake.executable, {
+            claude: {
+              authSourceDir: context.rig.authDir,
+              claudeExecutable: context.fake.executable,
+              model: "claude-opus-5-5",
+              timeLimitMs: 10_000,
+              onSignInExpired: () => {
+                expiries.count += 1;
+              },
+            },
+          });
+          const fault = faultOf(
+            await review.execute(
+              reviewAssignment(context.rig.repository, context.rig.profile),
+              new AbortController().signal,
+            ),
+          );
+          assertEquals(fault.code, REVIEWER_FAULTS.unavailable);
+        }, { exitCode: 1 });
+        return expiries.count;
+      };
+      assertEquals(await expiriesAfter("Not logged in. Please run /login"), 1);
+      assertEquals(await expiriesAfter("internal error"), 0);
+    },
+  );
+
+  reviewerTest(
     "an unreachable revision faults before any model starts",
     () =>
       withReview(answer([]), async ({ rig, fake, review }) => {

@@ -769,6 +769,35 @@ test("Claude rate_limit_event rejected with a failed result maps to quota_exceed
   assertFalse(detail.includes("resets_at"));
 });
 
+test("a Claude step that fails with a rejected credential reports the sign-in expiry once", async () => {
+  const signedOutResult = (result: string) =>
+    `{"type":"result","subtype":"success","is_error":true,"result":"${result}","session_id":"${SESSION_ID}"}`;
+  const expiries = { count: 0 };
+  const onSignInExpired = () => {
+    expiries.count += 1;
+  };
+  const rejected = await runClaudeStream(
+    "bakery-claude-signed-out-",
+    [QUOTA_INIT, signedOutResult("Not logged in. Please run /login")].join(
+      "\n",
+    ),
+    1,
+    5_000,
+    onSignInExpired,
+  );
+  assertEquals(claudeFault(rejected.outcome).code, "login_expired");
+  assertEquals(expiries.count, 1);
+  const other = await runClaudeStream(
+    "bakery-claude-other-failure-",
+    [QUOTA_INIT, signedOutResult("internal error")].join("\n"),
+    1,
+    5_000,
+    onSignInExpired,
+  );
+  assertFalse(claudeFault(other.outcome).code === "login_expired");
+  assertEquals(expiries.count, 1);
+});
+
 test("Other Claude failures keep their code (#425)", async () => {
   const assistant = (error: string) =>
     `{"type":"assistant","message":{"role":"assistant","content":[]},"error":"${error}","session_id":"${SESSION_ID}"}`;

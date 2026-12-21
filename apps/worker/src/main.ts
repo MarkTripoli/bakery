@@ -7,6 +7,7 @@ import type { BaseBundleReader, MergeBaseReader } from "./harness-common.ts";
 import {
   AgentDetector,
   agentProbeTargets,
+  claudeCredentialFingerprint,
   emptyAcpProbeDirectory,
   programOnPath,
 } from "./agent-detection.ts";
@@ -436,6 +437,10 @@ export async function main(
       client.attemptModelKey(attemptId, proof)
     );
     const readModelKey = modelKeys.read;
+    const claudeSignInRejected = () => {
+      agentDetection.markCredentialRejected("claude_code");
+      void supervisor.refreshInventory().catch(() => undefined);
+    };
     const executor = options.executor === undefined
       ? createEvaluationExecutor(baseExecutor, {
         readAttemptContext: async (attemptId, proof) => {
@@ -456,6 +461,7 @@ export async function main(
                     claudeExecutable: claudeHarness.executable,
                     model: claudeHarness.model,
                     stateDir: config.stateDir,
+                    onSignInExpired: claudeSignInRejected,
                   }),
                 }
                 : {}),
@@ -591,9 +597,7 @@ export async function main(
         accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
         readModelKey,
-        onSignInExpired: () => {
-          void supervisor.refreshInventory().catch(() => undefined);
-        },
+        onSignInExpired: claudeSignInRejected,
         // The design tool is a capability binding (#436): a Paper connection
         // bound to the step, its seat or its agent reaches the session through
         // the tool gateway, so the worker's own capability list no longer
@@ -668,6 +672,7 @@ export async function main(
           model: claudeHarness.model,
           effort: claudeHarness.effort,
           timeLimitMs: claudeHarness.timeLimitMs,
+          onSignInExpired: claudeSignInRejected,
         },
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
@@ -726,6 +731,12 @@ export async function main(
     const agentDetection = new AgentDetector({
       targets: probeTargets,
       placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
+      credentialFingerprint: (agentKey) =>
+        agentKey === "claude_code"
+          ? claudeCredentialFingerprint(
+            config.claudeAuthSourceDir ?? join(home!, ".claude"),
+          )
+          : null,
       acpLocations: {
         home: home ?? config.stateDir,
         probeDirectory: emptyAcpProbeDirectory(config.stateDir),
