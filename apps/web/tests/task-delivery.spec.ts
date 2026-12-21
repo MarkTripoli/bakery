@@ -1005,6 +1005,38 @@ test("a stopped run names the reason once, lists what remains, and its one butto
   await expect(page.locator("#task-message-field")).toBeFocused();
 });
 
+const CHECK_DID_NOT_START: Scenario = {
+  checks: [
+    { name: "lint", head: NEW, result: "passed", minute: 1 },
+    {
+      name: "install",
+      head: NEW,
+      result: "unavailable",
+      minute: 1,
+      reason: "command_not_started",
+      exitCode: null,
+      durationMs: null,
+    },
+  ],
+  decisions: [
+    decisionRow(0, "repair", "repair_selected", OLD),
+    decisionRow(1, "stop", "checks_unavailable", NEW),
+  ],
+};
+
+test("a run stopped by a check that did not start names the check and the cause (#2214)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(page, CHECK_DID_NOT_START);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText("Some checks could not run");
+  await expect(now).toContainText(
+    "The install check has no result, so the change cannot be judged. The tool was found, but its command did not start, even after a second try.",
+  );
+  await transitionsFinished(page);
+  await still(page, "stopped-check-did-not-start");
+});
+
 const DISPUTED_FINDING =
   "Refund amount is not validated against the original charge.";
 const disputeStop = decisionRow(1, "stop", "dispute_upheld", NEW, [sha("2")]);
