@@ -22,6 +22,12 @@ import {
 } from "../registry.ts";
 import { WORKFLOW_ACTION_REGISTRY_VERSION } from "../../workflow-action-registry.ts";
 import {
+  SWITCH_DECISION_STEP,
+  SWITCH_DEFAULT_ARM,
+  switchDecisionReason,
+  WORKFLOW_DECISION_ACTION,
+} from "../../workflow-steps.ts";
+import {
   OUTPUT_SLOT_KIND,
   WORKFLOW_MCP_TOOL_NAME,
   WORKFLOW_STEP_TOOL_REFERENCE,
@@ -136,6 +142,7 @@ const KIND_KEYS = [
   "forEach",
   "call",
   "route",
+  "switch",
 ] as const;
 const ACTION_LIMIT_KEYS: ReadonlySet<string> = new Set([
   "maxDuration",
@@ -258,7 +265,18 @@ const WAIT_BODY_KEYS: ReadonlySet<string> = new Set([
   "duration",
   "event",
   "timeout",
+  "until",
 ]);
+const SWITCH_NODE_KEYS: ReadonlySet<string> = new Set([
+  ...NODE_BASE_KEYS,
+  "switch",
+]);
+const SWITCH_BODY_KEYS: ReadonlySet<string> = new Set(["cases", "default"]);
+const SWITCH_CASE_KEYS: ReadonlySet<string> = new Set(["id", "when", "steps"]);
+const SWITCH_MAX_CASES = 8;
+const SWITCH_CASE_ID = /^[a-z][a-z0-9_]{0,63}$/;
+const WAIT_UNTIL =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 export const LANE_ID = /^[a-z][a-z0-9_]{1,63}$/;
 export const INPUT_NAME = /^[a-z][A-Za-z0-9]{0,63}$/;
 export const OUTPUT_NAME = /^[a-z][A-Za-z0-9]{0,63}$/;
@@ -2248,7 +2266,16 @@ function shapeWait(
   const min = WORKFLOW_COMPILER_LIMITS.durationMinMs;
   const max = WORKFLOW_COMPILER_LIMITS.durationMaxMs;
   let wait: WorkflowWaitNode["wait"] | undefined;
-  if (hasDuration && !hasEvent && Object.keys(body).length === 1) {
+  if (Object.hasOwn(body, "until")) {
+    const until = readWaitUntil(body);
+    if (until === undefined) {
+      report(context, [...bodyPath, "until"], "wait_shape_invalid");
+    } else if (Object.keys(body).length !== 1) {
+      report(context, bodyPath, "wait_shape_invalid");
+    } else {
+      wait = { kind: "duration", durationMs: max, until };
+    }
+  } else if (hasDuration && !hasEvent && Object.keys(body).length === 1) {
     const durationMs = readDurationField(
       context,
       body,
@@ -2292,6 +2319,160 @@ function shapeWait(
   return node;
 }
 
+function readWaitUntil(body: Raw): string | undefined {
+  const value = body["until"];
+  if (typeof value !== "string" || !WAIT_UNTIL.test(value)) return undefined;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? new Date(at).toISOString() : undefined;
+}
+
+function switchArm(
+  context: Context,
+  armPath: Path,
+  arm: Readonly<{
+    switchId: string;
+    armId: string;
+    guard: WorkflowExpressionNode;
+    reason: string;
+    steps: WorkflowNode[];
+  }>,
+): WorkflowBranchNode | undefined {
+  const decision = shapeNode(context, {
+    id: SWITCH_DECISION_STEP,
+    uses: WORKFLOW_DECISION_ACTION,
+    with: {
+      step: arm.switchId,
+      matched: arm.armId,
+      reason: arm.reason,
+    },
+  }, armPath);
+  if (!decision) return undefined;
+  const node: WorkflowBranchNode = {
+    kind: "branch",
+    id: arm.armId,
+    needs: [],
+    when: arm.guard,
+    then: [decision, ...arm.steps],
+    else: [],
+    outputs: Object.create(null),
+  };
+  context.locations.set(node, armPath);
+  return node;
+}
+
+function shapeSwitch(
+  context: Context,
+  raw: Raw,
+  path: Path,
+  id: string,
+  needs: string[],
+  condition: WorkflowExpressionNode | undefined,
+): WorkflowSequenceNode | undefined {
+  checkKeys(context, raw, path, SWITCH_NODE_KEYS, NODE_PRESENTATION);
+  const body = raw["switch"];
+  const bodyPath = [...path, "switch"];
+  if (!isPlainObject(body)) {
+    report(context, bodyPath, "switch_shape_invalid");
+    return undefined;
+  }
+  checkKeys(context, body, bodyPath, SWITCH_BODY_KEYS);
+  const cases = body["cases"];
+  const casesPath = [...bodyPath, "cases"];
+  if (
+    !Array.isArray(cases) || cases.length === 0 ||
+    cases.length > SWITCH_MAX_CASES
+  ) {
+    report(context, casesPath, "switch_shape_invalid");
+    return undefined;
+  }
+  let failed = false;
+  const arms: WorkflowNode[] = [];
+  const earlier: WorkflowExpressionNode[] = [];
+  const seen = new Set<string>();
+  cases.forEach((entry, index) => {
+    const casePath = [...casesPath, index];
+    if (!isPlainObject(entry)) {
+      report(context, casePath, "switch_shape_invalid");
+      failed = true;
+      return;
+    }
+    checkKeys(context, entry, casePath, SWITCH_CASE_KEYS);
+    const caseId = entry["id"];
+    if (
+      typeof caseId !== "string" || !SWITCH_CASE_ID.test(caseId) ||
+      caseId === SWITCH_DEFAULT_ARM || seen.has(caseId)
+    ) {
+      report(context, [...casePath, "id"], "switch_case_id_invalid");
+      failed = true;
+      return;
+    }
+    seen.add(caseId);
+    const when = requireCondition(context, entry, "when", casePath);
+    if (!Object.hasOwn(entry, "steps")) {
+      report(context, [...casePath, "steps"], "field_missing");
+    }
+    const steps = Object.hasOwn(entry, "steps")
+      ? shapeNodeList(context, entry["steps"], [...casePath, "steps"], false)
+      : undefined;
+    if (!when || !steps) {
+      failed = true;
+      return;
+    }
+    const guard = earlier.reduce<WorkflowExpressionNode>(
+      (left, prior) => ({
+        kind: "logical",
+        op: "and",
+        left,
+        right: { kind: "not", operand: prior },
+      }),
+      when,
+    );
+    earlier.push(when);
+    const arm = switchArm(context, casePath, {
+      switchId: id,
+      armId: caseId,
+      guard,
+      reason: switchDecisionReason(caseId, entry["when"]),
+      steps,
+    });
+    if (arm) arms.push(arm);
+    else failed = true;
+  });
+  let defaultSteps: WorkflowNode[] = [];
+  if (Object.hasOwn(body, "default")) {
+    const parsed = shapeNodeList(
+      context,
+      body["default"],
+      [...bodyPath, "default"],
+      true,
+    );
+    if (parsed) defaultSteps = parsed;
+    else failed = true;
+  }
+  if (failed) return undefined;
+  const anyCase = earlier.slice(1).reduce<WorkflowExpressionNode>(
+    (left, right) => ({ kind: "logical", op: "or", left, right }),
+    earlier[0]!,
+  );
+  const fallback = switchArm(context, bodyPath, {
+    switchId: id,
+    armId: SWITCH_DEFAULT_ARM,
+    guard: { kind: "not", operand: anyCase },
+    reason: switchDecisionReason(SWITCH_DEFAULT_ARM, null),
+    steps: defaultSteps,
+  });
+  if (!fallback) return undefined;
+  arms.push(fallback);
+  const node: WorkflowSequenceNode = {
+    kind: "sequence",
+    id,
+    needs,
+    steps: arms,
+  };
+  if (condition) node.if = condition;
+  return node;
+}
+
 const LANE_KEYS: ReadonlySet<string> = new Set([
   "id",
   "needs",
@@ -2319,6 +2500,9 @@ export const STRUCTURAL_KEY_NAMES: ReadonlySet<string> = new Set([
   ...REPEAT_BODY_KEYS,
   ...WAIT_NODE_KEYS,
   ...WAIT_BODY_KEYS,
+  ...SWITCH_NODE_KEYS,
+  ...SWITCH_BODY_KEYS,
+  ...SWITCH_CASE_KEYS,
   ...PARALLEL_NODE_KEYS,
   ...PARALLEL_BODY_KEYS,
   ...FOR_EACH_NODE_KEYS,
@@ -2547,6 +2731,7 @@ function shapeNode(
     forEach: shapeForEach,
     call: shapeCall,
     route: shapeRoute,
+    switch: shapeSwitch,
   } as const;
   const node = shapers[kind](
     context,

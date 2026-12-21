@@ -26162,7 +26162,11 @@
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
               }
@@ -94677,7 +94681,11 @@
                 "evaluation.check",
                 "evaluation.score",
                 "task.brief",
-                "secret.identity.read"
+                "secret.identity.read",
+                "http.request",
+                "message.send",
+                "document.write",
+                "workflow.decision"
               ],
               "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
             },
@@ -106411,6 +106419,298 @@
           ],
           "additionalProperties": false,
           "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
+        },
+        "HttpRequestInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "method": {
+              "description": "HTTP method; GET when left out.",
+              "type": "string",
+              "enum": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "HEAD"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "The https address to call. It must point at a public address; private and local networks are refused, also after a redirect. HttpRequestInput.url must contain at least 1 characters. HttpRequestInput.url must contain at most 2048 characters."
+            },
+            "headers": {
+              "description": "Extra request headers as an object of header name to text value, at most 20; Host, Content-Length and the connection headers are set by Bakery. HttpRequestInput.headers must contain at most 16384 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 16384
+            },
+            "body": {
+              "description": "Request body sent as written, at most 65536 bytes; not sent with GET or HEAD. HttpRequestInput.body must contain at most 65536 characters.",
+              "type": "string",
+              "maxLength": 65536
+            },
+            "timeoutMs": {
+              "description": "Longest the whole call may take, redirects included, in milliseconds; 10000 when left out, at most 30000. HttpRequestInput.timeoutMs must be at least 1000. HttpRequestInput.timeoutMs must be at most 30000.",
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the http.request workflow action: one HTTPS call the server makes for the run, with the answer kept as the step output. Every address, the first and each redirect, must resolve to a public address; the call follows at most five redirects, keeps at most 256 KiB of the answer and stops at its time limit. An offline run sends nothing."
+        },
+        "HttpRequestInput____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "MessageSendInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "connectionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The integration connection the message is sent through, such as the organization's Slack workspace."
+            },
+            "resourceId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The connected resource of that connection the message goes to, such as the Slack workspace resource."
+            },
+            "channel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The channel or conversation id the message is posted in, such as C024BE91L. MessageSendInput.channel must contain at least 1 characters. MessageSendInput.channel must contain at most 80 characters."
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 3000,
+              "description": "The message text, 1 to 3000 characters, sent as written. MessageSendInput.text must contain at least 1 characters. MessageSendInput.text must contain at most 3000 characters."
+            }
+          },
+          "required": [
+            "connectionId",
+            "resourceId",
+            "channel",
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the message.send workflow action: one message posted through an integration connection of the run's organization, as the person who started the run. The send is keyed by the step, so a retry never posts twice, and an offline run sends nothing."
+        },
+        "DocumentWriteInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The document title, 1 to 200 characters. DocumentWriteInput.title must contain at least 1 characters. DocumentWriteInput.title must contain at most 200 characters."
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 262144,
+              "description": "The document body, at most 262144 bytes. DocumentWriteInput.content must contain at least 1 characters. DocumentWriteInput.content must contain at most 262144 characters."
+            },
+            "format": {
+              "description": "How the body is read: markdown, the default, or plain text.",
+              "type": "string",
+              "enum": [
+                "markdown",
+                "text"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the document.write workflow action: one document the run writes and keeps, readable by later steps and by people who can see the run. Writing again for the same step returns the document already written."
+        },
+        "WorkflowDecisionInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the switch step that chose the path. WorkflowDecisionInput.step must contain at least 1 characters. WorkflowDecisionInput.step must contain at most 64 characters."
+            },
+            "matched": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the case that matched, or default when none did. WorkflowDecisionInput.matched must contain at least 1 characters. WorkflowDecisionInput.matched must contain at most 64 characters."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Plain sentence saying why that path ran, built from the case condition. WorkflowDecisionInput.reason must contain at least 1 characters. WorkflowDecisionInput.reason must contain at most 500 characters."
+            }
+          },
+          "required": [
+            "step",
+            "matched",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the workflow.decision workflow action: the record a switch step writes on the path it took, naming the case that matched and why. The compiler adds it to each path of a switch; the engine completes it itself."
         },
         "applications": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -214407,7 +214707,11 @@
                 "evaluation.check",
                 "evaluation.score",
                 "task.brief",
-                "secret.identity.read"
+                "secret.identity.read",
+                "http.request",
+                "message.send",
+                "document.write",
+                "workflow.decision"
               ],
               "description": "Registered workflow action name."
             },
@@ -214577,7 +214881,11 @@
                       "evaluation.check",
                       "evaluation.score",
                       "task.brief",
-                      "secret.identity.read"
+                      "secret.identity.read",
+                      "http.request",
+                      "message.send",
+                      "document.write",
+                      "workflow.decision"
                     ],
                     "description": "Registered workflow action name."
                   },
@@ -214800,7 +215108,11 @@
                 "evaluation.check",
                 "evaluation.score",
                 "task.brief",
-                "secret.identity.read"
+                "secret.identity.read",
+                "http.request",
+                "message.send",
+                "document.write",
+                "workflow.decision"
               ],
               "description": "Registered workflow action the step runs."
             },
@@ -215082,7 +215394,11 @@
                       "evaluation.check",
                       "evaluation.score",
                       "task.brief",
-                      "secret.identity.read"
+                      "secret.identity.read",
+                      "http.request",
+                      "message.send",
+                      "document.write",
+                      "workflow.decision"
                     ],
                     "description": "Registered workflow action the step runs."
                   },
@@ -344111,6 +344427,313 @@
           "additionalProperties": false,
           "description": "HumanAskOutput is the pinned worker action output contract."
         },
+        "HttpRequestOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599,
+              "description": "The HTTP status of the final answer, such as 200 or 404. HttpRequestOutput.status must be at least 100. HttpRequestOutput.status must be at most 599."
+            },
+            "ok": {
+              "type": "boolean",
+              "description": "True when the final status is from 200 to 299."
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The address that gave the final answer, after any redirects. HttpRequestOutput.url must contain at most 2048 characters."
+            },
+            "redirects": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5,
+              "description": "How many redirects the call followed to reach that answer. HttpRequestOutput.redirects must be at least 0. HttpRequestOutput.redirects must be at most 5."
+            },
+            "contentType": {
+              "description": "The media type the answer declared; absent when it declared none. HttpRequestOutput.contentType must contain at most 200 characters. HttpRequestOutput.contentType output may be omitted by adapters that do not expose it.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The answer text, cut at the size limit. HttpRequestOutput.body must contain at most 262144 characters."
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "True when the answer was longer than the size limit and was cut."
+            },
+            "json": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "The answer read as JSON when it declared a JSON media type and was not cut; absent otherwise. HttpRequestOutput.json output may be omitted by adapters that do not expose it."
+            }
+          },
+          "required": [
+            "status",
+            "ok",
+            "url",
+            "redirects",
+            "body",
+            "truncated"
+          ],
+          "additionalProperties": false,
+          "description": "HttpRequestOutput is the pinned worker action output contract."
+        },
+        "HttpRequestOutput____schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "MessageSendOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The channel the message was posted in. MessageSendOutput.channel must contain at least 1 characters. MessageSendOutput.channel must contain at most 80 characters."
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The integration action that posted it, such as slack.message.post. MessageSendOutput.operation must contain at least 1 characters. MessageSendOutput.operation must contain at most 200 characters."
+            },
+            "externalEffectId": {
+              "description": "The recorded effect of the send; absent when the connection reported none. MessageSendOutput.externalEffectId must contain at most 200 characters. MessageSendOutput.externalEffectId output may be omitted by adapters that do not expose it.",
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "channel",
+            "operation"
+          ],
+          "additionalProperties": false,
+          "description": "MessageSendOutput is the pinned worker action output contract."
+        },
+        "DocumentWriteOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The document the step wrote."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Its title as written. DocumentWriteOutput.title must contain at least 1 characters. DocumentWriteOutput.title must contain at most 200 characters."
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "text"
+              ],
+              "description": "How its body is read: markdown or plain text."
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 262144,
+              "description": "Size of the body in bytes. DocumentWriteOutput.bytes must be at least 1. DocumentWriteOutput.bytes must be at most 262144."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the body, so a later step can tell it is the same document."
+            }
+          },
+          "required": [
+            "documentId",
+            "title",
+            "format",
+            "bytes",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "description": "DocumentWriteOutput is the pinned worker action output contract."
+        },
+        "WorkflowDecisionOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the switch step that chose the path. WorkflowDecisionOutput.step must contain at least 1 characters. WorkflowDecisionOutput.step must contain at most 64 characters."
+            },
+            "matched": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the case that matched, or default when none did. WorkflowDecisionOutput.matched must contain at least 1 characters. WorkflowDecisionOutput.matched must contain at most 64 characters."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Plain sentence saying why that path ran. WorkflowDecisionOutput.reason must contain at least 1 characters. WorkflowDecisionOutput.reason must contain at most 500 characters."
+            }
+          },
+          "required": [
+            "step",
+            "matched",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "WorkflowDecisionOutput is the pinned worker action output contract."
+        },
         "PeopleTagOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -372667,7 +373290,11 @@
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -384433,6 +385060,300 @@
       ],
       "additionalProperties": false,
       "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
+    },
+    "HttpRequestInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "method": {
+          "description": "HTTP method; GET when left out.",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "The https address to call. It must point at a public address; private and local networks are refused, also after a redirect. HttpRequestInput.url must contain at least 1 characters. HttpRequestInput.url must contain at most 2048 characters."
+        },
+        "headers": {
+          "description": "Extra request headers as an object of header name to text value, at most 20; Host, Content-Length and the connection headers are set by Bakery. HttpRequestInput.headers must contain at most 16384 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 16384
+        },
+        "body": {
+          "description": "Request body sent as written, at most 65536 bytes; not sent with GET or HEAD. HttpRequestInput.body must contain at most 65536 characters.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "timeoutMs": {
+          "description": "Longest the whole call may take, redirects included, in milliseconds; 10000 when left out, at most 30000. HttpRequestInput.timeoutMs must be at least 1000. HttpRequestInput.timeoutMs must be at most 30000.",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the http.request workflow action: one HTTPS call the server makes for the run, with the answer kept as the step output. Every address, the first and each redirect, must resolve to a public address; the call follows at most five redirects, keeps at most 256 KiB of the answer and stops at its time limit. An offline run sends nothing.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "MessageSendInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "connectionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The integration connection the message is sent through, such as the organization's Slack workspace."
+        },
+        "resourceId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The connected resource of that connection the message goes to, such as the Slack workspace resource."
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The channel or conversation id the message is posted in, such as C024BE91L. MessageSendInput.channel must contain at least 1 characters. MessageSendInput.channel must contain at most 80 characters."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "The message text, 1 to 3000 characters, sent as written. MessageSendInput.text must contain at least 1 characters. MessageSendInput.text must contain at most 3000 characters."
+        }
+      },
+      "required": [
+        "connectionId",
+        "resourceId",
+        "channel",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the message.send workflow action: one message posted through an integration connection of the run's organization, as the person who started the run. The send is keyed by the step, so a retry never posts twice, and an offline run sends nothing."
+    },
+    "DocumentWriteInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The document title, 1 to 200 characters. DocumentWriteInput.title must contain at least 1 characters. DocumentWriteInput.title must contain at most 200 characters."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 262144,
+          "description": "The document body, at most 262144 bytes. DocumentWriteInput.content must contain at least 1 characters. DocumentWriteInput.content must contain at most 262144 characters."
+        },
+        "format": {
+          "description": "How the body is read: markdown, the default, or plain text.",
+          "type": "string",
+          "enum": [
+            "markdown",
+            "text"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "content"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the document.write workflow action: one document the run writes and keeps, readable by later steps and by people who can see the run. Writing again for the same step returns the document already written."
+    },
+    "WorkflowDecisionInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the switch step that chose the path. WorkflowDecisionInput.step must contain at least 1 characters. WorkflowDecisionInput.step must contain at most 64 characters."
+        },
+        "matched": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the case that matched, or default when none did. WorkflowDecisionInput.matched must contain at least 1 characters. WorkflowDecisionInput.matched must contain at most 64 characters."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Plain sentence saying why that path ran, built from the case condition. WorkflowDecisionInput.reason must contain at least 1 characters. WorkflowDecisionInput.reason must contain at most 500 characters."
+        }
+      },
+      "required": [
+        "step",
+        "matched",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the workflow.decision workflow action: the record a switch step writes on the path it took, naming the case that matched and why. The compiler adds it to each path of a switch; the engine completes it itself."
     },
     "applications": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -492721,7 +493642,11 @@
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name."
         },
@@ -492891,7 +493816,11 @@
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action name."
               },
@@ -493114,7 +494043,11 @@
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action the step runs."
         },
@@ -493396,7 +494329,11 @@
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action the step runs."
               },
@@ -622578,6 +623515,315 @@
       ],
       "additionalProperties": false,
       "description": "HumanAskOutput is the pinned worker action output contract."
+    },
+    "HttpRequestOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "The HTTP status of the final answer, such as 200 or 404. HttpRequestOutput.status must be at least 100. HttpRequestOutput.status must be at most 599."
+        },
+        "ok": {
+          "type": "boolean",
+          "description": "True when the final status is from 200 to 299."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "The address that gave the final answer, after any redirects. HttpRequestOutput.url must contain at most 2048 characters."
+        },
+        "redirects": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "How many redirects the call followed to reach that answer. HttpRequestOutput.redirects must be at least 0. HttpRequestOutput.redirects must be at most 5."
+        },
+        "contentType": {
+          "description": "The media type the answer declared; absent when it declared none. HttpRequestOutput.contentType must contain at most 200 characters. HttpRequestOutput.contentType output may be omitted by adapters that do not expose it.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The answer text, cut at the size limit. HttpRequestOutput.body must contain at most 262144 characters."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "True when the answer was longer than the size limit and was cut."
+        },
+        "json": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "The answer read as JSON when it declared a JSON media type and was not cut; absent otherwise. HttpRequestOutput.json output may be omitted by adapters that do not expose it."
+        }
+      },
+      "required": [
+        "status",
+        "ok",
+        "url",
+        "redirects",
+        "body",
+        "truncated"
+      ],
+      "additionalProperties": false,
+      "description": "HttpRequestOutput is the pinned worker action output contract.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "MessageSendOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The channel the message was posted in. MessageSendOutput.channel must contain at least 1 characters. MessageSendOutput.channel must contain at most 80 characters."
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The integration action that posted it, such as slack.message.post. MessageSendOutput.operation must contain at least 1 characters. MessageSendOutput.operation must contain at most 200 characters."
+        },
+        "externalEffectId": {
+          "description": "The recorded effect of the send; absent when the connection reported none. MessageSendOutput.externalEffectId must contain at most 200 characters. MessageSendOutput.externalEffectId output may be omitted by adapters that do not expose it.",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "channel",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "description": "MessageSendOutput is the pinned worker action output contract."
+    },
+    "DocumentWriteOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The document the step wrote."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Its title as written. DocumentWriteOutput.title must contain at least 1 characters. DocumentWriteOutput.title must contain at most 200 characters."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "markdown",
+            "text"
+          ],
+          "description": "How its body is read: markdown or plain text."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 262144,
+          "description": "Size of the body in bytes. DocumentWriteOutput.bytes must be at least 1. DocumentWriteOutput.bytes must be at most 262144."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of the body, so a later step can tell it is the same document."
+        }
+      },
+      "required": [
+        "documentId",
+        "title",
+        "format",
+        "bytes",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "description": "DocumentWriteOutput is the pinned worker action output contract."
+    },
+    "WorkflowDecisionOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the switch step that chose the path. WorkflowDecisionOutput.step must contain at least 1 characters. WorkflowDecisionOutput.step must contain at most 64 characters."
+        },
+        "matched": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the case that matched, or default when none did. WorkflowDecisionOutput.matched must contain at least 1 characters. WorkflowDecisionOutput.matched must contain at most 64 characters."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Plain sentence saying why that path ran. WorkflowDecisionOutput.reason must contain at least 1 characters. WorkflowDecisionOutput.reason must contain at most 500 characters."
+        }
+      },
+      "required": [
+        "step",
+        "matched",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "WorkflowDecisionOutput is the pinned worker action output contract."
     },
     "PeopleTagOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

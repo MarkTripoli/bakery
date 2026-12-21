@@ -14,6 +14,9 @@ import { httpsMcpTransport } from "./modules/mcp/discovery-transport.ts";
 import { composeEngineStepRunners } from "./modules/workflow-adapter/engine-steps.ts";
 import { createSplitStepRunner } from "./modules/work/coordination-split-step.ts";
 import { createArtifactPublishStepRunner } from "./modules/work/artifact-publish-step.ts";
+import { createDocumentWriteStepRunner } from "./modules/work/document-write-step.ts";
+import { createHttpRequestStepRunner } from "./modules/work/http-request-step.ts";
+import { createMessageSendStepRunner } from "./modules/work/message-send-step.ts";
 import { createMemoryPromoteStepRunner } from "./modules/knowledge/memory-promote-step.ts";
 import { createPeopleTagStepRunner } from "./modules/work/people-tag-step.ts";
 import { createHumanAskStepRunner } from "./modules/work/human-ask-step.ts";
@@ -886,6 +889,29 @@ export function createApp(options: {
     (options.config.environment === "test"
       ? undefined
       : createWorkerReleaseLookup(fetch));
+  const toolCallSteps = createToolCallStepRunner({
+    database: options.pgDatabase,
+    registry: integrationRegistry,
+    providerRequests,
+    returnedFile: returnedFileLimits,
+    ...(skillFileStore
+      ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+      : {}),
+    // A remote MCP tool is called by this server's own broker, through the
+    // pinned-tool door; the credential never leaves the server.
+    mcp: {
+      pinnedState: createPostgresMcpPinnedStatePort(options.database),
+      transport: createRemoteMcpToolTransport({
+        database: options.pgDatabase,
+        secretsKey: options.config.secretsKey,
+        transport: options.mcpToolTransport ??
+          httpsMcpTransport({
+            maxBytes: returnedFileResponseMaxBytes(returnedFileLimits),
+          }),
+        maxResultBytes: returnedFileAnswerMaxBytes(returnedFileLimits),
+      }),
+    },
+  });
   const pluginBroker = createPluginBroker({
     key: crypto.getRandomValues(new Uint8Array(32)),
     epoch: crypto.randomUUID(),
@@ -952,29 +978,13 @@ export function createApp(options: {
             ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
             : {}),
         }),
-        createToolCallStepRunner({
+        toolCallSteps,
+        createHttpRequestStepRunner({ database: options.pgDatabase }),
+        createMessageSendStepRunner({
           database: options.pgDatabase,
-          registry: integrationRegistry,
-          providerRequests,
-          returnedFile: returnedFileLimits,
-          ...(skillFileStore
-            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
-            : {}),
-          // A remote MCP tool is called by this server's own broker, through the
-          // pinned-tool door; the credential never leaves the server.
-          mcp: {
-            pinnedState: createPostgresMcpPinnedStatePort(options.database),
-            transport: createRemoteMcpToolTransport({
-              database: options.pgDatabase,
-              secretsKey: options.config.secretsKey,
-              transport: options.mcpToolTransport ??
-                httpsMcpTransport({
-                  maxBytes: returnedFileResponseMaxBytes(returnedFileLimits),
-                }),
-              maxResultBytes: returnedFileAnswerMaxBytes(returnedFileLimits),
-            }),
-          },
+          toolCall: toolCallSteps,
         }),
+        createDocumentWriteStepRunner({ database: options.pgDatabase }),
         createOpenPullRequestStepRunner({
           database: options.pgDatabase,
           registration: {

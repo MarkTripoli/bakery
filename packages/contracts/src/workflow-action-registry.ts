@@ -33,6 +33,10 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "evaluation.score",
     "task.brief",
     "secret.identity.read",
+    "http.request",
+    "message.send",
+    "document.write",
+    "workflow.decision",
   ] as const,
 );
 
@@ -435,6 +439,38 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       retry: { maxAttempts: 1, backoff: "0s", faults: [] },
       effectPolicy: "evidence_only",
     }),
+    "http.request": metadata({
+      input: "HttpRequestInput",
+      output: "HttpRequestOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "none",
+    }),
+    "message.send": metadata({
+      input: "MessageSendInput",
+      output: "MessageSendOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "none",
+    }),
+    "document.write": metadata({
+      input: "DocumentWriteInput",
+      output: "DocumentWriteOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "none",
+    }),
+    "workflow.decision": metadata({
+      input: "WorkflowDecisionInput",
+      output: "WorkflowDecisionOutput",
+      capabilities: [],
+      cancel: "immediate",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "projection_only",
+    }),
   } satisfies Record<WorkflowActionName, WorkflowActionMetadata>,
 );
 
@@ -446,7 +482,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
  * silently: a unit test fails until the entry is added here on purpose.
  */
 export const ENGINE_PROJECTION_ACTIONS: readonly WorkflowActionName[] = Object
-  .freeze(["delivery.candidate_evidence"] as const);
+  .freeze(["delivery.candidate_evidence", "workflow.decision"] as const);
 
 /** True for an action the engine completes itself. */
 export function isEngineProjectionAction(name: string): boolean {
