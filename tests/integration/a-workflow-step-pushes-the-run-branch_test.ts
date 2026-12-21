@@ -22,6 +22,10 @@ import {
 } from "../helpers/workflow-step-run-seed.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 import {
+  brokeredGitLauncher,
+  type GitLauncherRunner,
+} from "../../apps/server/src/modules/delivery/run-branch-push.ts";
+import {
   createPushRunBranchStepRunner,
   RUN_BUNDLE_MEDIA_TYPE,
 } from "../../apps/server/src/modules/delivery/push-run-branch-step.ts";
@@ -295,6 +299,91 @@ test("a delivery.push_run_branch step pushes the run's bundle as a branch, and t
     assertEquals(requests.length, 1);
     assertEquals(requests[0]!.head, "bakery/run-branch");
     assertEquals(requests[0]!.title, "Ship the run branch");
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await served.close();
+    await fixture.finish();
+    await rm(remote.root, { recursive: true });
+  }
+});
+
+test("a delivery.push_run_branch step whose push exits non-zero fails at once with the reason, unless the remote already holds the head", async () => {
+  const fixture = await openGitHubAppFixture();
+  const remote = await openRemote();
+  const served = await serveChallengedGitRepositories(
+    remote.root,
+    (authorization) => passwordOf(authorization) !== null,
+  );
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const attemptId = await seedAttempt(fixture, seed.organizationId, runId);
+    await seedBundle(fixture, seed, runId, attemptId, remote);
+    await setAttemptStatus(fixture, attemptId, "completed");
+    const runnerWith = (
+      runLauncher: GitLauncherRunner,
+    ) =>
+      createPushRunBranchStepRunner({
+        database: fixture.runtimePgDatabase!,
+        registration: {
+          database: fixture.runtimePgDatabase!,
+          github: fixture.github.client,
+          secretsKey: fixture.secretsKey,
+          broker: fixture.broker,
+        },
+        remoteUrl: () => `${served.origin}/remote.git`,
+        git: {
+          runLauncher,
+          approveRemote: (remoteUrl) =>
+            Promise.resolve(`${new URL(remoteUrl).host}:127.0.0.1`),
+        },
+      });
+    const step = (branch: string) => ({
+      organizationId: seed!.organizationId,
+      runId,
+      taskId: seed!.taskId,
+      repositoryId: seed!.repositoryId,
+      requestedBy: fixture.adminId,
+      traceId: crypto.randomUUID().replaceAll("-", ""),
+      stepKey: "deliver.push",
+      iteration: 1,
+      action: "delivery.push_run_branch",
+      input: { branch, headSha: remote.headSha },
+    });
+    const rejecting: GitLauncherRunner = async (args, stdin) =>
+      args[0] === "push-auth"
+        ? {
+          code: 1,
+          stdout: new Uint8Array(),
+          stderr: new TextEncoder().encode("remote: permission denied"),
+        }
+        : await brokeredGitLauncher(args, stdin);
+    const failed = await runnerWith(rejecting).run(step("bakery/rejected"));
+    assertEquals(failed.kind, "failed", JSON.stringify(failed));
+    const failure = failed as { code: string; message: string };
+    assertEquals(failure.code, "RUN_BRANCH_PUSH_FAILED");
+    assertEquals(failure.message.includes("exited 1"), true, failure.message);
+    assertEquals(
+      failure.message.includes("remote: permission denied"),
+      true,
+      failure.message,
+    );
+    assertEquals(await remoteBranch(remote, "bakery/rejected"), null);
+
+    const landedThenFailed: GitLauncherRunner = async (args, stdin) => {
+      const result = await brokeredGitLauncher(args, stdin);
+      return args[0] === "push-auth" ? { ...result, code: 1 } : result;
+    };
+    const settled = await runnerWith(landedThenFailed).run(
+      step("bakery/landed"),
+    );
+    assertEquals(settled.kind, "completed", JSON.stringify(settled));
+    assertEquals(await remoteBranch(remote, "bakery/landed"), remote.headSha);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

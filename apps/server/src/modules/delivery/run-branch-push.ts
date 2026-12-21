@@ -36,6 +36,12 @@ export type RunBranchPushResult =
   | { readonly kind: "pushed" }
   | { readonly kind: "already_pushed" }
   | { readonly kind: "refused"; readonly code: RunBranchRefusal }
+  | {
+    readonly kind: "failed";
+    readonly command: string;
+    readonly exitCode: number;
+    readonly stderrTail: string;
+  }
   | { readonly kind: "unavailable"; readonly reason: string };
 
 export type GitCommandResult = Readonly<{
@@ -180,6 +186,40 @@ function settledBy(
     : { kind: "refused", code: "RUN_BRANCH_EXISTS" };
 }
 
+const STDERR_TAIL_LINES = 8;
+
+const STDERR_TAIL_CHARS = 1000;
+
+const REDACTED = "[redacted]";
+
+const URL_CREDENTIALS = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
+
+type PushRemote = Readonly<{ url: string; pin: string; token: string }>;
+
+function scrubbed(text: string, remote: PushRemote): string {
+  let result = text;
+  for (const secret of [remote.token, remote.pin]) {
+    if (secret !== "") result = result.split(secret).join(REDACTED);
+  }
+  return result.replace(URL_CREDENTIALS, `$1${REDACTED}@`);
+}
+
+function redactedPushCommand(
+  request: RunBranchPushRequest,
+  remote: PushRemote,
+): string {
+  return scrubbed(
+    `git push ${request.remoteUrl} ${request.headSha}:refs/heads/${request.branch}`,
+    remote,
+  );
+}
+
+function scrubbedTail(stderr: Uint8Array, remote: PushRemote): string {
+  const lines = scrubbed(new TextDecoder().decode(stderr), remote)
+    .split("\n").map((line) => line.trimEnd()).filter((line) => line !== "");
+  return lines.slice(-STDERR_TAIL_LINES).join("\n").slice(-STDERR_TAIL_CHARS);
+}
+
 export async function pushRunBranch(
   request: RunBranchPushRequest,
   dependencies: RunBranchPushDependencies = {},
@@ -298,7 +338,12 @@ export async function pushRunBranch(
     return settledBy(
       await remoteBranchSha(git, remote, request.branch),
       request.headSha,
-    ) ?? { kind: "unavailable", reason: `push_exit_${pushed.code}` };
+    ) ?? {
+      kind: "failed",
+      command: redactedPushCommand(request, remote),
+      exitCode: pushed.code,
+      stderrTail: scrubbedTail(pushed.stderr, remote),
+    };
   } catch (error) {
     return {
       kind: "unavailable",
