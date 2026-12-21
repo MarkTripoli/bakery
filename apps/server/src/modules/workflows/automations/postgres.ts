@@ -32,8 +32,10 @@ import { assertSupportedEventTrigger } from "./event-match.ts";
 import {
   type AutomationTrigger,
   parseTrigger,
+  parseTriggerDraft,
   TriggerError,
 } from "./trigger.ts";
+import { sealTrigger } from "./trigger-secret.ts";
 
 const DEFINITIONS_ORDERING = "createdAt:desc,id:desc";
 const VERSIONS_ORDERING = "revision:desc,id:desc";
@@ -147,12 +149,22 @@ function jsonValue(value: unknown, what: string): JsonValue {
   }
 }
 
+function withoutSecretDigest(trigger: JsonValue): JsonValue {
+  if (
+    typeof trigger !== "object" || trigger === null || Array.isArray(trigger)
+  ) return trigger;
+  const { secretDigest: _secretDigest, ...visible } = trigger;
+  return visible;
+}
+
 export function toAutomationVersion(row: VersionRow) {
   return {
     id: row.id,
     automationId: row.automation_id,
     revision: row.revision,
-    trigger: jsonValue(row.trigger, "AUTOMATION_VERSION_TRIGGER"),
+    trigger: withoutSecretDigest(
+      jsonValue(row.trigger, "AUTOMATION_VERSION_TRIGGER"),
+    ),
     workflowVersionId: row.workflow_version_id,
     actorId: row.actor_id,
     inputs: jsonValue(row.inputs, "AUTOMATION_VERSION_INPUTS"),
@@ -528,8 +540,11 @@ export async function createAutomationVersion(
   const value = input as VersionCreateInput;
   const automationId = requireAutomationId(context);
   let trigger: AutomationTrigger;
+  let issuedSecret: string | null;
   try {
-    trigger = parseTrigger(value.trigger);
+    const sealed = await sealTrigger(parseTriggerDraft(value.trigger));
+    trigger = sealed.trigger;
+    issuedSecret = sealed.secret;
     // An event trigger names only what the receipt carries: a version that could
     // never fire is refused now.
     if (trigger.type === "event") assertSupportedEventTrigger(trigger);
@@ -645,7 +660,15 @@ export async function createAutomationVersion(
     requestId: context.requestId,
     traceId: context.traceId,
   });
-  return toAutomationVersion(row);
+  const created = toAutomationVersion(row);
+  if (issuedSecret === null) return created;
+  return {
+    ...created,
+    trigger: {
+      ...(created.trigger as Record<string, JsonValue>),
+      secret: issuedSecret,
+    },
+  };
 }
 
 const FIRING_COLUMNS =

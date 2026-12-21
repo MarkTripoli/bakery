@@ -368,6 +368,7 @@ export class SkillFileStore implements SkillObjectStore {
       try {
         await link(temp, destination);
       } catch (error) {
+        if (isNotFound(error)) fail("SKILL_FILE_PARENT_CHANGED");
         if (!isExists(error)) throw error;
         await verifyFile(
           destination,

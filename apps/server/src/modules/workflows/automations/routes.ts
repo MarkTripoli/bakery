@@ -6,9 +6,13 @@ import {
   createActionContext,
 } from "../../auth/middleware.ts";
 import {
+  AUTOMATION_TRIGGER_BODY_LIMIT_BYTES,
   createAutomationsActionRegistry,
   createAutomationsHandlers,
+  createAutomationTriggerActionRegistry,
+  createAutomationTriggerHandlers,
 } from "./actions.ts";
+import { startFromTrigger } from "./inbound.ts";
 
 export function createAutomationsRoutes(options: {
   database: PgDatabase;
@@ -28,6 +32,18 @@ export function createAutomationsRoutes(options: {
       ),
       publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,
+    }),
+  );
+  app.route(
+    "/",
+    createApiRouter({
+      registry: createAutomationTriggerActionRegistry(
+        createAutomationTriggerHandlers((call) =>
+          startFromTrigger(options.database, call)
+        ),
+      ),
+      publicBaseUrl: options.publicBaseUrl,
+      maxBodyBytes: AUTOMATION_TRIGGER_BODY_LIMIT_BYTES,
     }),
   );
   return app;
