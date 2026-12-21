@@ -250,7 +250,6 @@ export type CheckExecutorOptions = {
   readonly installRetry?: InstallRetry;
   readonly nodePath?: string;
   readonly browserSpecs?: BrowserSpecRunner;
-  /** Database environment of a throwaway Postgres this host provides, if any. */
   readonly integrationDatabase?: Readonly<Record<string, string>> | null;
   readonly integrationCommand?: readonly string[];
 };
