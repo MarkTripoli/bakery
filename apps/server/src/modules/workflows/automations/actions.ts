@@ -10,6 +10,8 @@ import {
   assertImplementedActionRegistry,
   AutomationImplementedAction,
   automationImplementedActions,
+  AutomationTriggerImplementedAction,
+  automationTriggerImplementedActions,
 } from "@bakery/contracts/implemented-actions";
 import {
   ActionAccess,
@@ -19,6 +21,8 @@ import {
 import { PostgresAuthorityRunner } from "../../auth/adapters/authority-postgres.ts";
 import { createPostgresCommandRunner } from "../../../platform/command-replay.ts";
 import type { PgDatabase } from "../../../platform/database.ts";
+import type { InboundCall, InboundKind } from "./inbound.ts";
+import { presentedSecret } from "./trigger-secret.ts";
 import {
   createAutomation,
   createAutomationFiringsListHandler,
@@ -78,6 +82,76 @@ export function createAutomationsHandlers(
     listFirings: createAutomationFiringsListHandler(secret),
     run: runAutomation as AutomationsActionHandlers["run"],
   };
+}
+
+export const AUTOMATION_TRIGGER_BODY_LIMIT_BYTES = 70_000;
+
+export type AutomationTriggerHandlers = {
+  callWebhook: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.AutomationWebhookCall>,
+  ) => Promise<z.output<typeof contractSchemas.Run>>;
+  submitForm: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.AutomationFormSubmit>,
+  ) => Promise<z.output<typeof contractSchemas.Run>>;
+};
+
+export type AutomationTriggerStarter = (
+  call: InboundCall,
+) => Promise<unknown>;
+
+function triggerHandler(kind: InboundKind, start: AutomationTriggerStarter) {
+  return async (context: ActionContext, input: unknown) =>
+    await start({
+      automationId: context.params.id!,
+      kind,
+      secret: presentedSecret(context.request.headers.get("authorization")),
+      idempotencyKey: context.request.headers.get("idempotency-key"),
+      body: input,
+    }) as z.output<typeof contractSchemas.Run>;
+}
+
+export function createAutomationTriggerHandlers(
+  start: AutomationTriggerStarter,
+): AutomationTriggerHandlers {
+  return {
+    callWebhook: triggerHandler("webhook", start),
+    submitForm: triggerHandler("form", start),
+  };
+}
+
+export function createAutomationTriggerActionRegistry(
+  handlers: AutomationTriggerHandlers,
+): ActionRegistry {
+  const registry = new ActionRegistry();
+  const policy = {
+    type: ActionKind.Command,
+    access: ActionAccess.Public,
+  } as const;
+  registry.register({
+    name: AutomationTriggerImplementedAction.AutomationTriggersCallWebhook,
+    method: HttpMethod.Post,
+    path: "/v1/automation-triggers/:id/webhook",
+    input: contractSchemas.AutomationWebhookCall,
+    output: contractSchemas.Run,
+    policy,
+    requestMaxBytes: AUTOMATION_TRIGGER_BODY_LIMIT_BYTES,
+    handler: handlers.callWebhook,
+  });
+  registry.register({
+    name: AutomationTriggerImplementedAction.AutomationTriggersSubmitForm,
+    method: HttpMethod.Post,
+    path: "/v1/automation-triggers/:id/form",
+    input: contractSchemas.AutomationFormSubmit,
+    output: contractSchemas.Run,
+    policy,
+    requestMaxBytes: AUTOMATION_TRIGGER_BODY_LIMIT_BYTES,
+    handler: handlers.submitForm,
+  });
+  assertRegisteredActions(registry);
+  assertImplementedActionRegistry(registry, automationTriggerImplementedActions);
+  return registry;
 }
 
 export function createAutomationsActionRegistry(

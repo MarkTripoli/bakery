@@ -1386,6 +1386,34 @@ const transportSchemas = {
       ],
       "description": "Query over the append-only audit_events trail: filters by acting principal, operation, outcome and time window, and returns pages through a cursor bound to the current principal, scope, filters and ordering."
     },
+    "AutomationFormSubmit": {
+      "fields": [
+        {
+          "name": "values",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 64000
+          },
+          "description": "Answers to the form's declared fields, as an object keyed by field name; each is checked against the declared type and required flag, and a field the form does not declare is refused; the checked answers are laid over the active automation version's stored inputs key by key and become the inputs of the run."
+        }
+      ],
+      "description": "Submits the form of an automation's active form trigger, authenticated by the form's secret as a bearer credential; valid answers start one run with them as its inputs, and every invalid field is named in the 422 response."
+    },
+    "AutomationWebhookCall": {
+      "fields": [
+        {
+          "name": "payload",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 64000
+          },
+          "description": "JSON object the calling system sends; it is laid over the active automation version's stored inputs key by key and becomes the inputs of the run this call starts, so its keys must be inputs the pinned workflow declares."
+        }
+      ],
+      "description": "Calls the webhook of an automation's active webhook trigger, authenticated by the webhook's secret as a bearer credential; a call with the right secret starts one run with the payload as its input."
+    },
     "AutomationUpdate": {
       "fields": [
         {
@@ -1422,7 +1450,7 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 16000
           },
-          "description": "Schedule or event definition for this automation version: a cron expression with its IANA timezone, or a registered event predicate; never an executable expression."
+          "description": "Trigger definition for this automation version: a cron expression with its IANA timezone, a registered event predicate, a webhook (the server issues its secret and returns it once in the created version), or a form with declared fields (also issued a secret); never an executable expression."
         },
         {
           "name": "workflowVersionId",

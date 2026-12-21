@@ -32,8 +32,10 @@ import { assertSupportedEventTrigger } from "./event-match.ts";
 import {
   type AutomationTrigger,
   parseTrigger,
+  parseTriggerDraft,
   TriggerError,
 } from "./trigger.ts";
+import { sealTrigger } from "./trigger-secret.ts";
 
 const DEFINITIONS_ORDERING = "createdAt:desc,id:desc";
 const VERSIONS_ORDERING = "revision:desc,id:desc";
@@ -528,8 +530,11 @@ export async function createAutomationVersion(
   const value = input as VersionCreateInput;
   const automationId = requireAutomationId(context);
   let trigger: AutomationTrigger;
+  let issuedSecret: string | null = null;
   try {
-    trigger = parseTrigger(value.trigger);
+    const sealed = await sealTrigger(parseTriggerDraft(value.trigger));
+    trigger = sealed.trigger;
+    issuedSecret = sealed.secret;
     // An event trigger names only what the receipt carries: a version that could
     // never fire is refused now.
     if (trigger.type === "event") assertSupportedEventTrigger(trigger);
@@ -645,7 +650,15 @@ export async function createAutomationVersion(
     requestId: context.requestId,
     traceId: context.traceId,
   });
-  return toAutomationVersion(row);
+  const created = toAutomationVersion(row);
+  if (issuedSecret === null) return created;
+  return {
+    ...created,
+    trigger: {
+      ...(created.trigger as Record<string, JsonValue>),
+      secret: issuedSecret,
+    },
+  };
 }
 
 const FIRING_COLUMNS =
