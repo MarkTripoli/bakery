@@ -2632,6 +2632,8 @@ export async function failStuckEngineStep(
         and run.id = step.run_id
       where step.organization_id = $1 and step.run_id = $2 and step.id = $3
         and run.status in ('queued', 'running')
+        and (run.engine_owner_token is null
+             or run.engine_owner_lease_expires_at <= clock_timestamp())
         and step.status = 'pending'
         and step.dispatch ? 'stepWaitLimitMs'
         and step.dispatch ? 'stepWaitingSince'
@@ -3206,6 +3208,8 @@ export function createBakeryPostgresWorkflowRepository(options: {
               and run.id = step.run_id
             where run.kind = 'workflow'
               and run.status in ('queued', 'running')
+              and (run.engine_owner_token is null
+                   or run.engine_owner_lease_expires_at <= clock_timestamp())
               and step.status = 'pending'
               and step.dispatch ? 'stepWaitLimitMs'
               and step.dispatch ? 'stepWaitingSince'

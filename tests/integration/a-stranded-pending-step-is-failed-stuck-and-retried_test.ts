@@ -89,6 +89,56 @@ const strandPastItsLimit = (fixture: WorkerFixture, runId: string) =>
     [runId],
   );
 
+const loseTheEngineOwner = (fixture: WorkerFixture, runId: string) =>
+  fixture.pgDatabase.query(
+    `update bakery.workflow_runs
+        set engine_owner_lease_expires_at = clock_timestamp() - interval '1 minute'
+      where id = $1`,
+    [runId],
+  );
+
+test("a pending step past its limit is left alone while its engine still holds the run (#2218)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { runner } = answering([{ kind: "pending" }]);
+    const { seeded, repository } = await strandedAtThePush(fixture, runner);
+    const runId = seeded.job.runId;
+    await strandPastItsLimit(fixture, runId);
+    assertEquals(await repository.failStuckEngineSteps(50), 0);
+    assertEquals((await pushStep(fixture, runId)).status, "pending");
+    assertEquals(await runStatus(fixture, runId), "running");
+  }));
+
+test("a pending step within its limit is picked up again after a restart and runs (#2218)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { runner, seen } = answering([
+      { kind: "pending" },
+      { kind: "completed", output: PUSHED },
+    ]);
+    const { seeded, repository } = await strandedAtThePush(fixture, runner);
+    const runId = seeded.job.runId;
+    await loseTheEngineOwner(fixture, runId);
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set updated_at = clock_timestamp() - interval '1 minute'
+        where id = $1`,
+      [runId],
+    );
+    assertEquals(await repository.failStuckEngineSteps(50), 0);
+    const rearmed = await repository.rearmExpiredEngineOwners(50);
+    assertEquals(rearmed.map((candidate) => candidate.runId), [runId]);
+    const owner = await repository.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      600_000,
+    );
+    assert(owner !== undefined);
+    const key = await repository.findNext(runId, owner);
+    assertEquals(key?.stepKey, "push");
+    assertEquals((await repository.admit(key!, owner)).terminal, true);
+    assertEquals(seen.length, 2);
+    assertEquals((await pushStep(fixture, runId)).status, "completed");
+  }));
+
 test("a pending step nobody looks at again reads as stuck once past its wait limit (#2218)", () =>
   withWorkerFixture(async (fixture) => {
     const { runner } = answering([{ kind: "pending" }]);
@@ -102,6 +152,7 @@ test("a pending step nobody looks at again reads as stuck once past its wait lim
     assertEquals((await pushStep(fixture, runId)).status, "pending");
 
     await strandPastItsLimit(fixture, runId);
+    await loseTheEngineOwner(fixture, runId);
     assertEquals(await repository.failStuckEngineSteps(50), 1);
     const stuck = await pushStep(fixture, runId);
     assertEquals(stuck.status, "failed");
@@ -119,6 +170,7 @@ test("a retry of a stuck pending step is accepted and the step runs again (#2218
     const { seeded } = await strandedAtThePush(fixture, runner);
     const runId = seeded.job.runId;
     await strandPastItsLimit(fixture, runId);
+    await loseTheEngineOwner(fixture, runId);
     assertEquals(await runStatus(fixture, runId), "running");
     const stranded = await pushStep(fixture, runId);
     assertEquals(stranded.status, "pending");
