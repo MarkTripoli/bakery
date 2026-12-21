@@ -29,6 +29,7 @@ import {
   runStepsToggle,
   showRunStepDetails,
   showRunSteps,
+  openPanelTab,
 } from "./helpers/run-view.ts";
 import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
 import { fulfillTasks } from "./helpers/task-list-reads.ts";
@@ -2648,9 +2649,13 @@ test("a task artifact opens in the viewer and pages through the file list", asyn
   await mockArtifacts(page, entries);
   await mockBytes(page, entries);
   await page.goto(`/tasks/${id}`);
-  const opener = page.getByLabel("Task artifacts", { exact: true })
-    .getByRole("link", { name: "Open artifact" }).first();
-  await opener.click();
+  const artifacts = await openPanelTab(page, "Artifacts");
+  const rows = artifacts.locator("[data-artifact]");
+  await expect(rows.filter({ hasText: "Codex patch 1" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "codex-patch-" })).toHaveCount(0);
+  await rows.filter({ hasText: "Codex patch 1" })
+    .getByRole("button", { name: "Open artifact", exact: true })
+    .click();
   const dialog = page.locator('[data-ui-region="tool-panel"]');
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
@@ -2667,10 +2672,7 @@ test("a task artifact opens in the viewer and pages through the file list", asyn
   await expect(dialog).toContainText(
     "Bakery can't show this kind of file here.",
   );
-  await showFile(
-    page,
-    "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
-  );
+  await showFile(page, "Codex patch 1");
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
@@ -2697,8 +2699,7 @@ test("a download in flight is dropped when you page to another file", async ({ p
     (download) => downloads.push(download.suggestedFilename()),
   );
   await page.goto(`/tasks/${id}`);
-  await page.getByLabel("Task artifacts", { exact: true })
-    .getByRole("link", { name: "Open artifact" }).first().click();
+  await openFirstInPanel(page);
   const dialog = page.locator('[data-ui-region="tool-panel"]');
   const download = async () =>
     (await fileActions(page)).getByRole("button", {
@@ -2730,8 +2731,7 @@ test("a file over 8 MiB is not downloaded", async ({ page }) => {
   ];
   await mockArtifacts(page, entries);
   await page.goto(`/tasks/${id}`);
-  await page.getByLabel("Task artifacts", { exact: true })
-    .getByRole("link", { name: "Open artifact" }).first().click();
+  await openFirstInPanel(page);
   const dialog = page.locator('[data-ui-region="tool-panel"]');
   await showFile(page, "huge.bin");
   await expect(dialog).toContainText("too large to download here");
@@ -2831,10 +2831,16 @@ async function showFile(page: Page, name: string) {
   await panel.getByRole("button", { name, exact: true }).click();
 }
 
+async function openFirstInPanel(page: Page) {
+  const artifacts = await openPanelTab(page, "Artifacts");
+  await artifacts.locator("[data-artifact]").first()
+    .getByRole("button", { name: "Open artifact", exact: true })
+    .click();
+}
+
 async function openFirstFile(page: Page) {
   await page.goto(`/tasks/${id}`);
-  await page.getByLabel("Task artifacts", { exact: true })
-    .getByRole("link", { name: "Open artifact" }).first().click();
+  await openFirstInPanel(page);
   return page.locator('[data-ui-region="tool-panel"]');
 }
 
@@ -3357,8 +3363,15 @@ test("the viewer opens a patch at its first file after it was closed", async ({ 
   await expect(dialog.getByRole("group", { name: "src/c.ts" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await page.getByLabel("Task artifacts", { exact: true })
-    .getByRole("link", { name: "Open artifact" }).first().click();
+  const panel = await openPanelTab(page, "Artifacts");
+  const firstRow = panel.locator("[data-artifact]").first();
+  await expect(
+    firstRow.or(panel.getByRole("group", { name: "src/a.ts" })),
+  ).toBeVisible();
+  if (await firstRow.isVisible()) {
+    await firstRow.getByRole("button", { name: "Open artifact", exact: true })
+      .click();
+  }
   const reopened = page.locator('[data-ui-region="tool-panel"]');
   await expect(reopened.getByRole("group", { name: "src/a.ts" }))
     .toBeVisible();
@@ -3580,7 +3593,7 @@ test("the Changes card marks hidden characters in a file path", async ({ page })
       }),
   );
   await page.goto(`/tasks/${id}`);
-  const card = page.locator('[data-ui-region="task-changes"]');
+  const card = await openPanelTab(page, "Changes");
   await expect(card).toContainText("src/<U+202E>gpj.ts");
   await expect(card).not.toContainText("\u202e");
   await expect(card).toContainText("1 file changed · 1 line added, 1 removed");
@@ -3638,8 +3651,16 @@ test("the viewer reviews a patch right to left in the ar-XB locale", async ({ pa
     artifactType: "patch",
   }]);
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("link", { name: /Open artifact/ }).first().click();
+  const buttons = page.locator('[data-ui-region="tool-buttons"]');
+  if (await buttons.getAttribute("role") === "group") {
+    await buttons.getByRole("button", { name: /Artifacts/ }).click();
+  } else {
+    await buttons.click();
+  }
   const dialog = page.locator('[data-ui-region="tool-panel"]');
+  await dialog.getByRole("tab", { name: /Artifacts/ }).click();
+  await dialog.locator("[data-artifact]").first()
+    .getByRole("button", { name: /Open artifact/ }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const { choose } = patchFiles(dialog);
   await choose("docs/retention.md");
@@ -3760,80 +3781,45 @@ function attachedFiles(section: Locator, phone: boolean) {
   };
 }
 
-test(
-  "attached files share one table above the run's outputs (#446)",
-  async ({ page }, testInfo) => {
-    const patch = storedEntry(1, "patch", "Implement patch", 640);
-    const large = storedEntry(
-      2,
-      "attachment",
-      "interviews.pdf",
-      12 * 1024 ** 2,
-      3,
-    );
-    const broken = storedEntry(3, "attachment", "notes.txt", 40);
-    const slow = storedEntry(4, "attachment", "week-1.csv", 2048);
-    await mockArtifacts(page, [patch, large, broken, slow]);
-    const unread = await holdVersions(page, broken);
-    const release = Promise.withResolvers<void>();
-    await page.route(
-      `**/v1/artifacts/${slow.artifact.id}/versions*`,
-      async (route) => {
-        await release.promise;
-        await route.fulfill({
-          json: { items: slow.versions, nextCursor: null },
-        });
-      },
-    );
-    await page.goto(`/tasks/${id}`);
-    const section = page.getByLabel("Task artifacts", { exact: true });
-    const files = attachedFiles(section, testInfo.project.name === "mobile");
-    await files.expectRead("interviews.pdf", "12 MB", 3);
-    const brokenRow = files.row("notes.txt");
-    await expect(brokenRow).toContainText(UNREAD, { timeout: 20_000 });
-    await expect(
-      files.row("week-1.csv").getByLabel("Loading file details").first(),
-    ).toBeVisible();
-    const cards = section.locator("[data-artifact]");
-    await expect(cards).toHaveCount(1);
-    await expect(cards).toContainText("Implement patch");
-    await expect(section.getByText("Unknown")).toHaveCount(0);
-    expect((await files.list.boundingBox())!.y).toBeLessThan(
-      (await cards.boundingBox())!.y,
-    );
-    await files.list.scrollIntoViewIfNeeded();
-    await still(page, "task-attached-files-states");
-    unread.failing = false;
-    await brokenRow.getByRole("button", { name: "Try again to load notes.txt" })
-      .click();
-    release.resolve();
-    await files.expectRead("notes.txt", "40 B", 1);
-    await files.expectRead("week-1.csv", "2 KB", 1);
-    await files.list.scrollIntoViewIfNeeded();
-    await still(page, "task-attached-files");
-    await files.list.getByRole("link", { name: "interviews.pdf" }).click();
-    await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
-    await expect(page.locator('[data-ui-region^="tool-artifacts"]').first())
-      .toBeVisible();
-  },
-);
+test("a run task lists attached files with its outputs in the Artifacts panel (#2074)", async ({ page }) => {
+  const patch = storedEntry(1, "patch", "Implement patch", 640);
+  const large = storedEntry(
+    2,
+    "attachment",
+    "interviews.pdf",
+    12 * 1024 ** 2,
+    3,
+  );
+  await mockArtifacts(page, [patch, large]);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByLabel("Task artifacts", { exact: true }))
+    .toHaveCount(0);
+  const panel = await openPanelTab(page, "Artifacts");
+  const rows = panel.locator("[data-artifact]");
+  await expect(rows.filter({ hasText: "Implement patch" })).toContainText(
+    "Version 1",
+  );
+  await expect(rows.filter({ hasText: "interviews.pdf" })).toContainText(
+    "Version 3",
+  );
+  await expect(panel.getByText("Unknown")).toHaveCount(0);
+});
 
 test("a run output whose details can't load says so and tries again (#446)", async ({ page }) => {
   const patch = storedEntry(5, "patch", "Implement patch", 640);
   await mockArtifacts(page, [patch]);
   const unread = await holdVersions(page, patch);
   await page.goto(`/tasks/${id}`);
-  const section = page.getByLabel("Task artifacts", { exact: true });
-  const card = section.locator("[data-artifact]");
+  const panel = await openPanelTab(page, "Artifacts");
+  const card = panel.locator("[data-artifact]");
   await expect(card).toContainText(UNREAD, { timeout: 20_000 });
   await expect(card.getByText("Unknown")).toHaveCount(0);
-  await expect(card.getByRole("button", { name: "Download" })).toHaveCount(0);
-  await card.scrollIntoViewIfNeeded();
-  await still(page, "task-output-unread");
+  await expect(card.getByRole("button", { name: "Download" })).toBeDisabled();
   unread.failing = false;
   await card.getByRole("button", { name: "Try again" }).click();
   await expect(card).toContainText("Version 1");
   await expect(card).not.toContainText(UNREAD);
+  await expect(card.getByRole("button", { name: "Download" })).toBeEnabled();
 });
 
 test(

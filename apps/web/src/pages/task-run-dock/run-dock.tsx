@@ -16,7 +16,9 @@ export type RunDockPlace =
   | "status"
   | "actions"
   | "startFields"
-  | "panel";
+  | "panel"
+  | "checks"
+  | "related";
 
 type Targets = Readonly<Record<RunDockPlace, HTMLElement | null>>;
 
@@ -36,6 +38,8 @@ const NO_TARGETS: Targets = {
   actions: null,
   startFields: null,
   panel: null,
+  checks: null,
+  related: null,
 };
 
 const RunDockContext = createContext<RunDock | null>(null);
@@ -111,13 +115,14 @@ export function InRunDock(
   { place, children, fallback = "inline" }: Readonly<{
     place: RunDockPlace;
     children: ReactNode;
-    fallback?: "inline" | "nothing";
+    fallback?: "inline" | "nothing" | "hidden";
   }>,
 ) {
   const dock = useContext(RunDockContext);
   if (dock === null) return fallback === "inline" ? <>{children}</> : null;
   const target = dock.targets[place];
-  return target === null ? null : createPortal(children, target);
+  if (target !== null) return createPortal(children, target);
+  return fallback === "hidden" ? <div hidden>{children}</div> : null;
 }
 
 export function useOfferStartRun(offered: boolean) {
