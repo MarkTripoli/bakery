@@ -8,7 +8,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "cn";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { TASK_TOOL_ICON, TASK_TOOLS, type TaskTool } from "./tools.ts";
@@ -43,13 +42,29 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
       }}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3">
+      <div className="flex shrink-0 flex-col border-b">
+        <div className="flex min-h-12 items-center gap-2 px-4 pt-2">
+          <h2
+            data-slot="tool-panel-title"
+            className="min-w-0 flex-1 truncate text-sm font-medium"
+          >
+            {t(`tasks.tools.${tool}.label`)}
+          </h2>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 pointer-coarse:size-11"
+            aria-label={t("tasks.tools.close")}
+            title={t("tasks.tools.close")}
+            onClick={onClose}
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </div>
         <TabsList
           variant="line"
           aria-label={t("tasks.tools.heading")}
-          className={desktop
-            ? "no-scrollbar min-w-0 justify-start overflow-x-auto"
-            : "h-auto w-auto min-w-0 flex-1 justify-between"}
+          className="no-scrollbar h-auto w-full min-w-0 justify-between overflow-x-auto px-2"
         >
           {TASK_TOOLS.map((id) => {
             const Icon = TASK_TOOL_ICON[id];
@@ -57,32 +72,15 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
               <TabsTrigger
                 key={id}
                 value={id}
-                title={desktop ? undefined : t(`tasks.tools.${id}.label`)}
-                className={cn(
-                  "hover:text-foreground/80 data-active:hover:text-foreground dark:hover:text-foreground/80 dark:data-active:hover:text-foreground",
-                  desktop ? "flex-none" : "size-11 flex-none p-0",
-                )}
+                title={t(`tasks.tools.${id}.label`)}
+                className="size-10 flex-none p-0 hover:text-foreground/80 data-active:hover:text-foreground pointer-coarse:size-11 dark:hover:text-foreground/80 dark:data-active:hover:text-foreground"
               >
-                {desktop
-                  ? null
-                  : <Icon aria-hidden="true" className="size-5" />}
-                <span className={desktop ? undefined : "sr-only"}>
-                  {t(`tasks.tools.${id}.label`)}
-                </span>
+                <Icon aria-hidden="true" className="size-4.5" />
+                <span className="sr-only">{t(`tasks.tools.${id}.label`)}</span>
               </TabsTrigger>
             );
           })}
         </TabsList>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="ml-auto pointer-coarse:size-11"
-          aria-label={t("tasks.tools.close")}
-          title={t("tasks.tools.close")}
-          onClick={onClose}
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
       </div>
       {TASK_TOOLS.map((id) => (
         <TabsContent
@@ -129,7 +127,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         }}
         data-ui-region="tool-panel"
         data-tool={tool}
-        className="gap-0 p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+        className="gap-0 bg-background p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"
       >
         <SheetHeader className="sr-only">
           <SheetTitle>{t("tasks.tools.heading")}</SheetTitle>

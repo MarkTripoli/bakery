@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import {
+  openPanelTab,
   openRunTool,
   rawOutput,
   runState,
@@ -1864,7 +1865,7 @@ test("a phone opens every tool from one header button", async ({ page }) => {
   await tools.click();
   await expect(
     page.locator('[data-ui-region="tool-panel"]').getByRole("tab"),
-  ).toHaveCount(6);
+  ).toHaveCount(8);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
@@ -8231,21 +8232,25 @@ test.describe("a written content task", () => {
       );
     }
     await page.reload();
-    const files = page.locator('[data-ui-region="task-files"]');
+    const files = await openPanelTab(page, "Artifacts");
     const cards = files.getByRole("listitem");
     await expect(cards).toHaveCount(5);
-    await expect(files.getByRole("heading", { name: "Files from this task" }))
-      .toBeVisible();
-    await expect(cards).toContainText([
-      "Task brief",
-      "Draft 1",
-      "Review",
-      "Draft 2 (revised)",
-      "Write the release note.md",
-    ]);
-    await expect(cards.nth(4).getByText("Published", { exact: true }))
-      .toBeVisible();
-    await expect(page.getByLabel("Task artifacts")).not.toContainText(
+    for (
+      const label of [
+        "Task brief",
+        "Draft 1",
+        "Review",
+        "Draft 2 (revised)",
+        "Write the release note.md",
+      ]
+    ) {
+      await expect(cards.filter({ hasText: label }).first()).toBeVisible();
+    }
+    await expect(
+      cards.filter({ hasText: "Write the release note.md" }).first()
+        .getByText("Published", { exact: true }),
+    ).toBeVisible();
+    await expect(files).not.toContainText(
       /freeform-|task-brief-|output-transcript|[0-9a-f]{8}-[0-9a-f]{4}-/,
     );
   });
@@ -8807,7 +8812,8 @@ test.describe("a written content task", () => {
     await expect.poll(() => started).toBe(true);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toHaveCount(0);
-    await expect(page.getByText("Draft 1", { exact: true }).first())
+    const files = await openPanelTab(page, "Artifacts");
+    await expect(files.getByText("Draft 1", { exact: true }).first())
       .toBeVisible();
     await expect(page.getByText(/freeform-/)).toHaveCount(0);
   });

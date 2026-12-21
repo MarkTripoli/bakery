@@ -746,9 +746,10 @@ test("the link to what the run wrote takes you to the run outputs (#446)", async
   await open(page, { outputs: true });
   await review(page);
   await page.getByRole("link", { name: "See what this run wrote" }).click();
-  const outputs = page.locator("#task-run-artifacts");
-  await expect(outputs).toBeFocused();
-  await expect(outputs).toBeInViewport();
+  const outputs = page.locator(
+    '[data-ui-region="tool-panel"][data-tool="artifacts"]',
+  );
+  await expect(outputs).toBeVisible();
   await expect(outputs).toContainText("Export plan");
 });
 

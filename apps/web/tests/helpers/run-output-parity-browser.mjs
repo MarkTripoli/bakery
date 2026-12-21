@@ -32,7 +32,6 @@ const sourcePaths = [
   "apps/web/src/pages/TaskRunArchive.tsx",
   "apps/web/src/pages/use-displayed-output-download.ts",
   "apps/web/src/pages/TaskRunRevision.tsx",
-  "apps/web/src/pages/TaskRunArtifactCard.tsx",
   "apps/web/src/api/use-output-stream.ts",
   "packages/i18n/locales/en.json",
   "tests/e2e/helpers/run-output-seed.ts",
@@ -140,11 +139,6 @@ try {
         )
           .toBeVisible();
       }
-      const files = page.locator("#task-run-artifacts");
-      await expect(
-        files.getByRole("heading", { name: "Files from this task", level: 2 }),
-      ).toBeVisible();
-      await expect(files.getByRole("article")).toHaveCount(1);
       await expect(outputPanel).toContainText("waiting for next output…");
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -255,7 +249,11 @@ try {
             name: "Open artifacts",
             exact: true,
           }).click();
-          await expect(page.locator("#task-run-artifacts")).toBeFocused();
+          await expect(
+            page.locator(
+              '[data-ui-region="tool-panel"][data-tool="artifacts"]',
+            ),
+          ).toBeVisible();
           verifiedActions.push("open-artifacts-focus");
         } else if (state === "timeout") {
           await page.getByRole("button", {

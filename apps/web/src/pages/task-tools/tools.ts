@@ -1,6 +1,8 @@
 import {
   FileDiffIcon,
   FileTextIcon,
+  LinkIcon,
+  ListChecksIcon,
   type LucideIcon,
   MessageSquareIcon,
   MonitorIcon,
@@ -13,7 +15,9 @@ export const TASK_TOOLS = [
   "preview",
   "simulator",
   "changes",
+  "checks",
   "artifacts",
+  "related",
   "run",
 ] as const;
 
@@ -24,6 +28,8 @@ export const TASK_TOOL_ICON: Readonly<Record<TaskTool, LucideIcon>> = {
   preview: MonitorIcon,
   simulator: SmartphoneIcon,
   changes: FileDiffIcon,
+  checks: ListChecksIcon,
   artifacts: FileTextIcon,
+  related: LinkIcon,
   run: SquareTerminalIcon,
 };

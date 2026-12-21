@@ -6,6 +6,7 @@ import {
   LoadingRows,
   NothingHereState,
 } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -22,16 +23,27 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { kindText } from "../files/files-state.ts";
 import { FileViewer } from "../file-viewer/FileViewer.tsx";
 import { relativeTime } from "../session-thread-model.ts";
+import { useArtifactDownload } from "../file-viewer/use-artifact-download.ts";
+import {
+  type NamedRunSteps,
+  runArtifactCard,
+  runArtifactsInStepOrder,
+} from "../task-timeline.ts";
+import { useTaskStepNames } from "../use-task-step-names.ts";
+import { artifactLabel } from "./artifact-label.ts";
 
 const SHOWN_ROWS = 20;
+
+export type StepName = Readonly<{ stepKey: string; label: string }>;
 import {
   currentVersionOf,
   currentVersionQueryOptions,
 } from "../task-attachments/current-version.ts";
 
 export function TaskArtifactsTool(
-  { taskId, openId, openVersion = null, onOpen }: Readonly<{
+  { taskId, openId, openVersion = null, stepNames, onOpen }: Readonly<{
     taskId: string;
+    stepNames?: readonly StepName[];
     openId: string | null;
     openVersion?: string | null;
     onOpen: (artifactId: string | null) => void;
@@ -44,9 +56,10 @@ export function TaskArtifactsTool(
     taskArtifactsAllQueryOptions(api, scope, taskId),
   );
   const [shown, setShown] = useState(SHOWN_ROWS);
+  const runs = useTaskStepNames(taskId, scope.organizationId !== null);
   const artifacts = useMemo(
     () =>
-      [...(query.data?.items ?? [])].sort((a, b) =>
+      runArtifactsInStepOrder(query.data?.items ?? []).sort((a, b) =>
         b.updatedAt.localeCompare(a.updatedAt)
       ),
     [query.data],
@@ -113,6 +126,8 @@ export function TaskArtifactsTool(
             key={artifact.id}
             artifact={artifact}
             taskId={taskId}
+            runs={runs}
+            stepNames={stepNames}
             onOpen={() => onOpen(artifact.id)}
           />
         ))}
@@ -134,9 +149,11 @@ export function TaskArtifactsTool(
 }
 
 function ArtifactRow(
-  { artifact, taskId, onOpen }: Readonly<{
+  { artifact, taskId, runs, stepNames, onOpen }: Readonly<{
     artifact: ArtifactResponse;
     taskId: string;
+    runs: readonly NamedRunSteps[];
+    stepNames: readonly StepName[] | undefined;
     onOpen: () => void;
   }>,
 ) {
@@ -144,15 +161,24 @@ function ArtifactRow(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const [now] = useState(() => new Date());
-  const current = currentVersionOf(
-    artifact,
-    useQuery(currentVersionQueryOptions(api, scope, taskId, artifact)),
+  const read = useQuery(
+    currentVersionQueryOptions(api, scope, taskId, artifact),
   );
+  const current = currentVersionOf(artifact, read);
   const type = kindText(artifact.artifactType, t);
   const age = relativeTime(artifact.updatedAt, locale, now).label;
+  const version = current.state === "ready" ? current.version : undefined;
+  const card = runArtifactCard(artifact, version, runs, stepNames);
+  const label = artifactLabel(artifact.name, type, card.name);
+  const { download, state: downloadState, tooLarge } = useArtifactDownload(
+    artifact.name,
+    version,
+  );
+  if (card.hidden) return null;
   return (
     <div
       role="listitem"
+      data-artifact={artifact.id}
       className="flex min-w-0 flex-col items-start gap-0.5 py-1.5"
     >
       <Button
@@ -162,8 +188,11 @@ function ArtifactRow(
         onClick={onOpen}
       >
         <FileIcon aria-hidden="true" />
-        <span className="min-w-0 break-words">{artifact.name}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </Button>
+      {card.published && (
+        <Badge variant="secondary">{t("tasks.run.artifact.published")}</Badge>
+      )}
       <p className="text-xs text-muted-foreground">
         {current.state === "ready"
           ? t("tasks.tools.artifacts.rowMetaVersion", {
@@ -173,6 +202,53 @@ function ArtifactRow(
           })
           : t("tasks.tools.artifacts.rowMeta", { type, age })}
       </p>
+      <div className="-ml-2.5 flex items-center gap-0.5">
+        <Button
+          size="xs"
+          variant="ghost"
+          className="pointer-coarse:h-11"
+          onClick={onOpen}
+        >
+          {t("tasks.tools.artifacts.open")}
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          className="pointer-coarse:h-11"
+          disabled={current.state !== "ready" || downloadState === "loading" ||
+            tooLarge}
+          onClick={() => void download()}
+        >
+          {t(
+            downloadState === "loading"
+              ? "tasks.tools.artifacts.downloading"
+              : "tasks.tools.artifacts.download",
+          )}
+        </Button>
+      </div>
+      {current.state === "failed" && (
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          {t("tasks.fileDetails.failed")}
+          <Button
+            size="xs"
+            variant="ghost"
+            className="pointer-coarse:h-11"
+            onClick={() => void read.refetch()}
+          >
+            {t("tasks.tools.retry")}
+          </Button>
+        </p>
+      )}
+      {downloadState === "error" && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("tasks.tools.artifacts.downloadError")}
+        </p>
+      )}
+      {tooLarge && (
+        <p className="text-xs text-muted-foreground">
+          {t("tasks.tools.artifacts.downloadTooLarge")}
+        </p>
+      )}
     </div>
   );
 }
