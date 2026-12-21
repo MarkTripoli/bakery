@@ -27,8 +27,7 @@ import { type MeteredModelKey, meteredModelKey } from "./model-key.ts";
  * credentials and bounds the same way.
  */
 
-const CREDENTIAL_FAILURE_PATTERN =
-  /not logged in|please run \/login|authentication|invalid api key|oauth|credential|unauthori[sz]ed|\b401\b/i;
+import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 
 /** The harness options one structured call reads. */
 export type ClaudeStructuredCallOptions = Pick<

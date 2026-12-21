@@ -15,6 +15,7 @@ import { isNotFound } from "@bakery/config/process";
 import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { harnessStepPrompt } from "./step-prompt.ts";
+import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
@@ -887,13 +888,11 @@ export class ClaudeStreamParser {
   }
 }
 
-const SIGNED_OUT_RESULT =
-  /not logged in|please run \/login|invalid authentication credentials/i;
-
 function isSignedOutResult(value: Record<string, unknown>): boolean {
   if (value.type !== "result") return false;
   const failed = value.is_error === true || value.subtype !== "success";
-  return failed && SIGNED_OUT_RESULT.test(textField(value, ["result"]) ?? "");
+  return failed &&
+    CREDENTIAL_FAILURE_PATTERN.test(textField(value, ["result"]) ?? "");
 }
 
 const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
@@ -1893,9 +1892,9 @@ async function executeClaudeHarness(
         options.onSignInExpired?.();
         return claudeHarnessFault(
           "login_expired",
-          "Claude Code needs sign-in on this machine.",
+          "Claude Code rejected the worker credentials. Sign Claude in on this machine.",
           401,
-          false,
+          true,
           parser.state.apiRetryEvents,
         );
       }
