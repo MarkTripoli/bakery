@@ -1,4 +1,7 @@
-import { syncAdmissionPause } from "./control-state.ts";
+import {
+  MAX_TERMINATION_EVIDENCE,
+  syncAdmissionPause,
+} from "./control-state.ts";
 import {
   disabledMonitoring,
   type RuntimeMonitoring,
@@ -471,6 +474,9 @@ export class WorkerSupervisor {
       state.terminationEvidence = new Map(
         Object.entries(state.registration.terminationEvidence ?? {}),
       );
+      state.evidenceFromEarlierProcess = new Set(
+        state.terminationEvidence.keys(),
+      );
       if (state.terminationEvidence.size > 0) {
         console.warn(JSON.stringify({
           component: "worker-supervisor",
@@ -496,7 +502,7 @@ export class WorkerSupervisor {
         state.commandOutcomes.set(commandId, status);
       }
       const releasedBeforeSession = await this
-        .quarantineUnquiescedStartedAttempts();
+        .quarantineUnquiescedStartedAttempts({ deferWhenEvidenceFull: true });
       if (releasedBeforeSession === null || state.stopping) return;
       const staleHeartbeatAttempts = state.pendingHeartbeat?.body
         .activeAttemptIds;
@@ -548,10 +554,13 @@ export class WorkerSupervisor {
    * the new session. Returns the released attempt ids, or null when a release
    * did not complete (the worker is then failing fatally).
    */
-  private async quarantineUnquiescedStartedAttempts(): Promise<
+  private async quarantineUnquiescedStartedAttempts(
+    options: { deferWhenEvidenceFull?: boolean } = {},
+  ): Promise<
     string[] | null
   > {
     const state = this.state;
+    const awaiting = state.startedAttemptsAwaitingEvidenceCapacity;
     if (!state.registration) return [];
     const released: string[] = [];
     const terminalAttempts = new Set(
@@ -571,8 +580,20 @@ export class WorkerSupervisor {
         entry.cleanQuiescence === true ||
         terminalAttempts.has(attemptId)
       ) continue;
-      // nextLocalSeq advances past job.started before executor invocation.
-      // Only durable clean quiescence permits resuming this started attempt.
+      if (
+        options.deferWhenEvidenceFull === true &&
+        !state.terminationEvidence.has(attemptId) &&
+        state.terminationEvidence.size >= MAX_TERMINATION_EVIDENCE
+      ) {
+        awaiting.add(attemptId);
+        console.warn(JSON.stringify({
+          component: "worker-supervisor",
+          event: "termination_evidence_quarantine_deferred",
+          attemptId,
+          count: state.terminationEvidence.size,
+        }));
+        continue;
+      }
       await this.releaseAttempt(
         attemptId,
         "TERMINATION_UNKNOWN",
@@ -582,7 +603,22 @@ export class WorkerSupervisor {
         this.failFatal("WORKER_STARTED_ATTEMPT_QUARANTINE_INCOMPLETE");
         return null;
       }
+      const wasDeferred = awaiting.delete(attemptId);
       released.push(attemptId);
+      if (
+        wasDeferred && awaiting.size === 0 &&
+        state.terminationEvidence.size < MAX_TERMINATION_EVIDENCE &&
+        state.controlState.capacityPaused
+      ) {
+        state.registration = await state.registrationStore
+          .setCapacityPaused(false);
+        state.controlState.capacityPaused = false;
+        syncAdmissionPause(state.controlState);
+        console.warn(JSON.stringify({
+          component: "worker-supervisor",
+          event: "termination_evidence_capacity_resumed",
+        }));
+      }
     }
     return released;
   }
@@ -629,9 +665,16 @@ export class WorkerSupervisor {
         now,
       );
     };
-    if (await this.quarantineUnquiescedStartedAttempts() === null) return;
+    if (
+      await this.quarantineUnquiescedStartedAttempts({
+        deferWhenEvidenceFull: true,
+      }) === null
+    ) return;
     await restoreActiveAssignments({
-      registration: state.registration,
+      registration: withoutAwaitingAttempts(
+        state.registration,
+        state.startedAttemptsAwaitingEvidenceCapacity,
+      ),
       spool: state.spool,
       active: state.active,
       registrationStore: state.registrationStore,
@@ -911,4 +954,18 @@ export function createWorkerSupervisor(
   options: ConstructorParameters<typeof WorkerSupervisor>[0],
 ): WorkerSupervisor {
   return new WorkerSupervisor(options);
+}
+
+function withoutAwaitingAttempts<
+  T extends { activeAssignments?: Record<string, unknown> } | null,
+>(registration: T, awaiting: ReadonlySet<string>): T {
+  if (!registration?.activeAssignments || awaiting.size === 0) {
+    return registration;
+  }
+  const activeAssignments = Object.fromEntries(
+    Object.entries(registration.activeAssignments).filter(([attemptId]) =>
+      !awaiting.has(attemptId)
+    ),
+  );
+  return { ...registration, activeAssignments };
 }

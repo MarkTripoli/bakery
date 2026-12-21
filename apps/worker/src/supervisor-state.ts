@@ -89,6 +89,8 @@ export type SupervisorState = {
   renewalTasks: Set<Promise<void>>;
   publicationAuthorities: Map<string, PublicationAuthority>;
   terminationEvidence: Map<string, LocalTerminationEvidence>;
+  startedAttemptsAwaitingEvidenceCapacity: Set<string>;
+  evidenceFromEarlierProcess: Set<string>;
   terminationCleanupCursor: string | null;
   terminationCleanupFailures: Map<string, number>;
   terminationCleanupRetries: Map<string, number>;
@@ -169,6 +171,8 @@ export function createSupervisorState(options: {
     renewalTasks: new Set(),
     publicationAuthorities: new Map(),
     terminationEvidence: new Map(),
+    startedAttemptsAwaitingEvidenceCapacity: new Set(),
+    evidenceFromEarlierProcess: new Set(),
     terminationCleanupCursor: null,
     terminationCleanupFailures: new Map(),
     terminationCleanupRetries: new Map(),
