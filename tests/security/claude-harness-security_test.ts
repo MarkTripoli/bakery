@@ -1948,6 +1948,42 @@ printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","
   );
 });
 
+test("a structured call that ends on a rejected credential reports the sign-in expiry", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-call-expired-");
+  const failedWith = (result: string) =>
+    `printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":true,"result":"${result}","session_id":"${SESSION_ID}"}'`;
+  const expiries = { count: 0 };
+  const callEndingWith = async (result: string) => {
+    const fake = await fakeClaude(scratch.dir, failedWith(result));
+    return runClaudeStructuredCall(await meteredAssignment(), {
+      claudeExecutable: fake,
+      stateDir: `${scratch.dir}/state`,
+      authSourceDir: `${scratch.dir}/no-login`,
+      readModelKey: () =>
+        Promise.resolve({ provider: "anthropic", apiKey: "sk-ant-fixture" }),
+      onSignInExpired: () => {
+        expiries.count += 1;
+      },
+    }, {
+      cwd: scratch.dir,
+      prompt: "fixture",
+      jsonSchema: { type: "object" },
+      tools: "",
+      effort: "low",
+      timeLimitMs: 5_000,
+      signal: new AbortController().signal,
+    });
+  };
+  assertEquals(
+    (await callEndingWith("Not logged in. Please run /login")).kind,
+    "credential_rejected",
+  );
+  assertEquals(expiries.count, 1);
+  assertEquals((await callEndingWith("internal error")).kind, "failure_result");
+  assertEquals(expiries.count, 1);
+});
+
 test("a step that calls no model never asks for a key, even on an api-billed agent", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-nonmodel-");
   const fake = await fakeClaude(scratch.dir, "exit 0");

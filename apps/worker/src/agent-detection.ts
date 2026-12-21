@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   ACP_KNOWN_AGENTS,
@@ -43,6 +43,15 @@ const SIGN_IN_STATUS_ARGS: Readonly<
   pi: null,
 });
 
+export const REAL_SIGN_IN_CHECK_INTERVAL_MS = 5 * 60_000;
+const REAL_SIGN_IN_CHECK_TIMEOUT_MS = 90_000;
+export const REAL_SIGN_IN_CHECK_ARGS: readonly string[] = Object.freeze([
+  "-p",
+  "Reply with OK.",
+  "--output-format",
+  "json",
+]);
+
 const SIGN_IN_BY_EXIT_CODE: ReadonlyMap<number, AgentSignInState> = new Map<
   number,
   AgentSignInState
@@ -50,6 +59,42 @@ const SIGN_IN_BY_EXIT_CODE: ReadonlyMap<number, AgentSignInState> = new Map<
   [0, "signed_in"],
   [1, "signed_out"],
 ]);
+
+export type CredentialFingerprint = (
+  agentKey: CodingAgentKey,
+) => string | null;
+
+export function claudeCredentialFingerprint(directory: string): string | null {
+  try {
+    const stat = statSync(join(directory, ".credentials.json"));
+    return `${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    return null;
+  }
+}
+
+function realSignInPassed(result: AgentProgramResult): boolean {
+  return result.kind === "exited" && result.code === 0 &&
+    !/"is_error"\s*:\s*true/.test(result.lastLine ?? "");
+}
+
+function runRealSignInCheck(
+  target: AgentProbeTarget,
+  args: readonly string[],
+  keepFirstLine: boolean,
+  signal: AbortSignal,
+): Promise<AgentProgramResult> {
+  return runAgentProgram(
+    target,
+    args,
+    keepFirstLine,
+    signal,
+    REAL_SIGN_IN_CHECK_TIMEOUT_MS,
+    true,
+  );
+}
+
+type RejectedCredential = { fingerprint: string | null; checkedAt: number };
 
 export type AgentProbeTarget = Readonly<{
   agentKey: MachineAgentKey;
@@ -95,6 +140,8 @@ export function emptyAcpProbeDirectory(stateDir: string): string {
 export type AgentDetectorOptions = {
   targets: readonly AgentProbeTarget[];
   placementTargets?: PlacementSignInTargets;
+  credentialFingerprint?: CredentialFingerprint;
+  realSignInRun?: AgentProgramRunner;
   acpAgents?: readonly AcpKnownAgent[];
   acpLocations?: AcpAgentLocations;
   handshake?: AcpHandshake;
@@ -237,6 +284,9 @@ export class AgentDetector {
   readonly #targets: readonly AgentProbeTarget[];
   readonly #run: AgentProgramRunner;
   readonly #placementTargets: PlacementSignInTargets;
+  readonly #credentialFingerprint: CredentialFingerprint;
+  readonly #realSignInRun: AgentProgramRunner;
+  readonly #rejected = new Map<CodingAgentKey, RejectedCredential>();
   readonly #now: () => Date;
   readonly #monotonicNow: () => number;
   readonly #random: () => number;
@@ -255,6 +305,8 @@ export class AgentDetector {
     this.#targets = options.targets;
     this.#run = options.run ?? runAgentProgram;
     this.#placementTargets = options.placementTargets ?? (() => null);
+    this.#credentialFingerprint = options.credentialFingerprint ?? (() => null);
+    this.#realSignInRun = options.realSignInRun ?? runRealSignInCheck;
     this.#now = options.now ?? (() => new Date());
     this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
     this.#random = options.random ?? Math.random;
@@ -300,6 +352,51 @@ export class AgentDetector {
         minimumVersion: REGISTRY_MINIMUM_VERSION,
         features: REGISTRY_FEATURES,
       }));
+  }
+
+  markCredentialRejected(agentKey: CodingAgentKey): void {
+    this.#rejected.set(agentKey, {
+      fingerprint: this.#credentialFingerprint(agentKey),
+      checkedAt: this.#monotonicNow(),
+    });
+  }
+
+  async #credentialStillRejected(
+    target: AgentProbeTarget,
+    agentKey: CodingAgentKey,
+  ): Promise<boolean> {
+    const rejected = this.#rejected.get(agentKey);
+    if (rejected === undefined) return false;
+    if (this.#credentialFingerprint(agentKey) !== rejected.fingerprint) {
+      this.#rejected.delete(agentKey);
+      return false;
+    }
+    const now = this.#monotonicNow();
+    if (now - rejected.checkedAt < REAL_SIGN_IN_CHECK_INTERVAL_MS) return true;
+    rejected.checkedAt = now;
+    if (await this.#realSignInPasses(target, agentKey)) {
+      this.#rejected.delete(agentKey);
+      return false;
+    }
+    return true;
+  }
+
+  async #realSignInPasses(
+    target: AgentProbeTarget,
+    agentKey: CodingAgentKey,
+  ): Promise<boolean> {
+    const targets = this.#placementTargets(agentKey) ?? [target];
+    const results = await Promise.all(
+      targets.map((candidate) =>
+        this.#realSignInRun(
+          candidate,
+          REAL_SIGN_IN_CHECK_ARGS,
+          false,
+          this.#stopped.signal,
+        )
+      ),
+    );
+    return results.some(realSignInPassed);
   }
 
   async stop(): Promise<void> {
@@ -432,6 +529,9 @@ export class AgentDetector {
     if (!isCodingAgentKey(target.agentKey)) return "unknown";
     const args = SIGN_IN_STATUS_ARGS[target.agentKey];
     if (args === null) return "unknown";
+    if (await this.#credentialStillRejected(target, target.agentKey)) {
+      return "signed_out";
+    }
     const placements = this.#placementTargets(target.agentKey);
     if (placements === null) {
       return signInFrom(
