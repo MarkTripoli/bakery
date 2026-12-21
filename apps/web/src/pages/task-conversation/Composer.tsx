@@ -124,7 +124,7 @@ export function Composer(
           ? (
             <div
               {...startFields}
-              className="flex flex-col gap-2 px-4 pt-3.5 pb-1"
+              className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto px-4 pt-3.5 pb-1 sm:max-h-none sm:overflow-visible"
             />
           )
           : null}
