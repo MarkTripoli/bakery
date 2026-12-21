@@ -872,8 +872,27 @@ function unverifiedStop(): Json {
       when: `${VERIFY_FIX_STEP}.currentCandidate.status == "changes"`,
       then: Object.freeze([
         Object.freeze({
+          id: "push_unverified_branch",
+          name: "Keep the work on a branch",
+          description:
+            "Pushes the run's last fixed head to a branch before stopping, so a rerun can continue from it.",
+          uses: "delivery.push_run_branch",
+          timeout: "20m",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            headSha: `${VERIFY_FIX_STEP}.currentCandidate.headSha`,
+          }),
+          effectKey: Object.freeze([
+            "push_unverified",
+            "$task.id",
+            `${VERIFY_FIX_STEP}.currentCandidate.headSha`,
+          ]),
+        }),
+        Object.freeze({
           id: "stop_on_failed_verification",
+          needs: Object.freeze(["push_unverified_branch"]),
           name: "Check the result passed",
+          timeout: "10m",
           description:
             "Stops the run before the pull request when the final check asks for changes.",
           uses: "workflow.stop",
