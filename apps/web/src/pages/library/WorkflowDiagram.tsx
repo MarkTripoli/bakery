@@ -47,6 +47,8 @@ import {
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
 import type { SuggestionMark } from "./suggested-edit.ts";
+import type { RunMark } from "./canvas-run.ts";
+import { RUN_CARD_RING, RunMarkBadge } from "./CanvasRun.tsx";
 import type { CanvasHistory } from "./WorkflowCanvas.tsx";
 import {
   type AgentName,
@@ -131,6 +133,7 @@ export type DiagramProps = {
   readonly agentName?: AgentName;
   readonly workflowOf?: WorkflowOf;
   readonly history?: CanvasHistory;
+  readonly runMarks?: ReadonlyMap<string, RunMark> | undefined;
 };
 
 const MARK_TONE: Readonly<Record<SuggestionMark, string>> = {
@@ -192,6 +195,7 @@ export function WorkflowDiagram(
     pickerAt,
     problems,
     readOnlyPage = false,
+    runMarks,
     selectedId,
     start,
     tree,
@@ -539,12 +543,20 @@ export function WorkflowDiagram(
       ? <del>{cardName(node)}</del>
       : cardName(node);
 
+  const runBadge = (node: TreeStep): ReactNode => {
+    const mark = runMarks?.get(node.id);
+    return mark === undefined ? null : <RunMarkBadge mark={mark} />;
+  };
   const card = (node: TreeStep): ReactNode => {
     const facts = stepFacts(node);
     const marked = facts.codeOnly && !insideBox.has(node.id);
+    const runMark = runMarks?.get(node.id);
     return (
-      <div data-card={node.id}>
+      <div data-card={node.id} data-run-state={runMark?.state}>
         <StepCard
+          className={runMark === undefined
+            ? undefined
+            : RUN_CARD_RING[runMark.state]}
           aria-label={markedName(node, marked)}
           codeMark={marked ? codeMark() : undefined}
           faded={marks?.get(node.id) === "removed"}
@@ -563,10 +575,12 @@ export function WorkflowDiagram(
             })
           )}
           summary={facts.summary}
-          detail={facts.extra === undefined && marks?.get(node.id) === undefined
+          detail={facts.extra === undefined &&
+              marks?.get(node.id) === undefined && runMark === undefined
             ? undefined
             : (
               <>
+                {runBadge(node)}
                 {chipOf(node)}
                 {facts.extra === undefined
                   ? null
@@ -825,10 +839,12 @@ export function WorkflowDiagram(
         selectLabel={markedName(node, marked)}
         selected={selectedId === node.id}
         summary={facts.extra === undefined &&
-            marks?.get(node.id) === undefined
+            marks?.get(node.id) === undefined &&
+            runMarks?.get(node.id) === undefined
           ? facts.summary
           : (
             <>
+              {runBadge(node)}
               {chipOf(node)} {facts.summary}
               {facts.extra === undefined ? null : (
                 <>

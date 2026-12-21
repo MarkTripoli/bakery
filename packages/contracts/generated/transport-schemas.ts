@@ -27057,6 +27057,7 @@ const transportSchemas = {
         "placementReason",
         "presetId",
         "workflowName",
+        "workflowId",
         "startPoint"
       ],
       "fieldTypes": {
@@ -27103,6 +27104,7 @@ const transportSchemas = {
         "placementReason": "enum(no_machine_online|no_permitted_account)",
         "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
         "workflowName": "string",
+        "workflowId": "uuid",
         "startPoint": "enum(continues_branch|start_fresh|no_earlier_run|earlier_run_pushed_no_branch|earlier_branch_delivered)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
@@ -27153,6 +27155,7 @@ const transportSchemas = {
         "placementReason",
         "presetId",
         "workflowName",
+        "workflowId",
         "startPoint"
       ],
       "computedFields": {
@@ -27175,6 +27178,7 @@ const transportSchemas = {
         "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
         "presetId": "origin_catalog_key of the workflow definition that owns the run's workflow version, when that definition is a code-owned preset (origin_kind catalog) and the key names a known preset. Served by runs.get.",
         "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read.",
+        "workflowId": "workflow_versions.workflow_id of the run's version, read in the same join as workflowName. Served on the run read.",
         "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get."
       },
       "fieldDescriptions": {
@@ -27221,6 +27225,7 @@ const transportSchemas = {
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
         "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses.",
         "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+        "workflowId": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
         "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
