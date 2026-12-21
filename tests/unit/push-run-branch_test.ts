@@ -607,7 +607,8 @@ test("a remote address that is refused leaves the push unavailable with that rea
       token: TOKEN,
     }, {
       ...record.deps,
-      approveRemote: () => Promise.reject(new Error("private address 10.0.0.1")),
+      approveRemote: () =>
+        Promise.reject(new Error("private address 10.0.0.1")),
     });
     assertEquals(result, {
       kind: "unavailable",

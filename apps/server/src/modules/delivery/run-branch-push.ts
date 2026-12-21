@@ -368,6 +368,8 @@ export async function pushRunBranch(
   } catch (error) {
     return { kind: "unavailable", reason: unavailableReason(error) };
   } finally {
-    await rm(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() =>
+      undefined
+    );
   }
 }
