@@ -6,6 +6,7 @@ import {
   startLoopSentence,
   WORKFLOW_START_ACTION,
 } from "@bakery/contracts/workflow-chains";
+import { workflowStepIssues } from "@bakery/contracts/workflow-steps";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { principalMayRunWorkflow } from "../work/workflow-run-access.ts";
 import type { WorkflowValidationIssue } from "./validation.ts";
@@ -72,12 +73,14 @@ export async function workflowChainIssues(
     definition: unknown;
   }>,
 ): Promise<WorkflowValidationIssue[]> {
-  const issues: WorkflowValidationIssue[] = humanAskIssues(facts.definition)
-    .map((issue) => ({
-      path: pointer(issue.path),
-      code: issue.code,
-      message: issue.message,
-    }));
+  const issues: WorkflowValidationIssue[] = [
+    ...humanAskIssues(facts.definition),
+    ...workflowStepIssues(facts.definition),
+  ].map((issue) => ({
+    path: pointer(issue.path),
+    code: issue.code,
+    message: issue.message,
+  }));
   const steps = startSteps(facts.definition);
   if (steps.length === 0) return issues;
   const self = facts.workflowId?.toLowerCase() ?? null;

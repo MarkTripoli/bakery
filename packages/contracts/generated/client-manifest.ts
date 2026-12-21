@@ -33531,7 +33531,11 @@ export const clientManifest = {
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -92835,7 +92839,11 @@ export const clientManifest = {
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name."
         },
@@ -93005,7 +93013,11 @@ export const clientManifest = {
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action name."
               },
@@ -93371,7 +93383,11 @@ export const clientManifest = {
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action the step runs."
               },

@@ -1259,6 +1259,9 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     HumanAsk: "human.ask",
     ArtifactPublish: "artifact.publish",
     MemoryPromote: "memory.promote",
+    HttpRequest: "http.request",
+    MessageSend: "message.send",
+    DocumentWrite: "document.write",
   } as const satisfies Record<string, WorkflowActionName>,
 );
 
@@ -1286,6 +1289,9 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.ChildRun,
     WorkflowRuntimeImplementedAction.WorkflowStart,
     WorkflowRuntimeImplementedAction.HumanAsk,
+    WorkflowRuntimeImplementedAction.HttpRequest,
+    WorkflowRuntimeImplementedAction.MessageSend,
+    WorkflowRuntimeImplementedAction.DocumentWrite,
   ] as const,
 );
 

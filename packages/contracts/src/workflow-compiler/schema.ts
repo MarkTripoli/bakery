@@ -394,7 +394,7 @@ export type WorkflowWaitNode = {
   needs: string[];
   if?: WorkflowExpressionNode | undefined;
   wait:
-    | { kind: "duration"; durationMs: number }
+    | { kind: "duration"; durationMs: number; until?: string | undefined }
     | {
       kind: "event";
       event: string;
@@ -621,7 +621,12 @@ const waitNodeSchema = z.object({
     z.object({
       kind: z.literal("duration").describe("Tag for a timed wait."),
       durationMs: durationMsSchema.min(1000),
-    }).strict().describe("Wait that releases compute for a fixed duration."),
+      until: z.string().datetime({ offset: true }).optional().describe(
+        "UTC instant the wait ends at; when present the wait ends then, or at once when it has passed, and never lasts longer than durationMs from the moment it starts.",
+      ),
+    }).strict().describe(
+      "Wait that releases compute for a fixed duration or until a date.",
+    ),
     z.object({
       kind: z.literal("event").describe("Tag for an event wait."),
       event: z.string().regex(/^[a-z][A-Za-z0-9_.]{0,63}$/).describe(

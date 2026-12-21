@@ -154,6 +154,8 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "workflow_outputs_invalid",
     "wait_shape_invalid",
     "wait_timeout_required",
+    "switch_shape_invalid",
+    "switch_case_id_invalid",
     "approval_wait_use_step",
     "parallel_lanes_invalid",
     "parallel_join_required",
@@ -367,8 +369,13 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "Only an output the called workflow declares can be read from a call; its inner steps and its outcome are not readable.",
   workflow_outputs_invalid:
     "A workflow output must be a name mapped to a `$step` reference.",
-  wait_shape_invalid: "The wait must declare a duration or an event.",
+  wait_shape_invalid:
+    "The wait must declare a duration, an event, or a date to wait until.",
   wait_timeout_required: "An event wait requires a timeout.",
+  switch_shape_invalid:
+    "The switch must list one to eight cases, each with an id, a when condition and steps, and may add default steps.",
+  switch_case_id_invalid:
+    "Each switch case needs its own id: a lower-case name other than default.",
   approval_wait_use_step:
     "Wait for a person with a `uses: human.approval` step: Bakery creates the approval and the step waits for the decision.",
   parallel_lanes_invalid: "The parallel lanes are invalid.",
