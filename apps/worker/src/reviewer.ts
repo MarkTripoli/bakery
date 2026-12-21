@@ -93,6 +93,7 @@ import {
   redactionSourceDir,
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
+import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {
   PULL_REQUEST_BASE_UNKNOWN,
@@ -182,8 +183,6 @@ const REVIEWER_FAULT_TITLE =
   "The independent reviewer could not complete the review";
 const CLAUDE_CREDENTIALS_FILE = ".credentials.json";
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]{1,128}$/;
-const CREDENTIAL_FAILURE_PATTERN =
-  /not logged in|please run \/login|authentication|invalid api key|oauth|credential|unauthori[sz]ed|\b401\b/i;
 const CLI_CREDENTIAL_REASON =
   "Claude Code credentials are unavailable to the worker.";
 const CLI_NOT_SIGNED_IN_READINESS_REASON =
