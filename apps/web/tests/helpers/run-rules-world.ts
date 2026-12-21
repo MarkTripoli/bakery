@@ -2,6 +2,7 @@
 import { presetRead } from "./preset-read.ts";
 import { expect, type Page, type Route } from "@playwright/test";
 import { mockAuthenticatedSession } from "./mock-session.ts";
+import { closeTools, openRunTool } from "./run-view.ts";
 
 export const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -288,11 +289,13 @@ export async function openRun(page: Page, world: World = {}) {
         }),
   );
   await page.goto(`/tasks/${TASK_ID}`);
+  const tool = await openRunTool(page);
   await expect(
-    page.getByRole("heading", {
+    tool.getByRole("heading", {
       name: world.refusedStart ? "Start a run" : "Current run",
     }),
   ).toBeVisible();
+  await closeTools(page);
   return {
     recoverChecks: () => {
       checksStatus = 200;

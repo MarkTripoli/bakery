@@ -4675,6 +4675,8 @@ function sideChatWorld() {
         sequence: String(sequence),
         intent: "agent_request",
         commentContext: null,
+        reasoning: null,
+        reasoningDurationMs: null,
       });
       const turn = {
         id: sideUuid(counter * 2 + 1),
@@ -4714,6 +4716,8 @@ function sideChatWorld() {
         sequence: String(sequence),
         intent: "agent_output",
         commentContext: null,
+        reasoning: null,
+        reasoningDurationMs: null,
       });
       turn.status = "completed";
       turn.finishedAt = stamp();
@@ -4993,6 +4997,8 @@ async function openChatTab(
           sequence: "1",
           intent: sent.intent,
           commentContext: null,
+          reasoning: null,
+          reasoningDurationMs: null,
         },
       });
     },

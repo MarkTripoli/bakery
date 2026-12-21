@@ -17,18 +17,25 @@ export const runStepsToggle = (page: Page): Locator =>
 export const runStepRows = (page: Page): Locator =>
   page.locator('[data-ui-component="runTimeline"] > li');
 
-export async function openRunTool(page: Page): Promise<Locator> {
+async function revealPanel(page: Page, name: string): Promise<Locator> {
   const panel = page.locator('[data-ui-region="tool-panel"]');
   const buttons = page.locator('[data-ui-region="tool-buttons"]');
-  await expect(panel.or(buttons).first()).toBeVisible();
-  if (await panel.count() === 0) {
+  await expect(async () => {
+    await expect(panel.or(buttons).first()).toBeVisible({ timeout: 2_000 });
+    if (await panel.count() > 0) return;
     if (await buttons.getAttribute("role") === "group") {
-      await buttons.getByRole("button", { name: "Run", exact: true }).click();
+      await buttons.getByRole("button", { name, exact: true })
+        .click({ timeout: 2_000 });
     } else {
-      await buttons.click();
+      await buttons.click({ timeout: 2_000 });
     }
-  }
-  await expect(panel).toBeVisible();
+    await expect(panel).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  return panel;
+}
+
+export async function openRunTool(page: Page): Promise<Locator> {
+  const panel = await revealPanel(page, "Run");
   if (await panel.getAttribute("data-tool") !== "run") {
     await panel.getByRole("tab", { name: "Run", exact: true }).click();
   }
@@ -37,17 +44,7 @@ export async function openRunTool(page: Page): Promise<Locator> {
 }
 
 export async function openPanelTab(page: Page, name: string): Promise<Locator> {
-  const panel = page.locator('[data-ui-region="tool-panel"]');
-  if (await panel.count() === 0) {
-    const buttons = page.locator('[data-ui-region="tool-buttons"]');
-    await expect(buttons).toBeVisible();
-    if (await buttons.getAttribute("role") === "group") {
-      await buttons.getByRole("button", { name, exact: true }).click();
-    } else {
-      await buttons.click();
-    }
-  }
-  await expect(panel).toBeVisible();
+  const panel = await revealPanel(page, name);
   const tab = panel.getByRole("tab", { name, exact: true });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");

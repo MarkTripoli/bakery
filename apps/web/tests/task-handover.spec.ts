@@ -579,7 +579,7 @@ async function open(page: Page, w: World) {
         resetRequired: false,
       },
     }));
-  await page.goto(`/tasks/${taskId}`);
+  await page.goto(`/tasks/${taskId}?tool=run`);
 }
 
 async function openSettled(page: Page, w: World) {

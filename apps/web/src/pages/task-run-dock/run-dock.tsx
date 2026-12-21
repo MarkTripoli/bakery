@@ -45,6 +45,8 @@ const NO_TARGETS: Targets = {
   related: null,
 };
 
+export const RUN_START_HEADING_ID = "task-run-start";
+
 const RunDockContext = createContext<RunDock | null>(null);
 
 export function RunDockProvider(

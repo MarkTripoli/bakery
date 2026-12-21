@@ -56,7 +56,11 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { WORK_HOME } from "../../shell/breadcrumb-paths.ts";
 import { ShellFlushMain } from "../../shell/shell-slots.tsx";
 import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
-import { RunDockOutlet, RunDockProvider } from "../task-run-dock/run-dock.tsx";
+import {
+  RUN_START_HEADING_ID,
+  RunDockOutlet,
+  RunDockProvider,
+} from "../task-run-dock/run-dock.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -180,7 +184,6 @@ const LIVE_POLL_MS = 10_000;
 
 type Pending<Input> = { key: string; input: Input };
 
-const RUN_START_ID = "task-run-start";
 const FOCUS_TRIES = 30;
 
 function focusWhenShown(id: string, tries = FOCUS_TRIES) {
@@ -632,7 +635,7 @@ export function TaskConversation(
   const openRunTool = useCallback(() => setTool("run"), [setTool]);
   const openRunStart = useCallback(() => {
     if (tool !== "run") setTool("run");
-    focusWhenShown(RUN_START_ID);
+    focusWhenShown(RUN_START_HEADING_ID);
   }, [setTool, tool]);
   const [wide, setWide] = useState(false);
   const panelWidth = useMemo(
@@ -784,9 +787,6 @@ export function TaskConversation(
       ),
       taskRun,
     );
-  const paneHeading = content
-    ? t("tasks.conversation.details.heading")
-    : t("tasks.conversation.plan.heading");
   const openQuestions = (questions.data?.items ?? []).filter((question) =>
     question.kind !== "approval"
   ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -1186,7 +1186,10 @@ export function TaskConversation(
       : id === "artifacts"
       ? (
         <div data-ui-region="artifacts-tool" className="flex flex-col gap-5">
-          <div hidden={artifactAt !== null} className="contents">
+          <div
+            hidden={artifactAt !== null}
+            className={artifactAt === null ? "contents" : "hidden"}
+          >
             <NodeHost node={contentNode} />
             {given === undefined ? null : (
               <section
@@ -1250,17 +1253,10 @@ export function TaskConversation(
       ? (
         <div data-ui-region="run-tool" className="flex flex-col gap-4">
           <section
-            aria-labelledby={RUN_START_ID}
+            aria-labelledby={RUN_START_HEADING_ID}
             data-ui-region="run-start"
             className="hidden flex-col gap-2 rounded-xl border border-border/60 bg-card/60 p-3 has-[[data-run-dock=startFields]>*]:flex"
           >
-            <h3
-              id={RUN_START_ID}
-              tabIndex={-1}
-              className="text-sm font-medium outline-none"
-            >
-              {t("tasks.tools.run.startTitle")}
-            </h3>
             <RunDockOutlet place="startFields">
               <div className="flex flex-col gap-2" />
             </RunDockOutlet>
@@ -1602,6 +1598,9 @@ export function TaskConversation(
                           data-slot="task-composer"
                           className="flex flex-col gap-2"
                         >
+                          <RunDockOutlet place="live">
+                            <div className="contents" />
+                          </RunDockOutlet>
                           <div
                             data-slot="run-status"
                             className="flex animate-in flex-wrap items-baseline gap-x-3 gap-y-1 px-1 duration-300 slide-in-from-bottom-2 motion-reduce:animate-none [&:not(:has([data-run-dock]>*)):not(:has([data-ui-component=sessionNowLine]))]:hidden"
@@ -1736,7 +1735,9 @@ export function TaskConversation(
                         ? (
                           <section
                             data-ui-region="plan-approval"
-                            aria-label={paneHeading}
+                            aria-label={t("tasks.conversation.plan.waiting", {
+                              revision: String(revision?.revision ?? ""),
+                            })}
                             className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/60 bg-card/60 px-3 py-2 text-sm"
                           >
                             <ListChecksIcon

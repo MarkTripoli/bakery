@@ -636,6 +636,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   );
   await page.clock.install();
   await page.goto(`/tasks/${id}`);
+  await openRunTool(page);
   await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
   await openPanelTab(page, "Related");
   await expect(page.getByRole("button", { name: "Open the changes" }))
@@ -678,15 +679,17 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     }));
   await secondFrom("00000000-0000-4000-8000-000000000099");
   await page.reload();
+  await openRunTool(page);
   await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
   const settled = secondReads;
   await page.clock.runFor(6000);
   expect(secondReads).toBe(settled);
   await secondFrom(stepId);
-  await page.reload();
+  await page.goto(`/tasks/${id}`);
   await openPanelTab(page, "Related");
   await expect(page.getByRole("button", { name: "Open the changes" }))
     .toBeVisible();
+  await openRunTool(page);
   await expect(page.getByText("1 step in 59 s", { exact: true }))
     .toBeVisible();
   await expect(page.getByText(/in 59 s · \d+ files? changed$/)).toHaveCount(0);
@@ -694,7 +697,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [artifact], nextCursor: null } }),
   );
-  await page.reload();
+  await page.goto(`/tasks/${id}`);
   await openPanelTab(page, "Related");
   await page.getByRole("button", { name: "Open the changes", exact: true })
     .click();

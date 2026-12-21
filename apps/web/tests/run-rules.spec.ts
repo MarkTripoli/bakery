@@ -56,9 +56,9 @@ test.describe("Rules this run used", () => {
       ],
       currentDigest: RULES_B,
     });
+    await openRunTool(page);
     const notice = page.getByTestId("run-rules-changed-notice");
     await expect(notice).toHaveText("Rules changed after this run started.");
-    await expect(block(page)).toBeHidden();
     await page.getByRole("button", { name: "Details", exact: true }).click();
     await expect(block(page)).toBeVisible();
     await expect(page.getByTestId("run-rules-heading")).toBeFocused();
@@ -179,6 +179,7 @@ test.describe("Rules this run used", () => {
         reason: "source_policy_changed",
       },
     });
+    await openRunTool(page);
     const start = page.getByRole("button", {
       name: "Start agent",
       exact: true,

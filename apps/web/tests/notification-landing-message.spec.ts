@@ -68,6 +68,8 @@ const message = (sequence: number) => ({
   sequence: String(sequence),
   intent: "discussion",
   commentContext: null,
+  reasoning: null,
+  reasoningDurationMs: null,
 });
 
 const PAGES: Record<string, { items: number[]; next: string | null }> = {
@@ -395,13 +397,19 @@ test("Back from a landed message returns to the filtered inbox", async ({ page }
   await expect(rows).toHaveCount(before);
 });
 
+const runStartOf = (page: Page) =>
+  page.locator(
+    '[data-ui-region="tool-panel"][data-tool="run"] [data-ui-region="run-start"]',
+  );
+
 test.describe("how the composer opens on a plain visit to a Draft task", () => {
-  test("with a workflow to pick it opens on New run", async ({ page }) => {
+  test("with a workflow to pick, New run opens Start a run with it chosen", async ({ page }) => {
     await world(page, {});
     await page.goto(`/tasks/${taskId}`);
     const composer = composerOf(page);
-    await expect(composer).toHaveAttribute("data-mode", "run");
-    await expect(composer.getByRole("combobox", { name: /^Workflow/ }))
+    await expect(composer).toHaveAttribute("data-mode", "message");
+    await composer.getByRole("radio", { name: "New run" }).click();
+    await expect(runStartOf(page).getByRole("combobox", { name: /^Workflow/ }))
       .toContainText("Fixed coding");
   });
 
@@ -413,18 +421,18 @@ test.describe("how the composer opens on a plain visit to a Draft task", () => {
       .toBeVisible();
     await expect(composer).toHaveAttribute("data-mode", "message");
     await composer.getByRole("radio", { name: "New run" }).click();
-    await expect(composer).toHaveAttribute("data-mode", "run");
-    await expect(composer.getByText("Workflows couldn't be loaded."))
+    const start = runStartOf(page);
+    await expect(start.getByText("Workflows couldn't be loaded."))
       .toBeVisible();
-    await expect(composer.getByRole("combobox")).toHaveCount(0);
-    await expect(composer.getByRole("button", { name: "Start agent" }))
+    await expect(start.getByRole("combobox")).toHaveCount(0);
+    await expect(start.getByRole("button", { name: "Start agent" }))
       .toHaveCount(0);
     await windowStill(page, "composer-workflows-failed");
     control.workflows = "one";
-    await composer.getByRole("button", { name: "Try again" }).click();
-    await expect(composer.getByRole("combobox", { name: /^Workflow/ }))
+    await start.getByRole("button", { name: "Try again" }).click();
+    await expect(start.getByRole("combobox", { name: /^Workflow/ }))
       .toContainText("Fixed coding");
-    await expect(composer.getByText("Workflows couldn't be loaded."))
+    await expect(start.getByText("Workflows couldn't be loaded."))
       .toHaveCount(0);
   });
 
@@ -436,9 +444,10 @@ test.describe("how the composer opens on a plain visit to a Draft task", () => {
       .toBeVisible();
     await expect(composer).toHaveAttribute("data-mode", "message");
     await composer.getByRole("radio", { name: "New run" }).click();
-    await expect(composer.getByText("No workflows yet.")).toBeVisible();
-    await expect(composer.getByRole("combobox")).toHaveCount(0);
-    await expect(composer.getByRole("button", { name: "Start agent" }))
+    const start = runStartOf(page);
+    await expect(start.getByText("No workflows yet.")).toBeVisible();
+    await expect(start.getByRole("combobox")).toHaveCount(0);
+    await expect(start.getByRole("button", { name: "Start agent" }))
       .toHaveCount(0);
     await windowStill(page, "composer-workflows-none");
   });

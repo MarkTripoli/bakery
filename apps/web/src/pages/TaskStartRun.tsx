@@ -42,6 +42,7 @@ import {
 import { Notice } from "./task-conversation/Notice.tsx";
 import {
   InRunDock,
+  RUN_START_HEADING_ID,
   useOfferStartRun,
   useRunDock,
 } from "./task-run-dock/run-dock.tsx";
@@ -475,7 +476,11 @@ export function TaskStartRun(
         data-workflows={offer}
         className="flex flex-col gap-2 text-sm"
       >
-        <h2 className="text-xs font-medium text-foreground">
+        <h2
+          id={RUN_START_HEADING_ID}
+          tabIndex={-1}
+          className="text-sm font-medium text-foreground outline-none"
+        >
           {t("tasks.startRun.heading")}
         </h2>
         {offer === "failed"
@@ -605,8 +610,9 @@ export function TaskStartRun(
   const fields = (
     <div data-ui-region="start-run" className="flex flex-col gap-2 text-sm">
       <h2
+        id={RUN_START_HEADING_ID}
         tabIndex={-1}
-        className="text-xs font-medium text-foreground outline-none"
+        className="text-sm font-medium text-foreground outline-none"
       >
         {t("tasks.startRun.heading")}
       </h2>

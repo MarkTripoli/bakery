@@ -91,6 +91,8 @@ export const MESSAGE: MessageResponse = {
   sequence: "1",
   intent: "agent_request",
   commentContext: null,
+  reasoning: null,
+  reasoningDurationMs: null,
 };
 
 const task: TaskResponse = {

@@ -18,6 +18,7 @@ import { expectScene } from "./helpers/scene.ts";
 import { goOffline } from "./helpers/go-offline.ts";
 import { ticket } from "./helpers/issues-fixture.ts";
 import { worker } from "./helpers/machines-fixture.ts";
+import { openRunTool } from "./helpers/run-view.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
 const principalId = "00000000-0000-4000-8000-000000000001";
@@ -277,6 +278,8 @@ async function mockComposer(
           sequence: "1",
           intent: sent.intent,
           commentContext: null,
+          reasoning: null,
+          reasoningDurationMs: null,
         },
       });
     },
@@ -1363,6 +1366,7 @@ test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs).toHaveLength(1);
+  await openRunTool(page);
   const start = page.getByText("Start a run", { exact: true });
   await expect(start).toBeVisible();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
@@ -1392,6 +1396,7 @@ test("a refused run keeps its problem notice on the draft detail across reload",
   await fill(page);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openRunTool(page);
   const detail = page.locator('[data-ui-region="start-run"]');
   await expect(detail.getByRole("status")).toContainText(
     "Workflow is disabled.",
@@ -1400,6 +1405,7 @@ test("a refused run keeps its problem notice on the draft detail across reload",
     "The server did not admit the run.",
   );
   await page.reload();
+  await openRunTool(page);
   await expect(detail.getByRole("status")).toContainText(
     "Workflow is disabled.",
   );
@@ -1414,6 +1420,7 @@ test("Start run on a draft task uses its own scoped intent and replays it after 
     taskAfterRun: undefined,
   });
   await page.goto(`/tasks/${taskId}`);
+  await openRunTool(page);
   await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
@@ -1691,6 +1698,7 @@ test("a budget the person typed stays when they switch workflow (#429)", async (
 test("Start agent opens with the coding workflow already chosen", async ({ page }) => {
   const seen = await mockComposer(page, { taskAfterRun: undefined });
   await page.goto(`/tasks/${taskId}`);
+  await openRunTool(page);
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
   const startRun = page.getByRole("button", {
     name: "Start agent",
@@ -1880,6 +1888,7 @@ test("Plan first whose message could not be sent opens the task with the run-sta
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.messages).toHaveLength(1);
+  await openRunTool(page);
   await expect(
     page.locator('[data-ui-region="start-run"]').getByRole("status"),
   ).toContainText("The agent is not available.");
@@ -2427,6 +2436,7 @@ test("a draft task with no repository starts Written content from its own page (
     }),
   });
   await page.goto(`/tasks/${taskId}`);
+  await openRunTool(page);
   const start = page.locator('[data-ui-region="start-run"]');
   await expect(start.getByRole("option", { name: "Fixed coding" }))
     .toHaveCount(0);
@@ -2715,6 +2725,7 @@ test("a run refused for its attached files says why on the task page (#446)", as
     .toBeVisible();
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openRunTool(page);
   await expect(
     page.locator('[data-ui-region="start-run"]').getByText(
       "The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer files.",
@@ -2781,6 +2792,7 @@ test("a refused attachment leaves the task unstarted and says so on its page (#4
     .toBeVisible();
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await openRunTool(page);
   await expect(
     page.locator('[data-ui-region="start-run"]').getByText(
       "Bakery couldn't attach every file, so the run didn't start. No files were attached, so Start run goes on without them.",
@@ -2803,6 +2815,7 @@ test("Start run on a task page gives the run the files attached to the task (#44
       }),
   );
   await page.goto(`/tasks/${taskId}`);
+  await openRunTool(page);
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
@@ -3234,6 +3247,7 @@ for (
     await whatToChange(page).fill("Shorten the summary to three lines.");
     await field.start(page).click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    await openRunTool(page);
     const startRun = page.locator('[data-ui-region="start-run"]');
     const workflow = startRun.getByRole("combobox", { name: /^Workflow/ });
     await expect(workflow).toHaveAccessibleDescription(said);

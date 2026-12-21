@@ -379,7 +379,7 @@ async function open(page: Page, world: World, capabilities: string[]) {
         },
       })]),
     }));
-  await page.goto(`/tasks/${ids.taskId}`);
+  await page.goto(`/tasks/${ids.taskId}?tool=run`);
 }
 
 const COMMITTED = { baseSha: "a".repeat(40), headSha: "b".repeat(40) };
