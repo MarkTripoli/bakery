@@ -82,7 +82,7 @@ test("waitForCondition names a lock error only while the state is still locked",
           return false;
         },
         "STATE_READ",
-        50,
+        1_000,
       ),
     Error,
     "STATE_READ_TIMEOUT",

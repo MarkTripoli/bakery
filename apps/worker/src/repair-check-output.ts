@@ -38,7 +38,7 @@ const DENO_FAILED_LINE = /^.+ \.\.\. FAILED\b/;
 const DENO_ERROR_LINE = /^error: \S/;
 const DENO_SECTION_HEADING = /^ [A-Z]+ $/;
 const DENO_ERROR_BODY_MAX_LINES = 30;
-const STACK_FRAME =/^\s+at /;
+const STACK_FRAME = /^\s+at /;
 const INDENTED = /^\s+\S/;
 
 function clipped(text: string, maxChars: number): string {
