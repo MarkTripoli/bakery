@@ -23,6 +23,8 @@ import { kindText } from "../files/files-state.ts";
 import { FileViewer } from "../file-viewer/FileViewer.tsx";
 import { relativeTime } from "../session-thread-model.ts";
 import { useArtifactDownload } from "../file-viewer/use-artifact-download.ts";
+import { type NamedRunSteps, runArtifactCard } from "../task-timeline.ts";
+import { useTaskStepNames } from "../use-task-step-names.ts";
 import { artifactLabel } from "./artifact-label.ts";
 
 const SHOWN_ROWS = 20;
@@ -46,6 +48,7 @@ export function TaskArtifactsTool(
     taskArtifactsAllQueryOptions(api, scope, taskId),
   );
   const [shown, setShown] = useState(SHOWN_ROWS);
+  const runs = useTaskStepNames(taskId, scope.organizationId !== null);
   const artifacts = useMemo(
     () =>
       [...(query.data?.items ?? [])].sort((a, b) =>
@@ -115,6 +118,7 @@ export function TaskArtifactsTool(
             key={artifact.id}
             artifact={artifact}
             taskId={taskId}
+            runs={runs}
             onOpen={() => onOpen(artifact.id)}
           />
         ))}
@@ -136,9 +140,10 @@ export function TaskArtifactsTool(
 }
 
 function ArtifactRow(
-  { artifact, taskId, onOpen }: Readonly<{
+  { artifact, taskId, runs, onOpen }: Readonly<{
     artifact: ArtifactResponse;
     taskId: string;
+    runs: readonly NamedRunSteps[];
     onOpen: () => void;
   }>,
 ) {
@@ -152,10 +157,12 @@ function ArtifactRow(
   );
   const type = kindText(artifact.artifactType, t);
   const age = relativeTime(artifact.updatedAt, locale, now).label;
-  const label = artifactLabel(artifact.name, type);
+  const version = current.state === "ready" ? current.version : undefined;
+  const stepTitle = runArtifactCard(artifact, version, runs, undefined).name;
+  const label = artifactLabel(artifact.name, type, stepTitle);
   const { download, state: downloadState, tooLarge } = useArtifactDownload(
     artifact.name,
-    current.state === "ready" ? current.version : undefined,
+    version,
   );
   return (
     <div

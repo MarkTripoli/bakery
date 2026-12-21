@@ -236,16 +236,19 @@ async function openTask(
     `**/v1/artifacts/${patchArtifactId}/versions*`,
     (route) => route.fulfill({ json: list([patchVersion]) }),
   );
-  await page.route("**/v1/artifact-versions/*/content", (route) =>
-    route.fulfill({
-      status: 200,
-      headers: {
-        "content-type": "application/json",
-        "content-length": String(Buffer.byteLength(checkBody)),
-        etag: `"${checkVersion.sha256}"`,
-      },
-      body: checkBody,
-    }));
+  await page.route(
+    "**/v1/artifact-versions/*/content",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(Buffer.byteLength(checkBody)),
+          etag: `"${checkVersion.sha256}"`,
+        },
+        body: checkBody,
+      }),
+  );
   await prepare(page);
   await page.goto(`/tasks/${taskId}`);
 }
@@ -367,16 +370,20 @@ for (
 
     for (const tab of ["Changes", "Checks", "Artifacts", "Related"]) {
       test(`${tab} with a task that has checks and artifacts`, async ({ page }) => {
-        await openTask(page, [checkArtifact, patchArtifact], async (prepared) => {
-          await prepared.route(
-            `**/v1/runs/${runId}/checks*`,
-            (route) => route.fulfill({ json: list([passedCheck]) }),
-          );
-          await prepared.route(
-            "**/v1/approvals?*",
-            (route) => route.fulfill({ json: list([decidedApproval]) }),
-          );
-        });
+        await openTask(
+          page,
+          [checkArtifact, patchArtifact],
+          async (prepared) => {
+            await prepared.route(
+              `**/v1/runs/${runId}/checks*`,
+              (route) => route.fulfill({ json: list([passedCheck]) }),
+            );
+            await prepared.route(
+              "**/v1/approvals?*",
+              (route) => route.fulfill({ json: list([decidedApproval]) }),
+            );
+          },
+        );
         const panel = await openPanelTab(page, tab);
         await still(page, `task-tabs-${tab.toLowerCase()}`, panel);
       });

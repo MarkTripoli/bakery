@@ -14,7 +14,14 @@ function wordsBefore(name: string): string {
   return stem.replace(/[-_.]+/g, " ").trim();
 }
 
-export function artifactLabel(name: string, kind: string): ArtifactLabel {
+export function artifactLabel(
+  name: string,
+  kind: string,
+  stepTitle?: string,
+): ArtifactLabel {
+  if (stepTitle !== undefined && stepTitle !== name) {
+    return { primary: stepTitle, secondary: name };
+  }
   if (!UUID.test(name)) return { primary: name, secondary: null };
   const words = wordsBefore(name);
   return {
