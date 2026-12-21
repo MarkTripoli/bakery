@@ -3564,6 +3564,58 @@ export const clientManifest = {
     },
     {
       "group": "Automation",
+      "method": "POST",
+      "path": "/v1/automation-triggers/{id}/webhook",
+      "action": "automationTriggers.callWebhook",
+      "access": "Public",
+      "permission": null,
+      "input": "AutomationWebhookCall",
+      "output": "Run",
+      "event": "run.requested",
+      "mcp": "",
+      "idempotency": "Idempotency-Key header optional; a repeat with the same key and payload returns the first run and starts no second, a different payload under the same key is refused",
+      "errors": [
+        "AUTH_INVALID",
+        "UNPROCESSABLE",
+        "BODY_TOO_LARGE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "MALFORMED_JSON",
+        "UNSUPPORTED_MEDIA_TYPE"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Automation",
+      "method": "POST",
+      "path": "/v1/automation-triggers/{id}/form",
+      "action": "automationTriggers.submitForm",
+      "access": "Public",
+      "permission": null,
+      "input": "AutomationFormSubmit",
+      "output": "Run",
+      "event": "run.requested",
+      "mcp": "",
+      "idempotency": "Idempotency-Key header optional; a repeat with the same key and values returns the first run and starts no second, different values under the same key are refused",
+      "errors": [
+        "AUTH_INVALID",
+        "UNPROCESSABLE",
+        "BODY_TOO_LARGE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "MALFORMED_JSON",
+        "UNSUPPORTED_MEDIA_TYPE"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Automation",
       "method": "GET",
       "path": "/v1/automations/{id}/firings",
       "action": "automationFirings.list",
@@ -19240,6 +19292,334 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Query over the append-only audit_events trail: filters by acting principal, operation, outcome and time window, and returns pages through a cursor bound to the current principal, scope, filters and ordering."
     },
+    "AutomationFormSubmit": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "values": {
+          "description": "Answers to the form's declared fields, as an object keyed by field name; each is checked against the declared type and required flag, and a field the form does not declare is refused; the checked answers are laid over the active automation version's stored inputs key by key and become the inputs of the run. AutomationFormSubmit.values must contain at most 64000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 64000
+        }
+      },
+      "required": [
+        "values"
+      ],
+      "additionalProperties": false,
+      "description": "Submits the form of an automation's active form trigger, authenticated by the form's secret as a bearer credential; valid answers start one run with them as its inputs, and every invalid field is named in the 422 response.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "AutomationWebhookCall": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "payload": {
+          "description": "JSON object the calling system sends; it is laid over the active automation version's stored inputs key by key and becomes the inputs of the run this call starts, so its keys must be inputs the pinned workflow declares. AutomationWebhookCall.payload must contain at most 64000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 64000
+        }
+      },
+      "required": [
+        "payload"
+      ],
+      "additionalProperties": false,
+      "description": "Calls the webhook of an automation's active webhook trigger, authenticated by the webhook's secret as a bearer credential; a call with the right secret starts one run with the payload as its input.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
     "AutomationUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -19277,7 +19657,7 @@ export const clientManifest = {
       "type": "object",
       "properties": {
         "trigger": {
-          "description": "Schedule or event definition for this automation version: a cron expression with its IANA timezone, or a registered event predicate; never an executable expression. AutomationVersionCreate.trigger must contain at most 16000 UTF-8 bytes.",
+          "description": "Trigger definition for this automation version: a cron expression with its IANA timezone, a registered event predicate, a webhook (the server issues its secret and returns it once in the created version), or a form with declared fields (also issued a secret); never an executable expression. AutomationVersionCreate.trigger must contain at most 16000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -23439,6 +23819,8 @@ export const clientManifest = {
             "automationVersions.create",
             "automationVersions.list",
             "automations.run",
+            "automationTriggers.callWebhook",
+            "automationTriggers.submitForm",
             "automationFirings.list",
             "skillSources.list",
             "skillSources.get",
@@ -58576,6 +58958,8 @@ export const clientManifest = {
                   "automationVersions.create",
                   "automationVersions.list",
                   "automations.run",
+                  "automationTriggers.callWebhook",
+                  "automationTriggers.submitForm",
                   "automationFirings.list",
                   "skillSources.list",
                   "skillSources.get",
@@ -87136,6 +87520,8 @@ export const clientManifest = {
             "automationVersions.create",
             "automationVersions.list",
             "automations.run",
+            "automationTriggers.callWebhook",
+            "automationTriggers.submitForm",
             "automationFirings.list",
             "skillSources.list",
             "skillSources.get",
