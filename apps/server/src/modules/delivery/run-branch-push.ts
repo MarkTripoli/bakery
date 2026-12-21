@@ -222,8 +222,6 @@ function scrubbedTail(stderr: Uint8Array, remote: PushRemote): string {
 
 const REMOTE_ADDRESS_REFUSED = "remote_address_refused";
 
-const FIXED_REASON = /^[A-Za-z0-9_]+$/;
-
 const SPAWN_ERROR_NAMES = new Set(["NotFound", "PermissionDenied"]);
 
 const TIMEOUT_ERROR_NAMES = new Set(["TimeoutError", "AbortError"]);
@@ -232,9 +230,8 @@ function unavailableReason(error: unknown): string {
   if (!(error instanceof Error)) return "git_launcher_failed";
   if (TIMEOUT_ERROR_NAMES.has(error.name)) return "git_launcher_timeout";
   if (SPAWN_ERROR_NAMES.has(error.name)) return "git_launcher_spawn_failed";
-  return FIXED_REASON.test(error.message) &&
-      (error.message === REMOTE_ADDRESS_REFUSED ||
-        /^[A-Z0-9_]+$/.test(error.message))
+  return error.message === REMOTE_ADDRESS_REFUSED ||
+      /^[A-Z0-9_]+$/.test(error.message)
     ? error.message
     : "git_launcher_failed";
 }
