@@ -421,6 +421,37 @@ test("a failed step reads as one of Bakery's sentences (#1020)", () => {
   );
 });
 
+test("a failed agent step says which document check refused it, or that it ran out of time (#2257)", () => {
+  const refusal =
+    "The answer does not fit the document kind this step has to write, so it was not saved. The verification has no status.";
+  const said = (error: unknown) =>
+    stepTimelineEvents(
+      [step("v", { stepKey: "verification", status: "failed", error })],
+      t,
+    )[0]!.reason;
+  assertEquals(
+    said(
+      (harnessFault("FREEFORM_DOCUMENT_REFUSED", refusal, 422, true) as {
+        fault: unknown;
+      }).fault,
+    ),
+    refusal,
+  );
+  for (const code of ["CLAUDE_HARNESS_TIMEOUT", "CODEX_HARNESS_TIMEOUT"]) {
+    assertEquals(
+      said(
+        (harnessFault(code, "fatal: killed", 504, true) as { fault: unknown })
+          .fault,
+      ),
+      "tasks.run.stepReason.timedOut",
+    );
+  }
+  assertEquals(
+    said({ code: "FREEFORM_DOCUMENT_REFUSED", message: "raw text" }),
+    undefined,
+  );
+});
+
 test("an unexplained failure asks the owner only for a guest (#1020)", () => {
   assertEquals(
     [true, false].flatMap((readsOutput) =>

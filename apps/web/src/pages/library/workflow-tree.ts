@@ -235,10 +235,21 @@ function singleCheckStop(
 ): Record<string, unknown> | undefined {
   const when = typeof node.when === "string" ? node.when.trim() : "";
   if (!SINGLE_STOP_CHECKS.some((check) => check.test(when))) return undefined;
-  const only = onlyThenStep(node);
+  const only = onlyThenStep(node) ?? stopAfterKeepingTheWork(node);
   if (only?.uses === "workflow.stop") return only;
   return only?.uses === "human.approval" && PHASE_COUNT_OFFER.test(when)
     ? only
+    : undefined;
+}
+
+function stopAfterKeepingTheWork(
+  node: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const then = Array.isArray(node.then) ? node.then : [];
+  const other = Array.isArray(node.else) ? node.else : [];
+  if (then.length !== 2 || other.length !== 0) return undefined;
+  return record(then[0]).uses === "delivery.push_run_branch"
+    ? record(then[1])
     : undefined;
 }
 
