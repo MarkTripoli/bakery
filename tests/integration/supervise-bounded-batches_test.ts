@@ -81,6 +81,7 @@ type BatchInit = {
   maxSpendUsd?: string | null;
   continueMode?: "carry_on" | "ask_first";
   state?: string;
+  externalTicketIds?: string[];
 };
 
 async function insertBatch(
@@ -91,8 +92,8 @@ async function insertBatch(
   await fx.runtime.query(
     `insert into bakery.batches (
        id, organization_id, repository_id, preset_id, started_by, max_issues,
-       max_hours, max_spend_usd, continue_mode, state
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       max_hours, max_spend_usd, continue_mode, state, external_ticket_ids
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::uuid[])`,
     [
       id,
       fx.organizationId,
@@ -104,6 +105,7 @@ async function insertBatch(
       init.maxSpendUsd === undefined ? "50" : init.maxSpendUsd,
       init.continueMode ?? "carry_on",
       init.state ?? "running",
+      init.externalTicketIds ?? null,
     ],
   );
   return id;
@@ -976,6 +978,46 @@ test("issue 442: a content-factory batch admits its issue through the real port 
         '"repositoryProfileId":"',
       ),
       false,
+    );
+  }));
+
+test("batches: a batch that names its issues starts only a named one, even when a lower number is open", () =>
+  withBatches(async (fx) => {
+    await seedDefaultAgents(fx);
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    for (const number of [5, 6]) {
+      fx.reader.setIssue({ number, labels: [EXECUTE_LABEL] });
+      fx.reader.setLabelApplied(number, EXECUTE_LABEL, {
+        appliedAt: AFTER_SINCE,
+      });
+    }
+    await recordOpenIssues(fx, sourceId);
+    const tickets = await fx.owner.query<{ id: string; number: string }>(
+      `select id, number from bakery.external_tickets
+        where organization_id = $1 order by number::int`,
+      [fx.organizationId],
+    );
+    const named = tickets.rows.find((row) => row.number === "6")!.id;
+    const batchId = await insertBatch(fx, {
+      presetId: "content-factory",
+      externalTicketIds: [named],
+    });
+
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+
+    const taken = await fx.owner.query<
+      { external_ticket_id: string; state: string }
+    >(
+      `select external_ticket_id, state from bakery.batch_issues
+        where batch_id = $1 order by position`,
+      [batchId],
+    );
+    assertEquals(
+      taken.rows.map((row) => [row.external_ticket_id, row.state]),
+      [[named, "started"]],
     );
   }));
 
