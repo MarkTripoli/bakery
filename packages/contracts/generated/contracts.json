@@ -378689,6 +378689,18 @@
             "ask_first"
           ],
           "description": "What happens after each issue is merged: carry_on starts the next by itself; ask_first waits for a person. No default: this is the choice that makes a batch unattended."
+        },
+        "externalTicketIds": {
+          "description": "The issues, by external ticket id, this batch may start, in number order. Each one is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository. BatchCreate.externalTicketIds must contain at least 1 items. BatchCreate.externalTicketIds must contain at most 20 items.",
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The issues, by external ticket id, this batch may start, in number order. Each one is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository. Each array item follows this format."
+          }
         }
       },
       "required": [
