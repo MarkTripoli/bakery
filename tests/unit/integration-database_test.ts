@@ -81,7 +81,9 @@ test("a failed create leaves nothing behind and returns no lease", async () => {
 });
 
 test("the orphan sweep drops only old databases that carry the provider prefix", async () => {
-  const old = `bakery_check_${(NOW - ORPHAN_AGE_SECONDS - 10).toString(16)}_0123456789abcdef`;
+  const old = `bakery_check_${
+    (NOW - ORPHAN_AGE_SECONDS - 10).toString(16)
+  }_0123456789abcdef`;
   const fresh = `bakery_check_${(NOW - 60).toString(16)}_fedcba9876543210`;
   const sql = recordingSql((statement) =>
     statement.includes("FROM pg_database WHERE datname LIKE")

@@ -57,7 +57,9 @@ test("release also drops databases the integration tests created under the owner
   assertEquals(await lease.release(), true);
   assertEquals(await existing(lease.name), []);
   assertEquals(
-    (await admin(`SELECT datname FROM pg_database WHERE datname = '${scratch}'`))
+    (await admin(
+      `SELECT datname FROM pg_database WHERE datname = '${scratch}'`,
+    ))
       .trim(),
     "",
   );

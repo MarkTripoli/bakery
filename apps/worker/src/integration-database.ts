@@ -134,7 +134,9 @@ export function createThrowawayIntegrationDatabase(options: {
     const appPassword = randomBytes(16).toString("hex");
     try {
       await runSql(
-        `CREATE ROLE ${quoteIdentifier(owner)} LOGIN PASSWORD '${ownerPassword}'`,
+        `CREATE ROLE ${
+          quoteIdentifier(owner)
+        } LOGIN PASSWORD '${ownerPassword}'`,
         signal,
       );
       await runSql(

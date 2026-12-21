@@ -1156,8 +1156,8 @@ async function executeCheck(
               runArgv: readonly string[] = primaryArgv,
               runPreamble: string | undefined = preamble,
               runEnvironment: Readonly<Record<string, string>> = {},
-              runLaunch: CheckNetworkSession["launch"] | undefined =
-                session?.launch,
+              runLaunch: CheckNetworkSession["launch"] | undefined = session
+                ?.launch,
             ) => {
               await linkPackageManagerShims(shimDirectory, nodePath);
               return await runCommand({
@@ -1302,19 +1302,18 @@ async function executeCheck(
                   observed = { ...observed, stdout };
                 } else {
                   const loopbackLaunch = session?.launchLoopback;
-                  const integrationLaunch =
-                    lease.loopbackPorts.length > 0 &&
+                  const integrationLaunch = lease.loopbackPorts.length > 0 &&
                       loopbackLaunch !== undefined
-                      ? (
-                        launchArgv: readonly string[],
-                        launchEnvironment: Readonly<Record<string, string>>,
-                      ) =>
-                        loopbackLaunch(
-                          launchArgv,
-                          launchEnvironment,
-                          lease.loopbackPorts,
-                        )
-                      : session?.launch;
+                    ? (
+                      launchArgv: readonly string[],
+                      launchEnvironment: Readonly<Record<string, string>>,
+                    ) =>
+                      loopbackLaunch(
+                        launchArgv,
+                        launchEnvironment,
+                        lease.loopbackPorts,
+                      )
+                    : session?.launch;
                   let removed = false;
                   try {
                     const integrationRun = await runOnce(
