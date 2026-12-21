@@ -347,7 +347,7 @@ test("standard error issues use the bounded public allowlist", async () => {
   const body = await response.json();
   assertEquals(Object.keys(body.issues[0]).sort(), ["code", "message", "path"]);
   assertEquals(body.issues[0].path[0].length, 200);
-  assertEquals(body.issues[0].message.length, 200);
+  assertEquals(body.issues[0].message.length, 500);
   assertEquals(body.issues[0].code.length, 64);
   assertEquals(
     body.detail,

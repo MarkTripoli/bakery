@@ -32,7 +32,48 @@ export type EventTrigger = Readonly<{
   filter: Readonly<Record<string, EventFilterValue>>;
 }>;
 
-export type AutomationTrigger = ScheduleTrigger | EventTrigger;
+export type FormFieldType = "text" | "number" | "boolean";
+
+export type FormField = Readonly<{
+  name: string;
+  type: FormFieldType;
+  required: boolean;
+}>;
+
+export type WebhookTrigger = Readonly<{
+  type: "webhook";
+  secretDigest: string;
+}>;
+
+export type FormTrigger = Readonly<{
+  type: "form";
+  title: string;
+  fields: readonly FormField[];
+  secretDigest: string;
+}>;
+
+export type AutomationTrigger =
+  | ScheduleTrigger
+  | EventTrigger
+  | WebhookTrigger
+  | FormTrigger;
+
+export type WebhookDraft = Readonly<{ type: "webhook" }>;
+
+export type FormDraft = Readonly<{
+  type: "form";
+  title: string;
+  fields: readonly FormField[];
+}>;
+
+export type TriggerDraft =
+  | ScheduleTrigger
+  | EventTrigger
+  | WebhookDraft
+  | FormDraft;
+
+export const FORM_FIELD_TYPES = ["text", "number", "boolean"] as const;
+export const MAX_FORM_FIELDS = 32;
 
 /** A trigger that is not one of the shapes, with the path to the part and why. */
 export class TriggerError extends Error {
@@ -53,6 +94,9 @@ const MAX_FILTER_ENTRIES = 16;
 const MAX_FILTER_STRING = 256;
 const EVENT_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
 const FILTER_KEY = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
+const FORM_TITLE = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,79}$/;
+const FORM_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const SECRET_DIGEST = /^[0-9a-f]{64}$/;
 
 function plainObject(value: unknown): value is Record<string, unknown> {
   // Only a plain object: an array, a class instance or a null-prototype object is not one.
@@ -105,8 +149,20 @@ function parseFilter(
 }
 
 /** Reads a trigger, or throws a `TriggerError` naming the part that is wrong. */
-export function parseTrigger(value: unknown): AutomationTrigger {
+export function parseTriggerDraft(value: unknown): TriggerDraft {
   if (!plainObject(value)) throw new TriggerError([], "trigger_not_object");
+  if (value.type === "webhook") {
+    onlyKeys(value, ["type"], []);
+    return { type: "webhook" };
+  }
+  if (value.type === "form") {
+    onlyKeys(value, ["type", "title", "fields"], []);
+    return {
+      type: "form",
+      title: parseFormTitle(value.title),
+      fields: parseFormFields(value.fields),
+    };
+  }
   if (value.type === "schedule") {
     onlyKeys(value, ["type", "cron", "timezone"], []);
     if (typeof value.cron !== "string") {
@@ -152,4 +208,88 @@ export function parseTrigger(value: unknown): AutomationTrigger {
     };
   }
   throw new TriggerError(["type"], "type_unknown");
+}
+
+export function parseTrigger(value: unknown): AutomationTrigger {
+  if (
+    plainObject(value) && (value.type === "webhook" || value.type === "form")
+  ) {
+    const { secretDigest, ...draftValue } = value;
+    if (typeof secretDigest !== "string" || !SECRET_DIGEST.test(secretDigest)) {
+      throw new TriggerError(["secretDigest"], "secret_digest_invalid");
+    }
+    return {
+      ...(parseTriggerDraft(draftValue) as WebhookDraft | FormDraft),
+      secretDigest,
+    };
+  }
+  return parseTriggerDraft(value) as ScheduleTrigger | EventTrigger;
+}
+
+function parseFormTitle(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TriggerError(["title"], "title_invalid");
+  }
+  const title = value.trim().replace(/\s+/g, " ");
+  if (!FORM_TITLE.test(title)) {
+    throw new TriggerError(["title"], "title_invalid");
+  }
+  return title;
+}
+
+function parseFormField(entry: unknown, index: number): FormField {
+  const path = ["fields", String(index)];
+  if (!plainObject(entry)) throw new TriggerError(path, "field_not_object");
+  onlyKeys(entry, ["name", "type", "required"], path);
+  if (typeof entry.name !== "string" || !FORM_FIELD_NAME.test(entry.name)) {
+    throw new TriggerError([...path, "name"], "field_name_invalid");
+  }
+  if (
+    typeof entry.type !== "string" ||
+    !(FORM_FIELD_TYPES as readonly string[]).includes(entry.type)
+  ) throw new TriggerError([...path, "type"], "field_type_invalid");
+  if (entry.required !== undefined && typeof entry.required !== "boolean") {
+    throw new TriggerError([...path, "required"], "field_required_invalid");
+  }
+  return {
+    name: entry.name,
+    type: entry.type as FormFieldType,
+    required: entry.required === true,
+  };
+}
+
+function parseFormFields(value: unknown): FormField[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TriggerError(["fields"], "fields_invalid");
+  }
+  if (value.length > MAX_FORM_FIELDS) {
+    throw new TriggerError(["fields"], "fields_too_many");
+  }
+  const fields = value.map(parseFormField).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+  );
+  for (let index = 1; index < fields.length; index++) {
+    if (fields[index]!.name === fields[index - 1]!.name) {
+      throw new TriggerError(
+        ["fields", fields[index]!.name],
+        "field_name_duplicate",
+      );
+    }
+  }
+  return fields;
+}
+
+export function describeTrigger(trigger: AutomationTrigger): string {
+  switch (trigger.type) {
+    case "schedule":
+      return `When the schedule "${trigger.cron}" in ${trigger.timezone} is due`;
+    case "event":
+      return `When ${trigger.provider} reports ${trigger.kind}${
+        trigger.action === undefined ? "" : ` ${trigger.action}`
+      }`;
+    case "webhook":
+      return "When the webhook is called";
+    case "form":
+      return `When the ${trigger.title} form is sent`;
+  }
 }

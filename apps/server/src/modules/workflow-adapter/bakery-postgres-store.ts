@@ -163,7 +163,7 @@ import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
 import { withRunIdentity } from "./run-identity.ts";
-import { continuedPullRequestOf } from "@bakery/contracts/continued-pull-request";
+import { runContinuesFrom } from "@bakery/contracts/continued-pull-request";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
@@ -245,10 +245,8 @@ function jsonRecord(value: unknown): JsonRecord | undefined {
 }
 
 function continueFromOf(snapshot: unknown): { continueFrom?: string } {
-  const continued = continuedPullRequestOf(
-    jsonRecord(snapshot)?.continuesPullRequest ?? null,
-  );
-  return continued === null ? {} : { continueFrom: continued.headSha };
+  const continueFrom = runContinuesFrom(snapshot);
+  return continueFrom === null ? {} : { continueFrom };
 }
 
 function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {

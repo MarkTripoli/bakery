@@ -1386,6 +1386,34 @@ const transportSchemas = {
       ],
       "description": "Query over the append-only audit_events trail: filters by acting principal, operation, outcome and time window, and returns pages through a cursor bound to the current principal, scope, filters and ordering."
     },
+    "AutomationFormSubmit": {
+      "fields": [
+        {
+          "name": "values",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 64000
+          },
+          "description": "Answers to the form's declared fields, as an object keyed by field name; each is checked against the declared type and required flag, and a field the form does not declare is refused; the checked answers are laid over the active automation version's stored inputs key by key and become the inputs of the run."
+        }
+      ],
+      "description": "Submits the form of an automation's active form trigger, authenticated by the form's secret as a bearer credential; valid answers start one run with them as its inputs, and every invalid field is named in the 422 response."
+    },
+    "AutomationWebhookCall": {
+      "fields": [
+        {
+          "name": "payload",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 64000
+          },
+          "description": "JSON object the calling system sends; it is laid over the active automation version's stored inputs key by key and becomes the inputs of the run this call starts, so its keys must be inputs the pinned workflow declares."
+        }
+      ],
+      "description": "Calls the webhook of an automation's active webhook trigger, authenticated by the webhook's secret as a bearer credential; a call with the right secret starts one run with the payload as its input."
+    },
     "AutomationUpdate": {
       "fields": [
         {
@@ -1422,7 +1450,7 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 16000
           },
-          "description": "Schedule or event definition for this automation version: a cron expression with its IANA timezone, or a registered event predicate; never an executable expression."
+          "description": "Trigger definition for this automation version: a cron expression with its IANA timezone, a registered event predicate, a webhook (the server issues its secret and returns it once in the created version), or a form with declared fields (also issued a secret); never an executable expression."
         },
         {
           "name": "workflowVersionId",
@@ -27038,7 +27066,8 @@ const transportSchemas = {
         "parentRun",
         "placementReason",
         "presetId",
-        "workflowName"
+        "workflowName",
+        "startPoint"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -27083,7 +27112,8 @@ const transportSchemas = {
         "parentRun": "RunParentRun|null",
         "placementReason": "enum(no_machine_online|no_permitted_account)",
         "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
-        "workflowName": "string"
+        "workflowName": "string",
+        "startPoint": "enum(continues_branch|start_fresh|no_earlier_run|earlier_run_pushed_no_branch|earlier_branch_delivered)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -27132,7 +27162,8 @@ const transportSchemas = {
         "parentRun",
         "placementReason",
         "presetId",
-        "workflowName"
+        "workflowName",
+        "startPoint"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -27153,7 +27184,8 @@ const transportSchemas = {
         "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read.",
         "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
         "presetId": "origin_catalog_key of the workflow definition that owns the run's workflow version, when that definition is a code-owned preset (origin_kind catalog) and the key names a known preset. Served by runs.get.",
-        "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read."
+        "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read.",
+        "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get."
       },
       "fieldDescriptions": {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
@@ -27198,7 +27230,8 @@ const transportSchemas = {
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
         "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses.",
-        "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses."
+        "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+        "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {

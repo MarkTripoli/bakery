@@ -752,6 +752,16 @@ export const automationImplementedActions = Object.freeze(
   Object.values(AutomationImplementedAction),
 );
 
+export const AutomationTriggerImplementedAction = Object.freeze(
+  {
+    AutomationTriggersCallWebhook: "automationTriggers.callWebhook",
+    AutomationTriggersSubmitForm: "automationTriggers.submitForm",
+  } as const satisfies Record<string, CatalogActionName>,
+);
+export const automationTriggerImplementedActions = Object.freeze(
+  Object.values(AutomationTriggerImplementedAction),
+);
+
 export const ArtifactImplementedAction = Object.freeze(
   {
     ArtifactCommentsCreate: "artifactComments.create",
@@ -1159,6 +1169,7 @@ export const implementedActions = Object.freeze(
     ...workflowImplementedActions,
     ...workflowActionDiscoveryImplementedActions,
     ...automationImplementedActions,
+    ...automationTriggerImplementedActions,
     ...artifactImplementedActions,
     ...contextPackImplementedActions,
     ...draftImplementedActions,
