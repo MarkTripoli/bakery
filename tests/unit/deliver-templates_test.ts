@@ -483,8 +483,17 @@ test("every Deliver template pushes its run branch and opens the pull request af
       '$step.verification_fix.currentCandidate.status == "changes"',
       id,
     );
+    const [keep, stop] = (verdict.branch as {
+      then: { id: string; uses: string; needs?: string[]; with: unknown }[];
+    }).then;
+    assertEquals(keep.uses, "delivery.push_run_branch", id);
+    assertEquals(keep.with, {
+      repositoryId: "$input.repositoryId",
+      headSha: "$step.verification_fix.currentCandidate.headSha",
+    }, id);
+    assertEquals(stop.needs, [keep.id], id);
     assertEquals(
-      (verdict.branch as { then: { with: unknown }[] }).then[0].with,
+      stop.with,
       { outcome: "needs_human", reason: UNVERIFIED_STOP_SENTENCE },
       id,
     );
@@ -663,6 +672,7 @@ test("a run whose verification asks for changes repairs on the same run and then
   assertEquals(given.findings, []);
   assertEquals(given.failedChecks, []);
   assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
+  assertEquals(keyIn(trace, "push_unverified_branch"), []);
   assert(trace.includes("pr_description"));
   assert(trace.includes("open_pull_request"));
 });
@@ -756,6 +766,20 @@ test("a run whose verification still asks for changes at the cap stops with the 
     reason: UNVERIFIED_STOP_SENTENCE,
   });
   assertEquals(keyIn(trace, "open_pull_request"), []);
+  const push = keyIn(trace, "push_unverified_branch");
+  assertEquals(push.length, 1);
+  assert(
+    trace.indexOf(push[0]!) <
+      trace.indexOf(keyIn(trace, "stop_on_failed_verification")[0]!),
+    JSON.stringify(trace),
+  );
+  const pushed = dispatched.find((step) =>
+    step.key.endsWith("push_unverified_branch")
+  ) as ActionDispatch;
+  assertEquals(pushed.input, {
+    repositoryId: REPO_ID,
+    headSha: `head-${FIX_LOOP_ALLOWED_TRIES}`,
+  });
   const last = dispatched.find((step) =>
     step.key ===
       `verification_fix@${FIX_LOOP_ALLOWED_TRIES}.fix_the_verification_findings`

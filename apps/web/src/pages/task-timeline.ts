@@ -390,6 +390,21 @@ export function noChangesWords(
     : undefined;
 }
 
+const DOCUMENT_REFUSED_CODE = "FREEFORM_DOCUMENT_REFUSED";
+
+export function documentRefusalWords(
+  step: Pick<RunStep, "error">,
+): string | undefined {
+  const error = step.error as
+    | { code?: unknown; detail?: unknown }
+    | null
+    | undefined;
+  return error?.code === DOCUMENT_REFUSED_CODE &&
+      typeof error.detail === "string" && error.detail.trim() !== ""
+    ? error.detail.trim()
+    : undefined;
+}
+
 export function knownFailureWords(
   t: Translator,
   step: Pick<RunStep, "error">,
@@ -405,7 +420,7 @@ export function knownFailureWords(
   if (quota !== undefined) return quota;
   const reasonKey = bakeryReasonKey(faultCodeOf(step), fixesSetup);
   return publishRefusal(step) ?? noChangesWords(step) ??
-    (reasonKey && t(reasonKey));
+    documentRefusalWords(step) ?? (reasonKey && t(reasonKey));
 }
 
 export type EndedRunLine =

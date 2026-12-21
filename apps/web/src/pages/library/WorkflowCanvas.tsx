@@ -43,9 +43,11 @@ import {
   type Size,
   STEP_SIZE,
   WIRE_LENGTH,
+  editorFitZoom,
 } from "./canvas-graph.ts";
 import {
   type CanvasRest,
+  revealRunStep,
   revealSelected,
   viewBefore,
 } from "./canvas-reveal.ts";
@@ -59,6 +61,8 @@ export type WorkflowCanvasProps = Readonly<{
   onClear?: (() => void) | undefined;
   view?: string | undefined;
   history?: CanvasHistory | undefined;
+  readable?: boolean | undefined;
+  focusId?: string | null | undefined;
   labels: Readonly<
     {
       canvas: string;
@@ -99,7 +103,6 @@ const isContainer = (block: CanvasBlock) =>
 const LAYOUT_PATIENCE_MS = 6000;
 
 const TOOL_ROOM = 56;
-const EDITOR_MIN_FIT = 0.5;
 
 let engine: InstanceType<typeof ELK> | undefined;
 function elk(): InstanceType<typeof ELK> {
@@ -320,15 +323,13 @@ function Surface(props: WorkflowCanvasProps) {
 
   const pageFit = bounds.w === 0 ? 1 : width / (bounds.w + 2 * PAD);
   const pans = mode === "page" && width > 0 && pageFit < FIT_FLOOR;
-  const editorFit = width === 0 || height === 0 || bounds.w === 0
-    ? 1
-    : Math.min(
-      1,
-      (width - 2 * PAD) / bounds.w,
-      (height - 2 * PAD - TOOL_ROOM) / bounds.h,
-    );
+  const readable = props.readable === true;
   const zoom = mode !== "page"
-    ? Math.max(EDITOR_MIN_FIT, editorFit)
+    ? editorFitZoom(
+      { width: width - 2 * PAD, height: height - 2 * PAD - TOOL_ROOM },
+      { width: bounds.w, height: bounds.h },
+      readable,
+    )
     : width === 0 || pageFit >= 1
     ? 1
     : pans
@@ -337,10 +338,13 @@ function Surface(props: WorkflowCanvasProps) {
 
   const centred = useRef(false);
   const centredFor = useRef(view);
+  const centredReadable = useRef(readable);
   useEffect(() => {
     if (laid === null || width === 0 || bounds.w === 0) return;
     const changed = centredFor.current !== view;
-    if (mode === "editor" && centred.current && !changed) return;
+    const kept = centredReadable.current === readable;
+    if (mode === "editor" && centred.current && !changed && kept) return;
+    centredReadable.current = readable;
     if (changed && !settled) return;
     centred.current = true;
     centredFor.current = view;
@@ -356,7 +360,7 @@ function Surface(props: WorkflowCanvasProps) {
           zoom,
         },
     );
-  }, [laid, width, bounds.w, bounds.h, zoom, mode, view, settled]);
+  }, [laid, width, bounds.w, bounds.h, zoom, mode, view, settled, readable]);
 
   const panelOpen = selectedId !== null;
   const panelWasOpen = useRef(panelOpen);
@@ -444,6 +448,34 @@ function Surface(props: WorkflowCanvasProps) {
       .matches ?? false;
     flow.setViewport(shown.view, { duration: calm ? 0 : 200 });
   }, [selectedId, laid, width, height]);
+
+  const focusId = props.focusId ?? null;
+  const focusedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusId === null) {
+      focusedFor.current = null;
+      return;
+    }
+    if (!settled || width === 0 || focusedFor.current === focusId) return;
+    const node = stores.nodesStore.getState().nodeLookup.get(focusId);
+    if (node === undefined) return;
+    focusedFor.current = focusId;
+    const [x, y, scale] = stores.viewportStore.getState().transform;
+    const view = { x, y, zoom: scale };
+    const shown = revealRunStep(
+      {
+        ...node.internals.positionAbsolute,
+        width: node.measured.width ?? 0,
+        height: node.measured.height ?? 0,
+      },
+      view,
+      { width, height, side: PAD, end: PAD + TOOL_ROOM },
+    );
+    if (shown === view) return;
+    const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
+      .matches ?? false;
+    flow.setViewport(shown, { duration: calm ? 0 : 300 });
+  }, [focusId, settled, width, height]);
 
   const wider = (bounds.w + 2 * PAD) * zoom > width;
   const larger = (bounds.h + 2 * PAD) * zoom > height || wider;
