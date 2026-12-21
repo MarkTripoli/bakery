@@ -123,6 +123,10 @@ async function expectNoAccessLook(state: Locator, path: string) {
   await expectScene(state, "forbidden");
 }
 
+const HEADINGS: Readonly<Record<string, string>> = {
+  "/tasks/issues": "Issues from GitHub",
+};
+
 async function expectNoAccess(page: Page, name: string, path: string) {
   const state = page.getByTestId("no-access");
   await expect(state).toBeVisible();
@@ -133,7 +137,9 @@ async function expectNoAccess(page: Page, name: string, path: string) {
   );
   await expect(state.getByRole("button")).toHaveCount(0);
   await expectNoAccessLook(state, path);
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: HEADINGS[path] ?? name, level: 1 }),
+  ).toBeVisible();
   await expect(loadFailed(page))
     .toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Try again|Retry)$/ }))

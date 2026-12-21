@@ -30,6 +30,7 @@ import {
   stopChoices,
   tableIssues,
   timeAgo,
+  unlistedIssueCount,
   validateStart,
   type WaitingFacts,
   waitingNames,
@@ -492,15 +493,19 @@ test("the start request and the plan carry exactly the chosen issues, capped by 
   );
 });
 
-test("the asked issues keep only startable ones, once each, in the order asked", () => {
+test("the asked issues are all kept, once each, in the order asked, even ones the page has not listed", () => {
   assertEquals(askedIssueIds("a, b,,c"), ["a", "b", "c"]);
   assertEquals(askedIssueIds(undefined), []);
   assertEquals(askedIssueIds(["a", "b"]), ["a", "b"]);
-  assertEquals(chosenIssueIds(["b", "x", "a", "b"], ["a", "b", "c"]), [
-    "b",
-    "a",
-  ]);
-  assertEquals(chosenIssueIds([], ["a"]), []);
+  assertEquals(chosenIssueIds(["b", "x", "a", "b"]), ["b", "x", "a"]);
+  assertEquals(chosenIssueIds([]), []);
+  assertEquals(
+    unlistedIssueCount(["b", "x", "a"], [
+      { externalTicketId: "a" },
+      { externalTicketId: "b" },
+    ]),
+    1,
+  );
 });
 
 test("leaving is only asked about when something was changed", () => {
@@ -584,6 +589,15 @@ test("a refused start is told apart by the rule the server names", () => {
     createRefusal(problem({ status: 403, code: "AUTH_FORBIDDEN" })),
     "notAllowed",
   );
+  assertEquals(
+    createRefusal(problem({
+      status: 422,
+      code: "UNPROCESSABLE",
+      issueCodes: ["issue_not_startable", "issue_not_startable"],
+    })),
+    "notStartable",
+  );
+  assertEquals(createRefusalPlace("notStartable"), "notice");
   assertEquals(createRefusal(problem({ reason: "something_new" })), "failed");
   assertEquals(createRefusal({ kind: "network" }), "failed");
   assertEquals(createRefusal(new Error("boom")), "failed");

@@ -775,19 +775,16 @@ export function startBody(
   };
 }
 
-export function chosenIssueIds(
-  asked: readonly string[],
-  startableIds: readonly string[],
-): string[] {
-  const startable = new Set(startableIds);
-  const seen = new Set<string>();
-  const chosen: string[] = [];
-  for (const id of asked) {
-    if (!startable.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    chosen.push(id);
-  }
-  return chosen;
+export function chosenIssueIds(asked: readonly string[]): string[] {
+  return [...new Set(asked)];
+}
+
+export function unlistedIssueCount(
+  chosen: readonly string[],
+  listed: readonly { externalTicketId: string }[],
+): number {
+  const shown = new Set(listed.map((issue) => issue.externalTicketId));
+  return chosen.filter((id) => !shown.has(id)).length;
 }
 
 export function askedIssueIds(value: unknown): string[] {

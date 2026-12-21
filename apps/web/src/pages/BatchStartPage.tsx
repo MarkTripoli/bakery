@@ -37,6 +37,7 @@ import {
   startBody,
   type StartForm,
   timeAgo,
+  unlistedIssueCount,
   validateStart,
 } from "./batches/batch-display.ts";
 import {
@@ -157,10 +158,7 @@ export function BatchStartPage() {
   const setupLabels = composerLabels(translate as never);
   const smallest = smallestSpend(startable.data);
   const [picked, setPicked] = useState<string[] | null>(null);
-  const chosen = chosenIssueIds(
-    picked ?? askedIssueIds(search.issues),
-    startable.data?.items.map((issue) => issue.externalTicketId) ?? [],
-  );
+  const chosen = chosenIssueIds(picked ?? askedIssueIds(search.issues));
   const view = startable.data === undefined
     ? null
     : startableView(startable.data, chosen);
@@ -479,6 +477,15 @@ export function BatchStartPage() {
             </div>
           ))}
         </div>
+        {unlistedIssueCount(chosen, view.issues) > 0
+          ? (
+            <p className="m-0 text-sm" data-testid="batch-startable-unlisted">
+              {translate("batches.start.startable.unlisted" as never, {
+                count: unlistedIssueCount(chosen, view.issues),
+              })}
+            </p>
+          )
+          : null}
         <p className="m-0 text-xs text-subtle">
           {translate(
             (view.more

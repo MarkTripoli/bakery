@@ -8,6 +8,7 @@ import {
   FilmIcon,
   FolderIcon,
   ImageIcon,
+  UploadIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { Notice } from "../components/page-layout.tsx";
 import { PageHero } from "@/components/ui/page-hero";
 import { Panel } from "@/components/ui/panel";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   EmptyState,
   ErrorState,
@@ -141,15 +143,7 @@ function MediaPoster(
   );
 }
 
-type FileColumn = Readonly<{
-  id: string;
-  header: ReactNode;
-  cell: (row: StorageFolderItem) => ReactNode;
-  sortable?: boolean;
-  widthClass?: string;
-  align?: "end";
-  nowrap?: boolean;
-}>;
+type FileColumn = DataTableColumn<StorageFolderItem>;
 
 export function FilesPage({ path }: { readonly path: string }) {
   return isLibraryPath(path)
@@ -364,6 +358,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         data-testid={testId}
         onClick={() => chooseFiles({ multiple: true }, dropFiles)}
       >
+        <UploadIcon aria-hidden="true" />
         {translate("files.upload.action")}
       </Button>
     );
@@ -778,7 +773,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         : (
           <div className={phone && atTop ? "[&_h1]:sr-only" : undefined}>
             <PageHero
-              actions={emptyFolder ? undefined : folderActions("")}
+              actions={emptyFolder
+                ? newFolderButton("files-new-folder")
+                : folderActions("")}
               lead={atTop ? translate("files.description") : undefined}
               title={atTop ? translate("files.title") : folderTitle}
             />
@@ -838,7 +835,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     },
     {
       id: "kind",
-      widthClass: "w-28",
+      width: "7rem",
       header: translate("files.table.kind"),
       cell: (row) => itemKindText(row, translate),
     },
@@ -847,7 +844,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       )
       ? [{
         id: "duration",
-        widthClass: "w-24",
+        width: "6rem",
         nowrap: true,
         header: translate("files.table.duration"),
         cell: (row: StorageFolderItem) =>
@@ -861,7 +858,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       )
       ? [{
         id: "step",
-        widthClass: "w-48",
+        width: "12rem",
         header: translate("files.table.step"),
         cell: (row: StorageFolderItem) =>
           row.madeByStepKey === null || row.madeByStepKey === undefined
@@ -872,7 +869,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     {
       id: "size",
       sortable: true,
-      widthClass: "w-28",
+      width: "7rem",
       align: "end",
       header: translate("files.table.size"),
       cell: size,
@@ -880,7 +877,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     {
       id: "changed",
       sortable: true,
-      widthClass: "w-36",
+      width: "9rem",
       nowrap: true,
       header: translate("files.table.changed"),
       cell: (row) =>
@@ -891,7 +888,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     },
     {
       id: "actions",
-      widthClass: "w-16",
+      width: "4rem",
       align: "end",
       header: (
         <span className="sr-only">{translate("files.table.actions")}</span>
@@ -904,7 +901,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     : dropFiles === null
     ? translate("files.empty.description")
     : undefined;
-  const emptyActions = folderActions("-empty");
+  const emptyActions = uploadButton("files-upload-empty");
   const listPane = (
     <DropArea
       onFiles={filePage ? null : dropFiles}
@@ -1060,86 +1057,22 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                 </Panel>
               )
               : (
-                <Panel className="min-w-0 overflow-x-auto px-3 py-1">
-                  <table className="w-full table-fixed border-collapse text-sm">
-                    <caption className="sr-only">
-                      {translate("files.table.caption")}
-                    </caption>
-                    <colgroup>
-                      {columns.map((column) => (
-                        <col
-                          key={column.id}
-                          className={column.widthClass}
-                        />
-                      ))}
-                    </colgroup>
-                    <thead>
-                      <tr className="border-b border-border">
-                        {columns.map((column) => (
-                          <th
-                            key={column.id}
-                            scope="col"
-                            aria-sort={sortId === column.id
-                              ? sortDirection
-                              : undefined}
-                            className={cn(
-                              "h-10 px-2 font-medium text-muted-foreground",
-                              column.align === "end"
-                                ? "text-right"
-                                : "text-left",
-                            )}
-                          >
-                            {column.sortable === true
-                              ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="cursor-pointer rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                                  onClick={() =>
-                                    changeOrder(
-                                      nextOrder(
-                                        order,
-                                        column.id === "changed"
-                                          ? "modified"
-                                          : column.id as FolderSortColumn,
-                                      ),
-                                    )}
-                                >
-                                  {column.header}
-                                </Button>
-                              )
-                              : column.header}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((row) => (
-                        <tr
-                          key={row.id}
-                          data-entry-id={row.id}
-                          className="border-b border-line last:border-b-0 hover:bg-muted/50"
-                        >
-                          {columns.map((column) => (
-                            <td
-                              key={column.id}
-                              className={cn(
-                                "min-w-0 px-2 py-2 align-middle wrap-anywhere",
-                                column.align === "end" ? "text-right" : null,
-                                column.nowrap === true
-                                  ? "whitespace-nowrap"
-                                  : null,
-                              )}
-                            >
-                              {column.cell(row)}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </Panel>
+                <DataTable
+                  caption={translate("files.table.caption")}
+                  captionHidden
+                  columns={columns}
+                  getRowAttributes={(row) => ({ "data-entry-id": row.id })}
+                  getRowKey={(row) => row.id}
+                  onSort={(id) =>
+                    changeOrder(
+                      nextOrder(
+                        order,
+                        id === "changed" ? "modified" : id as FolderSortColumn,
+                      ),
+                    )}
+                  rows={rows}
+                  sort={{ direction: sortDirection, id: sortId }}
+                />
               )}
             {!atTop && entries.isFetchNextPageError
               ? (
