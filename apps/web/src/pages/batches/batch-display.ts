@@ -853,10 +853,13 @@ export type StartableView = Readonly<{
 }>;
 
 /** What the "It would start with" list shows of one page of the server's answer. */
-export function startableView(data: BatchStartableResponse): StartableView {
-  // The read asks for one page of STARTABLE_PAGE_SIZE; the slice and the
-  // length check guard a server that sends more than it was asked for.
-  const issues = data.items.slice(0, STARTABLE_PAGE_SIZE);
+export function startableView(
+  data: BatchStartableResponse,
+  chosen: readonly string[] = [],
+): StartableView {
+  const issues = data.items.filter((issue, index) =>
+    index < STARTABLE_PAGE_SIZE || chosen.includes(issue.externalTicketId)
+  );
   let checkedAt: string | null = null;
   for (const issue of issues) {
     if (
@@ -866,7 +869,7 @@ export function startableView(data: BatchStartableResponse): StartableView {
   }
   return {
     issues,
-    more: data.nextCursor !== null || data.items.length > STARTABLE_PAGE_SIZE,
+    more: data.nextCursor !== null || data.items.length > issues.length,
     checkedAt,
   };
 }

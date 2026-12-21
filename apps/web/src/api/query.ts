@@ -5505,6 +5505,8 @@ export function batchesListQueryOptions(
 /** How many startable issues the start page reads and lists; the design shows the first five. */
 export const STARTABLE_PAGE_SIZE = 5;
 
+export const STARTABLE_READ_SIZE = 20;
+
 /**
  * The first page of the issues a batch in one repository would take now, with
  * the smallest spend that can start one. Read again each time the page opens:
@@ -5522,7 +5524,7 @@ export function batchStartableQueryOptions(
         await client.batches.startable({
           organizationId: requireOrganization(scope),
           repositoryId,
-          limit: STARTABLE_PAGE_SIZE,
+          limit: STARTABLE_READ_SIZE,
           signal,
         }),
       ),

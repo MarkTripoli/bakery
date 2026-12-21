@@ -156,14 +156,14 @@ export function BatchStartPage() {
     : [];
   const setupLabels = composerLabels(translate as never);
   const smallest = smallestSpend(startable.data);
-  const view = startable.data === undefined
-    ? null
-    : startableView(startable.data);
   const [picked, setPicked] = useState<string[] | null>(null);
   const chosen = chosenIssueIds(
     picked ?? askedIssueIds(search.issues),
-    view?.issues.map((issue) => issue.externalTicketId) ?? [],
+    startable.data?.items.map((issue) => issue.externalTicketId) ?? [],
   );
+  const view = startable.data === undefined
+    ? null
+    : startableView(startable.data, chosen);
   const toggleIssue = (id: string, on: boolean) =>
     setPicked(
       on

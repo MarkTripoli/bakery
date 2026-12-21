@@ -295,7 +295,7 @@ for (
       );
       expect(seen.startable).toHaveLength(1);
       expect(seen.startable[0]).toContain(`repositoryId=${WEB.id}`);
-      expect(seen.startable[0]).toContain("limit=5");
+      expect(seen.startable[0]).toContain("limit=20");
       await still(page, "batch-new-startable");
       await list.getByRole("link", { name: /#409/ }).click();
       await expect(page).toHaveURL(new RegExp(`/tasks/issues/${uuid(409)}$`));

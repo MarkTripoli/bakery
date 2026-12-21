@@ -681,6 +681,20 @@ test("the start list shows the first five, says when more can start and dates it
   assertEquals(startableView(mixed).checkedAt, "2026-11-21T10:01:00Z");
 });
 
+test("the start list also shows a chosen issue beyond the first five", () => {
+  const seven = startable([1, 2, 3, 4, 5, 6, 7]);
+  const view = startableView(seven, ["ticket-7"]);
+  assertEquals(view.issues.map((item) => item.number), [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "7",
+  ]);
+  assertEquals(view.more, true);
+});
+
 test("the smallest spend is a number of dollars, or null while unknown and when no work can start", () => {
   assertEquals(smallestSpend(undefined), null);
   assertEquals(smallestSpend(startable([], { smallestSpendUsd: null })), null);
