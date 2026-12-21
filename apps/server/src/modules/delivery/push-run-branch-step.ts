@@ -266,7 +266,7 @@ async function runPush(
         new Error("run branch push unavailable"),
         signal,
       );
-      return { kind: "pending" };
+      return { kind: "pending", reason: pushed.reason };
     }
     if (pushed.kind === "refused") {
       return failed(pushed.code, pushed.code.toLowerCase());
@@ -277,7 +277,9 @@ async function runPush(
     };
   } catch (error) {
     if (!(error instanceof StandardError)) throw error;
-    if (RETRYABLE.has(error.code)) return { kind: "pending" };
+    if (RETRYABLE.has(error.code)) {
+      return { kind: "pending", reason: error.code };
+    }
     return failed(error.code, refusalReason(error));
   }
 }

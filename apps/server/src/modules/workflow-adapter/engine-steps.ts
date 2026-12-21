@@ -35,7 +35,7 @@ export type EngineStepResult =
     }
   >
   | Readonly<{ kind: "needs_human"; output: unknown }>
-  | Readonly<{ kind: "pending" }>;
+  | Readonly<{ kind: "pending"; reason?: string }>;
 
 export type EngineStepPacing = Readonly<{
   retryMs: number;

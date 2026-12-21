@@ -454,7 +454,10 @@ test("an unreachable remote is unavailable, not refused", async () => {
       remoteUrl: `file://${fixture.root}/missing.git`,
       token: TOKEN,
     }, record.deps);
-    assertEquals(result, { kind: "unavailable" });
+    assertEquals(result, {
+      kind: "unavailable",
+      reason: "remote_branch_read_exit_128",
+    });
     await assertCleanRun(record, result);
   } finally {
     await rm(fixture.root, { recursive: true });
@@ -545,7 +548,11 @@ test("a launcher that refuses, is unreachable or is killed leaves the push unava
               })
               : record.deps.runLauncher(args, stdin),
         });
-        assertEquals(result, { kind: "unavailable" }, `${operation} ${code}`);
+        assertEquals(
+          result,
+          { kind: "unavailable", reason: `RUN_BRANCH_GIT_EXIT_${code}` },
+          `${operation} ${code}`,
+        );
       }
     }
     assertEquals(await remoteBranch(fixture, "bakery/no-launcher"), null);
@@ -634,7 +641,10 @@ test("a base fetch that fails for any other reason is unavailable", async () => 
           })
           : record.deps.runLauncher(args, stdin),
     });
-    assertEquals(result, { kind: "unavailable" });
+    assertEquals(result, {
+      kind: "unavailable",
+      reason: "base_fetch_exit_128",
+    });
     assertEquals(await remoteBranch(fixture, "bakery/dropped"), null);
   } finally {
     await rm(fixture.root, { recursive: true });

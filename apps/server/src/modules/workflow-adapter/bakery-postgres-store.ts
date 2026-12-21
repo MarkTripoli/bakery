@@ -2924,6 +2924,9 @@ async function admitEngineStep(
         row,
         "ENGINE_STEP_TIMED_OUT:The step did not settle within its wait limit.",
         owner,
+        result.reason === undefined
+          ? undefined
+          : { waitingReason: result.reason },
       );
       return { key, terminal: true };
     }
@@ -2938,6 +2941,8 @@ async function admitEngineStep(
                 ),
                 'stepWaitLimitMs',
                 $4::integer,
+                'stepWaitingReason',
+                $5::text,
                 'stepWaitingSince',
                 coalesce(
                   dispatch -> 'stepWaitingSince',
@@ -2957,6 +2962,7 @@ async function admitEngineStep(
         row.runStepId,
         runner.pacing?.(due.action)?.retryMs ?? ENGINE_STEP_RETRY_MS,
         runner.pacing?.(due.action)?.waitLimitMs ?? ENGINE_STEP_WAIT_LIMIT_MS,
+        result.reason ?? null,
       ],
     );
     const runUpdate = await transaction.query<{ version: number }>(
