@@ -651,6 +651,49 @@ test("a base fetch that fails for any other reason is unavailable", async () => 
   }
 });
 
+test("a push that exits non-zero fails with its command, exit code and scrubbed stderr tail", async () => {
+  const fixture = await openFixture();
+  try {
+    const record = recording(fixture.remoteUrl);
+    const stderr = [
+      ...Array.from({ length: 20 }, (_, index) => `noise ${index}`),
+      `fatal: unable to access https://x-access-token:${TOKEN}@remote.test/r.git`,
+      `remote: denied using ${TOKEN}`,
+    ].join("\n");
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha]),
+      headSha: fixture.headSha,
+      branch: "bakery/rejected",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, {
+      ...record.deps,
+      runLauncher: (args, stdin) =>
+        args[0] === "push-auth"
+          ? Promise.resolve({
+            code: 1,
+            stdout: new Uint8Array(),
+            stderr: new TextEncoder().encode(stderr),
+          })
+          : record.deps.runLauncher(args, stdin),
+    });
+    assertEquals(result.kind, "failed");
+    if (result.kind !== "failed") return;
+    assertEquals(result.exitCode, 1);
+    assertEquals(
+      result.command,
+      `git push ${fixture.remoteUrl} ${fixture.headSha}:refs/heads/bakery/rejected`,
+    );
+    assertFalse(result.stderrTail.includes(TOKEN));
+    assertFalse(result.command.includes(TOKEN));
+    assertFalse(result.stderrTail.includes("noise 0"));
+    assert(result.stderrTail.includes("remote: denied using [redacted]"));
+    assertEquals(await remoteBranch(fixture, "bakery/rejected"), null);
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
 test("a regenerated contract file over the artifact limit reaches the run branch whole", async () => {
   const fixture = await openFixture();
   try {
