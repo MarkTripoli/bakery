@@ -28,6 +28,7 @@ import {
   TOOL_GATEWAY_SERVER_NAME,
   type ToolGatewayFactory,
 } from "./tool-gateway.ts";
+import { harnessStepPrompt } from "./step-prompt.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   executeRpiFreeform,
@@ -65,7 +66,6 @@ import {
   buildUntouchedFindingsPrompt,
   untouchedFindingsFault,
   untouchedFixedFindings,
-  buildRepairPrompt,
   formatRepairWorktree,
   repairFormatterCache,
   publishFormatterOnlyRepair,
@@ -118,7 +118,7 @@ import type { JobAssignment, PreparedSkillContext } from "./types.ts";
 import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
-import { implementGoal, implementPrompt } from "./implement-prompt.ts";
+import { implementGoal } from "./implement-prompt.ts";
 import {
   type AccountHomeFor,
   accountSourceDir,
@@ -444,9 +444,12 @@ async function executeCodexHarness(
     );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repairWithOutput !== undefined
-        ? buildRepairPrompt(repairWithOutput)
-        : implementPrompt(planArtifact, input),
+      await harnessStepPrompt({
+        repair: repairWithOutput,
+        planArtifact,
+        input,
+        worktree,
+      }),
       input,
     ),
     baseMerge.skipped(),

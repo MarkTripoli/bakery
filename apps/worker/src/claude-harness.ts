@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { isNotFound } from "@bakery/config/process";
 import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
+import { harnessStepPrompt } from "./step-prompt.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
@@ -50,7 +51,6 @@ import {
   buildUntouchedFindingsPrompt,
   untouchedFindingsFault,
   untouchedFixedFindings,
-  buildRepairPrompt,
   formatRepairWorktree,
   repairFormatterCache,
   publishFormatterOnlyRepair,
@@ -137,7 +137,7 @@ import type {
 } from "./types.ts";
 import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
-import { implementGoal, implementPrompt } from "./implement-prompt.ts";
+import { implementGoal } from "./implement-prompt.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
 import { quotaResetDetail } from "../../../packages/contracts/src/quota-reset.ts";
 import {
@@ -1690,9 +1690,13 @@ async function executeClaudeHarness(
     );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repairWithOutput !== undefined
-        ? buildRepairPrompt(repairWithOutput)
-        : implementPrompt(planArtifact, input, { shell: false }),
+      await harnessStepPrompt({
+        repair: repairWithOutput,
+        planArtifact,
+        input,
+        worktree,
+        implement: { shell: false },
+      }),
       input,
     ),
     baseMerge.skipped(),

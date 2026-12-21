@@ -22,6 +22,7 @@ import {
   piLargeInputExtension,
 } from "./pi-large-input-extension.ts";
 import type { ToolGatewayFactory } from "./tool-gateway.ts";
+import { harnessStepPrompt } from "./step-prompt.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   executeRpiFreeform,
@@ -65,7 +66,6 @@ import {
   buildUntouchedFindingsPrompt,
   untouchedFindingsFault,
   untouchedFixedFindings,
-  buildRepairPrompt,
   formatRepairWorktree,
   repairFormatterCache,
   publishFormatterOnlyRepair,
@@ -125,7 +125,7 @@ import {
   WORKER_RESULT_MAX_BYTES,
 } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
-import { implementGoal, implementPrompt } from "./implement-prompt.ts";
+import { implementGoal } from "./implement-prompt.ts";
 import {
   type AccountHomeFor,
   accountSourceDir,
@@ -1951,9 +1951,12 @@ async function executePiHarness(
     );
   const prompt = withBaseNotMergedNote(
     withStepNotes(
-      repairWithOutput !== undefined
-        ? buildRepairPrompt(repairWithOutput)
-        : implementPrompt(planArtifact, input),
+      await harnessStepPrompt({
+        repair: repairWithOutput,
+        planArtifact,
+        input,
+        worktree,
+      }),
       input,
     ),
     baseMerge.skipped(),
