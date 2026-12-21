@@ -6,8 +6,10 @@ import type {
   BatchStartableResponse,
 } from "../../apps/web/src/api/client.ts";
 import {
+  askedIssueIds,
   type BannerFacts,
   bannerFor,
+  chosenIssueIds,
   currentIssue,
   finishReasonKey,
   formatBatchTime,
@@ -467,6 +469,38 @@ test("the amount may carry a dollar sign and thousands commas and is sent with t
     },
   );
   assertEquals(startBody(START_DEFAULTS), null);
+});
+
+test("the start request and the plan carry exactly the chosen issues, capped by their count", () => {
+  const form = {
+    ...START_DEFAULTS,
+    repositoryId: "r-1",
+    presetId: "fixed-coding" as const,
+    maxSpend: "40",
+    continueMode: "carry_on" as const,
+  };
+  const body = startBody(form, true, ["a", "b"]);
+  assertEquals(body?.externalTicketIds, ["a", "b"]);
+  assertEquals(body?.maxIssues, 2);
+  assertEquals(planValues(form, "acme/web", "en-US", ["a", "b"]).issues, "2");
+  assertEquals(planValues(form, "acme/web", "en-US").issues, "5");
+  assertEquals(startBody(form, true, [])?.externalTicketIds, undefined);
+  assertEquals(startBody(form, true, [])?.maxIssues, 5);
+  assertEquals(
+    startBody({ ...form, maxIssues: "1" }, true, ["a", "b"])?.maxIssues,
+    1,
+  );
+});
+
+test("the asked issues keep only startable ones, once each, in the order asked", () => {
+  assertEquals(askedIssueIds("a, b,,c"), ["a", "b", "c"]);
+  assertEquals(askedIssueIds(undefined), []);
+  assertEquals(askedIssueIds(["a", "b"]), ["a", "b"]);
+  assertEquals(chosenIssueIds(["b", "x", "a", "b"], ["a", "b", "c"]), [
+    "b",
+    "a",
+  ]);
+  assertEquals(chosenIssueIds([], ["a"]), []);
 });
 
 test("leaving is only asked about when something was changed", () => {

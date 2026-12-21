@@ -14801,6 +14801,16 @@ const transportSchemas = {
             "ask_first"
           ],
           "description": "What happens after each issue is merged: carry_on starts the next by itself; ask_first waits for a person. No default: this is the choice that makes a batch unattended."
+        },
+        {
+          "name": "externalTicketIds",
+          "type": "uuid[]",
+          "required": false,
+          "description": "The issues, by external ticket id, this batch may start, in number order. Each one is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository.",
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 20
+          }
         }
       ],
       "rules": [

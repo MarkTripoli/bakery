@@ -743,13 +743,22 @@ export function validateStart(
   return errors;
 }
 
-export function startBody(form: StartForm, spendRequired = true): {
+function cappedIssues(typed: number, chosen: readonly string[]): number {
+  return chosen.length === 0 ? typed : Math.min(typed, chosen.length);
+}
+
+export function startBody(
+  form: StartForm,
+  spendRequired = true,
+  chosen: readonly string[] = [],
+): {
   repositoryId: string;
   presetId: NonNullable<BatchResponse["presetId"]>;
   maxIssues: number;
   maxHours: number;
   maxSpendUsd?: string;
   continueMode: ContinueMode;
+  externalTicketIds?: string[];
 } | null {
   if (Object.keys(validateStart(form, null, spendRequired)).length > 0) {
     return null;
@@ -758,11 +767,36 @@ export function startBody(form: StartForm, spendRequired = true): {
   return {
     repositoryId: form.repositoryId,
     presetId: form.presetId as NonNullable<BatchResponse["presetId"]>,
-    maxIssues: Number(form.maxIssues.trim()),
+    maxIssues: cappedIssues(Number(form.maxIssues.trim()), chosen),
     maxHours: Number(form.maxHours.trim()),
     ...(spend === null ? {} : { maxSpendUsd: spend.toFixed(2) }),
     continueMode: form.continueMode as ContinueMode,
+    ...(chosen.length === 0 ? {} : { externalTicketIds: [...chosen] }),
   };
+}
+
+export function chosenIssueIds(
+  asked: readonly string[],
+  startableIds: readonly string[],
+): string[] {
+  const startable = new Set(startableIds);
+  const seen = new Set<string>();
+  const chosen: string[] = [];
+  for (const id of asked) {
+    if (!startable.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    chosen.push(id);
+  }
+  return chosen;
+}
+
+export function askedIssueIds(value: unknown): string[] {
+  const text = Array.isArray(value)
+    ? value.join(",")
+    : typeof value === "string"
+    ? value
+    : "";
+  return text.split(",").map((id) => id.trim()).filter((id) => id !== "");
 }
 
 /** True when the person has changed anything from the form's opening values. */
@@ -784,10 +818,18 @@ export function planValues(
   form: StartForm,
   repositoryName: string | null,
   locale: string,
+  chosen: readonly string[] = [],
 ): Record<"issues" | "hours" | "spend" | "mode", string> & {
   repository: string | null;
 } {
-  const issues = wholeIn(form.maxIssues, LIMITS.issues.min, LIMITS.issues.max);
+  const typedIssues = wholeIn(
+    form.maxIssues,
+    LIMITS.issues.min,
+    LIMITS.issues.max,
+  );
+  const issues = typedIssues === null
+    ? null
+    : cappedIssues(typedIssues, chosen);
   const hours = wholeIn(form.maxHours, LIMITS.hours.min, LIMITS.hours.max);
   const spend = parseSpend(form.maxSpend);
   return {

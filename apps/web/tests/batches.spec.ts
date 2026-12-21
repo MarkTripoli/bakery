@@ -301,6 +301,63 @@ for (
       await expect(page).toHaveURL(new RegExp(`/tasks/issues/${uuid(409)}$`));
     });
 
+    test("the issues asked for in the address are preselected, a non-startable one is dropped, and Start batch sends exactly them", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        workflows: { [WEB.id]: "fixed-coding" },
+      });
+      const asked = [uuid(409), uuid(999)];
+      await page.goto(
+        `/tasks/issues/batches/new?repository=${WEB.id}&issues=${
+          asked.join(",")
+        }`,
+      );
+      const list = page.getByTestId("batch-startable");
+      await expect(list.getByRole("listitem")).toHaveCount(5);
+      await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(
+        1,
+      );
+      await expect(list.getByRole("checkbox", { name: /#409/ })).toBeChecked();
+      await expect(page.getByTestId("batch-plan")).toContainText(
+        "starting with #409.",
+      );
+      await expect(page.getByTestId("batch-plan")).toContainText(
+        "after 1 is merged",
+      );
+      await page.getByLabel("Spend").fill("40");
+      await page.getByRole("radio", { name: "Carry on by itself" }).check();
+      await page.getByRole("button", { name: "Start batch" }).click();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
+      expect(seen.created).toHaveLength(1);
+      expect(seen.created[0]!.externalTicketIds).toEqual([uuid(409)]);
+      expect(seen.created[0]!.maxIssues).toBe(1);
+    });
+
+    test("two startable issues asked for are both selected and both sent", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        workflows: { [WEB.id]: "fixed-coding" },
+      });
+      await page.goto(
+        `/tasks/issues/batches/new?repository=${WEB.id}&issues=${uuid(409)},${
+          uuid(412)
+        }`,
+      );
+      const list = page.getByTestId("batch-startable");
+      await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(
+        2,
+      );
+      await expect(list.getByRole("checkbox", { name: /#409/ })).toBeChecked();
+      await expect(list.getByRole("checkbox", { name: /#412/ })).toBeChecked();
+      await page.getByLabel("Spend").fill("40");
+      await page.getByRole("radio", { name: "Carry on by itself" }).check();
+      await page.getByRole("button", { name: "Start batch" }).click();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
+      expect(seen.created[0]!.externalTicketIds).toEqual([
+        uuid(409),
+        uuid(412),
+      ]);
+      expect(seen.created[0]!.maxIssues).toBe(2);
+    });
+
     test("more than five startable issues show five and say more can start", async ({ page }) => {
       await batchesFixture(page, {
         startable: { numbers: [401, 402, 403, 404, 405, 406, 407] },

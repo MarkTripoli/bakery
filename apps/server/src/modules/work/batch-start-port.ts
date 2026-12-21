@@ -100,6 +100,11 @@ export async function listBatchCandidates(
       where ticket.organization_id = $1 and source.repository_id = $2
         and source.enabled and ticket.state = 'open'
         and ticket.number ~ '^[0-9]+$'
+        and coalesce(ticket.id = any((
+          select named.external_ticket_ids from bakery.batches as named
+           where named.organization_id = ticket.organization_id
+             and named.id = $3
+        )), true)
         and not exists (
           select 1 from bakery.batch_issues as taken
            where taken.organization_id = ticket.organization_id

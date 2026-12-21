@@ -241,7 +241,30 @@ test("a start with the smallest positive amount is accepted and stored with the 
     8,
     "0.000001",
     "ask_first",
+    null,
   ]);
+});
+
+test("a start that names issues stores exactly those, and one that names none stores none", async () => {
+  const named = [
+    "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  ];
+  const withIssues = stand();
+  await createBatch(
+    withIssues.context,
+    { ...valid, externalTicketIds: named } as never,
+  );
+  const insert = withIssues.writes.find((w) =>
+    /insert into bakery\.batches/i.test(w.sql)
+  )!;
+  assertEquals(insert.values[8], named);
+  const without = stand();
+  await createBatch(without.context, valid as never);
+  const plain = without.writes.find((w) =>
+    /insert into bakery\.batches/i.test(w.sql)
+  )!;
+  assertEquals(plain.values[8], null);
 });
 
 test("a start names a built-in workflow, and a missing or unknown one is refused before anything is stored", async () => {

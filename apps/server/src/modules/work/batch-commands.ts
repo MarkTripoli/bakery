@@ -491,8 +491,8 @@ export async function createBatch(
     id = (await transaction.query<{ id: string }>(
       `insert into bakery.batches (
          organization_id, repository_id, preset_id, started_by, max_issues,
-         max_hours, max_spend_usd, continue_mode
-       ) values ($1, $2, $3, $4, $5, $6, $7::numeric, $8)
+         max_hours, max_spend_usd, continue_mode, external_ticket_ids
+       ) values ($1, $2, $3, $4, $5, $6, $7::numeric, $8, $9::uuid[])
        returning id`,
       [
         organizationId,
@@ -503,6 +503,7 @@ export async function createBatch(
         input.maxHours,
         spend === null ? null : formatUsd(spend),
         input.continueMode,
+        input.externalTicketIds ?? null,
       ],
     )).rows[0]!.id;
   } catch (error) {
