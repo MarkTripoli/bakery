@@ -65,12 +65,15 @@ import {
 import {
   affectedTestsReport,
   integrationArgv,
+  integrationDatabaseCreatedNotice,
+  integrationDatabaseRemovedNotice,
   integrationTestsNotRunNotice,
   integrationTestsReport,
   laneOwnsIntegration,
   planAffectedTests,
   planIntegrationTests,
 } from "./check-affected-tests.ts";
+import type { IntegrationDatabaseProvider } from "./integration-database.ts";
 import {
   type BaseTestRunRecord,
   baseTestRunPreamble,
@@ -250,7 +253,7 @@ export type CheckExecutorOptions = {
   readonly installRetry?: InstallRetry;
   readonly nodePath?: string;
   readonly browserSpecs?: BrowserSpecRunner;
-  readonly integrationDatabase?: Readonly<Record<string, string>> | null;
+  readonly integrationDatabase?: IntegrationDatabaseProvider | null;
   readonly integrationCommand?: readonly string[];
 };
 
@@ -1153,13 +1156,15 @@ async function executeCheck(
               runArgv: readonly string[] = primaryArgv,
               runPreamble: string | undefined = preamble,
               runEnvironment: Readonly<Record<string, string>> = {},
+              runLaunch: CheckNetworkSession["launch"] | undefined =
+                session?.launch,
             ) => {
               await linkPackageManagerShims(shimDirectory, nodePath);
               return await runCommand({
                 argv: runArgv,
                 preamble: runPreamble,
                 cwd: layout.worktree,
-                launch: session?.launch,
+                launch: runLaunch,
                 environment: {
                   ...environment,
                   ...ruleEnvironment,
@@ -1281,10 +1286,14 @@ async function executeCheck(
               });
               if (integration === "aborted") return provenCanceledOutcome();
               if (integration.files.length > 0) {
-                const database = options.integrationDatabase ?? null;
+                const lease = await options.integrationDatabase?.acquire(
+                  signal,
+                ) ?? null;
+                if (signal.aborted && lease !== null) await lease.release();
+                if (signal.aborted) return provenCanceledOutcome();
                 const stdout = observed.stdout ??
                   new TailBuffer(limits.evidenceStreamBytes);
-                if (database === null) {
+                if (lease === null) {
                   const notice = new TextEncoder().encode(
                     `\n${integrationTestsNotRunNotice(integration)}`,
                   );
@@ -1292,40 +1301,69 @@ async function executeCheck(
                   stdout.push(notice);
                   observed = { ...observed, stdout };
                 } else {
-                  const integrationRun = await runOnce(
-                    integrationArgv(
-                      integration.files,
-                      options.integrationCommand,
-                    ),
-                    `\n${integrationTestsReport(integration) ?? ""}`,
-                    database,
+                  const loopbackLaunch = session?.launchLoopback;
+                  const integrationLaunch =
+                    lease.loopbackPorts.length > 0 &&
+                      loopbackLaunch !== undefined
+                      ? (
+                        launchArgv: readonly string[],
+                        launchEnvironment: Readonly<Record<string, string>>,
+                      ) =>
+                        loopbackLaunch(
+                          launchArgv,
+                          launchEnvironment,
+                          lease.loopbackPorts,
+                        )
+                      : session?.launch;
+                  let removed = false;
+                  try {
+                    const integrationRun = await runOnce(
+                      integrationArgv(
+                        integration.files,
+                        options.integrationCommand,
+                      ),
+                      `\n${integrationTestsReport(integration) ?? ""}${
+                        integrationDatabaseCreatedNotice(lease.name)
+                      }`,
+                      lease.environment,
+                      integrationLaunch,
+                    );
+                    if (integrationRun.kind === "aborted") {
+                      return harnessCanceledOutcome(integrationRun.teardown);
+                    }
+                    if (
+                      integrationRun.kind === "finished" &&
+                      integrationRun.breach !== null &&
+                      integrationRun.teardown.status === "unconfirmed"
+                    ) {
+                      return harnessTeardownFault(
+                        "CHECK",
+                        integrationRun.teardown,
+                      );
+                    }
+                    if (integrationRun.kind === "not_started") {
+                      observed = notRun("tool_missing");
+                    } else {
+                      const integrationObserved = withBlockedHosts(
+                        observedFrom(integrationRun),
+                        hosts,
+                      );
+                      observed = {
+                        ...integrationObserved,
+                        durationMs: observed.durationMs +
+                          integrationObserved.durationMs,
+                      };
+                    }
+                  } finally {
+                    removed = await lease.release();
+                  }
+                  const removal = new TextEncoder().encode(
+                    integrationDatabaseRemovedNotice(lease.name, removed),
                   );
-                  if (integrationRun.kind === "aborted") {
-                    return harnessCanceledOutcome(integrationRun.teardown);
-                  }
-                  if (
-                    integrationRun.kind === "finished" &&
-                    integrationRun.breach !== null &&
-                    integrationRun.teardown.status === "unconfirmed"
-                  ) {
-                    return harnessTeardownFault(
-                      "CHECK",
-                      integrationRun.teardown,
-                    );
-                  }
-                  if (integrationRun.kind === "not_started") {
-                    observed = notRun("tool_missing");
-                  } else {
-                    const integrationObserved = withBlockedHosts(
-                      observedFrom(integrationRun),
-                      hosts,
-                    );
-                    observed = {
-                      ...integrationObserved,
-                      durationMs: observed.durationMs +
-                        integrationObserved.durationMs,
-                    };
-                  }
+                  await output?.write("stdout", removal);
+                  const tail = observed.stdout ?? stdout;
+                  tail.push(removal);
+                  observed = { ...observed, stdout: tail };
                 }
               }
             }
