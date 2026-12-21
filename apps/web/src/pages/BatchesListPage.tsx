@@ -97,7 +97,7 @@ export function BatchesListPage() {
   const startBatch = () =>
     void navigate({
       to: NEW_BATCH_PATH,
-      search: { repository: repositoryId ?? undefined },
+      search: { repository: repositoryId ?? undefined, issues: undefined },
     });
   const chooseRepository = (value: string) =>
     void navigate({

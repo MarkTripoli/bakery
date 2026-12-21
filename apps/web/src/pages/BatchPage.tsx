@@ -385,7 +385,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
               onClick={() =>
                 void navigate({
                   to: NEW_BATCH_PATH,
-                  search: { repository: batch.repositoryId },
+                  search: { repository: batch.repositoryId, issues: undefined },
                 })}
             >
               {translate("batches.action.startAnother" as never)}

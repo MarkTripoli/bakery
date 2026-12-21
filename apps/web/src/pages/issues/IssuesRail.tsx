@@ -122,7 +122,7 @@ export function IssuesRail(
                           event.preventDefault();
                           void navigate({
                             to: "/tasks/issues/batches/new",
-                            search: { repository: undefined },
+                            search: { repository: undefined, issues: undefined },
                           });
                         }}
                       >

@@ -170,9 +170,9 @@ export function BatchStartPage() {
         ? [...chosen.filter((other) => other !== id), id]
         : chosen.filter((other) => other !== id),
     );
-  const firstIssue = view?.issues.find((issue) =>
-    chosen.includes(issue.externalTicketId)
-  ) ?? view?.issues[0];
+  const firstIssue =
+    view?.issues.find((issue) => chosen.includes(issue.externalTicketId)) ??
+      view?.issues[0];
 
   const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const spendRequired = startable.data?.spendRequired ?? spendLimited;
