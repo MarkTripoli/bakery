@@ -20,6 +20,11 @@ import {
   seedRun,
   seedViewer,
 } from "../helpers/workflow-step-run-seed.ts";
+import {
+  RUN_STEP_COLUMNS,
+  type RunStepRow,
+  toRunStep,
+} from "../../apps/server/src/modules/work/run-query.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 import {
   brokeredGitLauncher,
@@ -392,6 +397,21 @@ test("a delivery.push_run_branch step whose push exits non-zero fails at once wi
     const waiting = await runnerWith(timingOut).run(step("bakery/waiting"));
     assertEquals(waiting, { kind: "pending", reason: "git_launcher_timeout" });
     assertEquals(await remoteBranch(remote, "bakery/waiting"), null);
+    await fixture.pgDatabase.query(
+      `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+         position, iteration, status, input, dispatch)
+       values ($1, $2, $3, 'deliver.push', 2, 1, 'pending', '{}',
+         jsonb_build_object('stepWaitingReason', $4::text))`,
+      [crypto.randomUUID(), seed.organizationId, runId, "git_launcher_timeout"],
+    );
+    const waitingStep = toRunStep(
+      (await fixture.pgDatabase.query<RunStepRow>(
+        `select ${RUN_STEP_COLUMNS} from bakery.run_steps
+          where run_id = $1 and step_key = 'deliver.push'`,
+        [runId],
+      )).rows[0]!,
+    );
+    assertEquals(waitingStep.waitingReason, "git_launcher_timeout");
 
     const unreadable: GitLauncherRunner = (args, stdin) =>
       args[0] === "ls-remote-auth"
