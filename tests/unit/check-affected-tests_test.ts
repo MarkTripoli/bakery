@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { join } from "node:path";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   affectedTestsReport,
@@ -15,8 +16,11 @@ import {
   completedResult,
   disposeRun,
   evidenceOf,
+  exists,
+  faultCode,
   runCheckExecutor,
   sh,
+  waitFor,
 } from "../helpers/deterministic-checks/runner-fixture.ts";
 
 const PINNED_LIST_TEST =
@@ -366,6 +370,105 @@ test("a throwaway integration database is removed when the integration command d
     }],
   });
   try {
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+const SELECTED_INTEGRATION_FILES = {
+  "apps/server/src/code.ts": "export {};\n",
+  "tests/integration/covers_test.ts":
+    'import "../../apps/server/src/code.ts";\n',
+};
+
+const UNIT_COMMAND = {
+  id: "test",
+  argv: [...sh('echo "unit ran"'), "sh", "tests/unit/"],
+};
+
+test("a throwaway integration database is removed once when the run is canceled while it is being acquired", async () => {
+  const scratch = await committedScratch(SELECTED_INTEGRATION_FILES);
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const run = await runCheckExecutor({
+    scratch,
+    signal: controller.signal,
+    integrationDatabase: {
+      acquire: () => {
+        calls.push("acquire");
+        controller.abort();
+        return Promise.resolve({
+          name: "bakery_check_fake",
+          environment: { DATABASE_URL: "postgres://fresh" },
+          loopbackPorts: [],
+          release: () => {
+            calls.push("release");
+            return Promise.resolve(true);
+          },
+        });
+      },
+      sweep: () => Promise.resolve(),
+    },
+    integrationCommand: [...sh('echo "integration ok"'), "sh"],
+    commands: [UNIT_COMMAND],
+  });
+  try {
+    assertEquals(run.outcome.status, "canceled");
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a throwaway integration database is removed once when the run is canceled during the integration command", async () => {
+  const scratch = await committedScratch(SELECTED_INTEGRATION_FILES);
+  const startedMarker = join(scratch.markers, "integration-started");
+  const controller = new AbortController();
+  const { provider, calls } = recordingProvider();
+  const pending = runCheckExecutor({
+    scratch,
+    signal: controller.signal,
+    integrationDatabase: provider,
+    integrationCommand: [
+      ...sh(`echo started > '${startedMarker}'; exec sleep 60`),
+      "sh",
+    ],
+    commands: [UNIT_COMMAND],
+  });
+  await waitFor(() => exists(startedMarker), "integration command start");
+  controller.abort();
+  const run = await pending;
+  try {
+    assertEquals(run.outcome.status, "canceled");
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a throwaway integration database is removed once when the integration teardown cannot be confirmed", async () => {
+  const scratch = await committedScratch(SELECTED_INTEGRATION_FILES);
+  const { provider, calls } = recordingProvider();
+  const run = await runCheckExecutor({
+    scratch,
+    integrationDatabase: provider,
+    groupKillExecutable: "/nonexistent/bakery-kill",
+    killGroup: () => {
+      throw Object.assign(new Error("group kill refused by the test"), {
+        name: "PermissionDenied",
+        code: "EPERM",
+      });
+    },
+    limits: { outputBytes: 1_024 },
+    integrationCommand: [
+      ...sh("head -c 4096 /dev/zero | tr '\\0' x; exec sleep 5"),
+      "sh",
+    ],
+    commands: [UNIT_COMMAND],
+  });
+  try {
+    assertEquals(faultCode(run.outcome), "CHECK_HARNESS_TEARDOWN_UNCONFIRMED");
     assertEquals(calls, ["acquire", "release"]);
   } finally {
     await disposeRun(run);
