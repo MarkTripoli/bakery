@@ -10,6 +10,17 @@ export const COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE =
 
 export const ANSWERER_FALLBACK_INTENT = "agent_output";
 
+export const REROUTABLE_TURN_FAILURES = [
+  "coordinator_harness_unsupported",
+  "coordinator_credential_unavailable",
+  "coordinator_billing_unsupported",
+  "coordinator_usage_limited",
+] as const;
+
+export function failureMovesToNextAgent(code: string): boolean {
+  return (REROUTABLE_TURN_FAILURES as readonly string[]).includes(code);
+}
+
 export function canAnswerLiveTurn(harness: string): boolean {
   return LiveCoordinatorHarnessSchema.safeParse(harness).success;
 }

@@ -4,6 +4,7 @@ import {
   answererFallbackNotice,
   type AnsweringCandidate,
   canAnswerLiveTurn,
+  failureMovesToNextAgent,
   COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE,
   LIVE_COORDINATOR_HARNESSES,
   pickAnsweringAgent,
@@ -80,6 +81,25 @@ test("an agent that already failed this turn is skipped for the next one", () =>
     pickAnsweringAgent([codex, claude, spare], ["claude-agent"])?.agentId,
     "spare-agent",
   );
+});
+
+test("usage, rate-limit, credential, harness and billing failures move the turn to the next agent", () => {
+  for (
+    const code of [
+      "coordinator_usage_limited",
+      "coordinator_credential_unavailable",
+      "coordinator_harness_unsupported",
+      "coordinator_billing_unsupported",
+    ]
+  ) assert(failureMovesToNextAgent(code), code);
+  for (
+    const code of [
+      "coordinator_timeout",
+      "coordinator_output_invalid",
+      "coordinator_aborted",
+      "coordinator_worker_busy",
+    ]
+  ) assert(!failureMovesToNextAgent(code), code);
 });
 
 test("no agent answers when none can answer chat", () => {

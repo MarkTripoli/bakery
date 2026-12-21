@@ -535,11 +535,72 @@ test("(h2) a chat whose only agent runs on codex has no answering agent and no j
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-h2", { harness: "codex" });
     await ask(fx, live, "codex chat");
-    const started = await startTurn(live, workerExecutor(fx));
-    assertEquals((await started.run).kind, "processed");
+    const claim = await claimNextTurn(fx.runtimePgDatabase, {
+      organizationId: live.seed.organizationId,
+      conversationId: live.seed.conversationId,
+      leaseMs: 60_000,
+    });
+    assertEquals(claim.kind, "terminal");
     const [turn] = await turns(fx, live);
     assertEquals(turn.failure?.code, "coordinator_unconfigured");
     assertEquals((await jobs(fx, live)).length, 0);
+  }));
+
+test("(h3) a chat that prefers a codex agent is answered by the claude code agent with one line saying so", () =>
+  withLiveWorker(async (fx) => {
+    const live = await seedLive(fx, "lc-h3", { harness: "codex" });
+    const db = fx.pgDatabase;
+    const orgId = live.seed.organizationId;
+    await db.query(
+      `update bakery.agent_definitions set name = 'Codex agent'
+        where organization_id = $1 and slug = 'coordinator'`,
+      [orgId],
+    );
+    const claudeId = crypto.randomUUID();
+    const claudeVersionId = crypto.randomUUID();
+    await db.query(
+      `insert into bakery.agent_definitions (id, organization_id, slug, name, enabled)
+       values ($1, $2, 'claude-code', 'Claude Code', true)`,
+      [claudeId, orgId],
+    );
+    await db.query(
+      `insert into bakery.agent_versions (id, organization_id, agent_id, revision, config, digest, created_by)
+       select $1, version.organization_id, $3, 1,
+              jsonb_set(version.config, '{harness}', '"claude_code"'), $4, version.created_by
+         from bakery.agent_versions version
+         join bakery.agent_definitions agent on agent.active_version_id = version.id
+        where agent.organization_id = $2 and agent.slug = 'coordinator'`,
+      [claudeVersionId, orgId, claudeId, `digest-${claudeVersionId}`],
+    );
+    await db.query(
+      `update bakery.agent_definitions set active_version_id = $3
+        where organization_id = $1 and id = $2`,
+      [orgId, claudeId, claudeVersionId],
+    );
+    const worker = await registeredWorker(fx, { name: "live-worker-h3" });
+    await ask(fx, live, "codex preferred");
+    const notices = await db.query<{ body: string }>(
+      `select body from bakery.messages
+        where conversation_id = $1 and message_type = 'system'`,
+      [live.seed.conversationId],
+    );
+    assertEquals(notices.rows.map((row) => row.body), [
+      "Codex agent can't answer here, so Claude Code answered.",
+    ]);
+    const answeredBy = await db.query<{ agentVersionId: string }>(
+      `select agent_version_id as "agentVersionId" from bakery.conversation_turns
+        where conversation_id = $1`,
+      [live.seed.conversationId],
+    );
+    assertEquals(answeredBy.rows, [{ agentVersionId: claudeVersionId }]);
+    const started = await startTurn(live, workerExecutor(fx));
+    await workerAnswers(fx, worker, {
+      effects: [{ type: "reply", body: "Answered by Claude Code." }],
+    });
+    assertEquals((await started.run).kind, "processed");
+    assertEquals((await turns(fx, live)).map((turn) => turn.status), [
+      "completed",
+    ]);
   }));
 
 test("(i) a busy worker gives coordinator_worker_busy after one attempt", () =>

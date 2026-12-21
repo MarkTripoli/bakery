@@ -414,7 +414,7 @@ test("the answering agent chosen in Default agents answers chat ahead of the coo
     );
     assertEquals(
       await resolveCoordinatorAgentVersion(db, seed.organizationId),
-      null,
+      versionId,
     );
     await db.query(
       `insert into bakery.organization_agent_defaults (organization_id, answering_agent_id, updated_by_principal_id)

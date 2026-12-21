@@ -18,6 +18,7 @@ import {
   type OpenedWorkflowDraft,
   pinTurnWorkflowDrafts,
 } from "../workflows/opened-drafts.ts";
+import { failureMovesToNextAgent } from "./coordinator-harness.ts";
 import {
   admitQueuedTurn,
   lockConversationScope,
@@ -193,12 +194,6 @@ async function scopeFacts(
     repositoryId: row.rows[0]?.repository_id ?? null,
   };
 }
-
-const REROUTABLE_FAILURES: ReadonlySet<string> = new Set([
-  "coordinator_harness_unsupported",
-  "coordinator_credential_unavailable",
-  "coordinator_billing_unsupported",
-]);
 
 async function rerouteToNextAnswerer(
   transaction: PgTransactionClient,
@@ -754,7 +749,7 @@ async function applyOutcome(
       return { kind: "lost" } as const;
     }
     if (outcome.status === "failed") {
-      if (REROUTABLE_FAILURES.has(outcome.code)) {
+      if (failureMovesToNextAgent(outcome.code)) {
         await rerouteToNextAnswerer(
           transaction,
           turn,
