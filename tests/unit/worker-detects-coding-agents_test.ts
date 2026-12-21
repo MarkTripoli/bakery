@@ -289,6 +289,23 @@ test("a rejected Claude credential reads signed out although auth status exits 0
   assertEquals(signIn("harness.claude"), "signed_in");
 });
 
+test("a rejected Claude credential with no readable credential file does not keep Claude signed out forever", async () => {
+  const agents = new AgentDetector({
+    targets: [target("claude_code"), target("codex")],
+    run: scripted(ALL_SIGNED_IN_ONE_OUT).run,
+    credentialFingerprint: () => null,
+    now: () => new Date("2026-11-28T12:00:00.000Z"),
+    monotonicNow: () => 0,
+    random: () => 0,
+  });
+  agents.markCredentialRejected("claude_code");
+  await agents.detect("refresh");
+  assertEquals(
+    byKey(agents.inventoryComponents())["harness.claude"]?.signIn,
+    "signed_in",
+  );
+});
+
 test("a sign-in change or a fifteen-minute bucket changes the reported component status", () => {
   const base = {
     componentKey: "harness.claude",

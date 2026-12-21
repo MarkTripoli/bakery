@@ -101,6 +101,17 @@ test("one status per agent, the one that blocks work first", () => {
   );
 });
 
+test("a Claude agent reported signed out shows the sign-in status until it reports signed in again", () => {
+  assertEquals(
+    statusOf(detected("claude_code", { signIn: "signed_out" })),
+    "signIn",
+  );
+  assertEquals(
+    statusOf(detected("claude_code", { signIn: "signed_in" })),
+    "ready",
+  );
+});
+
 test("the newest evidence decides whether an agent is signed in", () => {
   const out = detected("claude_code", { signIn: "signed_out" });
   assertEquals(

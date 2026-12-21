@@ -324,8 +324,12 @@ export class AgentDetector {
   }
 
   #credentialStillRejected(agentKey: CodingAgentKey): boolean {
-    if (!this.#rejected.has(agentKey)) return false;
-    if (this.#credentialFingerprint(agentKey) === this.#rejected.get(agentKey)) {
+    const rejectedFingerprint = this.#rejected.get(agentKey);
+    if (rejectedFingerprint === undefined) return false;
+    if (
+      rejectedFingerprint !== null &&
+      this.#credentialFingerprint(agentKey) === rejectedFingerprint
+    ) {
       return true;
     }
     this.#rejected.delete(agentKey);
