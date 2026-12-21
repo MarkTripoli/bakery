@@ -27,6 +27,120 @@ export function plainCheckOutput(text: string): string {
   ).toWellFormed();
 }
 
+const FAILURE_DIGEST_HEADING = "[failing tests]\n";
+const FAILURE_BLOCK_MAX_CHARS = 700;
+const FAILURE_DIGEST_MAX_CHARS = 2_000;
+const NODE_TEST_LOCATION = /^test at \S+$/;
+const NODE_TEST_FAILURE = /^✖ (?!failing tests:).+$/;
+const FAILED_FILE_LINE = /^failed file: \S+/;
+const DENO_ERROR_HEADER = /^.+ => \S+:\d+:\d+$/;
+const DENO_FAILED_LINE = /^.+ \.\.\. FAILED\b/;
+const DENO_ERROR_LINE = /^error: \S/;
+const DENO_SECTION_HEADING = /^ [A-Z]+ $/;
+const DENO_ERROR_BODY_MAX_LINES = 30;
+const STACK_FRAME = /^\s+at /;
+const INDENTED = /^\s+\S/;
+
+function clipped(text: string, maxChars: number): string {
+  return text.length <= maxChars
+    ? text
+    : `${text.slice(0, Math.max(0, maxChars - 1))}…`.toWellFormed();
+}
+
+function nextNonBlank(
+  lines: readonly string[],
+  from: number,
+): string | undefined {
+  for (let index = from; index < lines.length; index += 1) {
+    if (lines[index]!.trim() !== "") return lines[index];
+  }
+  return undefined;
+}
+
+function detailLines(lines: readonly string[], from: number): string[] {
+  const detail: string[] = [];
+  for (let index = from; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (line.trim() === "") {
+      const next = nextNonBlank(lines, index + 1);
+      if (next === undefined || !INDENTED.test(next)) break;
+      detail.push(line);
+      continue;
+    }
+    if (!INDENTED.test(line)) break;
+    detail.push(line);
+    if (STACK_FRAME.test(line)) break;
+  }
+  return detail;
+}
+
+function denoDetailLines(lines: readonly string[], from: number): string[] {
+  const first = lines[from];
+  if (first === undefined || !DENO_ERROR_LINE.test(first)) {
+    return detailLines(lines, from);
+  }
+  return [first, ...denoErrorBody(lines, from + 1)];
+}
+
+function denoErrorBody(lines: readonly string[], from: number): string[] {
+  const body: string[] = [];
+  for (
+    let index = from;
+    index < lines.length && body.length < DENO_ERROR_BODY_MAX_LINES;
+    index += 1
+  ) {
+    const line = lines[index]!;
+    if (DENO_ERROR_HEADER.test(line) || DENO_SECTION_HEADING.test(line)) break;
+    body.push(line);
+    if (STACK_FRAME.test(line)) break;
+  }
+  return body;
+}
+
+export function failingTestDigest(
+  text: string,
+  maxChars: number = FAILURE_DIGEST_MAX_CHARS,
+): string {
+  const lines = plainCheckOutput(text).split("\n");
+  const blocks: string[] = [];
+  const failedFiles: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (FAILED_FILE_LINE.test(line)) {
+      failedFiles.push(line);
+      continue;
+    }
+    if (NODE_TEST_LOCATION.test(line)) {
+      const name = lines[index + 1];
+      if (name === undefined || !NODE_TEST_FAILURE.test(name)) continue;
+      const head = [line, name, ...detailLines(lines, index + 2)];
+      blocks.push(head.join("\n"));
+      continue;
+    }
+    if (DENO_ERROR_HEADER.test(line) || DENO_FAILED_LINE.test(line)) {
+      const head = [line, ...denoDetailLines(lines, index + 1)];
+      blocks.push(head.join("\n"));
+    }
+  }
+  const seen = new Set<string>();
+  const parts = [...blocks, ...new Set(failedFiles)]
+    .filter((part) => !seen.has(part) && seen.add(part))
+    .map((part) => clipped(part, FAILURE_BLOCK_MAX_CHARS));
+  if (parts.length === 0) return "";
+  return clipped(parts.join("\n"), maxChars);
+}
+
+function tailOf(joined: string, maxChars: number): string {
+  if (joined.length <= maxChars) return joined;
+  const room = Math.max(0, maxChars - TRUNCATION_MARKER.length);
+  const tail = room === 0 ? "" : joined.slice(joined.length - room);
+  const lineStart = tail.indexOf("\n");
+  const cut = lineStart >= 0 && lineStart < tail.length / 2
+    ? tail.slice(lineStart + 1)
+    : tail;
+  return `${TRUNCATION_MARKER}${cut}`;
+}
+
 export function checkOutputTail(
   stdout: string,
   stderr: string,
@@ -40,13 +154,14 @@ export function checkOutputTail(
     "\n",
   );
   if (joined.length <= maxChars) return joined;
-  const room = Math.max(0, maxChars - TRUNCATION_MARKER.length);
-  const tail = joined.slice(joined.length - room);
-  const lineStart = tail.indexOf("\n");
-  const cut = lineStart >= 0 && lineStart < tail.length / 2
-    ? tail.slice(lineStart + 1)
-    : tail;
-  return `${TRUNCATION_MARKER}${cut}`.toWellFormed();
+  const digestRoom = Math.min(
+    FAILURE_DIGEST_MAX_CHARS,
+    Math.floor(maxChars / 2) - FAILURE_DIGEST_HEADING.length - 1,
+  );
+  const digest = digestRoom > 0 ? failingTestDigest(joined, digestRoom) : "";
+  if (digest === "") return tailOf(joined, maxChars).toWellFormed();
+  const head = `${FAILURE_DIGEST_HEADING}${digest}\n`;
+  return `${head}${tailOf(joined, maxChars - head.length)}`.toWellFormed();
 }
 
 type CheckEvidence = Readonly<
