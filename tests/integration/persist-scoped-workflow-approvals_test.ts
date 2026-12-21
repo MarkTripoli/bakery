@@ -212,7 +212,7 @@ test("request changes yields revision N+1; approving N is refused; N+1 admits ex
     assertEquals(consumed.consumedByRunId, (await started.json()).id);
   }));
 
-test("two concurrent runs.create with one approvalId admit exactly one run and both name it", () =>
+test("two concurrent runs.create with one approvalId admit exactly one run", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(task);
@@ -220,8 +220,7 @@ test("two concurrent runs.create with one approvalId admit exactly one run and b
       f.startRun(task.taskId, { approvalId: approval.id }),
       f.startRun(task.taskId, { approvalId: approval.id }),
     ]);
-    assertEquals([a.status, b.status], [201, 201]);
-    assertEquals((await a.json()).id, (await b.json()).id);
+    assertEquals([a.status, b.status].sort(), [201, 409]);
     assertEquals(await f.runCount(task.taskId), 1);
     assertEquals((await f.getApproval(approval.id)).status, "consumed");
   }));
@@ -714,6 +713,7 @@ test("consuming an approval returns the exact approved revision, which reaches t
           planning_only: false,
         },
         approvalId: approval.id,
+        runId: crypto.randomUUID(),
         requestId: crypto.randomUUID(),
         traceId: crypto.randomUUID(),
       });
@@ -759,6 +759,7 @@ test("consuming an approval returns the exact approved revision, which reaches t
                 planning_only: false,
               },
               approvalId: approval.id,
+              runId: crypto.randomUUID(),
               requestId: crypto.randomUUID(),
               traceId: crypto.randomUUID(),
             }),
