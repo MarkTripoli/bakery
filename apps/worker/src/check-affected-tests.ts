@@ -209,7 +209,9 @@ export function integrationDatabaseEnvironment(
   source: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> | null {
   const found: Record<string, string> = {};
-  for (const [name, hostName] of Object.entries(INTEGRATION_DATABASE_VARIABLES)) {
+  for (
+    const [name, hostName] of Object.entries(INTEGRATION_DATABASE_VARIABLES)
+  ) {
     const value = source[hostName];
     if (value === undefined || value.length === 0) return null;
     found[name] = value;
