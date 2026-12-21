@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   isNotFound,
@@ -396,6 +396,18 @@ async function markInstallRetry(
   );
 }
 
+async function markStartRetry(
+  output: NativeOutputSink | undefined,
+  what: string,
+): Promise<void> {
+  await output?.write(
+    "stderr",
+    new TextEncoder().encode(
+      `\n[bakery] ${what}, trying once more\n`,
+    ),
+  );
+}
+
 function installNetworkFault(
   checkId: string,
   tries: number,
@@ -519,8 +531,10 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
   let child: SpawnedChild;
   try {
     const launched = options.launch?.(options.argv, options.environment);
+    const executable = launched?.executable ?? options.argv[0]!;
+    if (executable.startsWith("/")) await stat(executable);
     child = await spawnHarnessProcess({
-      executable: launched?.executable ?? options.argv[0]!,
+      executable,
       args: launched?.args ?? options.argv.slice(1),
       cwd: options.cwd,
       environment: options.environment,
@@ -1069,7 +1083,6 @@ async function executeCheck(
           ? withChangedTests(argv, runFiles)
           : argv;
         const followUpArgv = selectedOnly ? null : extraArgv;
-        const left = Math.max(1, Math.floor(remainingMs()));
         let session: CheckNetworkSession | undefined;
         try {
           session = await options.checkNetwork?.open({
@@ -1090,16 +1103,31 @@ async function executeCheck(
           throw error;
         }
         try {
-          const resolved = await toolResolves(argv[0]!, {
-            cwd: layout.worktree,
-            launch: session?.launch,
-            environment,
-            deadlineMs: limits.probeMs,
-            drainMs: limits.pumpDrainMs,
-            signal,
-            groupKillExecutable: options.groupKillExecutable,
-            killGroup: options.killGroup,
-          }, { ...limits, probeMs: Math.min(limits.probeMs, left) });
+          const probe = () =>
+            toolResolves(argv[0]!, {
+              cwd: layout.worktree,
+              launch: session?.launch,
+              environment,
+              deadlineMs: limits.probeMs,
+              drainMs: limits.pumpDrainMs,
+              signal,
+              groupKillExecutable: options.groupKillExecutable,
+              killGroup: options.killGroup,
+            }, {
+              ...limits,
+              probeMs: Math.min(
+                limits.probeMs,
+                Math.max(1, Math.floor(remainingMs())),
+              ),
+            });
+          let resolved = await probe();
+          if (resolved === false && !signal.aborted && remainingMs() > 0) {
+            await markStartRetry(
+              output,
+              `the ${planned.checkId} tool was not found`,
+            );
+            resolved = await probe();
+          }
           if (typeof resolved === "object") {
             return harnessCanceledOutcome(resolved.teardown);
           }
@@ -1137,9 +1165,26 @@ async function executeCheck(
                 killGroup: options.killGroup,
               });
             };
+            const runStarting = async (
+              runArgv: readonly string[] = primaryArgv,
+              runPreamble: string | undefined = preamble,
+            ) => {
+              let started = await runOnce(runArgv, runPreamble);
+              if (
+                started.kind === "not_started" && !signal.aborted &&
+                remainingMs() > 0
+              ) {
+                await markStartRetry(
+                  output,
+                  `the ${planned.checkId} command did not start`,
+                );
+                started = await runOnce(runArgv, runPreamble);
+              }
+              return started;
+            };
             const installing = isDependencyInstall(argv);
             const retry = options.installRetry ?? CHECK_INSTALL_RETRY;
-            let run = await runOnce();
+            let run = await runStarting();
             for (let failedTries = 1; installing; failedTries += 1) {
               const failure = networkFetchFailure(run, hosts);
               if (failure === undefined) break;
@@ -1159,7 +1204,7 @@ async function executeCheck(
                 retry.attempts,
                 failure,
               );
-              run = await runOnce();
+              run = await runStarting();
             }
             if (run.kind === "aborted") {
               return harnessCanceledOutcome(run.teardown);
@@ -1170,7 +1215,7 @@ async function executeCheck(
             ) return harnessTeardownFault("CHECK", run.teardown);
             observed = run.kind === "finished"
               ? withBlockedHosts(observedFrom(run), hosts)
-              : notRun("tool_missing");
+              : notRun("command_not_started");
             if (
               followUpArgv !== null && run.kind === "finished" &&
               observed.result === "passed" && remainingMs() <= 0
@@ -1186,7 +1231,7 @@ async function executeCheck(
               followUpArgv !== null && run.kind === "finished" &&
               observed.result === "passed" && remainingMs() > 0
             ) {
-              const extra = await runOnce(followUpArgv, extraPreamble);
+              const extra = await runStarting(followUpArgv, extraPreamble);
               if (extra.kind === "aborted") {
                 return harnessCanceledOutcome(extra.teardown);
               }
@@ -1195,7 +1240,7 @@ async function executeCheck(
                 extra.teardown.status === "unconfirmed"
               ) return harnessTeardownFault("CHECK", extra.teardown);
               if (extra.kind === "not_started") {
-                observed = notRun("tool_missing");
+                observed = notRun("command_not_started");
               }
               if (extra.kind === "finished") {
                 const extraObserved = withBlockedHosts(

@@ -499,6 +499,177 @@ export function registerRunnerCases(): void {
     }
   });
 
+  const failingStarts = (failOnLaunch: (call: number) => boolean) => {
+    let calls = 0;
+    return {
+      launches: () => calls,
+      network: {
+        open: () =>
+          Promise.resolve({
+            launch: (argv: readonly string[]) => {
+              calls += 1;
+              return failOnLaunch(calls)
+                ? { executable: "/nonexistent/bakery-start-failure", args: [] }
+                : { executable: argv[0]!, args: argv.slice(1) };
+            },
+            close: () => Promise.resolve(),
+          }),
+        sweep: () => Promise.resolve(),
+      },
+    };
+  };
+
+  test(
+    "a command that fails to start once is tried again and passes",
+    async () => {
+      const scratch = await committedScratch();
+      const starts = failingStarts((call) => call === 2);
+      const run = await runCheckExecutor({
+        scratch,
+        checkNetwork: starts.network,
+        commands: [{ id: "install", argv: sh("exit 0") }],
+      });
+      try {
+        const result = completedResult(run.outcome);
+        assertEquals(
+          result.observations.map(({ checkId, result, reason }) =>
+            `${checkId}:${result}/${reason}`
+          ),
+          ["install:passed/verified"],
+        );
+        assertEquals(result.allRequired, true);
+        assertEquals(starts.launches(), 3);
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
+  test(
+    "a command that still cannot start after the retry is unavailable/command_not_started, not tool_missing",
+    async () => {
+      const scratch = await committedScratch();
+      const starts = failingStarts((call) => call >= 2);
+      const run = await runCheckExecutor({
+        scratch,
+        checkNetwork: starts.network,
+        commands: [{ id: "install", argv: sh("exit 0") }],
+      });
+      try {
+        const result = completedResult(run.outcome);
+        assertEquals(
+          result.observations.map(({ checkId, result, reason }) =>
+            `${checkId}:${result}/${reason}`
+          ),
+          ["install:unavailable/command_not_started"],
+        );
+        assertEquals(result.allRequired, false);
+        assertEquals(result.failedCheckIds, [
+          result.observations[0]!.checkRunId,
+        ]);
+        assertEquals(starts.launches(), 3);
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
+  test(
+    "a tool probe that fails once is tried again and the command then runs",
+    async () => {
+      const scratch = await committedScratch();
+      const starts = failingStarts((call) => call === 1);
+      const run = await runCheckExecutor({
+        scratch,
+        checkNetwork: starts.network,
+        commands: [{ id: "install", argv: sh("exit 0") }],
+      });
+      try {
+        const result = completedResult(run.outcome);
+        assertEquals(
+          result.observations.map(({ checkId, result, reason }) =>
+            `${checkId}:${result}/${reason}`
+          ),
+          ["install:passed/verified"],
+        );
+        assertEquals(starts.launches(), 3);
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
+  test(
+    "a tool probe that fails twice is unavailable/tool_missing and the command never runs",
+    async () => {
+      const scratch = await committedScratch();
+      const starts = failingStarts((call) => call <= 2);
+      const run = await runCheckExecutor({
+        scratch,
+        checkNetwork: starts.network,
+        commands: [{ id: "install", argv: sh("exit 0") }],
+      });
+      try {
+        const result = completedResult(run.outcome);
+        assertEquals(
+          result.observations.map(({ checkId, result, reason }) =>
+            `${checkId}:${result}/${reason}`
+          ),
+          ["install:unavailable/tool_missing"],
+        );
+        assertEquals(starts.launches(), 2);
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
+  test(
+    "a follow-up command that fails to start once is tried again and passes",
+    async () => {
+      const scratch = await committedScratch({ "src/code.ts": "export {};\n" });
+      const starts = failingStarts((call) => call === 3);
+      const run = await runCheckExecutor({
+        scratch,
+        checkNetwork: starts.network,
+        checks: ["test"],
+        affectedTestsCommandId: "affected",
+        commands: [
+          { id: "test", argv: [...sh("exit 0"), "tests/unit/"] },
+          {
+            id: "affected",
+            mode: "guide",
+            argv: [...sh("exit 0"), "sh"],
+          },
+        ],
+      });
+      try {
+        const result = completedResult(run.outcome);
+        assertEquals(
+          result.observations.map(({ checkId, result, reason }) =>
+            `${checkId}:${result}/${reason}`
+          ),
+          ["test:passed/verified"],
+        );
+        assertEquals(starts.launches(), 4);
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
+  test(
+    "a command_not_started reason is unavailable in the contract",
+    () => {
+      assertEquals(CHECK_REASON_RESULTS.command_not_started, "unavailable");
+    },
+  );
+
   test(
     "a pnpm script gone from package.json is not run, is command_missing and blocks",
     async () => {

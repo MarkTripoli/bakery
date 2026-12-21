@@ -135,6 +135,7 @@ export type DeliveryDecisionInput<
    * the candidate under review.
    */
   readonly checkFacts: readonly DecisionCheckFact[];
+  readonly earlierPassedInstallCheckIds?: readonly string[];
   readonly review: DecisionReview;
   /** Decisions already recorded for this run, in any order. */
   readonly priorDecisions: readonly PriorDecision[];
@@ -434,17 +435,30 @@ export function decideDelivery(
   const failedChecks = blocking.filter(({ status }) => status === "failed")
     .map((evaluation) => failedCheckOf(evaluation, facts));
 
+  const earlierInstallPasses = new Set(
+    input.earlierPassedInstallCheckIds ?? [],
+  );
+  const startFailureOnly = (evaluation: EvidenceEvaluation): boolean => {
+    if (evaluation.status !== "unavailable" || evaluation.rowId === null) {
+      return false;
+    }
+    const fact = facts.get(evaluation.rowId);
+    return fact !== undefined && fact.installsDependencies &&
+      (fact.reason === "tool_missing" ||
+        fact.reason === "command_not_started") &&
+      earlierInstallPasses.has(fact.checkId);
+  };
+  const open = blocking.filter((evaluation) => !startFailureOnly(evaluation));
+
   // Rows 2 and 3.
-  if (
-    blocking.some(({ status }) => status === "stale" || status === "missing")
-  ) {
+  if (open.some(({ status }) => status === "stale" || status === "missing")) {
     return result("stale_evidence", failedChecks);
   }
-  if (blocking.some(({ status }) => status === "unavailable")) {
+  if (open.some(({ status }) => status === "unavailable")) {
     return result("checks_unavailable", failedChecks);
   }
   // Row 4. Every blocking requirement left is a failed one.
-  if (blocking.length === 0 && blockingFingerprints.length === 0) {
+  if (open.length === 0 && blockingFingerprints.length === 0) {
     return result("clean", failedChecks);
   }
   if (

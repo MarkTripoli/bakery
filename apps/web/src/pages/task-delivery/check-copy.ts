@@ -3,7 +3,7 @@
 // result always has its reason, and one that could not run says it counts as
 // not passed.
 
-import type { MessageKey } from "@bakery/i18n";
+import type { MessageKey, Translator } from "@bakery/i18n";
 import type { CheckReason, CheckRow } from "./model.ts";
 
 const REASON_KEY: Readonly<
@@ -17,6 +17,7 @@ const REASON_KEY: Readonly<
   description_placeholder:
     "tasks.delivery.check.reason.description_placeholder",
   tool_missing: "tasks.delivery.check.reason.tool_missing",
+  command_not_started: "tasks.delivery.check.reason.command_not_started",
   command_missing: "tasks.delivery.check.reason.command_missing",
   unsupported_checker: "tasks.delivery.check.reason.not_configured",
   rule_unbound: "tasks.delivery.check.reason.not_configured",
@@ -37,6 +38,26 @@ export function reasonSentence(
 ): { key: MessageKey } | null {
   if (reason === null || reason === "verified") return null;
   return { key: REASON_KEY[reason] };
+}
+
+export function checksUnavailableBody(
+  t: Translator,
+  now: Readonly<{
+    unavailableChecks: number;
+    unavailableNamed?: Readonly<{ name: string; reason: CheckReason }>;
+  }>,
+): string {
+  const cause = now.unavailableNamed === undefined ? null : reasonSentence(
+    now.unavailableNamed.reason as Exclude<CheckReason, "exit_nonzero">,
+  );
+  return now.unavailableNamed === undefined || cause === null
+    ? t("tasks.delivery.now.stopped.checks.body", {
+      count: now.unavailableChecks,
+    })
+    : t("tasks.delivery.now.stopped.checks.bodyNamed", {
+      name: now.unavailableNamed.name,
+      cause: t(cause.key),
+    });
 }
 
 /** How long a check took as a table cell ("2 s", "2 min 14 s"), else null for a rule or no time. */

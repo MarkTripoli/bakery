@@ -286,13 +286,18 @@ export async function finalizeReview(
     })),
   });
 
-  const { verdict, facts: checkFacts } = await evaluateReviewedChecks(
+  const {
+    verdict,
+    facts: checkFacts,
+    earlierPassedInstallCheckIds,
+  } = await evaluateReviewedChecks(
     transaction,
     { organizationId, runId: job.runId, pins },
   );
   const outcome = decideDelivery({
     verdict,
     checkFacts,
+    earlierPassedInstallCheckIds,
     review: {
       status,
       findings: report.findings.map(({ fingerprint, severity }) => ({

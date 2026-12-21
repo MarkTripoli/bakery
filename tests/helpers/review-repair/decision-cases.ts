@@ -141,6 +141,7 @@ type Scenario = {
   maxLoopDurationMs?: number;
   elapsedMs?: number;
   budget?: [remaining: string, next: string] | null;
+  earlierInstallPasses?: string[];
 };
 
 type Built = {
@@ -243,6 +244,9 @@ function build(scenario: Scenario = {}): Built {
         current: identityFor(),
       }),
       checkFacts: facts,
+      ...(scenario.earlierInstallPasses === undefined
+        ? {}
+        : { earlierPassedInstallCheckIds: scenario.earlierInstallPasses }),
       review: {
         status: blockingCount === 0 ? "approved" : "changes_requested",
         findings,
@@ -432,9 +436,87 @@ const unavailableCases: Case[] = [
     },
     expected: stop("checks_unavailable", { failed: ["unit"], blocking: [2] }),
   },
+  {
+    name:
+      "an install that could not start stops the run when it never passed earlier",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "tool_missing", argv: INSTALL_ARGV },
+        { id: "unit", outcome: "pass" },
+      ],
+    },
+    expected: stop("checks_unavailable"),
+  },
+  {
+    name:
+      "a check that is not an install still stops the run when it could not start",
+    scenario: {
+      checks: [
+        { id: "unit", outcome: "tool_missing", argv: TYPECHECK_ARGV },
+      ],
+      earlierInstallPasses: ["unit"],
+    },
+    expected: stop("checks_unavailable"),
+  },
+  {
+    name:
+      "an earlier install pass does not excuse another check that could not run",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "tool_missing", argv: INSTALL_ARGV },
+        { id: "unit", outcome: "tool_missing" },
+      ],
+      earlierInstallPasses: ["install"],
+    },
+    expected: stop("checks_unavailable"),
+  },
+  {
+    name:
+      "an install that could not start for a reason other than start failure still stops the run",
+    scenario: {
+      checks: [
+        {
+          id: "install",
+          outcome: "skipped",
+          argv: INSTALL_ARGV,
+        },
+      ],
+      earlierInstallPasses: ["install"],
+    },
+    expected: stop("checks_unavailable"),
+  },
 ];
 
 const cleanCases: Case[] = [
+  {
+    name:
+      "an install with tool_missing that passed earlier in the run does not stop it",
+    scenario: {
+      checks: [
+        { id: "install", outcome: "tool_missing", argv: INSTALL_ARGV },
+        { id: "unit", outcome: "pass" },
+      ],
+      earlierInstallPasses: ["install"],
+    },
+    expected: { decision: "proceed", reason: "clean" },
+  },
+  {
+    name:
+      "an install with command_not_started that passed earlier in the run does not stop it",
+    scenario: {
+      checks: [
+        {
+          id: "install",
+          outcome: "tool_missing",
+          reason: "command_not_started",
+          argv: INSTALL_ARGV,
+        },
+        { id: "unit", outcome: "pass" },
+      ],
+      earlierInstallPasses: ["install"],
+    },
+    expected: { decision: "proceed", reason: "clean" },
+  },
   {
     name: "AC2 shape: a clean candidate with no history proceeds untouched",
     scenario: {},

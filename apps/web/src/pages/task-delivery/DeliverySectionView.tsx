@@ -38,6 +38,7 @@ import {
 import type { FinishedOffer } from "./run-after-finish.ts";
 import { MoreTriesDialog } from "./MoreTriesDialog.tsx";
 import type { MoreTriesPhase } from "./use-more-tries.ts";
+import { checksUnavailableBody } from "./check-copy.ts";
 import {
   type ApprovalChoice,
   type DeliveryModel,
@@ -430,9 +431,7 @@ function stoppedCopy(
     case "checks_unavailable":
       return tell(
         t("tasks.delivery.now.stopped.checks.title"),
-        t("tasks.delivery.now.stopped.checks.body", {
-          count: now.unavailableChecks,
-        }),
+        checksUnavailableBody(t, now),
       );
     case "reviewer_unavailable":
     case "review_failed":

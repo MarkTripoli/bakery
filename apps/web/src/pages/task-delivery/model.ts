@@ -36,6 +36,7 @@ export type CheckReason =
   | "rule_violation"
   | "description_placeholder"
   | "tool_missing"
+  | "command_not_started"
   | "command_missing"
   | "unsupported_checker"
   | "revision_unavailable"
@@ -581,6 +582,7 @@ export type NowCard =
       max: number;
       blocking: number;
       unavailableChecks: number;
+      unavailableNamed?: Readonly<{ name: string; reason: CheckReason }>;
       findingTitle: string | null;
       dispute?: DeliveryDispute;
       verdictArtifactId?: string | null;
@@ -1444,6 +1446,18 @@ function whenRunEnded(
   };
 }
 
+function namedUnavailable(
+  rows: readonly CheckRow[],
+): { unavailableNamed?: Readonly<{ name: string; reason: CheckReason }> } {
+  const row = rows.find((candidate) =>
+    candidate.olderSha === null && candidate.result === "unavailable" &&
+    candidate.reason !== null
+  );
+  return row === undefined || row.reason === null
+    ? {}
+    : { unavailableNamed: { name: row.name, reason: row.reason } };
+}
+
 function nowCard(
   {
     input,
@@ -1503,6 +1517,7 @@ function nowCard(
         blocking: latestDecision.blockingFingerprints.length ||
           blocking.length,
         unavailableChecks: checks.unavailable,
+        ...namedUnavailable(checks.rows),
         ...namedFinding(latestDecision, blocking[0]?.body),
         ...(input.phase ? { phase: input.phase } : {}),
         merged,

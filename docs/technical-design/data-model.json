@@ -7702,7 +7702,7 @@
         },
         {
           "name": "reason",
-          "type": "enum(verified,exit_nonzero,signal,deadline,output_limit,rule_violation,description_placeholder,tool_missing,command_missing,unsupported_checker,revision_unavailable,skipped,metadata_missing,metadata_too_large,rule_unbound,rule_binding_ambiguous,policy_missing,awaiting_result,canceled)",
+          "type": "enum(verified,exit_nonzero,signal,deadline,output_limit,rule_violation,description_placeholder,tool_missing,command_not_started,command_missing,unsupported_checker,revision_unavailable,skipped,metadata_missing,metadata_too_large,rule_unbound,rule_binding_ambiguous,policy_missing,awaiting_result,canceled)",
           "nullable": false,
           "references": null
         },

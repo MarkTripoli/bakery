@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
+import { createTranslator } from "@bakery/i18n";
 import {
+  checksUnavailableBody,
   limitMinutes,
   nameList,
   orderChecks,
@@ -62,6 +64,30 @@ test("a pass and a missing reason say nothing; every other reason has a sentence
         .map((reason) => reasonSentence(reason as never)!.key),
     ).size,
     1,
+  );
+});
+
+test("the run-stop body names the check and its cause, and falls back to a count", () => {
+  const t = createTranslator({ locale: "en", surface: "test" });
+  assertEquals(
+    checksUnavailableBody(t, {
+      unavailableChecks: 2,
+      unavailableNamed: { name: "install", reason: "command_not_started" },
+    }),
+    `The install check has no result, so the change cannot be judged. ${
+      t(reasonSentence("command_not_started")!.key)
+    }`,
+  );
+  assertEquals(
+    checksUnavailableBody(t, { unavailableChecks: 2 }),
+    t("tasks.delivery.now.stopped.checks.body", { count: 2 }),
+  );
+  assertEquals(
+    checksUnavailableBody(t, {
+      unavailableChecks: 1,
+      unavailableNamed: { name: "install", reason: "verified" },
+    }),
+    t("tasks.delivery.now.stopped.checks.body", { count: 1 }),
   );
 });
 
