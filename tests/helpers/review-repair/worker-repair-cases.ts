@@ -24,6 +24,7 @@ import {
 } from "../../../apps/worker/src/harness-common.ts";
 import {
   checkOutputTail,
+  failingTestDigest,
   REPAIR_CHECK_OUTPUT_MAX_CHARS,
   withFailedCheckOutput,
 } from "../../../apps/worker/src/repair-check-output.ts";
@@ -1728,6 +1729,135 @@ export function registerWorkerRepairCases(): void {
       "[stdout]\nok",
     );
     assertEquals(checkOutputTail("", "  \n", 100), "");
+    return Promise.resolve();
+  });
+
+  const NODE_FAILURE_OUTPUT = [
+    "✖ failing tests:",
+    "",
+    "test at tests/unit/worker-claude-harness_test.ts:41:1",
+    "✖ fakeClaude rejects the false arg (3.1ms)",
+    "  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+    "  ",
+    "  false !== true",
+    "  ",
+    "      at TestContext.<anonymous> (tests/unit/worker-claude-harness_test.ts:44:5)",
+    "      at async Test.run (node:internal/test_runner/test:1)",
+    "",
+    "done tests/unit/worker-claude-harness_test.ts exit 1",
+    "failed file: tests/unit/worker-claude-harness_test.ts",
+  ].join("\n");
+
+  repairTest(
+    "repair: a failing test's name and assertion text survive the output cap",
+    () => {
+      const passingLog = "✔ passing case (0.4ms)\n".repeat(600);
+      const output = checkOutputTail(
+        `${NODE_FAILURE_OUTPUT}\n${passingLog}`,
+        "",
+        REPAIR_CHECK_OUTPUT_MAX_CHARS,
+      );
+      assert(output.length <= REPAIR_CHECK_OUTPUT_MAX_CHARS);
+      assert(output.startsWith("[failing tests]\n"));
+      assertStringIncludes(output, "✖ fakeClaude rejects the false arg");
+      assertStringIncludes(output, "false !== true");
+      assertStringIncludes(output, "[earlier output cut]");
+      assertStringIncludes(
+        output,
+        "failed file: tests/unit/worker-claude-harness_test.ts",
+      );
+      const request = {
+        revision: 1,
+        findings: [],
+        failedChecks: [{ checkId: "unit", output }],
+      } as unknown as Parameters<typeof buildRepairPrompt>[0];
+      const prompt = buildRepairPrompt(request);
+      assertStringIncludes(prompt, "fakeClaude rejects the false arg");
+      assertStringIncludes(prompt, "false !== true");
+      return Promise.resolve();
+    },
+  );
+
+  const DENO_FAILURE_OUTPUT = [
+    "running 2 tests from ./tests/unit/a_test.ts",
+    "adds numbers ... FAILED (3ms)",
+    "subtracts numbers ... ok (1ms)",
+    "",
+    " ERRORS ",
+    "",
+    "adds numbers => ./tests/unit/a_test.ts:4:6",
+    "error: AssertionError: Values are not equal.",
+    "",
+    "",
+    "    [Diff] Actual / Expected",
+    "",
+    "-   3",
+    "+   4",
+    "",
+    "  throw new AssertionError(message);",
+    "        ^",
+    "    at assertEquals (https://jsr.io/@std/assert/1.0.0/equals.ts:50:9)",
+    "    at ./tests/unit/a_test.ts:5:3",
+    "",
+    " FAILURES ",
+    "",
+    "adds numbers => ./tests/unit/a_test.ts:4:6",
+    "",
+    "FAILED | 1 passed | 1 failed (10ms)",
+  ].join("\n");
+
+  repairTest(
+    "repair: a deno failure keeps the unindented error line and its assertion text",
+    () => {
+      const digest = failingTestDigest(DENO_FAILURE_OUTPUT, 2_000);
+      assertStringIncludes(
+        digest,
+        "adds numbers => ./tests/unit/a_test.ts:4:6",
+      );
+      assertStringIncludes(
+        digest,
+        "error: AssertionError: Values are not equal.",
+      );
+      assertStringIncludes(digest, "+   4");
+      assertStringIncludes(digest, "adds numbers ... FAILED (3ms)");
+      assert(!digest.includes("subtracts numbers"));
+      const passingLog = "ok line ... ok (1ms)\n".repeat(600);
+      const output = checkOutputTail(
+        `${DENO_FAILURE_OUTPUT}\n${passingLog}`,
+        "",
+        REPAIR_CHECK_OUTPUT_MAX_CHARS,
+      );
+      assert(output.startsWith("[failing tests]\n"));
+      assertStringIncludes(
+        output,
+        "error: AssertionError: Values are not equal.",
+      );
+      return Promise.resolve();
+    },
+  );
+
+  repairTest("repair: the failing test digest is bounded", () => {
+    const oversize = [
+      "test at tests/unit/a_test.ts:1:1",
+      "✖ first case (1ms)",
+      `  AssertionError: ${"x".repeat(5_000)}`,
+      "      at one (a.ts:1:1)",
+    ].join("\n");
+    const many = Array.from(
+      { length: 20 },
+      (_, index) =>
+        `test at tests/unit/b_test.ts:${
+          index + 1
+        }:1\n✖ case ${index} (1ms)\n  AssertionError: boom ${index}\n      at f (b.ts:1:1)`,
+    ).join("\n\n");
+    const digest = failingTestDigest(`${oversize}\n\n${many}`, 1_000);
+    assert(digest.length <= 1_000);
+    assertStringIncludes(digest, "✖ first case");
+    assertEquals(failingTestDigest("✔ all good\nok", 1_000), "");
+    assertEquals(
+      failingTestDigest("test at a.ts:1:1\n✖ failing tests:\n", 1_000),
+      "",
+    );
     return Promise.resolve();
   });
 }

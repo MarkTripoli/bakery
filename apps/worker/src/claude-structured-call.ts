@@ -18,6 +18,7 @@ import {
 } from "./measured-usage.ts";
 import type { JobAssignment } from "./types.ts";
 import { type MeteredModelKey, meteredModelKey } from "./model-key.ts";
+import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 
 /**
  * One bounded, structured-output Claude Code CLI call: credentials staged into
@@ -26,9 +27,6 @@ import { type MeteredModelKey, meteredModelKey } from "./model-key.ts";
  * the coordinator turn and the evaluation judge so both pick the model,
  * credentials and bounds the same way.
  */
-
-const CREDENTIAL_FAILURE_PATTERN =
-  /not logged in|please run \/login|authentication|invalid api key|oauth|credential|unauthori[sz]ed|\b401\b/i;
 
 /** The harness options one structured call reads. */
 export type ClaudeStructuredCallOptions = Pick<

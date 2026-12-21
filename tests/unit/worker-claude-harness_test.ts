@@ -874,7 +874,27 @@ test("Claude reports an authentication_failed stream as login_expired (#1962)", 
   );
   const fault = claudeFault(outcome);
   assertEquals(fault.code, "login_expired");
-  assertEquals(fault.retryable, false);
+  assertEquals(fault.retryable, true);
+  assert(
+    String(fault.detail).startsWith(
+      "Claude Code rejected the worker credentials.",
+    ),
+  );
+});
+
+test("Claude names a rejected sign-in instead of an unknown agent error", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-rejected-credentials-",
+    [
+      QUOTA_INIT,
+      `{"type":"result","subtype":"success","is_error":true,"result":"API Error: 401 OAuth token has expired","session_id":"${SESSION_ID}"}`,
+    ].join("\n"),
+    1,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "login_expired");
+  assertEquals(fault.retryable, true);
+  assertFalse(String(fault.detail).includes("(unknown)"));
 });
 
 test("Claude reports a signed-out result as login_expired and re-detects once", async () => {
@@ -897,7 +917,12 @@ test("Claude reports a signed-out result as login_expired and re-detects once", 
       );
       const fault = claudeFault(outcome);
       assertEquals(fault.code, "login_expired");
-      assertEquals(fault.retryable, false);
+      assertEquals(fault.retryable, true);
+      assert(
+        String(fault.detail).startsWith(
+          "Claude Code rejected the worker credentials.",
+        ),
+      );
     }
     assertEquals(detections, 2);
   }
