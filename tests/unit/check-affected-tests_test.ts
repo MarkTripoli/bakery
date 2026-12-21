@@ -217,16 +217,32 @@ test("the integration database environment needs every connection variable", () 
     integrationDatabaseEnvironment({ DATABASE_URL: "postgres://x" }),
     null,
   );
+  const urls = {
+    BAKERY_TEST_DATABASE_URL: "a",
+    BAKERY_TEST_APP_DATABASE_URL: "b",
+    BAKERY_TEST_ADMIN_DATABASE_URL: "c",
+  };
+  assertEquals(integrationDatabaseEnvironment(urls), null);
+  assertEquals(
+    integrationDatabaseEnvironment({
+      DATABASE_URL: "a",
+      BAKERY_APP_DATABASE_URL: "b",
+      BAKERY_ADMIN_DATABASE_URL: "c",
+      BAKERY_TEST_DATABASE_RESET_CONFIRMATION: "RESET_BAKERY_TEST_DATABASE",
+    }),
+    null,
+  );
   const environment = integrationDatabaseEnvironment({
-    DATABASE_URL: "a",
-    BAKERY_APP_DATABASE_URL: "b",
-    BAKERY_ADMIN_DATABASE_URL: "c",
+    ...urls,
+    BAKERY_TEST_DATABASE_RESET_CONFIRMATION: "RESET_BAKERY_TEST_DATABASE",
   });
+  assertEquals(environment?.DATABASE_URL, "a");
   assertEquals(environment?.BAKERY_APP_DATABASE_URL, "b");
   assertEquals(
     environment?.BAKERY_TEST_DATABASE_RESET_CONFIRMATION,
     "RESET_BAKERY_TEST_DATABASE",
   );
+  assertEquals(environment?.BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET, undefined);
 });
 
 test("a selected integration test that fails fails the test check", async () => {

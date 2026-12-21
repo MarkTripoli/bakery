@@ -144,11 +144,14 @@ export const INTEGRATION_LANE: ChangedTestLane = {
   owns: (path) => TEST_FILE.test(path) && path.startsWith("tests/integration/"),
 };
 
-export const INTEGRATION_DATABASE_VARIABLES = [
-  "DATABASE_URL",
-  "BAKERY_APP_DATABASE_URL",
-  "BAKERY_ADMIN_DATABASE_URL",
-] as const;
+export const INTEGRATION_DATABASE_VARIABLES = {
+  DATABASE_URL: "BAKERY_TEST_DATABASE_URL",
+  BAKERY_APP_DATABASE_URL: "BAKERY_TEST_APP_DATABASE_URL",
+  BAKERY_ADMIN_DATABASE_URL: "BAKERY_TEST_ADMIN_DATABASE_URL",
+} as const;
+
+const RESET_CONFIRMATION = "BAKERY_TEST_DATABASE_RESET_CONFIRMATION";
+const ALLOW_REMOTE_RESET = "BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET";
 
 const SERVER_PATH = /^apps\/server\//;
 
@@ -206,16 +209,19 @@ export function integrationDatabaseEnvironment(
   source: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> | null {
   const found: Record<string, string> = {};
-  for (const name of INTEGRATION_DATABASE_VARIABLES) {
-    const value = source[name];
+  for (const [name, hostName] of Object.entries(INTEGRATION_DATABASE_VARIABLES)) {
+    const value = source[hostName];
     if (value === undefined || value.length === 0) return null;
     found[name] = value;
   }
-  return {
-    ...found,
-    BAKERY_TEST_DATABASE_RESET_CONFIRMATION: "RESET_BAKERY_TEST_DATABASE",
-    BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET: "1",
-  };
+  const confirmation = source[RESET_CONFIRMATION];
+  if (confirmation === undefined || confirmation.length === 0) return null;
+  found[RESET_CONFIRMATION] = confirmation;
+  const remote = source[ALLOW_REMOTE_RESET];
+  if (remote !== undefined && remote.length > 0) {
+    found[ALLOW_REMOTE_RESET] = remote;
+  }
+  return found;
 }
 
 export const INTEGRATION_COMMAND: readonly string[] = [

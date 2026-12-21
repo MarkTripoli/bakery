@@ -1269,7 +1269,12 @@ async function executeCheck(
                     integrationRun.kind === "finished" &&
                     integrationRun.breach !== null &&
                     integrationRun.teardown.status === "unconfirmed"
-                  ) return harnessTeardownFault("CHECK", integrationRun.teardown);
+                  ) {
+                    return harnessTeardownFault(
+                      "CHECK",
+                      integrationRun.teardown,
+                    );
+                  }
                   if (integrationRun.kind === "not_started") {
                     observed = notRun("tool_missing");
                   } else {
