@@ -2,6 +2,7 @@ import type { Translator } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tag } from "@/components/ui/panel";
 import { LoadingRows } from "@/components/ui/list-state";
 import { InlineLink } from "@/components/ui/inline-link";
@@ -221,18 +222,50 @@ function StartAction(
   );
 }
 
+function PickBox(
+  { row, picked, onPick, translate }: {
+    row: IssueRow;
+    picked: ReadonlySet<string>;
+    onPick: (row: IssueRow, on: boolean) => void;
+    translate: Translator;
+  },
+) {
+  return (
+    <Checkbox
+      className="relative z-10"
+      checked={picked.has(row.id)}
+      onCheckedChange={(on) => onPick(row, on === true)}
+      aria-label={translate("issues.batch.pick", { title: issueTitle(row) })}
+    />
+  );
+}
+
 export function IssuesList(
-  { offered, inBatch, repositoryOff, onStart, rows, loading, phone, translate }:
-    {
-      repositoryOff: (row: IssueRow) => boolean;
-      offered: (row: IssueRow) => boolean;
-      inBatch: ReadonlySet<string>;
-      onStart: (row: IssueRow) => void;
-      rows: readonly IssueRow[];
-      loading: boolean;
-      phone: boolean;
-      translate: Translator;
-    },
+  {
+    offered,
+    inBatch,
+    repositoryOff,
+    onStart,
+    pickable,
+    picked,
+    onPick,
+    rows,
+    loading,
+    phone,
+    translate,
+  }: {
+    repositoryOff: (row: IssueRow) => boolean;
+    offered: (row: IssueRow) => boolean;
+    inBatch: ReadonlySet<string>;
+    onStart: (row: IssueRow) => void;
+    pickable: (row: IssueRow) => boolean;
+    picked: ReadonlySet<string>;
+    onPick: (row: IssueRow, on: boolean) => void;
+    rows: readonly IssueRow[];
+    loading: boolean;
+    phone: boolean;
+    translate: Translator;
+  },
 ) {
   if (loading && rows.length === 0) {
     return (
@@ -265,7 +298,17 @@ export function IssuesList(
             data-issue-id={row.id}
             className="relative flex min-w-0 flex-col gap-1.5 px-5 py-4"
           >
-            <div className="min-w-0 text-sm font-medium break-words">
+            <div className="flex min-w-0 items-start gap-3 text-sm font-medium break-words">
+              {pickable(row)
+                ? (
+                  <PickBox
+                    row={row}
+                    picked={picked}
+                    onPick={onPick}
+                    translate={translate}
+                  />
+                )
+                : null}
               <IssueTitle
                 coversRow
                 row={row}
@@ -365,12 +408,24 @@ export function IssuesList(
               className="border-b border-line align-top last:border-b-0 hover:bg-raised/40"
             >
               <td className="px-5 py-3.5 font-medium break-words">
-                <IssueTitle
-                  row={row}
-                  inBatch={inBatch.has(row.id)}
-                  repositoryOff={repositoryOff(row)}
-                  translate={translate}
-                />
+                <div className="flex min-w-0 items-start gap-3">
+                  {pickable(row)
+                    ? (
+                      <PickBox
+                        row={row}
+                        picked={picked}
+                        onPick={onPick}
+                        translate={translate}
+                      />
+                    )
+                    : null}
+                  <IssueTitle
+                    row={row}
+                    inBatch={inBatch.has(row.id)}
+                    repositoryOff={repositoryOff(row)}
+                    translate={translate}
+                  />
+                </div>
               </td>
               <td className="px-5 py-3.5">
                 <DataText>{issueSnapshot(row).repository}</DataText>

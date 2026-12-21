@@ -78,6 +78,8 @@ const PAGE_SIZE = 25;
 
 const MAX_SEARCH_PAGES = 8;
 
+const MAX_BATCH_ISSUES = 20;
+
 export function IssuesPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -310,6 +312,36 @@ export function IssuesPage() {
       startOffer(row) === "start" && !offline &&
       unreadableOf(trouble) === null;
   };
+  const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(new Set());
+  const canStartBatch = access.data?.capabilities.includes("batch:control") ===
+    true;
+  const pickedRows = rows.filter((row) =>
+    pickedIds.has(row.id) && startOffered(row)
+  );
+  const pickedRepositoryId = pickedRows.length === 0
+    ? null
+    : sourceFor(pickedRows[0])?.repositoryId ?? null;
+  const pickable = (row: IssueRow) => {
+    const repositoryId = sourceFor(row)?.repositoryId ?? null;
+    return canStartBatch && repositoryId !== null && startOffered(row) &&
+      (pickedRepositoryId === null || pickedRepositoryId === repositoryId) &&
+      (pickedIds.has(row.id) || pickedRows.length < MAX_BATCH_ISSUES);
+  };
+  const pick = (row: IssueRow, on: boolean) =>
+    setPickedIds((current) => {
+      const next = new Set(current);
+      if (on) next.add(row.id);
+      else next.delete(row.id);
+      return next;
+    });
+  const startPickedBatch = () =>
+    void navigate({
+      to: "/tasks/issues/batches/new",
+      search: {
+        repository: pickedRepositoryId ?? undefined,
+        issues: pickedRows.map((row) => row.id).join(","),
+      },
+    });
   const refuses = useAccessRefusal();
   const refused = issues.isError && refuses(issues.error);
   const loadOffline = issues.isError &&
@@ -608,12 +640,35 @@ export function IssuesPage() {
                                     setWorkStarted(false);
                                     setStartFor(row);
                                   }}
+                                  pickable={pickable}
+                                  picked={pickedIds}
+                                  onPick={pick}
                                   rows={loading ? [] : visible}
                                   loading={loading}
                                   phone={phone}
                                   translate={translate}
                                 />
                               </div>
+                              {pickedRows.length > 0
+                                ? (
+                                  <div
+                                    className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3"
+                                    data-testid="issues-batch-footer"
+                                  >
+                                    <p className="text-sm text-subtle" role="status">
+                                      {translate("issues.batch.selected", {
+                                        count: pickedRows.length,
+                                      })}
+                                    </p>
+                                    <Button
+                                      className="pointer-coarse:h-11"
+                                      onClick={startPickedBatch}
+                                    >
+                                      {translate("issues.batch.start")}
+                                    </Button>
+                                  </div>
+                                )
+                                : null}
                             </Panel>
                           )}
                       </div>
