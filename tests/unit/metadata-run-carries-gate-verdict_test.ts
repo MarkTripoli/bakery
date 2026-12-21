@@ -313,3 +313,29 @@ test("an earlier edit run whose lanes carried a verdict is never read as the gat
     "run 1 for this head ended failure",
   );
 });
+
+test("a lane fails closed when the run lookup itself fails", async () => {
+  const lookup = awaitPriorGateVerdict(
+    () => Promise.reject(new Error("GitHub answered 403")),
+    2,
+    { attempts: 3, pause: () => Promise.resolve(), jobName: "fast / format" },
+  );
+  const outcome = await lookup.then(
+    (verdict) => verdict.ok,
+    (error: Error) => error.message,
+  );
+  assertEquals(outcome, "GitHub answered 403");
+});
+
+test("a lane whose gate run never finishes is not carried as passing", async () => {
+  const unfinished: PriorRun = {
+    ...gateRun(1, "2026-12-20T10:00:00Z", "success"),
+    jobs: [{ name: "fast / format", status: "in_progress", conclusion: null }],
+  };
+  const verdict = await awaitPriorGateVerdict(
+    () => Promise.resolve([unfinished, metadataRun(2, "2026-12-20T10:01:00Z")]),
+    2,
+    { attempts: 2, pause: () => Promise.resolve(), jobName: "fast / format" },
+  );
+  assertEquals([verdict.ok, verdict.pending], [false, true]);
+});

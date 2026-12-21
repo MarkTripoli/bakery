@@ -882,12 +882,11 @@ test("TypeSafe advisory steps can never gate and always run for pull requests", 
   for (const step of advisory) {
     // Must run even when the deterministic gate before it failed, and must
     // never fail the job: the regex/rail stays the gate.
-    assert(
-      step.includes(
-        "if: ${{ !cancelled() && github.event_name == 'pull_request'",
-      ),
-      step,
-    );
+    const advisoryGuards = [
+      "if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n",
+      "if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.route != 'metadata' }}\n",
+    ];
+    assert(advisoryGuards.some((guard) => step.includes(guard)), step);
     assert(step.includes("continue-on-error: true"), step);
     assert(step.includes("--permission"), step);
     assert(/^ +BAKERY_NET_ALLOW: api\.typesafe\.ai$/m.test(step), step);
