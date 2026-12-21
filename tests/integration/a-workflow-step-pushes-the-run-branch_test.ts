@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import { makeTempDir } from "../helpers/temp.ts";
 import { readFile, rm, writeFile } from "node:fs/promises";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import { compiled, noop, REPO_ID } from "../helpers/workflow-interpreter.ts";
+import { pinWorkflowRuntime } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   enabledConnection,
   openGitHubAppFixture,
@@ -397,20 +400,65 @@ test("a delivery.push_run_branch step whose push exits non-zero fails at once wi
     const waiting = await runnerWith(timingOut).run(step("bakery/waiting"));
     assertEquals(waiting, { kind: "pending", reason: "git_launcher_timeout" });
     assertEquals(await remoteBranch(remote, "bakery/waiting"), null);
+    const document = await compiled([
+      noop("implement"),
+      {
+        id: "push",
+        uses: "delivery.push_run_branch",
+        needs: ["implement"],
+        with: { repositoryId: REPO_ID, headSha: remote.headSha },
+      },
+    ]);
     await fixture.pgDatabase.query(
-      `insert into bakery.run_steps (id, organization_id, run_id, step_key,
-         position, iteration, status, input, dispatch)
-       values ($1, $2, $3, 'deliver.push', 2, 1, 'pending', '{}',
-         jsonb_build_object('stepWaitingReason', $4::text))`,
-      [crypto.randomUUID(), seed.organizationId, runId, "git_launcher_timeout"],
+      `update bakery.workflow_runs
+          set snapshot = snapshot || jsonb_build_object(
+                'inputs', '{}'::jsonb, 'task', '{}'::jsonb,
+                'runtime', jsonb_build_object(
+                  'pin', $3::jsonb, 'document', $4::jsonb))
+        where organization_id = $1 and id = $2`,
+      [
+        seed.organizationId,
+        runId,
+        JSON.stringify(await pinWorkflowRuntime(document)),
+        JSON.stringify(document),
+      ],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.run_steps
+          set step_key = 'implement', status = 'completed',
+              output = '{"n":1}'::jsonb, finished_at = now()
+        where run_id = $1`,
+      [runId],
+    );
+    const timingOutPush = runnerWith(timingOut);
+    const storeRepository = createBakeryPostgresWorkflowRepository({
+      database: fixture.pgDatabase,
+      maxAttempts: 3,
+      engineSteps: {
+        handles: (action) => timingOutPush.handles(action),
+        run: () => timingOutPush.run(step("bakery/stored-waiting")),
+      },
+    });
+    const engineOwner = await storeRepository.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      60_000,
+    );
+    assert(engineOwner !== undefined);
+    const pushKey = await storeRepository.findNext(runId, engineOwner);
+    assertEquals(pushKey?.stepKey, "push");
+    assertEquals(
+      (await storeRepository.admit(pushKey!, engineOwner)).terminal,
+      false,
     );
     const waitingStep = toRunStep(
       (await fixture.pgDatabase.query<RunStepRow>(
         `select ${RUN_STEP_COLUMNS} from bakery.run_steps
-          where run_id = $1 and step_key = 'deliver.push'`,
+          where run_id = $1 and step_key = 'push'`,
         [runId],
       )).rows[0]!,
     );
+    assertEquals(waitingStep.status, "pending");
     assertEquals(waitingStep.waitingReason, "git_launcher_timeout");
 
     const unreadable: GitLauncherRunner = (args, stdin) =>
