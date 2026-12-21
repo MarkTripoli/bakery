@@ -34,6 +34,7 @@ import {
   requireWorkerSessionTiming,
 } from "./supervisor-support.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
+import { retireEvidenceTheServerSettled } from "./supervisor-execution.ts";
 
 export type HeartbeatCallbacks = {
   withControlPlane: <T>(
@@ -160,16 +161,17 @@ function scheduleBoundedAbandonment(
 
 export function activeAttemptIds(state: SupervisorState): string[] {
   const ids = new Set<string>();
+  const awaiting = state.startedAttemptsAwaitingEvidenceCapacity;
   for (const attemptId of state.active.keys()) ids.add(attemptId);
   for (
     const attemptId of Object.keys(state.registration?.activeAssignments ?? {})
   ) {
     if (ids.size >= MAX_ACTIVE_ATTEMPTS) break;
-    ids.add(attemptId);
+    if (!awaiting.has(attemptId)) ids.add(attemptId);
   }
   for (const attemptId of state.spool.attemptIds()) {
     if (ids.size >= MAX_ACTIVE_ATTEMPTS) break;
-    ids.add(attemptId);
+    if (!awaiting.has(attemptId)) ids.add(attemptId);
   }
   return [...ids].slice(0, MAX_ACTIVE_ATTEMPTS);
 }
@@ -307,6 +309,9 @@ async function applyHeartbeatSession(
       timing.workerSessionGeneration,
       reconciledAttemptIds,
     );
+    if (!replayed) {
+      await retireEvidenceTheServerSettled(state, reconciledAttemptIds);
+    }
   }
   const executionAuthorities = result.status === "accepted"
     ? new Map(

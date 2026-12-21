@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { WorkerRequestError } from "./client.ts";
 import {
   MAX_TERMINATION_CLEANUP_RETRIES_PER_HEARTBEAT,
@@ -346,7 +347,7 @@ function logTerminationEvent(
   }));
 }
 
-async function clearTerminationEvidence(
+export async function clearTerminationEvidence(
   state: SupervisorState,
   attemptId: string,
 ): Promise<void> {
@@ -708,6 +709,48 @@ async function confirmTerminationCleanup(
       return permanent ? "permanent" : "retryable";
     }
     throw error;
+  }
+}
+
+async function jobBoundaryIsEmpty(
+  cgroupRoot: string | undefined,
+): Promise<boolean> {
+  if (!cgroupRoot) return false;
+  try {
+    const events = await readFile(`${cgroupRoot}/cgroup.events`, "utf8");
+    return events.split("\n").includes("populated 0");
+  } catch {
+    return false;
+  }
+}
+
+export async function retireEvidenceTheServerSettled(
+  state: SupervisorState,
+  reconciledAttemptIds: ReadonlySet<string>,
+): Promise<void> {
+  const earlier = state.evidenceFromEarlierProcess;
+  if (earlier.size === 0) return;
+  if (!(await jobBoundaryIsEmpty(state.config.nativeCgroupRoot))) return;
+  const spooled = new Set(state.spool.attemptIds());
+  for (const [attemptId, evidence] of [...state.terminationEvidence]) {
+    const confirmable = evidence.cleanupComplete === true &&
+      evidence.observedExitAt !== undefined;
+    if (
+      !earlier.has(attemptId) ||
+      confirmable ||
+      reconciledAttemptIds.has(attemptId) ||
+      state.active.has(attemptId) ||
+      spooled.has(attemptId) ||
+      state.startedAttemptsAwaitingEvidenceCapacity.has(attemptId) ||
+      state.registration?.activeAssignments?.[attemptId] !== undefined ||
+      state.registration?.releaseMarkers?.[attemptId] !== undefined
+    ) continue;
+    await clearTerminationEvidence(state, attemptId);
+    earlier.delete(attemptId);
+    logTerminationEvent("termination_evidence_retired", {
+      attemptId,
+      reason: "SERVER_SETTLED",
+    });
   }
 }
 
