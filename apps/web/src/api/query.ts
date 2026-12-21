@@ -5469,6 +5469,69 @@ export function connectionRepositoriesQueryOptions(
   });
 }
 
+export type MessageChannelsRead = Readonly<{
+  connections: readonly IntegrationConnection[];
+  resources: readonly IntegrationResource[];
+}>;
+
+export function messageChannelsQueryOptions(
+  client: Pick<
+    BakeryApiClient,
+    "integrationConnections" | "integrationResources"
+  >,
+  scope: ApiScope,
+  enabled: boolean,
+) {
+  return queryOptions<MessageChannelsRead, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "messageChannels.list", {}),
+    queryFn: async ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      const connections: IntegrationConnection[] = [];
+      let cursor: string | undefined;
+      do {
+        const read = unwrap(
+          await client.integrationConnections.list({
+            organizationId,
+            cursor,
+            signal,
+          }),
+        );
+        connections.push(...read.items);
+        cursor = read.nextCursor ?? undefined;
+      } while (cursor);
+      const usable = connections.filter((connection) =>
+        connection.provider === "slack" && connection.status === "enabled"
+      );
+      const resources: IntegrationResource[] = [];
+      for (const connection of usable) {
+        let next: string | undefined;
+        for (let page = 0; page < PROJECTS_COLLECTION_PAGES; page += 1) {
+          const read = unwrap(
+            await client.integrationResources.list({
+              organizationId,
+              connectionId: connection.id,
+              query: {
+                kind: "channel",
+                selected: true,
+                available: true,
+                limit: 100,
+                ...(next === undefined ? {} : { cursor: next }),
+              },
+              signal,
+            }),
+          );
+          resources.push(...read.items);
+          if (read.nextCursor === null) break;
+          next = read.nextCursor;
+        }
+      }
+      return { connections: usable, resources };
+    },
+    enabled: enabled && Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 /** One page of batches, newest first; `repositoryId` narrows to one repository. */
 export function batchesListQueryOptions(
   client: Pick<BakeryApiClient, "batches">,

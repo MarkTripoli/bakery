@@ -29,6 +29,7 @@ import {
   StartWorkflowPanelBody,
   type StartWorkflowPanelProps,
 } from "./StartWorkflowPanel.tsx";
+import { ActionPanelBody, type ActionPanelProps } from "./ActionPanel.tsx";
 import { EditorPanel } from "./EditorPanel.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
 import type { SeatCatalog } from "./seat-catalog.ts";
@@ -163,6 +164,7 @@ export type PanelTarget =
     readonly notify?: NotifyPanelProps | undefined;
     readonly task?: TaskPanelProps | undefined;
     readonly startWorkflow?: StartWorkflowPanelProps | undefined;
+    readonly action?: ActionPanelProps | undefined;
     /** The skills the step names (#431). */
     readonly skills: StepSkills;
     /** The picker that attaches a skill; null when the page cannot edit. */
@@ -436,6 +438,9 @@ export function StepPanel(
             {...target.startWorkflow}
           />
         )}
+        {target.action === undefined
+          ? null
+          : <ActionPanelBody key={target.action.stepId} {...target.action} />}
         {target.approval === undefined ? null : (
           <ApprovalPanelBody
             key={target.approval.stepId}

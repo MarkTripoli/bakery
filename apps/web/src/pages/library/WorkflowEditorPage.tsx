@@ -66,6 +66,7 @@ import {
   workflowQueryOptions,
   workflowVersionSkillsQueryOptions,
   workflowVersionsQueryOptions,
+  messageChannelsQueryOptions,
 } from "../../api/query.ts";
 import type { WorkflowStart } from "@bakery/contracts/workflow-starts";
 import {
@@ -241,6 +242,18 @@ import {
   startWorkflowProblems,
 } from "./start-workflow-step.ts";
 import type { StartWorkflowChoice } from "./StartWorkflowPanel.tsx";
+import {
+  type ActionField,
+  type ActionProblem,
+  actionOfNode,
+  actionProblems,
+  actionSummary,
+  isActionField,
+  isActionStep,
+  MESSAGE_SEND_ACTION,
+  NEW_ACTION_FIELDS,
+} from "./action-step.ts";
+import type { MessageChannels } from "./ActionPanel.tsx";
 import {
   SuggestedEditNotice,
   SuggestedEditPanel,
@@ -426,6 +439,7 @@ type ProblemRow = {
     | NotifyProblem["field"]
     | TaskProblem["field"]
     | StartWorkflowProblem["field"]
+    | ActionField
     | "start";
   readonly start?: Omit<StartFocus, "request">;
   readonly blocking?: boolean;
@@ -442,7 +456,9 @@ function approvalPart(uses: string, node: Record<string, unknown>) {
   const startWorkflow = uses === START_WORKFLOW_ACTION
     ? startWorkflowOfNode(node)
     : null;
+  const action = isActionStep(uses) ? actionOfNode(uses, node) : null;
   return {
+    ...(action === null ? {} : { action }),
     ...(approval === null ? {} : { approval }),
     ...(notify === null ? {} : { notify }),
     ...(task === null ? {} : { task }),
@@ -1562,9 +1578,52 @@ export function WorkflowEditorPage(
     }
     return found;
   }, [steps, startChoices, translate]);
+  const actionIssues = useMemo(() => {
+    const found = new Map<string, readonly ActionProblem[]>();
+    for (const step of steps) {
+      if (step.action === undefined) continue;
+      const issues = actionProblems(step.uses, step.action);
+      if (issues.length > 0) found.set(step.id, issues);
+    }
+    return found;
+  }, [steps]);
+  const messageRead = useQuery(
+    messageChannelsQueryOptions(
+      api,
+      scope,
+      steps.some((held) => held.uses === MESSAGE_SEND_ACTION),
+    ),
+  );
+  const messageChannels = useMemo<MessageChannels>(() => {
+    if (messageRead.status === "pending") return { state: "loading" };
+    if (messageRead.status === "error") {
+      return { state: "failed", onRetry: () => void messageRead.refetch() };
+    }
+    const names = new Map(
+      messageRead.data.connections.map((one) => [one.id, one.label]),
+    );
+    return {
+      state: "ready",
+      connected: messageRead.data.connections.length > 0,
+      channels: messageRead.data.resources.map((one) => ({
+        value: `${one.connectionId}/${one.id}`,
+        channel: one.externalId,
+        name: one.displayName,
+        workspace: names.get(one.connectionId) ?? "",
+      })),
+    };
+  }, [messageRead.status, messageRead.data, messageRead.refetch]);
   const cardLines = useMemo<ReadonlyMap<string, string>>(() => {
     const lines = new Map<string, string>();
     for (const step of steps) {
+      if (step.action !== undefined) {
+        lines.set(
+          step.id,
+          actionIssues.has(step.id)
+            ? translate("library.editor.action.card.unset")
+            : actionSummary(step.uses, step.action),
+        );
+      }
       if (step.startWorkflow !== undefined) {
         const target = step.startWorkflow.workflow;
         const name = startChoices.find((one) => one.id === target)?.name;
@@ -1598,7 +1657,16 @@ export function WorkflowEditorPage(
       );
     }
     return lines;
-  }, [steps, people, members.data, choices, lists, startChoices, translate]);
+  }, [
+    steps,
+    people,
+    members.data,
+    choices,
+    lists,
+    startChoices,
+    actionIssues,
+    translate,
+  ]);
   const needs = useMemo(
     () => startNeeds(draft?.normalizedSpec),
     [draft],
@@ -1641,6 +1709,7 @@ export function WorkflowEditorPage(
         ...notifyIssues,
         ...taskIssues,
         ...startWorkflowIssues,
+        ...actionIssues,
       ]
     ) {
       merged.set(id, issues[0].sentence);
@@ -1656,6 +1725,7 @@ export function WorkflowEditorPage(
     notifyIssues,
     taskIssues,
     startWorkflowIssues,
+    actionIssues,
     skillProblemSteps,
     startIssues,
   ]);
@@ -1730,6 +1800,16 @@ export function WorkflowEditorPage(
           blocking: true,
         });
       }
+      for (const issue of actionIssues.get(step.id) ?? []) {
+        out.push({
+          key: `action-${step.id}-${issue.field}`,
+          name: stepName(step, translate),
+          sentence: issue.sentence,
+          stepId: step.id,
+          field: issue.field,
+          blocking: true,
+        });
+      }
       for (const issue of startWorkflowIssues.get(step.id) ?? []) {
         out.push({
           key: `start-workflow-${step.id}-${issue.kind}-${issue.name}`,
@@ -1795,6 +1875,7 @@ export function WorkflowEditorPage(
     approvalIssues,
     notifyIssues,
     notifyNotes,
+    actionIssues,
     taskIssues,
     startWorkflowIssues,
     startIssues,
@@ -2342,6 +2423,32 @@ export function WorkflowEditorPage(
           ? { field: focusRequest.field, request: focusRequest.request }
           : null,
       },
+      action: live?.action === undefined ? undefined : {
+        stepId: live.id,
+        uses: live.uses,
+        fields: live.action,
+        summary: actionSummary(live.uses, live.action),
+        onChange: canChange(live)
+          ? (fields: NonNullable<EditorStep["action"]>, typing?: string) =>
+            dispatch({
+              kind: "action",
+              id: live.id,
+              action: fields,
+              ...(typing === undefined ? {} : { typing }),
+            })
+          : undefined,
+        problems: Object.fromEntries(
+          (actionIssues.get(live.id) ?? []).map((issue) => [
+            issue.field,
+            issue.sentence,
+          ]),
+        ),
+        focus: focusRequest?.stepId === live.id &&
+            isActionField(focusRequest.field)
+          ? { field: focusRequest.field, request: focusRequest.request }
+          : null,
+        channels: messageChannels,
+      },
       agentFromSetup: checker.unboundActions.has(step.uses),
       code: step.code,
       problem: step.problem === undefined
@@ -2388,6 +2495,8 @@ export function WorkflowEditorPage(
     notifyNotes,
     taskIssues,
     startWorkflowIssues,
+    actionIssues,
+    messageChannels,
     startChoices,
     choices,
     lists,
@@ -2803,6 +2912,9 @@ export function WorkflowEditorPage(
                       ...(uses === TASK_ACTION ? { task: NEW_TASK } : {}),
                       ...(uses === START_WORKFLOW_ACTION
                         ? { startWorkflow: NEW_START_WORKFLOW }
+                        : {}),
+                      ...(isActionStep(uses)
+                        ? { action: NEW_ACTION_FIELDS[uses] }
                         : {}),
                       ...(list === undefined ? {} : { list }),
                     };

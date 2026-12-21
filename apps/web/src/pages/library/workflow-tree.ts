@@ -10,6 +10,7 @@ import {
   START_WORKFLOW_ACTION,
   startWorkflowOfNode,
 } from "./start-workflow-step.ts";
+import { actionOfNode, isActionStep } from "./action-step.ts";
 import { ACTION_TITLES, PICKER_STEPS } from "./workflow-state.ts";
 
 /**
@@ -307,6 +308,7 @@ function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
   if (uses === START_WORKFLOW_ACTION && startWorkflowOfNode(node) === null) {
     return true;
   }
+  if (isActionStep(uses) && actionOfNode(uses, node) === null) return true;
   if (node.if !== undefined) return true;
   if (node.retry !== undefined) {
     const retry = record(node.retry);

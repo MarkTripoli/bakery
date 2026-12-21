@@ -33,6 +33,12 @@ import {
   startWorkflowInput,
   startWorkflowOfNode,
 } from "./start-workflow-step.ts";
+import {
+  type ActionFields,
+  actionInput,
+  actionOfNode,
+  sameAction,
+} from "./action-step.ts";
 
 /** One step as the editor holds it: what it runs, and the agent bound to it. */
 export type EditorStep = {
@@ -45,6 +51,7 @@ export type EditorStep = {
   readonly notify?: NotifyFields;
   readonly task?: TaskFields;
   readonly startWorkflow?: StartWorkflowFields;
+  readonly action?: ActionFields;
   readonly list?: string;
 };
 
@@ -134,6 +141,12 @@ export type EditorAction =
     readonly kind: "startWorkflow";
     readonly id: string;
     readonly startWorkflow: StartWorkflowFields;
+    readonly typing?: string;
+  }
+  | {
+    readonly kind: "action";
+    readonly id: string;
+    readonly action: ActionFields;
     readonly typing?: string;
   }
   | {
@@ -254,7 +267,8 @@ function stepNodes(
       node !== undefined && sameAction &&
       agent === step.agentVersionId && sameList(skills, step.skills) &&
       keepsApproval(node, step) && keepsNotify(node, step) &&
-      keepsTask(node, step) && keepsStartWorkflow(node, step)
+      keepsTask(node, step) && keepsStartWorkflow(node, step) &&
+      keepsAction(node, step)
     ) {
       return node;
     }
@@ -267,6 +281,8 @@ function stepNodes(
       ? taskInput(step.task)
       : step.startWorkflow !== undefined
       ? startWorkflowInput(step.startWorkflow)
+      : step.action !== undefined
+      ? actionInput(step.uses, step.action)
       : undefined;
     if (edited !== undefined) delete rest.with;
     const input = edited ?? null;
@@ -392,9 +408,15 @@ function editedFields(
   held: EditorStep | undefined,
   action: Extract<
     EditorAction,
-    { kind: "approval" | "notify" | "task" | "startWorkflow" }
+    { kind: "approval" | "notify" | "task" | "startWorkflow" | "action" }
   >,
 ): Partial<EditorStep> | null {
+  if (action.kind === "action") {
+    return held?.action === undefined ||
+        sameAction(held.uses, held.action, action.action)
+      ? null
+      : { action: action.action };
+  }
   if (action.kind === "startWorkflow") {
     return held?.startWorkflow === undefined ||
         sameStartWorkflow(held.startWorkflow, action.startWorkflow)
@@ -434,6 +456,16 @@ function keepsTask(
   if (step.task === undefined) return true;
   const held = taskOfNode(node);
   return held !== null && node.with !== undefined && sameTask(held, step.task);
+}
+
+function keepsAction(
+  node: Readonly<Record<string, unknown>>,
+  step: EditorStep,
+): boolean {
+  if (step.action === undefined) return true;
+  const held = actionOfNode(step.uses, node);
+  return held !== null && node.with !== undefined &&
+    sameAction(step.uses, held, step.action);
 }
 
 function keepsStartWorkflow(
@@ -561,6 +593,7 @@ export function editorReducer(
     case "approval":
     case "notify":
     case "startWorkflow":
+    case "action":
     case "task": {
       const at = state.steps.findIndex((step) => step.id === action.id);
       const patch = editedFields(state.steps[at], action);
