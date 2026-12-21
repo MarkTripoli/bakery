@@ -6,6 +6,7 @@ import {
 } from "./helpers/mock-session.ts";
 import {
   closeTools,
+  openPanelTab,
   openRunTool,
   rawOutput,
   runStepsToggle,
@@ -875,8 +876,9 @@ test("a failed artifacts read is a compact error with a secondary Try again", as
       },
     }));
   await page.goto(`/tasks/${taskId}`);
+  await openPanelTab(page, "Artifacts");
   const error = loadFailed(page).filter({
-    hasText: "Artifacts could not be loaded",
+    hasText: "Can't load the files from this task",
   });
   await expect(error).toBeVisible({ timeout: 20_000 });
   await still(page, "task-artifacts-load-failed", undefined, {
