@@ -1,10 +1,16 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
+import english from "../../packages/i18n/locales/en.json" with { type: "json" };
 import {
+  readRunStartPoint,
   rerunStartPoint,
   startPointForRerun,
 } from "../../apps/server/src/modules/delivery/continued-pull-request.ts";
-import { runContinuesFrom } from "../../packages/contracts/src/continued-pull-request.ts";
+import {
+  runContinuesFrom,
+  runStartPointOf,
+} from "../../packages/contracts/src/continued-pull-request.ts";
+import { runStartPointLines } from "../../apps/web/src/pages/run-start-point.ts";
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 
@@ -121,4 +127,81 @@ test("a run continuing a pull request still starts from the pull request head", 
     }),
     prHead,
   );
+});
+
+const messages = english as Record<string, string>;
+const translate = (key: string): string => messages[key] ?? key;
+
+test("the run read names a continued branch from the frozen snapshot", async () => {
+  const continued = {
+    continuesBranch: {
+      repositoryId: REPOSITORY,
+      branch: "bakery/run-earlier",
+      headSha: HEAD,
+    },
+  };
+  const { transaction, asked } = answering([{ snapshot: continued }]);
+  assertEquals(await readRunStartPoint(transaction, "org", "run"), {
+    startPoint: "continues_branch",
+  });
+  assertEquals(asked[0]!.values, ["org", "run"]);
+  assertEquals(
+    runStartPointOf({
+      continuesPullRequest: {
+        number: 7,
+        repositoryId: REPOSITORY,
+        branch: "bakery/run-earlier",
+        headSha: HEAD,
+      },
+    }),
+    "continues_branch",
+  );
+});
+
+test("the run read gives the reason a run started from the base", async () => {
+  for (
+    const reason of [
+      "start_fresh",
+      "no_earlier_run",
+      "earlier_run_pushed_no_branch",
+      "earlier_branch_delivered",
+    ] as const
+  ) {
+    const { transaction } = answering([
+      { snapshot: { startsFromBase: { reason } } },
+    ]);
+    assertEquals(await readRunStartPoint(transaction, "org", "run"), {
+      startPoint: reason,
+    });
+  }
+  const older = answering([{ snapshot: { inputs: {} } }]);
+  assertEquals(await readRunStartPoint(older.transaction, "org", "run"), {});
+  assertEquals(
+    runStartPointOf({ startsFromBase: { reason: "continues_branch" } }),
+    null,
+  );
+});
+
+test("the run page says where the run started, with the reason on a muted line", () => {
+  assertEquals(runStartPointLines(translate, "continues_branch"), {
+    line: "Continues from the last run's branch",
+    reason: null,
+  });
+  assertEquals(runStartPointLines(translate, "start_fresh"), {
+    line: "Starts fresh from main",
+    reason: "You chose to start fresh.",
+  });
+  assertEquals(runStartPointLines(translate, "no_earlier_run"), {
+    line: "Starts fresh from main",
+    reason: "This task has no earlier run to continue.",
+  });
+  assertEquals(runStartPointLines(translate, "earlier_run_pushed_no_branch"), {
+    line: "Starts fresh from main",
+    reason: "The last run did not push a branch.",
+  });
+  assertEquals(runStartPointLines(translate, "earlier_branch_delivered"), {
+    line: "Starts fresh from main",
+    reason: "The last run's pull request was merged or closed.",
+  });
+  assertEquals(runStartPointLines(translate, undefined), null);
 });

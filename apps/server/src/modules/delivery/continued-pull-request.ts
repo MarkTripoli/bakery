@@ -4,15 +4,30 @@ import {
   continuedBranchOf,
   type ContinuedPullRequest,
   continuedPullRequestOf,
+  type RunStartPointCode,
+  runStartPointOf,
+  type StartFromBaseReason,
 } from "@bakery/contracts/continued-pull-request";
 
-export { type ContinuedPullRequest, continuedPullRequestOf };
+export {
+  type ContinuedPullRequest,
+  continuedPullRequestOf,
+  type StartFromBaseReason,
+};
 
-export type StartFromBaseReason =
-  | "start_fresh"
-  | "no_earlier_run"
-  | "earlier_run_pushed_no_branch"
-  | "earlier_branch_delivered";
+export async function readRunStartPoint(
+  transaction: Pick<PgTransactionClient, "query">,
+  organizationId: string,
+  runId: string,
+): Promise<{ startPoint?: RunStartPointCode }> {
+  const row = (await transaction.query<{ snapshot: unknown }>(
+    `select snapshot from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [organizationId, runId],
+  )).rows[0];
+  const startPoint = runStartPointOf(row?.snapshot ?? null);
+  return startPoint === null ? {} : { startPoint };
+}
 
 export type RerunStartPoint =
   | Readonly<{ continuesBranch: ContinuedBranch }>

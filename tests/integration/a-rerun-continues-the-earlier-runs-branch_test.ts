@@ -5,6 +5,7 @@ import { startPointForRerun } from "../../apps/server/src/modules/delivery/conti
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   admitPresetRun,
+  apiCall,
   createPresetTask,
   expectJson,
   presetBudgetEnv,
@@ -34,6 +35,11 @@ test("a rerun starts from the branch the earlier run pushed, and a fresh one fro
       [run.id],
     )).rows[0]!.snapshot;
     assertEquals(firstSnapshot.startsFromBase, { reason: "no_earlier_run" });
+    const read = await expectJson<{ startPoint?: string }>(
+      await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}`),
+      200,
+    );
+    assertEquals(read.startPoint, "no_earlier_run");
     const startPoint = (startFresh: boolean) =>
       withPgTransaction(
         fixture.pgDatabase,
