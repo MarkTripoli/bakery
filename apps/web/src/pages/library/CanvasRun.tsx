@@ -164,6 +164,11 @@ export function RunMarkBadge({ mark }: { readonly mark: RunMark }) {
   );
 }
 
+const BAR_ROW =
+  "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-foreground [&_a]:no-underline";
+const BAR_ACTIONS =
+  "flex shrink-0 flex-wrap items-center gap-2 text-foreground";
+
 export function CanvasRunBar(
   { run, nameOf, onLeave }: {
     readonly run: CanvasRun;
@@ -187,11 +192,11 @@ export function CanvasRunBar(
         variant="destructive"
       >
         <CircleAlertIcon aria-hidden="true" />
-        <AlertDescription className="flex flex-col gap-2 text-foreground">
-          <p className="text-sm">
+        <AlertDescription className={BAR_ROW}>
+          <p className="min-w-48 flex-1 text-sm">
             {translate("library.editor.run.missing" as never)}
           </p>
-          <div>{leave}</div>
+          <div className={BAR_ACTIONS}>{leave}</div>
         </AlertDescription>
       </Alert>
     );
@@ -236,13 +241,16 @@ export function CanvasRunBar(
       role="status"
     >
       {icon}
-      <AlertDescription className="flex flex-col gap-2 text-foreground">
+      <AlertDescription className={BAR_ROW}>
         <p
-          className={cn("text-sm wrap-anywhere", stopped && "text-destructive")}
+          className={cn(
+            "min-w-48 flex-1 text-sm wrap-anywhere",
+            stopped && "text-destructive",
+          )}
         >
           {line}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={BAR_ACTIONS}>
           {run.taskId === null ? null : (
             <RouterLink
               params={{ taskId: run.taskId }}

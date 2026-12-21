@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import {
   Component,
   Fragment,
@@ -497,8 +498,8 @@ export function WorkflowDiagram(
     });
 
   const stepFacts = (node: TreeStep) => {
-    const drawing = node.problem !== undefined ||
-      problems.get(node.id) !== undefined;
+    const drawing = runMarks?.get(node.id) === undefined &&
+      (node.problem !== undefined || problems.get(node.id) !== undefined);
     const codeOnly = node.codeOnly === true && !drawing;
     const glyph = drawing ? "info" : stepGlyph(node);
     const summary = drawing
@@ -566,7 +567,7 @@ export function WorkflowDiagram(
           kind={kindOf(node.uses)}
           title={titleOf(node)}
           selected={selectedId === node.id}
-          needsSetup={facts.drawing && runMark === undefined}
+          needsSetup={facts.drawing}
           tone={facts.tone}
           needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
           writtenInCode={node.code === undefined ? undefined : (
@@ -833,7 +834,7 @@ export function WorkflowDiagram(
           ? undefined
           : <IconGlyph name={facts.glyph as never} size="small" />}
         key={node.id}
-        needsSetup={facts.drawing && runMarks?.get(node.id) === undefined}
+        needsSetup={facts.drawing}
         needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
         onSelect={canManage ? () => onSelect(node.id) : undefined}
         selectLabel={markedName(node, marked)}
@@ -1121,7 +1122,13 @@ export function WorkflowDiagram(
   }
   if (phone || view === "outline" || failed) {
     return (
-      <div className="flex flex-col gap-4" data-ui-region="workflow-diagram">
+      <div
+        className={cn(
+          "flex flex-col gap-4",
+          runMarks !== undefined && "pb-8",
+        )}
+        data-ui-region="workflow-diagram"
+      >
         {failed && !phone && view !== "outline"
           ? (
             <ArtifactNotice
@@ -1174,6 +1181,7 @@ export function WorkflowDiagram(
             }}
             history={history}
             mode={mode}
+            readable={runMarks !== undefined}
             renderAdd={renderAdd}
             renderBlock={renderBlock}
             onClear={onClear}

@@ -5,6 +5,7 @@ import {
   runMarksOf,
   runSummaryOf,
 } from "../../apps/web/src/pages/library/canvas-run.ts";
+import { editorFitZoom } from "../../apps/web/src/pages/library/canvas-graph.ts";
 
 function step(
   stepKey: string,
@@ -111,4 +112,30 @@ test("a run a stop step ended names that step and its reason", () => {
     },
   );
   assertEquals(runSummaryOf({ status: "completed" }, []), { kind: "finished" });
+});
+
+test("a shown run fits the canvas to its width so cards read at full size", () => {
+  const room = { width: 1100, height: 400 };
+  const graph = { width: 320, height: 620 };
+  assertEquals(editorFitZoom(room, graph, true), 1);
+  assertEquals(editorFitZoom(room, graph, false) < 0.7, true);
+});
+
+test("a shown run still shrinks a canvas wider than the room, down to half size", () => {
+  assertEquals(
+    editorFitZoom(
+      { width: 480, height: 400 },
+      { width: 640, height: 200 },
+      true,
+    ),
+    0.75,
+  );
+  assertEquals(
+    editorFitZoom(
+      { width: 100, height: 400 },
+      { width: 640, height: 200 },
+      true,
+    ),
+    0.5,
+  );
 });
