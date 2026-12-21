@@ -225,11 +225,16 @@ const RUN_STEP_CHILD_RUN_COLUMN = "(select json_build_object(" +
   "order by child.created_at desc, child.id desc limit 1) " +
   "as child_run";
 
+const RUN_STEP_WAITING_REASON_COLUMN =
+  "case when run_steps.status in ('pending', 'running', 'waiting') " +
+  "then left(run_steps.dispatch ->> 'stepWaitingReason', 120) end " +
+  "as waiting_reason";
+
 export const RUN_STEP_COLUMNS =
   "id, run_id, step_key, position, iteration, status, input, output, error, " +
   "started_at, finished_at, created_at, updated_at, version, " +
   RUN_STEP_HANDOFF_MANIFEST_COLUMN + ", " + RUN_STEP_SEAT_MEMORY_COLUMN +
-  ", " + RUN_STEP_CHILD_RUN_COLUMN;
+  ", " + RUN_STEP_CHILD_RUN_COLUMN + ", " + RUN_STEP_WAITING_REASON_COLUMN;
 
 type CursorQuery = z.output<typeof contractSchemas.CursorQuery>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
@@ -296,6 +301,7 @@ export type RunStepRow = {
     seatKey: string;
   } | null;
   child_run?: ChildRunRow | null;
+  waiting_reason?: string | null;
 };
 
 export type ChildRunRow = {
@@ -486,6 +492,9 @@ export function toRunStep(row: RunStepRow): RunStepOutput {
     handoffManifest: toStepHandoffManifest(row.handoff_manifest),
     seatMemory: toStepSeatMemory(row.seat_memory),
     childRun: toStepChildRun(row.child_run),
+    ...(typeof row.waiting_reason === "string"
+      ? { waitingReason: row.waiting_reason }
+      : {}),
   };
 }
 

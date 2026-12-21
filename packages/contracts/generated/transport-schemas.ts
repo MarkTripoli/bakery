@@ -25191,7 +25191,8 @@ const transportSchemas = {
         "review",
         "waitingFor",
         "seatMemory",
-        "childRun"
+        "childRun",
+        "waitingReason"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25212,7 +25213,8 @@ const transportSchemas = {
         "review": "StepReview",
         "waitingFor": "ApprovalDecider[]",
         "seatMemory": "RunStepSeatMemory|null",
-        "childRun": "RunStepChildRun|null"
+        "childRun": "RunStepChildRun|null",
+        "waitingReason": "string"
       },
       "nullableFields": [
         "output",
@@ -25243,17 +25245,22 @@ const transportSchemas = {
         "review": "Present when the step ran in a reviewer's session; absent for any other step.",
         "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise.",
         "seatMemory": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record.",
-        "childRun": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run."
+        "childRun": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run.",
+        "waitingReason": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled."
       },
       "optionalFields": [
         "passes",
         "review",
         "waitingFor",
-        "childRun"
+        "childRun",
+        "waitingReason"
       ],
       "fieldBounds": {
         "passes": {
           "maxItems": 8
+        },
+        "waitingReason": {
+          "maxLength": 120
         },
         "waitingFor": {
           "maxItems": 10
