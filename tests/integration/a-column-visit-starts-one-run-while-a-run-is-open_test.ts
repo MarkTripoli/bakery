@@ -103,7 +103,7 @@ test("a task leaving and re-entering the column while its run is open starts no 
       await changeTaskStatus(transaction, {
         organizationId: fixture.organizationId,
         taskId: task.id,
-        toStatus: "blocked",
+        toStatus: "draft",
         guardRunId: first.id,
       });
     });
@@ -111,10 +111,19 @@ test("a task leaving and re-entering the column while its run is open starts no 
     assertEquals(again.id, first.id);
     assertEquals(await runCount(fixture, task.id), 1);
     const visits = await visitsOf(fixture, task.id);
-    assertEquals(visits.length, 3);
-    assertEquals(visits[0].run_id, first.id);
-    assertEquals(visits[1].run_id, null);
-    assertEquals(visits[2].run_id, null);
+    const column = visits[0].to_status;
+    assertEquals(visits, [
+      { from_status: "draft", to_status: column, run_id: first.id },
+      { from_status: column, to_status: "draft", run_id: null },
+      { from_status: "draft", to_status: column, run_id: null },
+    ]);
+    const current = (await fixture.pgDatabase.query<
+      { status: string; current_run_id: string }
+    >(
+      `select status, current_run_id from bakery.tasks where id = $1`,
+      [task.id],
+    )).rows[0];
+    assertEquals(current, { status: column, current_run_id: first.id });
   }));
 
 test("a task re-entering the column after its run ended starts a new run the visit names", () =>
@@ -160,13 +169,16 @@ test("two simultaneous moves into the column start one run", () =>
   withFixture(async (fixture) => {
     const repo = await repository(fixture);
     const task = await createPresetTask(fixture, fixture, repo);
-    const [a, b] = await Promise.all([
+    const outcomes = await Promise.allSettled([
       moveInto(fixture, repo, task.id),
       moveInto(fixture, repo, task.id),
     ]);
-    assertEquals(a.id, b.id);
+    const started = outcomes.flatMap((outcome) =>
+      outcome.status === "fulfilled" ? [outcome.value] : []
+    );
+    assertEquals(started.length, 1);
     assertEquals(await runCount(fixture, task.id), 1);
     const visits = await visitsOf(fixture, task.id);
-    assertEquals(visits.length, 2);
-    assertEquals(visits.filter((visit) => visit.run_id !== null).length, 1);
+    assertEquals(visits.length, 1);
+    assertEquals(visits[0].run_id, started[0].id);
   }));
