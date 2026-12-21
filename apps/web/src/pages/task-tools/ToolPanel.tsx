@@ -129,7 +129,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         }}
         data-ui-region="tool-panel"
         data-tool={tool}
-        className="gap-0 p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+        className="gap-0 bg-background p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"
       >
         <SheetHeader className="sr-only">
           <SheetTitle>{t("tasks.tools.heading")}</SheetTitle>

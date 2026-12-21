@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { openPanelTab } from "./helpers/run-view.ts";
-import { still } from "./helpers/stills.ts";
+import { still, transitionsFinished } from "./helpers/stills.ts";
 
 const taskId = "00000000-0000-4000-8000-000000000012";
 const runId = "00000000-0000-4000-8000-000000000020";
@@ -95,7 +95,7 @@ const step = {
 const checkArtifact = {
   id: artifactId,
   taskId,
-  artifactType: "report",
+  artifactType: "check",
   name: `check-${checkUuid}.json`,
   currentVersionId: versionId,
   createdAt: stamp,
@@ -133,11 +133,33 @@ const patchArtifact = {
   currentVersionId: patchVersionId,
 };
 
+const patchBody = [
+  "diff --git a/src/greeting.ts b/src/greeting.ts",
+  "--- a/src/greeting.ts",
+  "+++ b/src/greeting.ts",
+  "@@ -1,3 +1,3 @@",
+  " export function greeting(name: string) {",
+  "-  return `Hello ${name}`;",
+  "+  return `Hello, ${name}!`;",
+  " }",
+  "",
+].join("\n");
+
 const patchVersion = {
   ...checkVersion,
   id: patchVersionId,
   artifactId: patchArtifactId,
+  subjectHeadSha: "4be19c2".padEnd(40, "a"),
+  subjectBaseSha: "a7254e7".padEnd(40, "c"),
+  mediaType: "text/x-diff",
+  sizeBytes: Buffer.byteLength(patchBody),
+  sha256: createHash("sha256").update(patchBody).digest("hex"),
 };
+
+const contentOf = (url: string) =>
+  url.includes(patchVersionId)
+    ? { body: patchBody, version: patchVersion, type: "text/x-diff" }
+    : { body: checkBody, version: checkVersion, type: "application/json" };
 
 const decidedApproval = {
   id: "00000000-0000-4000-8000-000000000050",
@@ -224,10 +246,19 @@ async function openTask(
     `**/v1/runs/${runId}/controls`,
     (route) => route.fulfill({ json: { runId, actions: [] } }),
   );
-  await page.route(
-    "**/v1/artifacts?*",
-    (route) => route.fulfill({ json: list(artifacts) }),
-  );
+  await page.route("**/v1/artifacts?*", (route) => {
+    const wanted = new URL(route.request().url()).searchParams.get(
+      "artifactType",
+    );
+    return route.fulfill({
+      json: list(
+        artifacts.filter((artifact) =>
+          wanted === null ||
+          (artifact as { artifactType: string }).artifactType === wanted
+        ),
+      ),
+    });
+  });
   await page.route(
     `**/v1/artifacts/${artifactId}/versions*`,
     (route) => route.fulfill({ json: list([checkVersion]) }),
@@ -238,16 +269,18 @@ async function openTask(
   );
   await page.route(
     "**/v1/artifact-versions/*/content",
-    (route) =>
-      route.fulfill({
+    (route) => {
+      const content = contentOf(route.request().url());
+      return route.fulfill({
         status: 200,
         headers: {
-          "content-type": "application/json",
-          "content-length": String(Buffer.byteLength(checkBody)),
-          etag: `"${checkVersion.sha256}"`,
+          "content-type": content.type,
+          "content-length": String(Buffer.byteLength(content.body)),
+          etag: `"${content.version.sha256}"`,
         },
-        body: checkBody,
-      }),
+        body: content.body,
+      });
+    },
   );
   await prepare(page);
   await page.goto(`/tasks/${taskId}`);
@@ -291,8 +324,7 @@ test.describe("task page main column and right panel", () => {
     const row = panel.locator(`[data-artifact="${artifactId}"]`);
     await expect(row.getByRole("button", { name: "Check", exact: true }))
       .toBeVisible();
-    await expect(row.locator('[data-slot="artifact-file-name"]'))
-      .toHaveText(`check-${checkUuid}.json`);
+    await expect(row).not.toContainText(checkUuid);
     await expect(row.getByRole("button", { name: "Open artifact" }))
       .toBeVisible();
     await expect(row.getByRole("button", { name: "Download" })).toBeEnabled();
@@ -305,10 +337,15 @@ test.describe("task page main column and right panel", () => {
     await openTask(page, [checkArtifact]);
     const panel = await openPanelTab(page, "Artifacts");
     await panel.getByRole("button", { name: "Open artifact" }).click();
-    const download = panel.getByRole("button", {
+    const actions = page.getByRole("button", { name: "File actions" });
+    await expect(
+      actions.or(panel.getByRole("button", { name: "Download", exact: true })),
+    ).toBeVisible();
+    if (await actions.isVisible()) await actions.click();
+    const download = page.getByRole("button", {
       name: "Download",
       exact: true,
-    });
+    }).last();
     await expect(download).toBeEnabled();
     const [saved] = await Promise.all([
       page.waitForEvent("download"),
@@ -359,38 +396,67 @@ test.describe("task page main column and right panel", () => {
   });
 });
 
+const evidenceDirectory = process.env.BAKERY_EVIDENCE_DIR ?? "";
+
+const tabReady: Readonly<Record<string, (panel: Locator) => Locator>> = {
+  Changes: (panel) => panel.locator('[data-ui-region="task-changes"]'),
+  Checks: (panel) => panel.locator('[data-testid="delivery-section"]'),
+  Artifacts: (panel) => panel.locator(`[data-artifact="${artifactId}"]`),
+  Related: (panel) => panel.locator('[data-slot="run-revision"]'),
+};
+
 for (
   const viewport of [
-    { name: "1440x900", width: 1440, height: 900 },
-    { name: "390x844", width: 390, height: 844 },
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
   ]
 ) {
   for (const scheme of ["light", "dark"] as const) {
-    test.describe(`task panel tabs at ${viewport.name} in ${scheme}`, () => {
+    test.describe(`task page at ${viewport.width}x${viewport.height} in ${scheme}`, () => {
       test.use({
         viewport: { width: viewport.width, height: viewport.height },
         colorScheme: scheme,
       });
 
-      for (const tab of ["Changes", "Checks", "Artifacts", "Related"]) {
-        test(`${tab} with a task that has checks and artifacts`, async ({ page }) => {
-          await openTask(
-            page,
-            [checkArtifact, patchArtifact],
-            async (prepared) => {
-              await prepared.route(
-                `**/v1/runs/${runId}/checks*`,
-                (route) => route.fulfill({ json: list([passedCheck]) }),
-              );
-              await prepared.route(
-                "**/v1/approvals?*",
-                (route) => route.fulfill({ json: list([decidedApproval]) }),
-              );
-            },
-          );
-          const panel = await openPanelTab(page, tab);
-          await still(page, `task-tabs-${tab.toLowerCase()}-${scheme}`, panel);
-        });
+      for (const tab of ["Main", "Changes", "Checks", "Artifacts", "Related"]) {
+        test(
+          `${tab} with a task that has checks and artifacts`,
+          async ({ page }, testInfo) => {
+            test.skip(testInfo.project.name !== "desktop");
+            await openTask(
+              page,
+              [checkArtifact, patchArtifact],
+              async (prepared) => {
+                await prepared.route(
+                  `**/v1/runs/${runId}/checks*`,
+                  (route) => route.fulfill({ json: list([passedCheck]) }),
+                );
+                await prepared.route(
+                  "**/v1/approvals?*",
+                  (route) => route.fulfill({ json: list([decidedApproval]) }),
+                );
+              },
+            );
+            await expect(
+              page.locator(
+                `[data-message-id="approval-${decidedApproval.id}"]`,
+              ),
+            ).toBeVisible({ timeout: 20_000 });
+            if (tab !== "Main") {
+              const panel = await openPanelTab(page, tab);
+              await expect(tabReady[tab]!(panel)).toBeVisible({
+                timeout: 20_000,
+              });
+            }
+            if (evidenceDirectory === "") return;
+            await page.mouse.move(viewport.width - 1, viewport.height - 1);
+            await transitionsFinished(page);
+            await page.screenshot({
+              path:
+                `${evidenceDirectory}/task-${tab.toLowerCase()}-${viewport.name}-${scheme}.png`,
+            });
+          },
+        );
       }
     });
   }

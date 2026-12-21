@@ -24,7 +24,11 @@ import { kindText } from "../files/files-state.ts";
 import { FileViewer } from "../file-viewer/FileViewer.tsx";
 import { relativeTime } from "../session-thread-model.ts";
 import { useArtifactDownload } from "../file-viewer/use-artifact-download.ts";
-import { type NamedRunSteps, runArtifactCard } from "../task-timeline.ts";
+import {
+  type NamedRunSteps,
+  runArtifactCard,
+  runArtifactsInStepOrder,
+} from "../task-timeline.ts";
 import { useTaskStepNames } from "../use-task-step-names.ts";
 import { artifactLabel } from "./artifact-label.ts";
 
@@ -55,7 +59,7 @@ export function TaskArtifactsTool(
   const runs = useTaskStepNames(taskId, scope.organizationId !== null);
   const artifacts = useMemo(
     () =>
-      [...(query.data?.items ?? [])].sort((a, b) =>
+      runArtifactsInStepOrder(query.data?.items ?? []).sort((a, b) =>
         b.updatedAt.localeCompare(a.updatedAt)
       ),
     [query.data],
@@ -157,10 +161,10 @@ function ArtifactRow(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const [now] = useState(() => new Date());
-  const current = currentVersionOf(
-    artifact,
-    useQuery(currentVersionQueryOptions(api, scope, taskId, artifact)),
+  const read = useQuery(
+    currentVersionQueryOptions(api, scope, taskId, artifact),
   );
+  const current = currentVersionOf(artifact, read);
   const type = kindText(artifact.artifactType, t);
   const age = relativeTime(artifact.updatedAt, locale, now).label;
   const version = current.state === "ready" ? current.version : undefined;
@@ -184,18 +188,10 @@ function ArtifactRow(
         onClick={onOpen}
       >
         <FileIcon aria-hidden="true" />
-        <span className="min-w-0 break-words">{label.primary}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </Button>
       {card.published && (
         <Badge variant="secondary">{t("tasks.run.artifact.published")}</Badge>
-      )}
-      {label.secondary === null ? null : (
-        <p
-          data-slot="artifact-file-name"
-          className="min-w-0 text-xs break-all text-muted-foreground"
-        >
-          {label.secondary}
-        </p>
       )}
       <p className="text-xs text-muted-foreground">
         {current.state === "ready"
@@ -230,6 +226,19 @@ function ArtifactRow(
           )}
         </Button>
       </div>
+      {current.state === "failed" && (
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          {t("tasks.fileDetails.failed")}
+          <Button
+            size="xs"
+            variant="ghost"
+            className="pointer-coarse:h-11"
+            onClick={() => void read.refetch()}
+          >
+            {t("tasks.tools.retry")}
+          </Button>
+        </p>
+      )}
       {downloadState === "error" && (
         <p role="alert" className="text-xs text-destructive">
           {t("tasks.tools.artifacts.downloadError")}

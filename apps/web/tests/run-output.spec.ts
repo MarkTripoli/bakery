@@ -637,6 +637,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await page.clock.install();
   await page.goto(`/tasks/${id}`);
   await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
+  await openPanelTab(page, "Related");
   await expect(page.getByRole("button", { name: "Open the changes" }))
     .toBeVisible();
   await still(page, "run-finished-changes");
@@ -683,6 +684,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   expect(secondReads).toBe(settled);
   await secondFrom(stepId);
   await page.reload();
+  await openPanelTab(page, "Related");
   await expect(page.getByRole("button", { name: "Open the changes" }))
     .toBeVisible();
   await expect(page.getByText("1 step in 59 s", { exact: true }))
@@ -693,6 +695,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     (route) => route.fulfill({ json: { items: [artifact], nextCursor: null } }),
   );
   await page.reload();
+  await openPanelTab(page, "Related");
   await page.getByRole("button", { name: "Open the changes", exact: true })
     .click();
   // The version is a plain "Version 3"; its SHA-256 sits behind a fingerprint

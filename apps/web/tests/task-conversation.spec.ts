@@ -1865,7 +1865,7 @@ test("a phone opens every tool from one header button", async ({ page }) => {
   await tools.click();
   await expect(
     page.locator('[data-ui-region="tool-panel"]').getByRole("tab"),
-  ).toHaveCount(6);
+  ).toHaveCount(8);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
@@ -8812,7 +8812,8 @@ test.describe("a written content task", () => {
     await expect.poll(() => started).toBe(true);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toHaveCount(0);
-    await expect(page.getByText("Draft 1", { exact: true }).first())
+    const files = await openPanelTab(page, "Artifacts");
+    await expect(files.getByText("Draft 1", { exact: true }).first())
       .toBeVisible();
     await expect(page.getByText(/freeform-/)).toHaveCount(0);
   });

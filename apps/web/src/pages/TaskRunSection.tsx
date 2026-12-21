@@ -1953,7 +1953,7 @@ export function TaskRunSection(
           run.data &&
           !steps.isPending && !steps.isError && !invalidSteps
         ? (
-          <InRunDock place="related">
+          <InRunDock place="related" fallback="hidden">
             <TaskRunRevision
               refusalShownBeside={false}
               onFiles={reportFiles}

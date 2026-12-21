@@ -21,6 +21,7 @@ import {
   TaskRunStreamView,
 } from "./task-run-stream-view.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { useOpenArtifactsInPanel } from "./task-tools/open-artifact.ts";
 
 /** The machine a try ran on, as a link to that machine's page. */
 function machineLink(attempt: JobAttemptRead) {
@@ -47,6 +48,7 @@ export function StreamOutput(
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
+  const openArtifacts = useOpenArtifactsInPanel();
   const [attemptCursor, setAttemptCursor] = useState<string | undefined>();
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const attempts = useQuery({
@@ -259,13 +261,14 @@ export function StreamOutput(
         : t("tasks.run.outcome.historical", {
           state: t(`tasks.run.outcome.${outcome}.title`),
         }),
-      action: outcome === "exit" || outcome === "completed"
+      action: (outcome === "exit" || outcome === "completed") &&
+          openArtifacts !== null
         ? (
           <Button
             variant="outline"
             size="sm"
             className="pointer-coarse:h-11"
-            onClick={() => focusEvidence("task-run-artifacts")}
+            onClick={openArtifacts}
           >
             {t("tasks.run.action.artifacts")}
           </Button>
@@ -400,12 +403,10 @@ export function StreamOutput(
   );
 }
 
-function focusEvidence(component: "task-run-artifacts" | "runTimeline") {
-  const target = component === "task-run-artifacts"
-    ? document.querySelector<HTMLElement>("#task-run-artifacts")
-    : document.querySelector<HTMLElement>(
-      `[data-ui-component="${component}"]`,
-    ) ?? document.querySelector<HTMLElement>('[data-ui-region="run-steps"]');
+function focusEvidence(component: "runTimeline") {
+  const target = document.querySelector<HTMLElement>(
+    `[data-ui-component="${component}"]`,
+  ) ?? document.querySelector<HTMLElement>('[data-ui-region="run-steps"]');
   if (!target) return;
   target.tabIndex = -1;
   target.focus();

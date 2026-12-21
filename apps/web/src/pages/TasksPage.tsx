@@ -69,6 +69,7 @@ import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
+import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./task-tools/open-artifact.ts";
 import { preferredDeliverPreset } from "./task-delivery/run-after-finish.ts";
@@ -418,13 +419,22 @@ function Detail(
               : null}
           taskContent={task.currentRunId && isContentTask(task)
             ? (
-              reviewingStep ? null : (
-                <RunMediaPanel
-                  key={`video-${task.currentRunId}`}
+              <>
+                {reviewingStep ? null : (
+                  <RunMediaPanel
+                    key={`video-${task.currentRunId}`}
+                    taskId={id}
+                    runId={task.currentRunId}
+                  />
+                )}
+                <TaskArtifactPane
+                  key={task.currentRunId}
                   taskId={id}
                   runId={task.currentRunId}
+                  drafts={contentDrafts(t)}
+                  connectivity={syncConnectivity}
                 />
-              )
+              </>
             )
             : undefined}
           extras={
@@ -951,6 +961,13 @@ function TaskOutputLink(
       onClick={(event) => openInViewer(event, onView)}
     />
   );
+}
+
+function contentDrafts(t: ReturnType<typeof useI18n>["translate"]) {
+  return [
+    { stepKey: "draft", label: t("tasks.artifactPane.draft.first") },
+    { stepKey: "revise", label: t("tasks.artifactPane.draft.revised") },
+  ];
 }
 
 function TaskArtifacts(
