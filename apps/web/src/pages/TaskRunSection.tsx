@@ -372,7 +372,6 @@ export function TaskRunSection(
     runId,
     enabled,
     connectivity = "online",
-    artifacts,
     landingStepId,
     onReviewStep,
     content = false,
@@ -398,7 +397,6 @@ export function TaskRunSection(
     enabled: boolean;
     landingStepId?: string | null;
     connectivity?: DurableSyncConnectivity;
-    artifacts?: ReactNode;
   },
 ) {
   const api = useBakeryApi();
@@ -433,6 +431,7 @@ export function TaskRunSection(
   );
   const dock = useRunDock();
   const openPanel = dock?.openPanel;
+  const deliveryShown = dock === null || dock.targets.checks !== null;
   const openForm = (kind: "new" | "fresh" | "restart") => {
     setOpened(kind);
     focusAfterPaint(() => {
@@ -1192,7 +1191,8 @@ export function TaskRunSection(
             (steps.data?.items ?? []).some((step) =>
               publishRefusal(step) !== undefined
             ) ||
-            (activeRun && !outputsRefused && runWithoutCardStep !== runId));
+            (activeRun && !outputsRefused && deliveryShown &&
+              runWithoutCardStep !== runId));
         const offersNewRun = restartOffer !== null && mayStartRuns;
         const failedStep = (steps.data?.items ?? []).find((step) =>
           step.status === "failed"
@@ -1303,8 +1303,8 @@ export function TaskRunSection(
           );
         }
         if (!endedWithoutPullRequest) return null;
-        return activeRun && !outputsRefused && runWithoutCardStep !== runId &&
-            opened === null
+        return activeRun && !outputsRefused && deliveryShown &&
+            runWithoutCardStep !== runId && opened === null
           ? null
           : <div className={`flex flex-col ${offerGap}`}>{restartOffer}</div>;
       }
@@ -1953,16 +1953,17 @@ export function TaskRunSection(
           run.data &&
           !steps.isPending && !steps.isError && !invalidSteps
         ? (
-          <TaskRunRevision
-            refusalShownBeside={artifacts !== undefined}
-            onFiles={reportFiles}
-            taskId={taskId}
-            runId={runId}
-            baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
-          />
+          <InRunDock place="related">
+            <TaskRunRevision
+              refusalShownBeside={false}
+              onFiles={reportFiles}
+              taskId={taskId}
+              runId={runId}
+              baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
+            />
+          </InRunDock>
         )
         : null}
-      {artifacts}
       {givenOffer === undefined ? null : (
         <GivenPanel
           key={givenOffer.step.id}
@@ -1979,31 +1980,33 @@ export function TaskRunSection(
 
       {activeRun && run.data && !outputsRefused
         ? (
-          <DeliverySection
-            key={runId}
-            taskId={taskId}
-            runId={runId}
-            enabled={activeRun}
-            baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
-            limitStop={run.data.limitStop}
-            phase={run.data.currentPhase}
-            paused={run.data.status === "paused"}
-            runEnded={runEnding(run.data, fileCheck)}
-            signInExpired={signInStep !== undefined}
-            signInRetry={signInRetry}
-            finished={finishedOffer}
-            offline={connectivity === "offline" ||
-              connectivity === "reconnecting"}
-            onTellBakery={() => void focusMessageField()}
-            onCardNamesNextStep={reportCardStep}
-            onMoreTriesOffered={reportMoreTries}
-            onOpenRules={() =>
-              void globalThis.open(
-                "/settings/organization/repository-rules",
-                "_blank",
-                "noopener",
-              )}
-          />
+          <InRunDock place="checks">
+            <DeliverySection
+              key={runId}
+              taskId={taskId}
+              runId={runId}
+              enabled={activeRun}
+              baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
+              limitStop={run.data.limitStop}
+              phase={run.data.currentPhase}
+              paused={run.data.status === "paused"}
+              runEnded={runEnding(run.data, fileCheck)}
+              signInExpired={signInStep !== undefined}
+              signInRetry={signInRetry}
+              finished={finishedOffer}
+              offline={connectivity === "offline" ||
+                connectivity === "reconnecting"}
+              onTellBakery={() => void focusMessageField()}
+              onCardNamesNextStep={reportCardStep}
+              onMoreTriesOffered={reportMoreTries}
+              onOpenRules={() =>
+                void globalThis.open(
+                  "/settings/organization/repository-rules",
+                  "_blank",
+                  "noopener",
+                )}
+            />
+          </InRunDock>
         )
         : null}
       {validRun && run.data

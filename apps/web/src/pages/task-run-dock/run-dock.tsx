@@ -16,7 +16,9 @@ export type RunDockPlace =
   | "status"
   | "actions"
   | "startFields"
-  | "panel";
+  | "panel"
+  | "checks"
+  | "related";
 
 type Targets = Readonly<Record<RunDockPlace, HTMLElement | null>>;
 
@@ -36,6 +38,8 @@ const NO_TARGETS: Targets = {
   actions: null,
   startFields: null,
   panel: null,
+  checks: null,
+  related: null,
 };
 
 const RunDockContext = createContext<RunDock | null>(null);

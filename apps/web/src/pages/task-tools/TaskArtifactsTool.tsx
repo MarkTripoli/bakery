@@ -22,6 +22,8 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { kindText } from "../files/files-state.ts";
 import { FileViewer } from "../file-viewer/FileViewer.tsx";
 import { relativeTime } from "../session-thread-model.ts";
+import { useArtifactDownload } from "../file-viewer/use-artifact-download.ts";
+import { artifactLabel } from "./artifact-label.ts";
 
 const SHOWN_ROWS = 20;
 import {
@@ -150,9 +152,15 @@ function ArtifactRow(
   );
   const type = kindText(artifact.artifactType, t);
   const age = relativeTime(artifact.updatedAt, locale, now).label;
+  const label = artifactLabel(artifact.name, type);
+  const { download, state: downloadState, tooLarge } = useArtifactDownload(
+    artifact.name,
+    current.state === "ready" ? current.version : undefined,
+  );
   return (
     <div
       role="listitem"
+      data-artifact={artifact.id}
       className="flex min-w-0 flex-col items-start gap-0.5 py-1.5"
     >
       <Button
@@ -162,8 +170,18 @@ function ArtifactRow(
         onClick={onOpen}
       >
         <FileIcon aria-hidden="true" />
-        <span className="min-w-0 break-words">{artifact.name}</span>
+        <span className="min-w-0 break-words">{label.primary}</span>
       </Button>
+      {label.secondary === null
+        ? null
+        : (
+          <p
+            data-slot="artifact-file-name"
+            className="min-w-0 text-xs break-all text-muted-foreground"
+          >
+            {label.secondary}
+          </p>
+        )}
       <p className="text-xs text-muted-foreground">
         {current.state === "ready"
           ? t("tasks.tools.artifacts.rowMetaVersion", {
@@ -173,6 +191,40 @@ function ArtifactRow(
           })
           : t("tasks.tools.artifacts.rowMeta", { type, age })}
       </p>
+      <div className="-ml-2.5 flex items-center gap-0.5">
+        <Button
+          size="xs"
+          variant="ghost"
+          className="pointer-coarse:h-11"
+          onClick={onOpen}
+        >
+          {t("tasks.tools.artifacts.open")}
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          className="pointer-coarse:h-11"
+          disabled={current.state !== "ready" || downloadState === "loading" ||
+            tooLarge}
+          onClick={() => void download()}
+        >
+          {t(
+            downloadState === "loading"
+              ? "tasks.tools.artifacts.downloading"
+              : "tasks.tools.artifacts.download",
+          )}
+        </Button>
+      </div>
+      {downloadState === "error" && (
+        <p role="alert" className="text-xs text-destructive">
+          {t("tasks.tools.artifacts.downloadError")}
+        </p>
+      )}
+      {tooLarge && (
+        <p className="text-xs text-muted-foreground">
+          {t("tasks.tools.artifacts.downloadTooLarge")}
+        </p>
+      )}
     </div>
   );
 }

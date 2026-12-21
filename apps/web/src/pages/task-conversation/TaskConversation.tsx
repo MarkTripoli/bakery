@@ -152,7 +152,7 @@ import { NO_ANSWERING_AGENT } from "../task-tools/side-chat-model.ts";
 import { TaskSimulatorTool } from "../task-tools/TaskSimulatorTool.tsx";
 import { OpenArtifactInPanel } from "../task-tools/open-artifact.ts";
 import { OpenChangesInPanel } from "../task-tools/open-changes.ts";
-import { TaskChanges } from "../task-tools/TaskChanges.tsx";
+import { DockedTool } from "../task-tools/DockedTool.tsx";
 import { TaskMenu } from "../task-tools/TaskMenu.tsx";
 import type { TaskTool } from "../task-tools/tools.ts";
 import { useTaskPatch } from "../task-tools/useTaskPatch.ts";
@@ -1012,6 +1012,8 @@ export function TaskConversation(
       )
       : id === "simulator"
       ? <TaskSimulatorTool taskId={task.id} />
+      : id === "checks" || id === "related"
+      ? <DockedTool tool={id} />
       : id === "run"
       ? (
         <div data-ui-region="run-tool" className="flex flex-col gap-4">
@@ -1529,7 +1531,6 @@ export function TaskConversation(
                 >
                   {extras}
                 </div>
-                <TaskChanges patch={patch} onReview={reviewChanges} />
               </TaskFrame>
             </OpenChangesInPanel.Provider>
           </OpenArtifactInPanel.Provider>
