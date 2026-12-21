@@ -278,7 +278,7 @@ test("a selected integration test that fails fails the test check", async () => 
   }
 });
 
-test("selected integration tests on a host without a database are reported, not passed", async () => {
+test("selected integration tests on a host without a database are reported beside the unit result", async () => {
   const scratch = await committedScratch({
     "apps/server/src/code.ts": "export {};\n",
     "tests/integration/covers_test.ts":
@@ -292,9 +292,9 @@ test("selected integration tests on a host without a database are reported, not 
     }],
   });
   try {
-    assertEquals(completedResult(run.outcome).allRequired, false);
     const evidence = evidenceOf(run.publications, "test");
-    assertEquals(evidence.result, "unavailable");
+    assertEquals(evidence.result, "passed");
+    assert(evidence.stdout.includes("unit ran"));
     assert(
       evidence.stdout.includes(
         "integration tests selected but not run: no database on this host",

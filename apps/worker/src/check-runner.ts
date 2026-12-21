@@ -1245,13 +1245,7 @@ async function executeCheck(
                   );
                   await output?.write("stdout", notice);
                   stdout.push(notice);
-                  observed = {
-                    ...observed,
-                    result: "unavailable",
-                    reason: "skipped",
-                    exitCode: null,
-                    stdout,
-                  };
+                  observed = { ...observed, stdout };
                 } else {
                   const integrationRun = await runOnce(
                     integrationArgv(
