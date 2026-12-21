@@ -173,3 +173,35 @@ test("reconciliation preserves durable failure, retry, stall, and conflict decis
     assertEquals(waits, 0);
   }
 });
+
+test("a jobless step whose next look comes due mid-read is looked at again, never waited on (#2218)", async () => {
+  const dueAt = new Date("2026-12-21T00:43:08.153Z");
+  const engineSettled: TestState = state({
+    admission: { key, terminal: false },
+    nextRetryAt: dueAt,
+  });
+  assertEquals(
+    decideResume(key, engineSettled, new Date(dueAt.getTime() + 1)),
+    {
+      kind: "retryable",
+      nextRetryAt: new Date(dueAt.getTime() + 1),
+      attempts: 0,
+    },
+  );
+  let admitted = 0;
+  const outcome = await runFixedWorkflow<{ ok: true }>({ logical: key }, {
+    now: () => new Date(dueAt.getTime() + 1),
+    store: {
+      read: () => engineSettled,
+      admit: () => {
+        admitted += 1;
+        return { key, terminal: false };
+      },
+    },
+    wait: (waited) => {
+      if (!waited.jobId) throw new Error("WORKFLOW_JOB_ID_MISSING");
+    },
+  });
+  assertEquals(admitted, 0);
+  assertEquals(outcome.decision.kind, "retryable");
+});

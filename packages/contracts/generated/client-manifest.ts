@@ -49333,6 +49333,11 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "waitingReason": {
+                "description": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
+                "type": "string",
+                "maxLength": 120
               }
             },
             "required": [
@@ -69520,6 +69525,11 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "waitingReason": {
+          "description": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
+          "type": "string",
+          "maxLength": 120
         }
       },
       "required": [

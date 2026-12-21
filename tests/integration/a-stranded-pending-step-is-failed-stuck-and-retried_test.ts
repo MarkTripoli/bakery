@@ -8,6 +8,11 @@ import type {
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
 import { seedPlanRun, setRow } from "../helpers/plan-run.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import {
+  RUN_STEP_COLUMNS,
+  type RunStepRow,
+  toRunStep,
+} from "../../apps/server/src/modules/work/run-query.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { compiled, noop, REPO_ID } from "../helpers/workflow-interpreter.ts";
 
@@ -210,4 +215,49 @@ test("a retry of a stuck pending step is accepted and the step runs again (#2218
     assertEquals((await repository.admit(key!, owner)).terminal, true);
     assertEquals(seen.length, 2);
     assertEquals((await pushStep(fixture, runId)).status, "completed");
+  }));
+
+test("a waiting step records why it waits, and its time-out carries that reason (#2221)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { runner } = answering([
+      { kind: "pending", reason: "remote_branch_read_exit_128" },
+    ]);
+    const { seeded, repository } = await strandedAtThePush(fixture, runner);
+    const runId = seeded.job.runId;
+    const reason = async () =>
+      (await fixture.pgDatabase.query<{ reason: string | null }>(
+        `select dispatch ->> 'stepWaitingReason' as reason
+           from bakery.run_steps where run_id = $1 and step_key = 'push'`,
+        [runId],
+      )).rows[0]!.reason;
+    assertEquals(await reason(), "remote_branch_read_exit_128");
+    const readStep = async () =>
+      toRunStep(
+        (await fixture.pgDatabase.query<RunStepRow>(
+          `select ${RUN_STEP_COLUMNS} from bakery.run_steps
+            where run_id = $1 and step_key = 'push'`,
+          [runId],
+        )).rows[0]!,
+      );
+    assertEquals(
+      (await readStep()).waitingReason,
+      "remote_branch_read_exit_128",
+    );
+    await strandPastItsLimit(fixture, runId);
+    const key = await repository.findNext(runId, seeded.owner);
+    assertEquals((await repository.admit(key!, seeded.owner)).terminal, true);
+    const failed = await fixture.pgDatabase.query<
+      { status: string; code: string; waitingReason: string | null }
+    >(
+      `select status, error ->> 'code' as code,
+              error ->> 'waitingReason' as "waitingReason"
+         from bakery.run_steps where run_id = $1 and step_key = 'push'`,
+      [runId],
+    );
+    assertEquals(failed.rows, [{
+      status: "failed",
+      code: "ENGINE_STEP_TIMED_OUT",
+      waitingReason: "remote_branch_read_exit_128",
+    }]);
+    assertEquals("waitingReason" in await readStep(), false);
   }));

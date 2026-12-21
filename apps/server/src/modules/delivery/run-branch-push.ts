@@ -36,7 +36,7 @@ export type RunBranchPushResult =
   | { readonly kind: "pushed" }
   | { readonly kind: "already_pushed" }
   | { readonly kind: "refused"; readonly code: RunBranchRefusal }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "unavailable"; readonly reason: string };
 
 export type GitCommandResult = Readonly<{
   code: number;
@@ -146,27 +146,34 @@ async function remoteBranchSha(
   git: RunBranchGit,
   remote: Readonly<{ url: string; pin: string; token: string }>,
   branch: string,
-): Promise<string | null | "unavailable"> {
+): Promise<string | null | RunBranchPushResult> {
   const listed = await git.operation({
     kind: "ls-remote-auth",
     url: remote.url,
     pin: remote.pin,
     ref: `refs/heads/${branch}`,
   }, remote.token);
-  if (listed.code !== 0) return "unavailable";
+  if (listed.code !== 0) {
+    return {
+      kind: "unavailable",
+      reason: `remote_branch_read_exit_${listed.code}`,
+    };
+  }
   const line = new TextDecoder().decode(listed.stdout).split("\n")
     .find((entry) => entry.endsWith(`\trefs/heads/${branch}`));
   if (line === undefined) return null;
   const sha = line.split("\t")[0] ?? "";
-  return SHA.test(sha) ? sha : "unavailable";
+  return SHA.test(sha)
+    ? sha
+    : { kind: "unavailable", reason: "remote_branch_read_unparsed" };
 }
 
 function settledBy(
-  existing: string | null | "unavailable",
+  existing: string | null | RunBranchPushResult,
   headSha: string,
   replaces?: string,
 ): RunBranchPushResult | null {
-  if (existing === "unavailable") return { kind: "unavailable" };
+  if (typeof existing === "object" && existing !== null) return existing;
   if (existing === null || existing === replaces) return null;
   return existing === headSha
     ? { kind: "already_pushed" }
@@ -181,7 +188,7 @@ export async function pushRunBranch(
   const runLauncher: GitLauncherRunner = async (args, stdin) => {
     const result = await launcher(args, stdin);
     if (!GIT_ANSWERS.has(result.code)) {
-      throw new Error("RUN_BRANCH_GIT_UNAVAILABLE");
+      throw new Error(`RUN_BRANCH_GIT_EXIT_${result.code}`);
     }
     return result;
   };
@@ -195,7 +202,12 @@ export async function pushRunBranch(
         runLauncher(runBranchLauncherArgs(repository, operation), stdin),
     };
     const initialized = await git.local(["init", "--bare"]);
-    if (initialized.code !== 0) return { kind: "unavailable" };
+    if (initialized.code !== 0) {
+      return {
+        kind: "unavailable",
+        reason: `local_init_exit_${initialized.code}`,
+      };
+    }
     const bundles: readonly RunBundle[] = [
       ...request.earlierBundles ?? [],
       { bytes: request.bundleBytes, headSha: request.headSha },
@@ -251,7 +263,10 @@ export async function pushRunBranch(
               new TextDecoder().decode(fetched.stderr),
             )
             ? { kind: "refused", code: "RUN_BUNDLE_BASE_MISSING" }
-            : { kind: "unavailable" };
+            : {
+              kind: "unavailable",
+              reason: `base_fetch_exit_${fetched.code}`,
+            };
         }
       }
       await load(bundle);
@@ -283,9 +298,14 @@ export async function pushRunBranch(
     return settledBy(
       await remoteBranchSha(git, remote, request.branch),
       request.headSha,
-    ) ?? { kind: "unavailable" };
-  } catch {
-    return { kind: "unavailable" };
+    ) ?? { kind: "unavailable", reason: `push_exit_${pushed.code}` };
+  } catch (error) {
+    return {
+      kind: "unavailable",
+      reason: error instanceof Error && /^[A-Z0-9_]+$/.test(error.message)
+        ? error.message
+        : "git_launcher_failed",
+    };
   } finally {
     await rm(root, { recursive: true }).catch(() => undefined);
   }

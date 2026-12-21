@@ -46,6 +46,9 @@ export function decideResume<T>(
         attempts: state.attempts,
       };
     }
+    if (!state.admission.terminal && state.admission.jobId === undefined) {
+      return { kind: "retryable", nextRetryAt: now, attempts: state.attempts };
+    }
     if (state.attempts >= state.maxAttempts) {
       return { kind: "stalled", reason: "attempt_budget_exhausted" };
     }
