@@ -116,7 +116,8 @@ export function createConversationQueryHandlers(secret: string) {
                 message.agent_session_id, message.message_type, message.body,
                 message.client_message_id, message.reply_to_id,
                 message.created_at, message.updated_at, message.version,
-                message.sequence::text, message.intent, message.comment_context
+                message.sequence::text, message.intent, message.comment_context,
+                message.reasoning, message.reasoning_duration_ms
            from bakery.messages message
           where message.organization_id = $1 and message.conversation_id = $2
             and (

@@ -26,6 +26,8 @@ export type { CoordinatorEffect } from "@bakery/contracts/coordinator-turn";
 import {
   type CoordinatorEffect,
   CoordinatorEffectSchema,
+  type CoordinatorReasoning,
+  CoordinatorReasoningSchema,
   type CoordinatorWorkflowDraft,
 } from "@bakery/contracts/coordinator-turn";
 
@@ -39,6 +41,9 @@ export const CoordinatorFailureSchema = z.object({
 export const CoordinatorScriptSchema = z.object({
   effects: z.array(CoordinatorEffectSchema).max(20).default([]).describe(
     "Effects the scripted executor returns for a matching turn.",
+  ),
+  reasoning: CoordinatorReasoningSchema.optional().describe(
+    "Reasoning the scripted turn reports, stored on its first reply.",
   ),
   failure: CoordinatorFailureSchema.optional().describe(
     "When present the scripted turn fails with this failure instead.",
@@ -83,7 +88,11 @@ export type CoordinatorTurnInput = Readonly<{
 }>;
 
 export type CoordinatorTurnResult =
-  | Readonly<{ status: "completed"; effects: readonly CoordinatorEffect[] }>
+  | Readonly<{
+    status: "completed";
+    effects: readonly CoordinatorEffect[];
+    reasoning?: CoordinatorReasoning;
+  }>
   | Readonly<{ status: "failed"; code: string; detail: string }>;
 
 /** Provider-neutral seam; Bakery applies returned effects, never the executor. */
@@ -176,7 +185,13 @@ export function createScriptedCoordinatorExecutor(
         }
         return parsed.data.failure
           ? { status: "failed", ...parsed.data.failure }
-          : { status: "completed", effects: parsed.data.effects };
+          : {
+            status: "completed",
+            effects: parsed.data.effects,
+            ...(parsed.data.reasoning
+              ? { reasoning: parsed.data.reasoning }
+              : {}),
+          };
       }
       return {
         status: "failed",

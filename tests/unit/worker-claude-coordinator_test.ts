@@ -5,9 +5,11 @@ import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import {
   buildCoordinatorTurnJobInput,
+  COORDINATOR_REASONING_MAX_CHARS,
   COORDINATOR_TURN_ACTION,
   CoordinatorTurnJobOutputSchema,
 } from "../../packages/contracts/src/coordinator-turn.ts";
+import { coordinatorReasoning } from "../../apps/worker/src/claude-coordinator.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import {
   executorFor,
@@ -123,6 +125,56 @@ test("coordinator turn returns validated structured output with a hardened read-
   for (const forbidden of ["Edit", "Write", "Bash"]) {
     assertFalse(args.join(" ").includes(forbidden), forbidden);
   }
+});
+
+function thinkingLine(...thoughts: string[]): string {
+  return JSON.stringify({
+    type: "assistant",
+    session_id: SESSION_ID,
+    message: {
+      id: `msg_${crypto.randomUUID()}`,
+      content: thoughts.map((thinking) => ({ type: "thinking", thinking })),
+    },
+  });
+}
+
+test("coordinator turn returns the streamed thinking as its reasoning", async () => {
+  const f = await fixture();
+  const outcome = await run(f, [
+    initLine(),
+    thinkingLine("Read the brief first.", "  "),
+    thinkingLine("Then plan two steps."),
+    resultLine({ structured_output: { effects: [REPLY] } }),
+  ]);
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  const parsed = CoordinatorTurnJobOutputSchema.parse(outcome.result);
+  assertEquals(
+    parsed.reasoning?.text,
+    "Read the brief first.\n\nThen plan two steps.",
+  );
+  assert((parsed.reasoning?.durationMs ?? -1) >= 0);
+});
+
+test("a turn with no thinking carries no reasoning", async () => {
+  const f = await fixture();
+  const outcome = await run(f, [
+    initLine(),
+    resultLine({ structured_output: { effects: [REPLY] } }),
+  ]);
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  assertFalse("reasoning" in (outcome.result as Record<string, unknown>));
+});
+
+test("long reasoning keeps its most recent characters", () => {
+  const reasoning = coordinatorReasoning(
+    ["a".repeat(COORDINATOR_REASONING_MAX_CHARS), "the conclusion"],
+    1_234.6,
+  );
+  assertEquals(reasoning?.text.length, COORDINATOR_REASONING_MAX_CHARS);
+  assert(reasoning?.text.endsWith("the conclusion"));
+  assertEquals(reasoning?.durationMs, 1_235);
+  assertEquals(coordinatorReasoning([" ", ""], 10), undefined);
 });
 
 test("coordinator turn falls back to the single JSON object in result text", async () => {

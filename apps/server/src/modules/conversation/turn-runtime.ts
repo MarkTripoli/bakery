@@ -42,6 +42,7 @@ import {
   readOpenQuestions,
   taskIdForConversation,
 } from "./questions.ts";
+import type { CoordinatorReasoning } from "@bakery/contracts/coordinator-turn";
 import type {
   CoordinatorEffect,
   CoordinatorTurnExecutor,
@@ -652,7 +653,11 @@ async function applyOutcome(
     claimVersion: number;
   }>,
   outcome:
-    | { status: "completed"; effects: readonly CoordinatorEffect[] }
+    | {
+      status: "completed";
+      effects: readonly CoordinatorEffect[];
+      reasoning?: CoordinatorReasoning;
+    }
     | { status: "failed"; code: string; detail: string },
 ): Promise<ProcessResult> {
   const { organizationId, conversationId, turnId } = identity;
@@ -798,11 +803,15 @@ async function applyOutcome(
           organizationId,
           conversationId,
         );
+        const reasoning = index === 1 ? outcome.reasoning : undefined;
         const inserted = await transaction.query<{ id: string }>(
           `insert into bakery.messages (
              organization_id, conversation_id, agent_session_id, message_type,
-             body, client_message_id, reply_to_id, sequence, intent
-           ) values ($1, $2, $3, 'assistant', $4, $5, $6, $7, 'agent_output')
+             body, client_message_id, reply_to_id, sequence, intent,
+             reasoning, reasoning_duration_ms
+           ) values (
+             $1, $2, $3, 'assistant', $4, $5, $6, $7, 'agent_output', $8, $9
+           )
            returning id`,
           [
             organizationId,
@@ -812,6 +821,8 @@ async function applyOutcome(
             `turn:${turnId}:reply:${index}`,
             turn.trigger_message_id,
             sequence,
+            reasoning?.text ?? null,
+            reasoning?.durationMs ?? null,
           ],
         );
         const messageId = inserted.rows[0]?.id;

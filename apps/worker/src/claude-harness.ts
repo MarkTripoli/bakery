@@ -169,6 +169,7 @@ const STREAM_LINE_LIMIT_TEXT = `${MAX_STREAM_LINE_BYTES} byte (${
 const MAX_CAPABILITIES = 64;
 const MAX_CAPABILITY_LENGTH = 100;
 const MAX_API_RETRY_EVENTS = 32;
+const MAX_THINKING_BLOCKS = 200;
 const MAX_RETRY_DETAIL_BYTES = 1_800;
 const MAX_NATIVE_STATE_FILES = 256;
 const MAX_NATIVE_STATE_BYTES = 8 * 1024 * 1024;
@@ -368,6 +369,8 @@ export type ClaudeStreamState = {
   assistantTurns: number;
   /** Text blocks of the assistant messages, in order, for a freeform answer. */
   answerText: string[];
+  thinkingText: string[];
+  thinkingFinishedAfterMs?: number;
 };
 
 function utf8ByteLength(value: string): number {
@@ -610,7 +613,9 @@ export class ClaudeStreamParser {
     truncated: false,
     assistantTurns: 0,
     answerText: [],
+    thinkingText: [],
   };
+  private readonly startedAt = Date.now();
 
   /** Ids of the assistant messages already counted as a turn. */
   private readonly assistantMessageIds = new Set<string>();
@@ -740,6 +745,7 @@ export class ClaudeStreamParser {
       this.parseAssistantError(value);
       this.countAssistantTurn(value);
       this.collectAnswerText(value);
+      this.collectThinking(value);
       this.trackEditCalls(value);
     } else if (type === "user") this.settleEditCalls(value);
   }
@@ -818,6 +824,19 @@ export class ClaudeStreamParser {
         typeof (block as JsonObject).text === "string" &&
         this.state.answerText.length < 200
       ) this.state.answerText.push((block as JsonObject).text as string);
+    }
+  }
+
+  private collectThinking(value: JsonObject): void {
+    for (const block of messageBlocks(value)) {
+      if (
+        block.type === "thinking" && typeof block.thinking === "string" &&
+        block.thinking.trim() !== "" &&
+        this.state.thinkingText.length < MAX_THINKING_BLOCKS
+      ) {
+        this.state.thinkingText.push(block.thinking);
+        this.state.thinkingFinishedAfterMs = Date.now() - this.startedAt;
+      }
     }
   }
 

@@ -50342,6 +50342,35 @@ export const clientManifest = {
                   }
                 ],
                 "description": "Message.commentContext may be null in this transport value."
+              },
+              "reasoning": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Message.reasoning may be null in this transport value."
+              },
+              "reasoningDurationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Message.reasoningDurationMs may be null in this transport value."
               }
             },
             "required": [
@@ -50358,10 +50387,12 @@ export const clientManifest = {
               "version",
               "sequence",
               "intent",
-              "commentContext"
+              "commentContext",
+              "reasoning",
+              "reasoningDurationMs"
             ],
             "additionalProperties": false,
-            "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+            "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
           },
           "description": "Message items in this cursor page. Page<Message>.items must contain at most 100 items."
         },
@@ -74653,6 +74684,35 @@ export const clientManifest = {
             }
           ],
           "description": "Message.commentContext may be null in this transport value."
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Message.reasoning may be null in this transport value."
+        },
+        "reasoningDurationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Message.reasoningDurationMs may be null in this transport value."
         }
       },
       "required": [
@@ -74669,10 +74729,12 @@ export const clientManifest = {
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "additionalProperties": false,
-      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
     },
     "Question": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

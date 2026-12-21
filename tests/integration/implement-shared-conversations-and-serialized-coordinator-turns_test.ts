@@ -152,6 +152,49 @@ test("AC1: concurrent sends and duplicate receipts stay distinct and execute one
     }
   }));
 
+test("a turn's reasoning lands on its first reply and messages.list returns it", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "reasoning");
+    assertEquals(
+      (await sendMessage(fixture, seed, "agent_request", "plan it")).status,
+      201,
+    );
+    const executor: CoordinatorTurnExecutor = {
+      execute: () =>
+        Promise.resolve({
+          status: "completed",
+          effects: [
+            { type: "reply", body: "first" },
+            { type: "reply", body: "second" },
+          ],
+          reasoning: { text: "Weighed two plans.", durationMs: 18_400 },
+        }),
+    };
+    await processNextConversationTurn(runtime(fixture, executor), {
+      organizationId: seed.organizationId,
+      conversationId: seed.conversationId,
+    });
+    const response = await call(
+      fixture,
+      seed,
+      `/v1/conversations/${seed.conversationId}/messages?limit=10`,
+    );
+    assertEquals(response.status, 200);
+    const items = ((await response.json()) as {
+      items: {
+        body: string;
+        reasoning: string | null;
+        reasoningDurationMs: number | null;
+      }[];
+    }).items;
+    const byBody = new Map(items.map((item) => [item.body, item]));
+    assertEquals(byBody.get("first")?.reasoning, "Weighed two plans.");
+    assertEquals(byBody.get("first")?.reasoningDurationMs, 18_400);
+    assertEquals(byBody.get("second")?.reasoning, null);
+    assertEquals(byBody.get("plan it")?.reasoning, null);
+    assertEquals(byBody.get("plan it")?.reasoningDurationMs, null);
+  }));
+
 test("AC2: discussion text starts no turn, session or executor", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "ac2");
