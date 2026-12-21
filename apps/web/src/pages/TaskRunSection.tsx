@@ -28,6 +28,7 @@ import { type RunStepRow, RunStepRows } from "./task-run-steps/RunStepRows.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { endReasonLine, endReasonStep } from "./task-run-end-reason.ts";
+import { runStartPointLines } from "./run-start-point.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -815,6 +816,7 @@ export function TaskRunSection(
     ? usageRecord.value
     : null;
   const failure = run.error ?? steps.error;
+  const startPoint = runStartPointLines(t, run.data?.startPoint);
   const rules = useRunRules({
     taskId,
     runId,
@@ -2123,6 +2125,18 @@ export function TaskRunSection(
                     />
                   </p>
                 )}
+              {startPoint === null ? null : (
+                <div data-testid="run-start-point">
+                  <p>{startPoint.line}</p>
+                  {startPoint.reason === null
+                    ? null
+                    : (
+                      <p className="text-muted-foreground">
+                        {startPoint.reason}
+                      </p>
+                    )}
+                </div>
+              )}
               <RunRulesDetails
                 finished={run.data.finishedAt !== null}
                 model={rules}

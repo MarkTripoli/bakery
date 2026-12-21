@@ -1,4 +1,5 @@
 import { StandardError } from "@bakery/contracts/http";
+import { runContinuesFrom } from "@bakery/contracts/continued-pull-request";
 import { parseStepKey } from "@bakery/contracts/workflow-compiler";
 import {
   CHECK_OBSERVATION_MAX_ITEMS,
@@ -115,15 +116,11 @@ function startFreshMatchesRun(
 
 function continueFromMatchesRun(
   input: Record<string, unknown>,
-  snapshot: { continuesPullRequest?: unknown },
+  snapshot: { continuesPullRequest?: unknown; continuesBranch?: unknown },
   action: string,
 ): boolean {
-  const continued = snapshot.continuesPullRequest;
-  const headSha = continued !== null && typeof continued === "object" &&
-      !Array.isArray(continued)
-    ? (continued as Record<string, unknown>).headSha
-    : undefined;
-  return typeof headSha === "string" && action === "harness.implement"
+  const headSha = runContinuesFrom(snapshot);
+  return headSha !== null && action === "harness.implement"
     ? input.continueFrom === headSha
     : !Object.hasOwn(input, "continueFrom");
 }
@@ -1959,6 +1956,7 @@ export async function admitRepositoryExecutionJob(
       stepAgents?: unknown;
       startFresh?: unknown;
       continuesPullRequest?: unknown;
+      continuesBranch?: unknown;
     };
     step_key: string;
     step_dispatch: unknown;

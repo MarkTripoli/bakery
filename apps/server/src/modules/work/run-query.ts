@@ -46,6 +46,7 @@ import {
 } from "../workflow-adapter/limit-stop.ts";
 import { readWorkflowStop } from "./human-approval-store.ts";
 import { readSeatWait } from "../workflow-adapter/seat-capacity.ts";
+import { readRunStartPoint } from "../delivery/continued-pull-request.ts";
 import {
   permittedAccountPlacement,
   readJobKeyScope,
@@ -763,6 +764,7 @@ export function createRunQueryHandlers(secret: string) {
           runId: run.id,
         }),
         ...await readWorkflowName(transaction, organizationId, run.id),
+        ...await readRunStartPoint(transaction, organizationId, run.id),
       };
     },
 

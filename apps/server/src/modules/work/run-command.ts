@@ -77,9 +77,12 @@ import {
   toTask,
 } from "./postgres.ts";
 import { type FixedWorkflowStep } from "./run-steps.ts";
+import type { ContinuedBranch } from "@bakery/contracts/continued-pull-request";
 import {
   type ContinuedPullRequest,
   pullRequestForNewRun,
+  startPointForRerun,
+  type StartFromBaseReason,
 } from "../delivery/continued-pull-request.ts";
 import {
   resolveScopeProfileDefaults,
@@ -368,6 +371,8 @@ type RunSnapshot = {
   attachmentVersionIds?: readonly string[];
   startFresh?: true;
   continuesPullRequest?: ContinuedPullRequest;
+  continuesBranch?: ContinuedBranch;
+  startsFromBase?: Readonly<{ reason: StartFromBaseReason }>;
   taskSkills?: readonly TaskSkillPin[];
   stepSkills?: Readonly<Record<string, readonly StepSkillPin[]>>;
   /**
@@ -2011,6 +2016,14 @@ export async function createRunCommand(
     }),
     ...(input.startFresh === true ? { startFresh: true as const } : {}),
     ...(continuation === null ? {} : { continuesPullRequest: continuation }),
+    ...(continuation === null
+      ? await startPointForRerun(
+        transaction,
+        organizationId,
+        task,
+        input.startFresh === true,
+      )
+      : null),
     ...await stepSkillsSection(
       transaction,
       organizationId,
