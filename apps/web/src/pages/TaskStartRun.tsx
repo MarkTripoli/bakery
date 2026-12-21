@@ -843,7 +843,7 @@ export function TaskStartRun(
       </div>
       <div
         data-slot="start-run-actions"
-        className="flex items-center justify-end gap-2 sm:absolute sm:right-2.5 sm:bottom-2.5"
+        className="sticky bottom-0 flex items-center justify-end gap-2 pt-2 [background:linear-gradient(var(--card),var(--card)),var(--background)] sm:absolute sm:right-2.5 sm:bottom-2.5 sm:pt-0 sm:[background:none]"
       >
         {actions}
       </div>
