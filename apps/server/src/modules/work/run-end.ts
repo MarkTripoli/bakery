@@ -4,6 +4,7 @@ import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 import { reconcileCoordinationForTerminalTask } from "./coordination-projection.ts";
 import { wakeParentOfEndedChild } from "./child-run-wake.ts";
 import { cancelOpenChildRuns } from "./child-run-cancel.ts";
+import { changeTaskStatus } from "./task-status-change.ts";
 
 export type EndedRun = Readonly<{
   organizationId: string;
@@ -72,16 +73,14 @@ export async function endTaskWithRun(
     runId: run.runId,
     traceId: run.traceId,
   });
-  const task = await transaction.query<{ version: number }>(
-    `update bakery.tasks
-        set status = $4, updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2
-        and current_run_id = $3
-        and status not in ('completed', 'failed', 'canceled')
-      returning version`,
-    [run.organizationId, run.taskId, run.runId, taskStatus],
-  );
-  if (!task.rows[0]) return false;
+  const task = await changeTaskStatus(transaction, {
+    organizationId: run.organizationId,
+    taskId: run.taskId,
+    toStatus: taskStatus,
+    guardRunId: run.runId,
+    notFromStatuses: ["completed", "failed", "canceled"],
+  });
+  if (!task) return false;
   await appendDomainEvent(transaction, {
     organizationId: run.organizationId,
     applicationId: run.applicationId,
@@ -90,10 +89,10 @@ export async function endTaskWithRun(
     conversationId: run.conversationId,
     eventType: "tasks.updated",
     aggregateId: run.taskId,
-    aggregateVersion: task.rows[0].version,
+    aggregateVersion: task.version,
     payload: {
       resourceId: run.taskId,
-      resourceVersion: task.rows[0].version,
+      resourceVersion: task.version,
     },
     traceId: run.traceId,
   });

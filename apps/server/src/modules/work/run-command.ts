@@ -110,6 +110,7 @@ import {
 } from "./coordination-admission.ts";
 import type { FrozenStepAgents } from "./agent-run-admission.ts";
 import { admitStagePolicy } from "./stage-admission.ts";
+import { changeTaskStatus } from "./task-status-change.ts";
 import { effectiveApprovalPolicy } from "./stage-policy.ts";
 import { ticketRequestBlocksRun } from "./ticket-run-guard.ts";
 import { pinEffectiveRepositoryRules } from "../repository-rules/pinned.ts";
@@ -1309,6 +1310,50 @@ async function currentRunEnded(
     : run.stopped;
 }
 
+async function loadOpenRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<RunRow | null> {
+  const result = await transaction.query<RunRow>(
+    `select id, kind, task_id, workflow_version_id, skill_source_id,
+            repository_profile_id, repository_profile_revision,
+            repository_profile_digest, observation_id, observation_digest,
+            base_revision, null::text as workspace_base_sha,
+            requested_by, inngest_run_id, status, budget_limit_usd, environment,
+            started_at, finished_at, created_at, updated_at, version
+       from bakery.workflow_runs
+      where organization_id = $1 and id = $2
+        and status not in ('completed', 'failed', 'canceled')
+      for update`,
+    [organizationId, runId],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function columnReentry(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: { id: string; status: string; current_run_id: string | null },
+): Promise<{ run: RunRow; column: string } | null> {
+  if (task.status !== "draft" || task.current_run_id === null) return null;
+  const run = await loadOpenRun(
+    transaction,
+    organizationId,
+    task.current_run_id,
+  );
+  if (run === null) return null;
+  const startingVisit = await transaction.query<{ to_status: string }>(
+    `select to_status from bakery.task_column_visits
+      where organization_id = $1 and task_id = $2 and run_id = $3
+      order by visited_at desc, id desc
+      limit 1`,
+    [organizationId, task.id, run.id],
+  );
+  const column = startingVisit.rows[0]?.to_status;
+  return column === undefined ? null : { run, column };
+}
+
 async function taskGatesChoice(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -1476,13 +1521,11 @@ export async function createRunCommand(
   // Stage policy: planning-only tasks start nothing, and a plan stage that waits
   // for a human consumes its approval here, in this transaction, before any
   // other check. Every later failure rolls the consumption back with the rest.
-  const runId = crypto.randomUUID();
   const approvedPlan = await admitStagePolicy(transaction, {
     organizationId,
     principalId,
     task,
     approvalId: input.approvalId,
-    runId,
     requestId: context.requestId,
     traceId: context.traceId,
   });
@@ -1491,6 +1534,21 @@ export async function createRunCommand(
       code: "STATE_CONFLICT",
       params: { reason: "task_archived" },
     });
+  }
+  const reentry = await columnReentry(transaction, organizationId, task);
+  if (reentry !== null) {
+    const reentered = await changeTaskStatus(transaction, {
+      organizationId,
+      taskId: task.id,
+      toStatus: reentry.column,
+      fromStatus: task.status,
+      guardRunId: reentry.run.id,
+      startedRunId: null,
+    });
+    if (reentered === null) {
+      throw new StandardError({ code: "STATE_CONFLICT" });
+    }
+    return toRun(reentry.run);
   }
   const endedRunRestarts = await currentRunEnded(
     transaction,
@@ -1989,15 +2047,15 @@ export async function createRunCommand(
 
   const inserted = await transaction.query<RunRow>(
     `insert into bakery.workflow_runs (
-       id, organization_id, task_id, workflow_version_id,
+       organization_id, task_id, workflow_version_id,
        repository_profile_id, requested_by, status, snapshot,
        budget_limit_usd, application_id, repository_id,
        repository_profile_revision, repository_profile_digest,
        observation_id, observation_digest, base_revision, environment, placement,
        version
      ) values (
-       $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-       $18::jsonb, 1
+       $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+       $17::jsonb, 1
      )
      returning id, kind, task_id, workflow_version_id, skill_source_id,
        repository_profile_id, repository_profile_revision,
@@ -2006,7 +2064,6 @@ export async function createRunCommand(
        requested_by, inngest_run_id, status, budget_limit_usd, environment,
        started_at, finished_at, created_at, updated_at, version`,
     [
-      runId,
       organizationId,
       task.id,
       workflow.id,
@@ -2062,16 +2119,24 @@ export async function createRunCommand(
     declared: workspaceRequirement.workspaces,
     workspaces: filesWorkspaces,
   });
-  const taskUpdate = await transaction.query<{ id: string; version: number }>(
-    `update bakery.tasks
-        set status = $3, current_run_id = $4,
-            updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2
-        and status = $5 and current_run_id is not distinct from $6
-      returning id, version`,
-    [organizationId, task.id, status, run.id, task.status, task.current_run_id],
-  );
-  if (taskUpdate.rows.length !== 1) {
+  if (approvedPlan !== null) {
+    await transaction.query(
+      `update bakery.questions
+          set consumed_by_run_id = $3
+        where organization_id = $1 and id = $2`,
+      [organizationId, input.approvalId, run.id],
+    );
+  }
+  const taskUpdate = await changeTaskStatus(transaction, {
+    organizationId,
+    taskId: task.id,
+    toStatus: status,
+    fromStatus: task.status,
+    guardRunId: task.current_run_id,
+    setCurrentRunId: run.id,
+    startedRunId: run.id,
+  });
+  if (taskUpdate === null) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
   await appendRunFacts(transaction, {
@@ -2079,7 +2144,7 @@ export async function createRunCommand(
     principalId,
     run,
     task,
-    taskVersion: taskUpdate.rows[0].version,
+    taskVersion: taskUpdate.version,
     status,
     reason,
     movedPin: movedTaskPin(pinBeforeAdmission, task),

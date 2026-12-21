@@ -1328,7 +1328,7 @@ export async function consumeApprovalForAdmission(
     organizationId: string;
     taskId: string;
     approvalId: string;
-    runId: string;
+    runId?: string;
     stage: string;
     policyDigest: string;
     principalId: string;
@@ -1353,7 +1353,8 @@ export async function consumeApprovalForAdmission(
         order by r.revision desc limit 1)
      update bakery.questions q
         set status = 'consumed', consumed_at = now(),
-            consumed_by_run_id = $4, updated_at = now(), version = version + 1
+            consumed_by_run_id = $4::uuid, updated_at = now(),
+            version = version + 1
        from current_revision
       where q.id = $1 and q.organization_id = $2 and q.task_id = $3
         and q.kind = 'approval' and q.subject_type = 'plan_revision'
@@ -1372,7 +1373,7 @@ export async function consumeApprovalForAdmission(
       facts.approvalId,
       facts.organizationId,
       facts.taskId,
-      facts.runId,
+      facts.runId ?? null,
       facts.stage,
       facts.policyDigest,
     ],
@@ -1404,7 +1405,11 @@ export async function consumeApprovalForAdmission(
     resourceId: row.id,
     requestId: facts.requestId,
     traceId: facts.traceId,
-    details: { runId: facts.runId, taskId: facts.taskId, stage: facts.stage },
+    details: {
+      ...(facts.runId === undefined ? {} : { runId: facts.runId }),
+      taskId: facts.taskId,
+      stage: facts.stage,
+    },
   });
   // Stored bodies were validated by PlanRevisionBodySchema at insert and are immutable.
   const body = row.plan_body as PlanRevisionBody;

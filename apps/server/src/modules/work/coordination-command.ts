@@ -14,6 +14,7 @@ import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { enqueueWorkerControlCommand } from "../execution/coordination.ts";
 import { formatMicroUsd, parseMicroUsd } from "./budget.ts";
+import { changeTaskStatus } from "./task-status-change.ts";
 import {
   AD_HOC_ORIGIN,
   type AliasCandidate,
@@ -1157,33 +1158,29 @@ async function cancelChildTask(
     );
     const runVersion = runUpdate.rows[0]?.version;
     await withdrawRunSignOffs(transaction, facts.organizationId, runId);
-    const taskUpdate = await transaction.query<{ version: number }>(
-      `update bakery.tasks
-          set status = 'canceled', updated_at = now(), version = version + 1
-        where organization_id = $1 and id = $2
-          and status not in ('completed', 'failed', 'canceled')
-        returning version`,
-      [facts.organizationId, childTaskId],
-    );
+    const taskUpdate = await changeTaskStatus(transaction, {
+      organizationId: facts.organizationId,
+      taskId: childTaskId,
+      toStatus: "canceled",
+      notFromStatuses: ["completed", "failed", "canceled"],
+    });
     await emitChildCanceled(transaction, facts, childTaskId, {
       runId,
       runVersion,
-      taskVersion: taskUpdate.rows[0]?.version,
+      taskVersion: taskUpdate?.version,
     });
     return;
   }
-  const taskUpdate = await transaction.query<{ version: number }>(
-    `update bakery.tasks
-        set status = 'canceled', updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2
-        and status not in ('completed', 'failed', 'canceled')
-      returning version`,
-    [facts.organizationId, childTaskId],
-  );
+  const taskUpdate = await changeTaskStatus(transaction, {
+    organizationId: facts.organizationId,
+    taskId: childTaskId,
+    toStatus: "canceled",
+    notFromStatuses: ["completed", "failed", "canceled"],
+  });
   await emitChildCanceled(transaction, facts, childTaskId, {
     runId: null,
     runVersion: undefined,
-    taskVersion: taskUpdate.rows[0]?.version,
+    taskVersion: taskUpdate?.version,
   });
 }
 

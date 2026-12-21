@@ -23,6 +23,7 @@ import { sweepExecutionRetention as persistSweepExecutionRetention } from "@bake
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
 import { withdrawRunSignOffs } from "../work/run-end.ts";
+import { changeTaskStatus } from "../work/task-status-change.ts";
 import { wakeParentOfEndedChild } from "../work/child-run-wake.ts";
 import { cancelOpenChildRuns } from "../work/child-run-cancel.ts";
 import {
@@ -378,19 +379,20 @@ async function cancelRunLifecycle(
   const runEnded = runUpdate.rows.length > 0;
   const runVersion = runUpdate.rows[0]?.version ?? lifecycle.runVersion;
 
-  const taskUpdate = await transaction.query<{ version: number }>(
-    `update bakery.tasks
-        set status = 'canceled',
-            updated_at = current_timestamp,
-            version = version + 1
-      where organization_id = $1
-        and id = $2
-        and current_run_id = $3
-        and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
-      returning version`,
-    [input.organizationId, lifecycle.taskId, lifecycle.runId],
-  );
-  const taskVersion = taskUpdate.rows[0]?.version ?? lifecycle.taskVersion;
+  const taskUpdate = await changeTaskStatus(transaction, {
+    organizationId: input.organizationId,
+    taskId: lifecycle.taskId,
+    toStatus: "canceled",
+    guardRunId: lifecycle.runId,
+    notFromStatuses: [
+      "completed",
+      "failed",
+      "canceled",
+      "blocked",
+      "needs_human",
+    ],
+  });
+  const taskVersion = taskUpdate?.version ?? lifecycle.taskVersion;
 
   await input.emitJobEvents();
   if (!runEnded) return;

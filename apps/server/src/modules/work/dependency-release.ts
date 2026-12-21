@@ -6,6 +6,7 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { resolveDependencyReadiness } from "./dependency-readiness.ts";
 import { requestRunStart } from "./run-start.ts";
 import { appendTaskProjectionEvent } from "./postgres.ts";
+import { changeTaskStatus } from "./task-status-change.ts";
 
 /** Run reason admission records when a prerequisite task is not completed. */
 export const DEPENDENCY_INCOMPLETE = "dependency_incomplete";
@@ -378,15 +379,14 @@ async function setTaskStatus(
   run: DependentRun,
   status: "queued" | "canceled",
 ): Promise<number> {
-  const result = await transaction.query<{ version: number }>(
-    `update bakery.tasks
-        set status = $4, updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2 and current_run_id = $3
-        and status = 'blocked'
-      returning version`,
-    [organizationId, run.task_id, run.run_id, status],
-  );
-  const version = result.rows[0]?.version;
+  const result = await changeTaskStatus(transaction, {
+    organizationId,
+    taskId: run.task_id,
+    toStatus: status,
+    fromStatus: "blocked",
+    guardRunId: run.run_id,
+  });
+  const version = result?.version;
   if (version === undefined) throw new Error("RUN_RESUME_CONFLICT");
   return version;
 }

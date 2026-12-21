@@ -3,6 +3,7 @@ import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { requestRunStart } from "./run-start.ts";
 import { appendTaskProjectionEvent } from "./postgres.ts";
+import { changeTaskStatus } from "./task-status-change.ts";
 
 /**
  * Puts a run that ended failed back in the queue, so the engine asks its plan
@@ -86,15 +87,14 @@ export async function reopenFailedRun(
       params: { reason: "run_not_failed" },
     });
   }
-  const task = await transaction.query<{ version: number }>(
-    `update bakery.tasks
-        set status = 'queued', updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2 and current_run_id = $3
-        and status = 'failed'
-      returning version`,
-    [organizationId, row.task_id, runId],
-  );
-  const taskVersion = task.rows[0]?.version;
+  const task = await changeTaskStatus(transaction, {
+    organizationId,
+    taskId: row.task_id,
+    toStatus: "queued",
+    fromStatus: "failed",
+    guardRunId: runId,
+  });
+  const taskVersion = task?.version;
   if (taskVersion === undefined) {
     throw new StandardError({
       code: "STATE_CONFLICT",
