@@ -4,6 +4,7 @@ import type {
 } from "../../api/client.ts";
 
 export const NO_ANSWERING_AGENT = "coordinator_unconfigured";
+export const ANSWERER_FALLBACK_INTENT = "agent_output";
 
 export type SideChatRow =
   | Readonly<{ kind: "question"; id: string; message: MessageResponse }>
@@ -13,6 +14,7 @@ export type SideChatRow =
     message: MessageResponse;
     question: string;
   }>
+  | Readonly<{ kind: "notice"; id: string; body: string }>
   | Readonly<{
     kind: "pending";
     id: string;
@@ -83,6 +85,11 @@ export function sideChatRows(
       question = message;
       answered = false;
       rows.push({ kind: "question", id: message.id, message });
+    } else if (
+      message.messageType === "system" &&
+      message.intent === ANSWERER_FALLBACK_INTENT && question !== null
+    ) {
+      rows.push({ kind: "notice", id: message.id, body: message.body });
     } else if (message.messageType === "assistant" && question !== null) {
       answered = true;
       rows.push({

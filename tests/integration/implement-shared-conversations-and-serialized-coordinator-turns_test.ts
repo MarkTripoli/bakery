@@ -461,7 +461,7 @@ test("the answering agent chosen in Default agents answers chat ahead of the coo
     );
     assertEquals(
       await resolveAnsweringAgent(db, seed.organizationId),
-      { agentId, versionId },
+      { agentId, versionId, name: "Chat answerer", insteadOf: null },
     );
   }));
 

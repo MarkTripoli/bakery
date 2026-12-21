@@ -107,3 +107,33 @@ test("send to task quotes every line of the question and the answer", () => {
     "From my side chat:\n> Q: Which file?\n> And why?\n> A: src/a.ts\n> \n> Because.\n\n",
   );
 });
+
+test("a fallback line between a question and its answer reads as one notice above the answer", () => {
+  const notice = {
+    ...message(
+      2,
+      "system",
+      "Codex agent can't answer here, so Claude Code answered.",
+    ),
+    intent: "agent_output",
+  };
+  const other = { ...message(4, "system", "A note"), intent: "discussion" };
+  const rows = rowsOf(
+    [
+      message(1, "user", "What is left?"),
+      notice,
+      message(3, "assistant", "Docs."),
+      other,
+    ],
+    [turn(1, "m1", "completed")],
+  );
+  assertEquals(rows.map((row) => row.kind), ["question", "notice", "answer"]);
+  assertEquals(
+    rows[1],
+    {
+      kind: "notice",
+      id: "m2",
+      body: "Codex agent can't answer here, so Claude Code answered.",
+    },
+  );
+});

@@ -29,7 +29,8 @@ import {
   appendMessageCreateAudit,
   hasQueuedTurnCapacity,
   lockConversationScope,
-  resolveCoordinatorAgentVersion,
+  postAnswererNotice,
+  resolveAnsweringAgent,
 } from "./postgres.ts";
 
 /** Seven days: a question nobody answers must not block a conversation forever. */
@@ -713,10 +714,7 @@ export async function queueAgentRequest(
       params: { reason: "conversation_queue_full" },
     });
   }
-  const agentVersionId = await resolveCoordinatorAgentVersion(
-    transaction,
-    organizationId,
-  );
+  const answerer = await resolveAnsweringAgent(transaction, organizationId);
   const sequence = await allocateConversationFeedSequence(
     transaction,
     organizationId,
@@ -768,11 +766,23 @@ export async function queueAgentRequest(
       facts.conversationId,
       messageId,
       sequence,
-      agentVersionId,
+      answerer?.versionId ?? null,
     ],
   );
   const turnId = turn.rows[0]?.id;
   if (!turnId) throw new Error("CONVERSATION_TURN_INSERT_FAILED");
+  if (answerer?.insteadOf != null) {
+    await postAnswererNotice(transaction, {
+      organizationId,
+      conversationId: facts.conversationId,
+      applicationId: facts.scope.application_id,
+      repositoryId: facts.scope.repository_id,
+      turnId,
+      insteadOf: answerer.insteadOf,
+      answeredBy: answerer.name,
+      traceId: facts.traceId,
+    });
+  }
   await appendDomainEvent(transaction, {
     organizationId,
     applicationId: facts.scope.application_id,
