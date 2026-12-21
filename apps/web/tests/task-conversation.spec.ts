@@ -2266,7 +2266,7 @@ test("an agent turn answered by the next agent shows one muted line above the an
       turns: [turn("completed", { finishedAt: stamp(3) })],
     }),
   );
-  const line = page.locator('[data-variant="system"]', {
+  const line = page.locator('article[data-variant="system"]', {
     hasText: "Codex agent can't answer here, so Claude Code answered.",
   });
   await expect(line).toHaveCount(1);
