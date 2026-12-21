@@ -44,10 +44,12 @@ for (
     test("shows only what can start by default, and everything open under All open, each row with one status and one reason", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/tasks/issues");
-      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
+      await expect(
+        page.getByRole("heading", { name: "Issues from GitHub", level: 1 }),
+      )
         .toBeVisible();
       await expect(page.getByText(
-        "Issues from your connected GitHub repositories, and whether Bakery can start on each.",
+        "Issues labelled bakery in your connected repositories. Start one, or select several and start them as a batch.",
       )).toBeVisible();
       await expect(row(page, 201)).toContainText("Can start");
       // Every row's line starts with its repository.
@@ -84,7 +86,9 @@ for (
       expect(
         await ink(row(page, 201).getByRole("link")),
       ).toBe(
-        await ink(page.getByRole("heading", { name: "From issues", level: 1 })),
+        await ink(
+          page.getByRole("heading", { name: "Issues from GitHub", level: 1 }),
+        ),
       );
       await expect(
         row(page, 201).getByRole("button", {
@@ -103,7 +107,7 @@ for (
       await issuesFixture(page);
       await page.goto("/tasks/issues");
       const title = page.getByRole("heading", {
-        name: "From issues",
+        name: "Issues from GitHub",
         level: 1,
       });
       await expect(title).toBeVisible();
@@ -750,7 +754,7 @@ for (
         await page.goto("/tasks/issues");
         await chooseFilter(page, "All open");
         const title = await page.getByRole("heading", {
-          name: "From issues",
+          name: "Issues from GitHub",
           level: 1,
         }).boundingBox();
         expect(title!.height).toBeGreaterThan(1);

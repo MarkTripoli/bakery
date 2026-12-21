@@ -362,8 +362,8 @@ export function IssuesPage() {
           <div className="flex min-w-0 flex-col gap-4">
             <WorkTabs selected="issues" />
             <PageHero
-              lead={translate("issues.description")}
-              title={translate("issues.title")}
+              lead={translate("issues.hero.lead")}
+              title={translate("issues.hero.title")}
             />
           </div>
           <IssueNoAccess page={translate("issues.title")} />
@@ -380,8 +380,8 @@ export function IssuesPage() {
           <WorkTabs selected="issues" />
           <PageHero
             actions={actions}
-            lead={translate("issues.description")}
-            title={translate("issues.title")}
+            lead={translate("issues.hero.lead")}
+            title={translate("issues.hero.title")}
           />
         </div>
         <StartWorkNotices

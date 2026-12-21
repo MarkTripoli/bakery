@@ -21,9 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InlineLink } from "@/components/ui/inline-link";
-import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTip } from "@/components/help-tip";
-import { NothingHereState } from "@/components/states";
 import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 import { ListNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { EvaluationBatch, EvaluationBatchResult } from "../api/client.ts";
@@ -74,7 +72,11 @@ import {
   pendingMeasurements,
 } from "./library/evaluations-start.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
-import { FailedState } from "@/components/ui/list-state";
+import {
+  EmptyState,
+  FailedState,
+  LoadingRows,
+} from "@/components/ui/list-state";
 import { UsageMeter } from "./batches/batch-parts.tsx";
 
 const BADGE_VARIANT = {
@@ -454,15 +456,27 @@ function SampledSection(
             </summary>
             {read.isError
               ? (
-                <ArtifactNotice tone="error">
-                  {translate("library.evaluation.results.error")}
-                </ArtifactNotice>
+                <FailedState
+                  body={translate("library.error.description")}
+                  onRetry={() => void read.refetch()}
+                  retryLabel={translate("library.evaluation.error.retry")}
+                  title={translate("library.evaluation.results.error")}
+                />
               )
               : read.isPending
               ? (
                 <LoadingArea>
-                  <Skeleton className="h-10 w-full" />
+                  <LoadingRows
+                    label={translate("library.evaluation.sampled.loading")}
+                  />
                 </LoadingArea>
+              )
+              : groups.length === 0
+              ? (
+                <EmptyState
+                  body={translate("library.evaluation.sampled.emptyBody")}
+                  title={translate("library.evaluation.sampled.empty")}
+                />
               )
               : (
                 <div
@@ -476,7 +490,7 @@ function SampledSection(
                       key={group.caseId}
                       role="listitem"
                     >
-                      <StackedRow title={group.caseName}>
+                      <StackedRow title={group.caseName} titleLines="wrap">
                         <div className="flex flex-col gap-2">
                           {group.results.map((result) => (
                             <p
@@ -599,6 +613,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       (wanted.length > 1 && firstDone && secondRead.isPending &&
         items.length === 0),
     hasNextPage: reads.some((read) => read.hasNextPage),
+    retry: () => {
+      for (const read of reads) if (read.isError) void read.refetch();
+    },
     isFetchingNextPage: reads.some((read) => read.isFetchingNextPage),
     fetchNextPage: () => {
       const next = reads.find((read) => read.hasNextPage);
@@ -682,13 +699,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         <SettingsContent data-testid="evaluation-page" variant="wide">
           {heading}
           <LoadingArea page>
-            <div className="flex flex-col gap-4" aria-busy="true">
-              <p className="text-sm text-foreground/70" role="status">
-                {translate("library.evaluation.loading")}
-              </p>
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
+            <LoadingRows label={translate("library.evaluation.loading")} />
           </LoadingArea>
         </SettingsContent>
       </>
@@ -707,15 +718,14 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             ? <ListNoAccess page={translate("library.title")} />
             : missing
             ? (
-              <NothingHereState
+              <EmptyState
+                action={
+                  <Button onClick={back} variant="outline">
+                    {translate("library.evaluation.back")}
+                  </Button>
+                }
+                body={translate("library.evaluation.notFound.description")}
                 title={translate("library.evaluation.notFound.title")}
-                description={translate(
-                  "library.evaluation.notFound.description",
-                )}
-                action={{
-                  label: translate("library.evaluation.back"),
-                  onClick: back,
-                }}
               />
             )
             : (
@@ -1125,21 +1135,27 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             {chips.length > 0 ? filterControl : null}
             {results.isError
               ? (
-                <ArtifactNotice tone="error">
-                  {translate("library.evaluation.results.error")}
-                </ArtifactNotice>
+                <FailedState
+                  body={translate("library.error.description")}
+                  onRetry={results.retry}
+                  retryLabel={translate("library.evaluation.error.retry")}
+                  title={translate("library.evaluation.results.error")}
+                />
               )
               : results.isPending
               ? (
                 <LoadingArea>
-                  <Skeleton className="h-10 w-full" />
+                  <LoadingRows
+                    label={translate("library.evaluation.results.loading")}
+                  />
                 </LoadingArea>
               )
               : groups.length === 0
               ? (
-                <p className="text-sm text-foreground/70">
-                  {translate("library.evaluation.results.empty")}
-                </p>
+                <EmptyState
+                  body={translate("library.evaluation.results.emptyBody")}
+                  title={translate("library.evaluation.results.empty")}
+                />
               )
               : (
                 <div
@@ -1155,6 +1171,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                     >
                       <StackedRow
                         title={group.caseName}
+                        titleLines="wrap"
                       >
                         <div className="flex flex-col gap-2">
                           {group.results.map((result, index) => (

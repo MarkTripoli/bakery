@@ -79,10 +79,12 @@ const PAGES = [
   { path: "/machines", name: "Machines" },
   { path: "/files", name: "Files" },
   { path: "/delivery", name: "Delivery" },
+  { path: "/tasks/issues/batches", name: "Batches" },
 ] as const;
 
 const ID = "00000000-0000-4000-8000-000000000042";
 const LINKED = [
+  { path: `/tasks/issues/batches/${ID}`, name: "Batches" },
   { path: `/library/workflows/${ID}`, name: "Library" },
   { path: `/library/agents/${ID}`, name: "Library" },
   { path: "/library/built-in/standard", name: "Library" },
@@ -108,6 +110,7 @@ const LOCK_STATE_PAGES: ReadonlySet<string> = new Set([
   "/tasks/issues",
   "/files",
   "/delivery",
+  "/tasks/issues/batches",
   "/library",
   "/library?tab=agents",
   "/library?tab=skills",

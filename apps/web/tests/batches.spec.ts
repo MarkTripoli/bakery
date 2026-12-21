@@ -65,15 +65,14 @@ for (
       const finished = page.locator(`[data-batch-id="${batchId(2)}"]`);
       await expect(finished).toContainText("acme/storefront");
       await expect(finished).toContainText("Finished");
-      if (viewport.width > 743) {
-        await expect(running).toContainText("3 of 5");
-        await expect(running).toContainText("Ana Reyes");
-        await expect(running).toContainText("$22.40 of $40");
-        await expect(running).toContainText("Still going");
-        await expect(finished).toContainText("It reached the spend limit");
-        await expect(page.locator(`[data-batch-id="${batchId(3)}"]`))
-          .toContainText("Asks before each next issue");
-      }
+      await expect(page.locator('[data-slot="data-table"]')).toHaveCount(1);
+      await expect(running).toContainText("3 of 5");
+      await expect(running).toContainText("Ana Reyes");
+      await expect(running).toContainText("$22.40 of $40");
+      await expect(running).toContainText("Still going");
+      await expect(finished).toContainText("It reached the spend limit");
+      await expect(page.locator(`[data-batch-id="${batchId(3)}"]`))
+        .toContainText("Asks before each next issue");
       await expect(page.getByText("3 batches · newest first")).toBeVisible();
       await still(page, "batches-list");
     });
@@ -212,7 +211,7 @@ for (
       await expect(page.getByLabel("Workflow for every issue in this batch"))
         .toHaveValue("");
       await expect(page.getByLabel("Issues merged")).toHaveValue("5");
-      await expect(page.getByLabel("Time")).toHaveValue("8");
+      await expect(page.getByLabel("Time", { exact: true })).toHaveValue("8");
       await expect(page.getByLabel("Spend")).toHaveValue("");
       await expect(page.getByRole("radio", { name: "Carry on by itself" }))
         .not.toBeChecked();
@@ -253,7 +252,7 @@ for (
       await expect(plan).toContainText(
         "Stop starting new issues after 8 hours or once $40 is spent.",
       );
-      await page.getByLabel("Time").fill("");
+      await page.getByLabel("Time", { exact: true }).fill("");
       await expect(plan).toContainText(
         "Stop starting new issues once $40 is spent.",
       );
@@ -301,9 +300,10 @@ for (
       await expect(page).toHaveURL(new RegExp(`/tasks/issues/${uuid(409)}$`));
     });
 
-    test("the issues asked for in the address are preselected, a non-startable one is dropped, and Start batch sends exactly them", async ({ page }) => {
+    test("the issues asked for in the address are all kept, and the server refusal of one it cannot start shows a clear error", async ({ page }) => {
       const { seen } = await batchesFixture(page, {
         workflows: { [WEB.id]: "fixed-coding" },
+        create: "notStartable",
       });
       const asked = [uuid(409), uuid(999)];
       await page.goto(
@@ -317,19 +317,31 @@ for (
         1,
       );
       await expect(list.getByRole("checkbox", { name: /#409/ })).toBeChecked();
+      await expect(page.getByTestId("batch-startable-unlisted")).toHaveText(
+        "Also picked: 1 more from the Issues page. Bakery checks each one when you start.",
+      );
       await expect(page.getByTestId("batch-plan")).toContainText(
         "starting with #409.",
       );
       await expect(page.getByTestId("batch-plan")).toContainText(
-        "after 1 is merged",
+        "after 2 are merged",
       );
       await page.getByLabel("Spend").fill("40");
       await page.getByRole("radio", { name: "Carry on by itself" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
-      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
+      await expect(
+        page.getByRole("alert").filter({
+          hasText:
+            "Bakery cannot start one or more of the picked issues: they are closed or no longer come from this repository. Pick the issues again, then start.",
+        }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/new/);
       expect(seen.created).toHaveLength(1);
-      expect(seen.created[0]!.externalTicketIds).toEqual([uuid(409)]);
-      expect(seen.created[0]!.maxIssues).toBe(1);
+      expect(seen.created[0]!.externalTicketIds).toEqual([
+        uuid(409),
+        uuid(999),
+      ]);
+      expect(seen.created[0]!.maxIssues).toBe(2);
     });
 
     test("two startable issues asked for are both selected and both sent", async ({ page }) => {
@@ -477,7 +489,7 @@ for (
       const { seen } = await batchesFixture(page);
       await page.goto("/tasks/issues/batches/new");
       await page.getByLabel("Issues merged").fill("21");
-      await page.getByLabel("Time").fill("0");
+      await page.getByLabel("Time", { exact: true }).fill("0");
       await page.getByRole("button", { name: "Start batch" }).click();
       await expect(page.getByText("Choose a repository.")).toBeVisible();
       await expect(page.getByTestId("batch-plan")).toContainText(
@@ -899,6 +911,66 @@ for (
       ).toBeVisible();
       if (test.info().project.name === "desktop") await wideWindow(page);
       await still(page, "batch-not-found");
+    });
+
+    const refuseBatch = (page: Page, status: number, code: string) =>
+      page.route(
+        (url) => /^\/v1\/batches\/[^/]+$/.test(url.pathname),
+        (route) =>
+          route.fulfill({
+            status,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "about:blank",
+              title: "Request refused",
+              detail: "Request refused.",
+              status,
+              code,
+              retryable: false,
+              requestId: crypto.randomUUID(),
+              traceId: crypto.randomUUID(),
+            }),
+          }),
+      );
+
+    test("a batch that has considered no issue shows the shared empty state in place of the table", async ({ page }) => {
+      await batchesFixture(page, {
+        batches: [batch({
+          id: batchId(1),
+          state: "finished",
+          finishReason: "spend_exhausted",
+          issues: [],
+        })],
+      });
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
+      const empty = page.locator('[data-state="empty"]');
+      await expectListState(empty, "empty");
+      await expect(empty.getByRole("heading", {
+        name: "No issues considered yet",
+      })).toBeVisible();
+      await expect(page.locator('[data-slot="data-table"]')).toHaveCount(0);
+    });
+
+    test("a batch page whose read fails shows the shared failed state with Try again", async ({ page }) => {
+      await batchesFixture(page, { batches: [RUNNING()] });
+      await refuseBatch(page, 500, "INTERNAL");
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
+      await expect(page.getByText("This batch could not be loaded."))
+        .toBeVisible();
+      await expectListState(loadFailed(page), "error", "server-error");
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toBeVisible();
+    });
+
+    test("a batch page the person may not read shows the shared no-access state", async ({ page }) => {
+      await batchesFixture(page, { batches: [RUNNING()] });
+      await refuseBatch(page, 403, "AUTH_FORBIDDEN");
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
+      const state = page.getByTestId("no-access");
+      await expect(state).toContainText("You don’t have access to Batches");
+      await expectListState(state, "no-access");
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toHaveCount(0);
     });
 
     test("leaving the start page with changes asks first, and Keep editing stays", async ({ page }) => {

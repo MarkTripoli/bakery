@@ -176,7 +176,8 @@ export type Options = {
     | "notTaking"
     | "notFound"
     | "forbidden"
-    | "spendLow";
+    | "spendLow"
+    | "notStartable";
   /** The list answers with this status instead of the batches. */
   listFails?: number;
   /** The next control action answers with a conflict, once. */
@@ -441,6 +442,11 @@ export async function batchesFixture(page: Page, options: Options = {}) {
         }
         if (refusal === "forbidden") {
           return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
+        }
+        if (refusal === "notStartable") {
+          return route.fulfill(
+            problem(422, "UNPROCESSABLE", undefined, ["issue_not_startable"]),
+          );
         }
         if (refusal === "spendLow") {
           smallestAfterRefusal = options.startable?.smallestAfterRefusal ??

@@ -15,8 +15,8 @@ const LIST_HEADS: Readonly<Record<string, PageSkeletonHead>> = {
   },
   "/tasks/issues": {
     frame: "page",
-    title: "issues.title",
-    subtitle: "issues.description",
+    title: "issues.hero.title",
+    subtitle: "issues.hero.lead",
   },
   "/projects": {
     frame: "page",

@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tag } from "@/components/ui/panel";
+import { DataTable } from "@/components/ui/data-table";
 import { LoadingRows } from "@/components/ui/list-state";
 import { InlineLink } from "@/components/ui/inline-link";
 import { DataText } from "@/components/page-layout";
@@ -356,114 +357,90 @@ export function IssuesList(
     );
   }
   return (
-    <table className="w-full table-fixed border-collapse text-left text-sm">
-      <caption className="sr-only">{translate("issues.list")}</caption>
-      <colgroup>
-        <col className="w-[38%]" />
-        <col className="w-[21%]" />
-        <col className="w-[23%]" />
-        <col />
-      </colgroup>
-      <thead>
-        <tr className="border-b border-line">
-          <th
-            scope="col"
-            className="px-5 py-3 text-xs font-normal text-subtle"
-          >
-            {translate("issues.column.issue")}
-          </th>
-          <th
-            scope="col"
-            className="px-5 py-3 text-xs font-normal text-subtle"
-          >
-            {translate("issues.column.repository")}
-          </th>
-          <th
-            scope="col"
-            className="px-5 py-3 text-xs font-normal text-subtle"
-          >
-            {translate("issues.column.status")}
-          </th>
-          <th
-            scope="col"
-            className="px-5 py-3 text-end text-xs font-normal text-subtle"
-          >
-            {translate("issues.column.action")}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.length === 0
-          ? (
-            <tr>
-              <td colSpan={4} className="px-5 py-4 text-subtle">
-                {translate("issues.filter.empty")}
-              </td>
-            </tr>
-          )
-          : rows.map((row) => (
-            <tr
-              key={row.id}
-              data-issue-id={row.id}
-              className="border-b border-line align-top last:border-b-0 hover:bg-raised/40"
-            >
-              <td className="px-5 py-3.5 font-medium break-words">
-                <div className="flex min-w-0 items-start gap-3">
-                  {pickable(row)
-                    ? (
-                      <PickBox
-                        row={row}
-                        picked={picked}
-                        onPick={onPick}
-                        translate={translate}
-                      />
-                    )
-                    : null}
-                  <IssueTitle
+    <DataTable<IssueRow>
+      caption={translate("issues.list")}
+      captionHidden
+      columns={[
+        {
+          id: "issue",
+          header: translate("issues.column.issue"),
+          width: "38%",
+          cell: (row) => (
+            <div className="flex min-w-0 items-start gap-3 font-medium">
+              {pickable(row)
+                ? (
+                  <PickBox
                     row={row}
-                    inBatch={inBatch.has(row.id)}
-                    repositoryOff={repositoryOff(row)}
+                    picked={picked}
+                    onPick={onPick}
                     translate={translate}
                   />
-                </div>
-              </td>
-              <td className="px-5 py-3.5">
-                <DataText>{issueSnapshot(row).repository}</DataText>
-              </td>
-              <td className="px-5 py-3.5">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <IssueBadge
-                    row={row}
-                    inBatch={inBatch.has(row.id)}
-                    repositoryOff={repositoryOff(row)}
-                    translate={translate}
-                  />
-                  <IssueNote
-                    row={row}
-                    repositoryOff={repositoryOff(row)}
-                    translate={translate}
-                  />
-                  <DeliveryCaption
-                    row={row}
-                    repositoryOff={repositoryOff(row)}
-                    translate={translate}
-                  />
-                </div>
-              </td>
-              <td className="px-5 py-2.5 text-end">
-                {offered(row)
-                  ? (
-                    <StartAction
-                      onStart={onStart}
-                      row={row}
-                      translate={translate}
-                    />
-                  )
-                  : null}
-              </td>
-            </tr>
-          ))}
-      </tbody>
-    </table>
+                )
+                : null}
+              <IssueTitle
+                row={row}
+                inBatch={inBatch.has(row.id)}
+                repositoryOff={repositoryOff(row)}
+                translate={translate}
+              />
+            </div>
+          ),
+        },
+        {
+          id: "repository",
+          header: translate("issues.column.repository"),
+          width: "21%",
+          cell: (row) => <DataText>{issueSnapshot(row).repository}</DataText>,
+        },
+        {
+          id: "status",
+          header: translate("issues.column.status"),
+          width: "23%",
+          cell: (row) => (
+            <div className="flex min-w-0 flex-col gap-1">
+              <IssueBadge
+                row={row}
+                inBatch={inBatch.has(row.id)}
+                repositoryOff={repositoryOff(row)}
+                translate={translate}
+              />
+              <IssueNote
+                row={row}
+                repositoryOff={repositoryOff(row)}
+                translate={translate}
+              />
+              <DeliveryCaption
+                row={row}
+                repositoryOff={repositoryOff(row)}
+                translate={translate}
+              />
+            </div>
+          ),
+        },
+        {
+          id: "action",
+          header: translate("issues.column.action"),
+          align: "end",
+          cell: (row) =>
+            offered(row)
+              ? (
+                <StartAction
+                  onStart={onStart}
+                  row={row}
+                  translate={translate}
+                />
+              )
+              : null,
+        },
+      ]}
+      emptyMessage={translate("issues.filter.empty")}
+      getRowAttributes={(row) => ({ "data-issue-id": row.id })}
+      getRowKey={(row) => row.id}
+      inset="edge"
+      rows={[...rows]}
+      rowSize="auto"
+      state="ready"
+      variant="ruled"
+    />
   );
 }

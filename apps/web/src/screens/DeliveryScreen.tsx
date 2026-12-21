@@ -7,6 +7,8 @@ import { PageHero } from "@/components/ui/page-hero";
 import {
   EmptyState,
   ErrorState,
+  FailedState,
+  LoadingRows,
   NoAccessState,
 } from "@/components/ui/list-state";
 import { Input } from "@/components/ui/input";
@@ -14,7 +16,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { InlineLink } from "@/components/ui/inline-link";
 import { FormField } from "@/components/form-field";
 import { HelpTip } from "@/components/help-tip";
-import { LoadFailedState } from "@/components/load-failed";
 import { cn } from "@/lib/utils";
 import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
@@ -1243,87 +1244,79 @@ function RecordsSection(
         {records.status === "loading"
           ? (
             <LoadingArea>
-              <Skeleton
-                aria-label={translate("delivery.records.loading")}
-                className="h-32 w-full"
-              />
+              <LoadingRows label={translate("delivery.records.loading")} />
             </LoadingArea>
           )
           : records.status === "error"
           ? (
-            <LoadFailedState
-              size="panel"
-              action={
-                <Button onClick={props.onRetryRecords} variant="outline">
-                  {translate("delivery.retry")}
-                </Button>
-              }
+            <FailedState
+              body={translate("delivery.errorBody")}
+              onRetry={props.onRetryRecords}
+              retryLabel={translate("delivery.retry")}
               title={translate("delivery.records.error")}
             />
           )
           : (
             <>
-              {phone
+              {rows.length === 0
                 ? (
-                  rows.length === 0
-                    ? (
-                      <p className="m-0 text-sm text-muted-foreground">
-                        {translate("delivery.records.empty")}
-                      </p>
-                    )
-                    : (
-                      <div
-                        aria-label={translate("delivery.records.caption")}
-                        className="flex flex-col"
-                        role="list"
-                      >
-                        {rows.map((row) => (
-                          <div key={row.key} role="listitem">
-                            <div className="flex flex-col gap-1 border-b py-3">
-                              <div className="text-sm">{title(row)}</div>
-                              {columns.slice(1).map((column) =>
-                                column.id === "delivered"
-                                  ? (
-                                    <div
-                                      className="flex flex-col"
-                                      key={column.id}
-                                    >
+                  <EmptyState
+                    body={translate("delivery.records.emptyBody")}
+                    title={translate("delivery.records.empty")}
+                  />
+                )
+                : phone
+                ? (
+                  <div
+                    aria-label={translate("delivery.records.caption")}
+                    className="flex flex-col"
+                    role="list"
+                  >
+                    {rows.map((row) => (
+                      <div key={row.key} role="listitem">
+                        <div className="flex flex-col gap-1 border-b py-3">
+                          <div className="text-sm">{title(row)}</div>
+                          {columns.slice(1).map((column) =>
+                            column.id === "delivered"
+                              ? (
+                                <div
+                                  className="flex flex-col"
+                                  key={column.id}
+                                >
+                                  <p className="m-0 text-xs text-muted-foreground">
+                                    {column.header}:{" "}
+                                    {dayAndTime(row.deliveredAt)}
+                                  </p>
+                                  {row.deliveryPoint === null
+                                    ? null
+                                    : (
                                       <p className="m-0 text-xs text-muted-foreground">
-                                        {column.header}:{" "}
-                                        {dayAndTime(row.deliveredAt)}
-                                      </p>
-                                      {row.deliveryPoint === null
-                                        ? null
-                                        : (
-                                          <p className="m-0 text-xs text-muted-foreground">
-                                            {translate(
-                                              `delivery.point.${row.deliveryPoint}` as never,
-                                            )}
-                                          </p>
+                                        {translate(
+                                          `delivery.point.${row.deliveryPoint}` as never,
                                         )}
-                                    </div>
-                                  )
-                                  : (
-                                    <p
-                                      className="m-0 text-xs text-muted-foreground"
-                                      key={column.id}
-                                    >
-                                      {column.header}: {column.cell(row)}
-                                    </p>
-                                  )
-                              )}
-                            </div>
-                          </div>
-                        ))}
+                                      </p>
+                                    )}
+                                </div>
+                              )
+                              : (
+                                <p
+                                  className="m-0 text-xs text-muted-foreground"
+                                  key={column.id}
+                                >
+                                  {column.header}: {column.cell(row)}
+                                </p>
+                              )
+                          )}
+                        </div>
                       </div>
-                    )
+                    ))}
+                  </div>
                 )
                 : (
                   <DataTable<RecordRow>
                     caption={translate("delivery.records.caption")}
                     captionHidden
                     columns={columns}
-                    emptyMessage={translate("delivery.records.empty")}
                     getRowKey={(row) => row.key}
                     rows={[...rows]}
                   />

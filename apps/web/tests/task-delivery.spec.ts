@@ -3607,14 +3607,7 @@ const ACCEPTED: Scenario = {
   },
 };
 
-/**
- * The rows of one of the section's tables: table rows on a desktop, and on a
- * phone the one card per row that the same table draws (`phone` renderer).
- */
-const rowsOf = (page: Page, within: Locator) =>
-  within.getByRole(
-    (page.viewportSize()?.width ?? 1280) <= 743 ? "listitem" : "row",
-  );
+const rowsOf = (_page: Page, within: Locator) => within.getByRole("row");
 
 async function openDelivery(page: Page, scenario: Scenario) {
   await mockRun(page);
@@ -3707,13 +3700,16 @@ test("what needs attention lists each check that did not pass with its reason, a
   await expect(rowsOf(page, all).filter({ hasText: "lint" })).toContainText(
     "Passed",
   );
-  // The time and the exit code are bare numbers, so on a wide screen this one
-  // table names its columns; a phone's cards say "Exit code" in the row.
-  const wide = (page.viewportSize()?.width ?? 1280) > 743;
+  const wide = (page.viewportSize()?.width ?? 1280) >= 768;
   for (const name of ["Check", "Result", "Took", "Exit code"]) {
     const heading = all.getByRole("columnheader", { name });
+    await expect(heading).toHaveCount(1);
     if (wide) await expect(heading).toBeVisible();
-    else await expect(heading).toHaveCount(0);
+  }
+  if (!wide) {
+    await expect(rowsOf(page, all).filter({ hasText: "tests" })).toContainText(
+      "Exit code 2",
+    );
   }
   if (wide) {
     // A heading row hidden for screen readers is still "visible" to Playwright
@@ -3737,12 +3733,10 @@ test("a check list of more than five rows folds under Show all", async ({ page }
   const section = await openDelivery(page, many);
   const attention = section.getByTestId("delivery-attention");
   const rows = rowsOf(page, attention.getByTestId("delivery-attention-rows"));
-  // A table also has its heading row; a phone's cards do not.
-  const heading = (page.viewportSize()?.width ?? 1280) <= 743 ? 0 : 1;
   // Five rows; Show all brings the rest.
-  await expect(rows).toHaveCount(5 + heading);
+  await expect(rows).toHaveCount(6);
   await attention.getByRole("button", { name: "Show all" }).click();
-  await expect(rows).toHaveCount(7 + heading);
+  await expect(rows).toHaveCount(8);
   await expect(attention.getByRole("button", { name: "Show all" }))
     .toHaveCount(0);
 });

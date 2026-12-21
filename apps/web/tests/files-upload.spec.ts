@@ -523,6 +523,122 @@ test("a folder list shows the shared no-access state when forbidden", async ({ p
   await expect(listState(page, "no-access")).toBeVisible();
 });
 
+const searchPath = (url: URL) => url.pathname === "/v1/files/search";
+const versionsPath = (url: URL) =>
+  /^\/v1\/storage\/files\/[^/]+\/versions$/.test(url.pathname);
+const usesPath = (url: URL) =>
+  /^\/v1\/storage\/files\/[^/]+\/uses$/.test(url.pathname);
+const SEARCHED = `${FOLDER}?q=plan`;
+const PLAN_FILE = `${FOLDER}?file=${uuid(40)}`;
+
+test("search results show the shared loading state while they load", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(searchPath, () => undefined);
+  await page.goto(SEARCHED);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("search results show the shared empty state when nothing matches", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.goto(`${FOLDER}?q=zzzz`);
+  await expect(listState(page, "empty")).toContainText("Nothing matches");
+});
+
+test("search results show the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(searchPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(SEARCHED);
+  await expect(listState(page, "error")).toContainText(
+    "The search did not run.",
+  );
+  await expect(
+    listState(page, "error").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+});
+
+test("search results show the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(searchPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(SEARCHED);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+test("a file's versions show the shared loading state while they load", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(versionsPath, () => undefined);
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("a file's versions show the shared empty state when it has none", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(
+    versionsPath,
+    (route) => answer(route, 200, { items: [], nextCursor: null }),
+  );
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(listState(page, "empty")).toContainText(
+    "This file has no saved versions.",
+  );
+});
+
+test("a file's versions show the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(versionsPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(listState(page, "error")).toContainText(
+    "The details did not load.",
+  );
+  await expect(
+    listState(page, "error").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+});
+
+test("a file's versions show the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(versionsPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+test("a file's uses show the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(usesPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(`${PLAN_FILE}&tab=uses`);
+  await expect(listState(page, "error")).toContainText(
+    "The details did not load.",
+  );
+});
+
+test("a file's uses show the shared loading state while they load", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(usesPath, () => undefined);
+  await page.goto(`${PLAN_FILE}&tab=uses`);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("a file's uses show the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(usesPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(`${PLAN_FILE}&tab=uses`);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+test("search hits and Library rows are wrapped, not cut, at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await uploadServer(page, writable());
+  const cutNames = (selector: string) =>
+    page.locator(selector).evaluateAll((names) =>
+      names.filter((name) => name.scrollWidth > name.clientWidth).length
+    );
+  await page.goto(SEARCHED);
+  await expect(page.getByTestId("files-results")).toBeVisible();
+  expect(await cutNames('[data-hit-path] [data-name="true"]')).toBe(0);
+  await page.goto("/files/library/workflows");
+  await expect(page.getByRole("link", { name: "Ship a change" })).toBeVisible();
+  expect(await cutNames('[data-slot="data-table"] [data-name="true"]')).toBe(0);
+});
+
 for (const width of [1440, 390]) {
   test(`no file row text is cut at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

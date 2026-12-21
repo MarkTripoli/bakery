@@ -18,13 +18,13 @@ import {
 import { shortCommit } from "@/lib/short-reference";
 import { ExpandableFindingText } from "./ExpandableFindingText.tsx";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { HelpTip } from "@/components/help-tip";
 import { cn } from "@/lib/utils";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { ReferenceLink } from "../../app/ReferenceLink.tsx";
 import { formatDate, formatList, type MessageKey } from "@bakery/i18n";
-import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { type AttentionItem, attentionItems } from "./attention.ts";
 import {
@@ -99,7 +99,6 @@ function Rows<Row>(
     columns,
     dense = false,
     headings = false,
-    phone,
     rowKey,
     rows,
     testId,
@@ -109,98 +108,23 @@ function Rows<Row>(
       dense?: boolean;
       headings?: boolean;
       columns: readonly Column<Row>[];
-      phone: (row: Row) => Readonly<{
-        title: ReactNode;
-        status?: ReactNode;
-        lines: readonly ReactNode[];
-      }>;
       rowKey: (row: Row) => string;
       rows: readonly Row[];
       testId: string;
     }
   >,
 ) {
-  const narrow = useShellViewport() === "phone";
-  const size = dense ? "text-xs" : "text-sm";
-  if (narrow) {
-    return (
-      <ul
-        data-testid={testId}
-        aria-label={caption}
-        className={cn("flex flex-col divide-y divide-border/60", size)}
-      >
-        {rows.map((row) => {
-          const shown = phone(row);
-          return (
-            <li className="flex flex-col gap-0.5 py-1.5" key={rowKey(row)}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 wrap-break-word">
-                  {shown.title}
-                </div>
-                {shown.status === undefined
-                  ? null
-                  : <div className="shrink-0">{shown.status}</div>}
-              </div>
-              {shown.lines.map((line, index) => (
-                <div className="min-w-0 wrap-break-word" key={index}>
-                  {line}
-                </div>
-              ))}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
   return (
-    <div data-testid={testId}>
-      <table
-        className={cn("w-full table-fixed border-collapse text-left", size)}
-      >
-        <caption className="sr-only">{caption}</caption>
-        <colgroup>
-          {columns.map((column) => (
-            <col className={column.width} key={column.id} />
-          ))}
-        </colgroup>
-        <thead
-          className={headings ? "text-xs text-muted-foreground" : "sr-only"}
-        >
-          <tr className="h-7">
-            {columns.map((column) => (
-              <th
-                className={cn(
-                  "pr-3 font-normal last:pr-0",
-                  column.width,
-                  column.align === "end" && "text-right",
-                )}
-                key={column.id}
-                scope="col"
-              >
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr className="h-7 border-t border-border/60" key={rowKey(row)}>
-              {columns.map((column) => (
-                <td
-                  className={cn(
-                    "py-1 pr-3 align-top wrap-break-word last:pr-0",
-                    column.width,
-                    column.align === "end" && "text-right",
-                  )}
-                  key={column.id}
-                >
-                  {column.cell(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={cn(dense && "[&_table]:text-xs")} data-testid={testId}>
+      <DataTable<Row>
+        caption={caption}
+        captionHidden
+        columns={columns.map((column) => ({ ...column }))}
+        getRowKey={rowKey}
+        headingsHidden={!headings}
+        rows={[...rows]}
+        variant="ruled"
+      />
     </div>
   );
 }
@@ -280,7 +204,7 @@ function Attention(
             id: "what",
             header: t("tasks.delivery.attention.colItem"),
             cell: what,
-            width: "w-1/3",
+            width: "33%",
           },
           {
             id: "why",
@@ -291,14 +215,10 @@ function Attention(
             id: "link",
             header: t("tasks.delivery.attention.colLink"),
             cell: link,
-            width: "w-1/5",
+            width: "20%",
             align: "end",
           },
         ]}
-        phone={(item) => ({
-          title: what(item),
-          lines: [why(item), link(item)].filter((line) => line !== null),
-        })}
         rowKey={(item) => `${item.kind}-${item.id}`}
         rows={shown}
         testId="delivery-attention-rows"
@@ -621,7 +541,7 @@ function Tried(
                   {t("tasks.delivery.fixing.tried.try", { n: entry.n })}
                 </span>
               ),
-              width: "w-[14%]",
+              width: "14%",
             },
             {
               id: "asked",
@@ -634,14 +554,9 @@ function Tried(
               cell: (entry: Try) => (
                 <ReferenceText known={known} text={entry.sha} />
               ),
-              width: "w-[14%]",
+              width: "14%",
             },
           ]}
-          phone={(entry: Try) => ({
-            title: t("tasks.delivery.fixing.tried.try", { n: entry.n }),
-            status: <ReferenceText known={known} text={entry.sha} />,
-            lines: [<span key="asked">{asked(entry)}</span>],
-          })}
           rowKey={(entry: Try) =>
             String(entry.n)}
           rows={fixing.tries}
@@ -710,7 +625,7 @@ function ChecksTable(
           id: "result",
           header: t("tasks.delivery.details.colResult"),
           cell: result,
-          width: "w-[18%]",
+          width: "18%",
         },
         {
           id: "took",
@@ -720,7 +635,7 @@ function ChecksTable(
               {took(row)}
             </span>
           ),
-          width: "w-[16%]",
+          width: "16%",
           align: "end",
         },
         {
@@ -728,10 +643,16 @@ function ChecksTable(
           header: t("tasks.delivery.details.colExit"),
           cell: (row: CheckRow) => (
             <span className="text-muted-foreground tabular-nums">
+              {exit(row) === "" ? null : (
+                <span className="md:hidden">
+                  {t("tasks.delivery.details.colExit")}
+                  {" "}
+                </span>
+              )}
               {exit(row)}
             </span>
           ),
-          width: "w-[14%]",
+          width: "14%",
           align: "end",
         },
         {
@@ -742,24 +663,11 @@ function ChecksTable(
             </span>
           ),
           cell: link,
-          width: "w-1/5",
+          width: "20%",
           align: "end",
         },
       ]}
       dense
-      phone={(row: CheckRow) => ({
-        title: <span className="font-mono">{row.name}</span>,
-        status: result(row),
-        lines: [
-          <span className="text-muted-foreground tabular-nums" key="took">
-            {took(row)}
-            {exit(row) === ""
-              ? ""
-              : ` · ${t("tasks.delivery.details.colExit")} ${exit(row)}`}
-          </span>,
-          link(row),
-        ].filter((line) => line !== null),
-      })}
       headings
       rowKey={(row: CheckRow) => row.id}
       rows={rows}
