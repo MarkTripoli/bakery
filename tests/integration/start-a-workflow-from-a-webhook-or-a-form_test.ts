@@ -11,7 +11,7 @@ import { AUTOMATION_TRIGGER_BODY_LIMIT_BYTES } from "../../apps/server/src/modul
 type Run = { id: string; status: string; workflowVersionId: string };
 type CreatedVersion = {
   id: string;
-  trigger: { type: string; secret?: string; secretDigest: string };
+  trigger: { type: string; secret?: string; secretDigest?: string };
 };
 type Problem = { type?: string; issues?: { path: string[]; code: string }[] };
 
@@ -178,7 +178,7 @@ test("the webhook secret is returned once and only its digest is stored", () =>
   withWorkerFixture(async (fixture) => {
     const { s, created } = await setUpTriggered(fixture, { type: "webhook" });
     const secret = created.trigger.secret!;
-    assertEquals(created.trigger.secretDigest, await sha256Hex(secret));
+    assertEquals(created.trigger.secretDigest, undefined);
     const listed = await apiCall(
       fixture,
       s.scope,
@@ -186,13 +186,16 @@ test("the webhook secret is returned once and only its digest is stored", () =>
       `/v1/automations/${s.automation.id}/versions`,
     );
     assertEquals(listed.status, 200);
-    assert(!(await listed.text()).includes(secret));
+    const listedText = await listed.text();
+    assert(!listedText.includes(secret));
+    assert(!listedText.includes("secretDigest"));
     const stored = (await fixture.pgDatabase.query<{ trigger: string }>(
       `select trigger::text as trigger from bakery.automation_versions
         where id = $1`,
       [created.id],
     )).rows[0].trigger;
     assert(!stored.includes(secret));
+    assertEquals(JSON.parse(stored).secretDigest, await sha256Hex(secret));
   }));
 
 test("a form submitted with valid fields starts one run with the answers, and invalid fields get a 422 naming each", () =>

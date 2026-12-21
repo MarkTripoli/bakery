@@ -149,12 +149,22 @@ function jsonValue(value: unknown, what: string): JsonValue {
   }
 }
 
+function withoutSecretDigest(trigger: JsonValue): JsonValue {
+  if (
+    typeof trigger !== "object" || trigger === null || Array.isArray(trigger)
+  ) return trigger;
+  const { secretDigest: _secretDigest, ...visible } = trigger;
+  return visible;
+}
+
 export function toAutomationVersion(row: VersionRow) {
   return {
     id: row.id,
     automationId: row.automation_id,
     revision: row.revision,
-    trigger: jsonValue(row.trigger, "AUTOMATION_VERSION_TRIGGER"),
+    trigger: withoutSecretDigest(
+      jsonValue(row.trigger, "AUTOMATION_VERSION_TRIGGER"),
+    ),
     workflowVersionId: row.workflow_version_id,
     actorId: row.actor_id,
     inputs: jsonValue(row.inputs, "AUTOMATION_VERSION_INPUTS"),
