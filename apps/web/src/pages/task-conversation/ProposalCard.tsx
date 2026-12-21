@@ -3,10 +3,9 @@ import { LoaderCircleIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { PanelLink, SENTENCE_LINK_CLASS } from "../task-tools/PanelLink.tsx";
 import { formatDate } from "@bakery/i18n";
 import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
-import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { Notice } from "./Notice.tsx";
@@ -395,14 +394,14 @@ export function ProposalCard(
           {proposal.workflowId !== null &&
             proposal.workflowId !== undefined &&
             (
-              <RouterLink
-                to="/library/workflows/$workflowId/edit"
-                params={{ workflowId: proposal.workflowId }}
-                {...IN_NEW_TAB}
+              <PanelLink
+                item={{ kind: "workflow", id: proposal.workflowId }}
+                href={`/library/workflows/${proposal.workflowId}/edit`}
+                className={SENTENCE_LINK_CLASS}
+                fallback="new-tab"
               >
                 {t("tasks.conversation.proposal.openEditor")}
-                <OpensInNewTab />
-              </RouterLink>
+              </PanelLink>
             )}
         </div>
       )}

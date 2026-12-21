@@ -3,13 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RunSelect } from "./task-run-select.tsx";
 import { Button } from "@/components/ui/button";
-import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
+import { PanelLink, SENTENCE_LINK_CLASS } from "./task-tools/PanelLink.tsx";
 import type { JobAttemptRead, OutputStream } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { runAttemptsQueryOptions } from "../api/query.ts";
 import { useOutputStream } from "../api/use-output-stream.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import { RouterLink } from "../app/router-link.tsx";
 import { runOutcomeState } from "./run-outcome.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -26,14 +25,14 @@ import { useOpenArtifactsInPanel } from "./task-tools/open-artifact.ts";
 /** The machine a try ran on, as a link to that machine's page. */
 function machineLink(attempt: JobAttemptRead) {
   return (
-    <RouterLink
-      params={{ machineId: attempt.workerHostId }}
-      to="/machines/$machineId"
-      {...IN_NEW_TAB}
+    <PanelLink
+      item={{ kind: "machine", id: attempt.workerHostId }}
+      href={`/machines/${attempt.workerHostId}`}
+      className={SENTENCE_LINK_CLASS}
+      fallback="new-tab"
     >
       {attempt.workerName}
-      <OpensInNewTab />
-    </RouterLink>
+    </PanelLink>
   );
 }
 

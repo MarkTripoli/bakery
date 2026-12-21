@@ -28,6 +28,7 @@ import {
 } from "./helpers/run-view.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { expectOpensInTaskPanel } from "./helpers/panel-item.ts";
 
 const UNEXPLAINED =
   "This step failed. Bakery couldn't tell why. Open the step to see its last output.";
@@ -7468,6 +7469,11 @@ test.describe("workflow proposals", () => {
         "/library/workflows/00000000-0000-4000-8000-000000000051",
       );
     await still(page, "proposal-has-copy");
+    await expectOpensInTaskPanel(
+      page,
+      card(page).getByRole("link", { name: "Open the copy" }),
+      "/library/workflows/00000000-0000-4000-8000-000000000051/edit",
+    );
   });
 
   test("a member who cannot copy is told to ask an admin", async ({ page }) => {
@@ -7567,6 +7573,11 @@ test.describe("workflow proposals", () => {
     expect(state.proposalDecisions[0].key).toBeTruthy();
     await expect(accept(page)).toHaveCount(0);
     await still(page, "proposal-accepted");
+    await expectOpensInTaskPanel(
+      page,
+      card(page).getByRole("link", { name: "Open in the editor" }),
+      "/library/workflows/00000000-0000-4000-8000-000000000040/edit",
+    );
   });
 
   test("rejecting saves nothing and can show what was proposed", async ({ page }) => {

@@ -5,8 +5,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { InlineLink } from "@/components/ui/inline-link";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { INLINE_LINK_CLASS, PanelLink } from "../task-tools/PanelLink.tsx";
+import { cn } from "@/lib/utils";
 import { formatDate } from "@bakery/i18n";
 import type { StepGivenResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -64,14 +64,14 @@ export function GivenFolderRow({ folder }: { readonly folder: GivenFolder }) {
       <CollapsibleContent className="flex flex-col gap-2 px-3 pb-3 sm:pl-9">
         {shown.map((file) => (
           <div className="flex min-w-0 flex-col" key={file.entryId}>
-            <InlineLink
-              className="text-sm font-normal"
+            <PanelLink
+              item={{ kind: "file", id: file.versionId }}
+              className={cn(INLINE_LINK_CLASS, "text-sm font-normal")}
               href={`/files/versions/${file.versionId}`}
-              {...IN_NEW_TAB}
+              fallback="new-tab"
             >
               {file.path}
-              <OpensInNewTab />
-            </InlineLink>
+            </PanelLink>
             <p className="text-xs text-foreground/70">{detail(file)}</p>
           </div>
         ))}

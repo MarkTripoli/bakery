@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PreviewStartResponse } from "../../api/client.ts";
-import { RouterLink } from "../../app/router-link.tsx";
+import { PanelLink, SENTENCE_LINK_CLASS } from "./PanelLink.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { lastLines } from "./task-preview-state.ts";
 import {
@@ -304,13 +304,13 @@ export function SimulatorOtherTask(
             {message("otherTask.body", { machine: name })}
           </p>
           {busyTaskId === null ? null : (
-            <RouterLink
-              params={{ taskId: busyTaskId }}
-              to="/tasks/$taskId"
-              variant="sentence"
+            <PanelLink
+              item={{ kind: "task", id: busyTaskId }}
+              href={`/tasks/${busyTaskId}`}
+              className={SENTENCE_LINK_CLASS}
             >
               {message("otherTask.open")}
-            </RouterLink>
+            </PanelLink>
           )}
         </div>
       </EmptyContent>

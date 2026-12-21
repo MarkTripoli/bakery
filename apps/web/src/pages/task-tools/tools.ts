@@ -3,6 +3,7 @@ import {
   FileTextIcon,
   LinkIcon,
   ListChecksIcon,
+  ListTodoIcon,
   type LucideIcon,
   MessageSquareIcon,
   MonitorIcon,
@@ -10,26 +11,29 @@ import {
   SquareTerminalIcon,
 } from "lucide-react";
 
-export const TASK_TOOLS = [
-  "chat",
-  "preview",
-  "simulator",
+export const TASK_WORK_TOOLS = [
+  "run",
+  "plan",
   "changes",
   "checks",
   "artifacts",
   "related",
-  "run",
 ] as const;
+
+export const TASK_SIDE_TOOLS = ["preview", "simulator", "chat"] as const;
+
+export const TASK_TOOLS = [...TASK_WORK_TOOLS, ...TASK_SIDE_TOOLS] as const;
 
 export type TaskTool = (typeof TASK_TOOLS)[number];
 
 export const TASK_TOOL_ICON: Readonly<Record<TaskTool, LucideIcon>> = {
-  chat: MessageSquareIcon,
-  preview: MonitorIcon,
-  simulator: SmartphoneIcon,
+  run: SquareTerminalIcon,
+  plan: ListTodoIcon,
   changes: FileDiffIcon,
   checks: ListChecksIcon,
   artifacts: FileTextIcon,
   related: LinkIcon,
-  run: SquareTerminalIcon,
+  preview: MonitorIcon,
+  simulator: SmartphoneIcon,
+  chat: MessageSquareIcon,
 };

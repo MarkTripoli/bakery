@@ -4,6 +4,7 @@ import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { runState, runStepRows } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
+import { expectOpensInTaskPanel } from "./helpers/panel-item.ts";
 
 registerPageHealth(test);
 
@@ -567,6 +568,11 @@ test.describe("what agents did, in the run record", () => {
         animations: "disabled",
       });
     }
+    await expectOpensInTaskPanel(
+      page,
+      startedBy.getByRole("link", { name: "Rework the refund flow" }),
+      `/tasks/${parentTaskId}`,
+    );
   });
 
   test("steps, steers and started tasks read newest first", async ({ page }) => {

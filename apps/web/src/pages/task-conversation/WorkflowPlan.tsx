@@ -4,7 +4,6 @@ import { Loader2Icon } from "lucide-react";
 import { PlanRevisionSummary } from "./plan-revision-summary.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { InlineLink } from "@/components/ui/inline-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -13,6 +12,7 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { decisionOf } from "../task-step-approval/model.ts";
 import { useStepApproval } from "../task-step-approval/use-step-approval.ts";
@@ -156,11 +156,13 @@ export function WorkflowPlan(
         revision={
           <>
             {`${source} · `}
-            <InlineLink
-              href={`/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
+            <PanelArtifactLink
+              taskId={taskId}
+              artifactId={document.artifactId}
+              versionId={document.versionId}
             >
               {t("tasks.conversation.workflowPlan.open")}
-            </InlineLink>
+            </PanelArtifactLink>
           </>
         }
         {...(status === null ? {} : {

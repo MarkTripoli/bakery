@@ -486,6 +486,108 @@ test("a finished Claude step reads its stdout stream-json, never the raw JSON (#
   assertEquals(opensByDefault(model.turns[0], true, false), false);
 });
 
+const claudeLine = (record: Record<string, unknown>) => JSON.stringify(record);
+
+test("a Claude thinking block becomes reasoning on the message after it (#2250)", () => {
+  const stdout = [
+    claudeLine({
+      type: "assistant",
+      timestamp: "2026-12-21T10:00:00.000Z",
+      message: {
+        role: "assistant",
+        content: [{ type: "thinking", thinking: "Read the brief first." }],
+      },
+    }),
+    claudeLine({
+      type: "assistant",
+      timestamp: "2026-12-21T10:00:04.000Z",
+      message: {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "Then write the note." },
+          { type: "text", text: "Here is the note." },
+        ],
+      },
+    }),
+  ].join("\n");
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: stdout,
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["said"]);
+  const said = steps[0];
+  assertEquals(said.kind === "said" && said.reasoning, {
+    text: "Read the brief first.\n\nThen write the note.",
+    durationMs: 4000,
+  });
+});
+
+test("thinking with no text after it stays on a reasoning step of its own (#2250)", () => {
+  const stdout = claudeLine({
+    type: "assistant",
+    message: {
+      role: "assistant",
+      content: [{ type: "thinking", thinking: "Still deciding." }],
+    },
+  });
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: stdout,
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["reasoning"]);
+  const step = steps[0];
+  assertEquals(step.kind === "reasoning" && step.reasoning, {
+    text: "Still deciding.",
+    durationMs: null,
+  });
+});
+
+test("a pi thinking block becomes reasoning on the answer (#2250)", () => {
+  const stdout = claudeLine({
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [
+        { type: "thinking", thinking: "Check the tests." },
+        { type: "text", text: "Done." },
+      ],
+    },
+  });
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: stdout,
+    }]]),
+  ]);
+  const answer = steps.at(-1);
+  assertEquals(answer?.kind, "result");
+  assertEquals(answer?.kind === "result" && answer.reasoning, {
+    text: "Check the tests.",
+    durationMs: null,
+  });
+});
+
+test("a stream without thinking carries no reasoning (#2250)", async () => {
+  const stdout = await readFile(claudeFixture, "utf8");
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: stdout,
+    }]]),
+  ]);
+  assertEquals(steps.some((step) => step.kind === "reasoning"), false);
+  assertEquals(
+    steps.some((step) =>
+      (step.kind === "said" || step.kind === "result") && step.reasoning
+    ),
+    false,
+  );
+});
+
 test("a finished Claude thread shows its final answer once, as the result (#442 QA4)", async () => {
   for (const name of ["quota-rate-limit", "quota-billing"]) {
     const stdout = await readFile(

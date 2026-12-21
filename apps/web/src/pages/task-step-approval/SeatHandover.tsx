@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
+import { INLINE_LINK_CLASS, PanelLink } from "../task-tools/PanelLink.tsx";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -146,13 +147,18 @@ export function SeatHandover(
           )}
         {route.fromSeatTitle !== null && route.fromDocuments.length > 0
           ? route.fromDocuments.map((document) => (
-            <InlineLink
+            <PanelLink
               key={document.artifactId}
+              item={{
+                kind: "artifact",
+                id: document.artifactId,
+                version: document.versionId,
+              }}
               href={documentHref(document)}
-              className="self-start text-sm"
+              className={cn(INLINE_LINK_CLASS, "self-start text-sm")}
             >
               {document.name}
-            </InlineLink>
+            </PanelLink>
           ))
           : previousHref !== null && route.fromSeatTitle !== null && (
             <InlineLink href={previousHref} className="self-start text-sm">

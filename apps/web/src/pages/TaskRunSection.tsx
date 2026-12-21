@@ -25,7 +25,11 @@ import {
   useRunDock,
 } from "./task-run-dock/run-dock.tsx";
 import { type RunStepRow, RunStepRows } from "./task-run-steps/RunStepRows.tsx";
-import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
+import {
+  NewTabLink,
+  PanelLink,
+  SENTENCE_LINK_CLASS,
+} from "./task-tools/PanelLink.tsx";
 import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { endReasonLine, endReasonStep } from "./task-run-end-reason.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -60,7 +64,6 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
 import { formatDate, stepName } from "@bakery/i18n";
-import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
 import { TaskRunRevision } from "./TaskRunRevision.tsx";
@@ -267,13 +270,13 @@ function BlockedNotice(
     return <p className={TEXT}>{t("tasks.run.blockedWaiting")}</p>;
   }
   const link = (task: (typeof tasks)[number]) => (
-    <RouterLink
-      params={{ taskId: task.id }}
-      to="/tasks/$taskId"
-      variant="sentence"
+    <PanelLink
+      item={{ kind: "task", id: task.id }}
+      href={`/tasks/${task.id}`}
+      className={SENTENCE_LINK_CLASS}
     >
       {task.title}
-    </RouterLink>
+    </PanelLink>
   );
   if (tasks.length === 1) {
     return (
@@ -311,10 +314,9 @@ function PlacementNotice(
     <p className={TEXT}>
       {withLink(
         message,
-        <a href="/machines" className={SENTENCE_LINK} {...IN_NEW_TAB}>
+        <NewTabLink href="/machines" className={SENTENCE_LINK}>
           {t("shell.navigation.machines")}
-          <OpensInNewTab />
-        </a>,
+        </NewTabLink>,
       )}
     </p>
   );

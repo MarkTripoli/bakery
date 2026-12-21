@@ -1,6 +1,6 @@
 import type { RunTimelineEvent } from "@/lib/run-timeline-event";
 import type { Translator } from "@bakery/i18n";
-import { RouterLink } from "../../app/router-link.tsx";
+import { PanelLink, SENTENCE_LINK_CLASS } from "../task-tools/PanelLink.tsx";
 import { type PlacedStep, stepTitleAmong } from "../task-timeline.ts";
 import { LINK_SLOT, withLink } from "../with-link.tsx";
 import { actorLabel, refusalSentence, type RunActivity } from "./model.ts";
@@ -49,13 +49,13 @@ export function runActivityEvents(
                 actor: actorLabel(t, entry),
                 task: LINK_SLOT,
               }),
-              <RouterLink
-                params={{ taskId: entry.taskId }}
-                to="/tasks/$taskId"
-                variant="sentence"
+              <PanelLink
+                item={{ kind: "task", id: entry.taskId }}
+                href={`/tasks/${entry.taskId}`}
+                className={SENTENCE_LINK_CLASS}
               >
                 {entry.taskTitle}
-              </RouterLink>,
+              </PanelLink>,
             ),
         }];
       case "refused_steer":

@@ -17,6 +17,7 @@ import {
   MarkdownPreview,
 } from "../components/markdown-preview.tsx";
 import { durationText } from "./task-timeline.ts";
+import { ReasoningBlock } from "./task-conversation/ReasoningBlock.tsx";
 import {
   archiveCounts,
   buildSessionThread,
@@ -28,6 +29,7 @@ import {
   type SessionFeedItem,
   type SessionStep,
   type SessionTurn,
+  type StepReasoning,
   withArchivedOutput,
 } from "./session-thread-model.ts";
 
@@ -53,9 +55,26 @@ const STATUS_WORDS = {
   waiting: "session.thread.statusName.waiting",
 } as const;
 
+function withReasoning(
+  reasoning: StepReasoning | null | undefined,
+  body: ReactNode,
+): ReactNode {
+  if (!reasoning) return body;
+  return (
+    <div className="flex flex-col gap-2">
+      <ReasoningBlock
+        text={reasoning.text}
+        durationMs={reasoning.durationMs}
+      />
+      {body}
+    </div>
+  );
+}
+
 function stepView(
   step: SessionStep,
   context: {
+    live: boolean;
     clock: Date;
     locale: string | undefined;
     translate: Translate;
@@ -157,7 +176,23 @@ function stepView(
         ...common,
         icon: "person",
         sentence: translate("session.thread.agent"),
-        body: <MarkdownPreview text={step.text} labels={markdownLabels} />,
+        body: withReasoning(
+          step.reasoning,
+          <MarkdownPreview text={step.text} labels={markdownLabels} />,
+        ),
+      };
+    case "reasoning":
+      return {
+        ...common,
+        icon: "person",
+        sentence: translate("session.thread.agent"),
+        body: (
+          <ReasoningBlock
+            text={step.reasoning.text}
+            durationMs={step.reasoning.durationMs}
+            live={context.live}
+          />
+        ),
       };
     case "used": {
       const sentence = around(
@@ -186,7 +221,10 @@ function stepView(
             ? "session.thread.archive.resultFailed"
             : "session.thread.archive.result",
         ),
-        body: <MarkdownPreview text={step.text} labels={markdownLabels} />,
+        body: withReasoning(
+          step.reasoning,
+          <MarkdownPreview text={step.text} labels={markdownLabels} />,
+        ),
       };
     case "unreadable":
       return {
@@ -331,8 +369,10 @@ export function SessionThread(
             running,
             archiveShown,
           ),
-          steps: turn.steps.map((step) =>
+          steps: turn.steps.map((step, at) =>
             stepView(step, {
+              live: running && index === model.turns.length - 1 &&
+                at === turn.steps.length - 1,
               clock,
               locale,
               translate,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { XIcon } from "lucide-react";
+import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IN_NEW_TAB, OpensInNewTab } from "./elsewhere.tsx";
@@ -66,8 +66,13 @@ function CommandFormView(
         search={{ check: undefined, settings: true }}
         to="/projects/repositories/$repositoryId"
         {...IN_NEW_TAB}
+        rel="noopener noreferrer"
       >
         {translate("tasks.preview.command.form.settings" as never)}
+        <ExternalLinkIcon
+          aria-hidden="true"
+          className="ml-0.5 inline size-3.5"
+        />
         <OpensInNewTab />
       </RouterLink>
     </div>

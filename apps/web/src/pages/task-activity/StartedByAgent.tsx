@@ -1,11 +1,8 @@
-import { createLink } from "@tanstack/react-router";
-import { InlineLink } from "@/components/ui/inline-link";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LINK_SLOT, withLink } from "../with-link.tsx";
 import { actorLabel, startedByAgent } from "./model.ts";
+import { INLINE_LINK_CLASS, PanelLink } from "../task-tools/PanelLink.tsx";
 import { useRunActivity } from "./use-run-activity.ts";
-
-const TaskLink = createLink(InlineLink);
 
 export function StartedByAgent({ runId }: { readonly runId: string }) {
   const { translate: t } = useI18n();
@@ -27,9 +24,13 @@ export function StartedByAgent({ runId }: { readonly runId: string }) {
             actor: actorLabel(t, entry),
             task: LINK_SLOT,
           }),
-          <TaskLink params={{ taskId: entry.taskId }} to="/tasks/$taskId">
+          <PanelLink
+            item={{ kind: "task", id: entry.taskId }}
+            href={`/tasks/${entry.taskId}`}
+            className={INLINE_LINK_CLASS}
+          >
             {entry.taskTitle}
-          </TaskLink>,
+          </PanelLink>,
         )}
     </p>
   );

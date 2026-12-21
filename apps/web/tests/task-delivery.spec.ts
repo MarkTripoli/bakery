@@ -17,6 +17,7 @@ import { still, transitionsFinished } from "./helpers/stills.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { openRunTool } from "./helpers/run-view.ts";
+import { expectOpensInTaskPanel } from "./helpers/panel-item.ts";
 
 registerPageHealth(test);
 
@@ -3721,6 +3722,11 @@ test("what needs attention lists each check that did not pass with its reason, a
     const head = (await all.locator("thead").boundingBox())!;
     expect(head.height).toBeGreaterThan(16);
   }
+  await expectOpensInTaskPanel(
+    page,
+    row("tests").getByRole("link", { name: "Open the output" }),
+    `/files/versions/${OUTPUT_VERSION}`,
+  );
 });
 
 test("a check list of more than five rows folds under Show all", async ({ page }) => {
@@ -4440,6 +4446,14 @@ test("a healthy release says so, and Details names it and the one kept before it
     "href",
     new RegExp(`/tasks/issues\\?repository=${uuid(13)}`),
   );
+  await expect(
+    nowCard(page).getByRole("link", { name: "Choose the next issue" }),
+  ).toHaveAttribute("target", "_blank");
+  await expect(
+    nowCard(page).getByRole("link", {
+      name: "Choose the next issue (opens in a new tab)",
+    }),
+  ).toBeVisible();
   await expect(button(nowCard(page), "Roll back"))
     .toHaveCount(0);
   await openLink(page.getByTestId("delivery-section"), "delivery-details");

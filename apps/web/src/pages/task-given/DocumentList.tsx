@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { InlineLink } from "@/components/ui/inline-link";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { cn } from "@/lib/utils";
+import { INLINE_LINK_CLASS, PanelLink } from "../task-tools/PanelLink.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 const DOCUMENTS_SHOWN = 5;
@@ -61,17 +61,17 @@ export function DocumentList(
     <div className="flex flex-col gap-2">
       {shown.map((document) => (
         <div className="flex min-w-0 flex-col" key={document.versionId}>
-          <InlineLink
-            className="text-sm font-normal"
+          <PanelLink
+            item={{ kind: "file", id: document.versionId }}
+            className={cn(INLINE_LINK_CLASS, "text-sm font-normal")}
             href={`/files/versions/${document.versionId}`}
-            {...IN_NEW_TAB}
+            fallback="new-tab"
           >
             {t("tasks.run.handover.documentVersion", {
               name: document.name,
               version: document.revision,
             })}
-            <OpensInNewTab />
-          </InlineLink>
+          </PanelLink>
           {document.detail === undefined
             ? null
             : <p className="text-xs text-foreground/70">{document.detail}</p>}

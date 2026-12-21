@@ -4,6 +4,7 @@ import { InlineLink } from "@/components/ui/inline-link";
 import { cn } from "@/lib/utils";
 import { openInViewer } from "../file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./open-artifact.ts";
+import { useOpenInPanel } from "./panel-item.ts";
 
 export function PanelArtifactLink(
   { taskId, artifactId, versionId, variant, className, ...link }:
@@ -15,6 +16,7 @@ export function PanelArtifactLink(
       readonly versionId?: string;
     },
 ) {
+  const openItem = useOpenInPanel();
   const openInPanel = useOpenArtifactInPanel();
   const navigate = useNavigate();
   const page = `/tasks/${taskId}/artifacts/${artifactId}`;
@@ -32,6 +34,14 @@ export function PanelArtifactLink(
         : `${page}?version=${encodeURIComponent(versionId)}`}
       onClick={(event) =>
         openInViewer(event, () => {
+          if (openItem !== null) {
+            openItem(
+              versionId === undefined
+                ? { kind: "artifact", id: artifactId }
+                : { kind: "artifact", id: artifactId, version: versionId },
+            );
+            return;
+          }
           if (openInPanel !== null) {
             openInPanel(artifactId, versionId);
             return;

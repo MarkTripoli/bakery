@@ -54,7 +54,19 @@ export type SessionStep =
     occurredAt: string;
   }>
   | Readonly<{ kind: "redacted"; id: string; occurredAt: string }>
-  | Readonly<{ kind: "said"; id: string; text: string; occurredAt: string }>
+  | Readonly<{
+    kind: "said";
+    id: string;
+    text: string;
+    reasoning?: StepReasoning | null;
+    occurredAt: string;
+  }>
+  | Readonly<{
+    kind: "reasoning";
+    id: string;
+    reasoning: StepReasoning;
+    occurredAt: string;
+  }>
   | Readonly<{
     kind: "used";
     id: string;
@@ -68,9 +80,15 @@ export type SessionStep =
     id: string;
     text: string;
     failed: boolean;
+    reasoning?: StepReasoning | null;
     occurredAt: string;
   }>
   | Readonly<{ kind: "unreadable"; id: string; occurredAt: string }>;
+
+export type StepReasoning = Readonly<{
+  text: string;
+  durationMs: number | null;
+}>;
 
 export type SessionUsage = Readonly<{
   inputTokens: number;
@@ -368,7 +386,8 @@ function toolResultText(content: unknown): string {
 }
 
 type AgentStreamPart =
-  | Readonly<{ kind: "said"; text: string }>
+  | Readonly<{ kind: "said"; text: string; reasoning: StepReasoning | null }>
+  | Readonly<{ kind: "reasoning"; reasoning: StepReasoning }>
   | Readonly<{
     kind: "used";
     callId: string | null;
@@ -376,7 +395,12 @@ type AgentStreamPart =
     target: string | null;
     input: string;
   }>
-  | Readonly<{ kind: "result"; text: string; failed: boolean }>
+  | Readonly<{
+    kind: "result";
+    text: string;
+    failed: boolean;
+    reasoning: StepReasoning | null;
+  }>
   | Readonly<{ kind: "unreadable" }>;
 
 export type AgentStreamReading = Readonly<{
@@ -391,7 +415,64 @@ type StreamReader = {
   durationMs: number | null;
   answer: string | null;
   answerFailed: boolean;
+  thoughts: string[];
+  turnStartedAt: number | null;
 };
+
+function noteRecordTime(record: StreamRecord, reader: StreamReader): void {
+  if (reader.turnStartedAt !== null) return;
+  const at = recordTime(record);
+  if (at !== null) reader.turnStartedAt = at;
+}
+
+function recordTime(record: StreamRecord): number | null {
+  if (typeof record.timestamp !== "string") return null;
+  const at = Date.parse(record.timestamp);
+  return Number.isFinite(at) ? at : null;
+}
+
+function noteThinking(reader: StreamReader, text: unknown): void {
+  if (typeof text === "string" && text.trim() !== "") {
+    reader.thoughts.push(text.trim());
+  }
+}
+
+function takeReasoning(
+  reader: StreamReader,
+  record: StreamRecord | null,
+): StepReasoning | null {
+  if (reader.thoughts.length === 0) {
+    reader.turnStartedAt = null;
+    return null;
+  }
+  const endedAt = record === null ? null : recordTime(record);
+  const reasoning = {
+    text: reader.thoughts.join("\n\n"),
+    durationMs: endedAt !== null && reader.turnStartedAt !== null
+      ? Math.max(0, endedAt - reader.turnStartedAt)
+      : null,
+  };
+  reader.thoughts = [];
+  reader.turnStartedAt = null;
+  return reasoning;
+}
+
+function pushSaid(
+  reader: StreamReader,
+  record: StreamRecord,
+  text: string,
+): void {
+  reader.parts.push({
+    kind: "said",
+    text,
+    reasoning: takeReasoning(reader, record),
+  });
+}
+
+function flushReasoning(reader: StreamReader): void {
+  const reasoning = takeReasoning(reader, null);
+  if (reasoning !== null) reader.parts.push({ kind: "reasoning", reasoning });
+}
 
 const textOf = (value: unknown): string =>
   typeof value === "string" ? value : "";
@@ -409,19 +490,29 @@ function settleResult(
   failed: boolean,
 ): void {
   const at = lastAnswerAt(reader.parts, text);
-  if (at < 0) {
-    reader.parts.push({ kind: "result", text, failed });
+  const previous = reader.parts[at];
+  if (at < 0 || previous?.kind !== "said") {
+    flushReasoning(reader);
+    reader.parts.push({ kind: "result", text, failed, reasoning: null });
   } else {
-    reader.parts[at] = { kind: "result", text, failed };
+    reader.parts[at] = {
+      kind: "result",
+      text,
+      failed,
+      reasoning: previous.reasoning,
+    };
   }
 }
 
 function readClaudeRecord(record: StreamRecord, reader: StreamReader): void {
   if (record.type === "assistant") {
+    noteRecordTime(record, reader);
     for (const block of contentOf(record)) {
-      if (block.type === "text" && typeof block.text === "string") {
+      if (block.type === "thinking") {
+        noteThinking(reader, block.thinking);
+      } else if (block.type === "text" && typeof block.text === "string") {
         if (block.text.trim() !== "") {
-          reader.parts.push({ kind: "said", text: block.text });
+          pushSaid(reader, record, block.text);
         }
       } else if (block.type === "tool_use" && typeof block.name === "string") {
         reader.parts.push({
@@ -512,7 +603,7 @@ function readCodexRecord(record: StreamRecord, reader: StreamReader): void {
   if (item.type === "agent_message") {
     const text = textOf(item.text);
     if (text.trim() !== "") {
-      reader.parts.push({ kind: "said", text });
+      pushSaid(reader, record, text);
       reader.answer = text;
     }
     return;
@@ -562,12 +653,15 @@ function readPiRecord(record: StreamRecord, reader: StreamReader): void {
   if (record.type !== "message_end") return;
   const message = recordOf(record.message);
   if (message?.role !== "assistant") return;
+  noteRecordTime(record, reader);
   const texts: string[] = [];
   for (const block of contentOf(record)) {
-    if (block.type === "text" && typeof block.text === "string") {
+    if (block.type === "thinking") {
+      noteThinking(reader, block.thinking);
+    } else if (block.type === "text" && typeof block.text === "string") {
       const text = piText(block.text);
       if (text.trim() !== "") {
-        reader.parts.push({ kind: "said", text });
+        pushSaid(reader, record, text);
         texts.push(text);
       }
     } else if (block.type === "toolCall" && typeof block.name === "string") {
@@ -602,11 +696,13 @@ function promoteAnswer(reader: StreamReader): void {
   if (reader.answer === null) return;
   if (reader.parts.some((part) => part.kind === "result")) return;
   const at = lastAnswerAt(reader.parts, reader.answer);
-  if (at < 0) return;
+  const previous = reader.parts[at];
+  if (at < 0 || previous?.kind !== "said") return;
   reader.parts[at] = {
     kind: "result",
     text: reader.answer,
     failed: reader.answerFailed,
+    reasoning: previous.reasoning,
   };
 }
 
@@ -617,6 +713,8 @@ export function readAgentStream(stdout: string): AgentStreamReading {
     durationMs: null,
     answer: null,
     answerFailed: false,
+    thoughts: [],
+    turnStartedAt: null,
   };
   for (const line of stdout.split("\n")) {
     if (line.trim() === "") continue;
@@ -630,6 +728,7 @@ export function readAgentStream(stdout: string): AgentStreamReading {
     }
     read(record, reader);
   }
+  flushReasoning(reader);
   promoteAnswer(reader);
   return {
     parts: reader.parts,
@@ -683,13 +782,27 @@ function stepsOfPart(
     const key = `${id}-${at}`;
     switch (read.kind) {
       case "said":
-        return { kind: "said", id: key, text: read.text, occurredAt };
+        return {
+          kind: "said",
+          id: key,
+          text: read.text,
+          reasoning: read.reasoning,
+          occurredAt,
+        };
+      case "reasoning":
+        return {
+          kind: "reasoning",
+          id: key,
+          reasoning: read.reasoning,
+          occurredAt,
+        };
       case "result":
         return {
           kind: "result",
           id: key,
           text: read.text,
           failed: read.failed,
+          reasoning: read.reasoning,
           occurredAt,
         };
       case "unreadable":

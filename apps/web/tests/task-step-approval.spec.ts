@@ -10,6 +10,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { expectOpensInTaskPanel } from "./helpers/panel-item.ts";
 
 registerPageHealth(test);
 
@@ -2203,6 +2204,10 @@ test("the plan step's plan shows in Plan with its phases and the decision", asyn
     "The plan needs your approval before Bakery builds.",
   );
   await expect(page.getByText("No plan yet")).toHaveCount(0);
+  await expectOpensInTaskPanel(
+    page,
+    section.getByRole("link", { name: "Open plan.md" }),
+  );
 });
 
 test("Approve in the plan decides the open step approval", async ({ page }) => {

@@ -18,7 +18,9 @@ import {
 import { fieldDescription, FormField } from "@/components/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
+import { ExternalLinkIcon } from "lucide-react";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { PanelLink } from "../task-tools/PanelLink.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -1081,8 +1083,12 @@ function ReadyView(
       search={{ repository: model.repositoryId ?? undefined }}
       to="/tasks/issues"
       wide={phone}
+      {...IN_NEW_TAB}
+      rel="noopener noreferrer"
     >
       {t("tasks.delivery.chooseNext.button")}
+      <ExternalLinkIcon aria-hidden="true" />
+      <OpensInNewTab />
     </DeliveryRouterLink>
   );
   const stopped = model.now.kind === "stopped" ? model.now : undefined;
@@ -1131,6 +1137,7 @@ function ReadyView(
         emphasis={copyAction === "tellAndAllowHosts" ? "outline" : "default"}
         wide={phone}
         {...IN_NEW_TAB}
+        rel="noopener noreferrer"
       >
         {t(
           (stillBlocked.length === 0
@@ -1140,6 +1147,7 @@ function ReadyView(
             : "tasks.checks.blockedHost.allow.many") as never,
           { host: stillBlocked[0] ?? "" },
         )}
+        <ExternalLinkIcon aria-hidden="true" />
         <OpensInNewTab />
       </DeliveryRouterLink>
     );
@@ -1362,15 +1370,15 @@ function ReadyView(
                   </CollapsibleTrigger>
                   <CollapsibleContent className="flex flex-col gap-1 pt-2">
                     {blockedOutput.map((output) => (
-                      <a
+                      <PanelLink
+                        item={{ kind: "file", id: output.versionId }}
                         className="inline-flex items-center gap-1 text-sm text-link underline-offset-4 hover:underline"
                         key={output.versionId}
                         href={`/files/versions/${output.versionId}`}
-                        {...IN_NEW_TAB}
+                        fallback="new-tab"
                       >
                         {output.name}
-                        <OpensInNewTab />
-                      </a>
+                      </PanelLink>
                     ))}
                   </CollapsibleContent>
                 </Collapsible>

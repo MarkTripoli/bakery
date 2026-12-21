@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { PanelLink, SENTENCE_LINK_CLASS } from "../task-tools/PanelLink.tsx";
 import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -10,7 +10,6 @@ import {
   workflowQueryOptions,
   workflowVersionsQueryOptions,
 } from "../../api/query.ts";
-import { RouterLink } from "../../app/router-link.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
@@ -66,14 +65,14 @@ export function ProposalManagedTarget(
                 copy: existing.data.name,
               })}
           </p>
-          <RouterLink
-            to="/library/workflows/$workflowId"
-            params={{ workflowId: copyId }}
-            {...IN_NEW_TAB}
+          <PanelLink
+            item={{ kind: "workflow", id: copyId }}
+            href={`/library/workflows/${copyId}`}
+            className={SENTENCE_LINK_CLASS}
+            fallback="new-tab"
           >
             {t("tasks.conversation.proposal.locked.openCopy")}
-            <OpensInNewTab />
-          </RouterLink>
+          </PanelLink>
         </div>
       </Notice>
     );

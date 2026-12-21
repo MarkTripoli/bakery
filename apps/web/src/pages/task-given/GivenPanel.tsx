@@ -10,11 +10,11 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Notice } from "../task-conversation/Notice.tsx";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { cn } from "@/lib/utils";
+import { INLINE_LINK_CLASS, PanelLink } from "../task-tools/PanelLink.tsx";
 import { capitalized, formatDate, formatNumber } from "@bakery/i18n";
 import { DOCUMENT_VERDICT_METADATA } from "@bakery/contracts/artifact-kinds";
 import type { StepGivenResponse } from "../../api/client.ts";
-import { InlineRouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { fileSize } from "../library/skills-state.ts";
@@ -261,15 +261,19 @@ function Facts(
             </p>
             {fact.state === "corrected_since"
               ? (
-                <InlineRouterLink
-                  className="self-start text-sm font-normal"
-                  search={{ tab: "memory", fact: fact.memoryId }}
-                  to="/library"
-                  {...IN_NEW_TAB}
+                <PanelLink
+                  item={{ kind: "library", id: fact.memoryId }}
+                  className={cn(
+                    INLINE_LINK_CLASS,
+                    "self-start text-sm font-normal",
+                  )}
+                  href={`/library?tab=memory&fact=${
+                    encodeURIComponent(fact.memoryId)
+                  }`}
+                  fallback="new-tab"
                 >
                   {t("tasks.run.given.seeFact")}
-                  <OpensInNewTab />
-                </InlineRouterLink>
+                </PanelLink>
               )
               : null}
           </div>

@@ -31,7 +31,7 @@ import {
   validBudget,
 } from "./task-composer-labels.ts";
 import { REPOSITORY_CHECK_IN_PROGRESS } from "@bakery/contracts/source-reasons";
-import { LoaderCircleIcon } from "lucide-react";
+import { ExternalLinkIcon, LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -754,8 +754,13 @@ export function TaskStartRun(
                   params={{ repositoryId: task.repositoryId }}
                   to="/projects/repositories/$repositoryId/rules"
                   {...IN_NEW_TAB}
+                  rel="noopener noreferrer"
                 >
                   {t("tasks.run.rules.open")}
+                  <ExternalLinkIcon
+                    aria-hidden="true"
+                    className="ml-0.5 inline size-3.5"
+                  />
                   <OpensInNewTab />
                 </RouterLink>
               )}

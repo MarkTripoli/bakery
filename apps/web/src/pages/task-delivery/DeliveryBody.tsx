@@ -20,7 +20,7 @@ import { ExpandableFindingText } from "./ExpandableFindingText.tsx";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/help-tip";
 import { cn } from "@/lib/utils";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { PanelLink } from "../task-tools/PanelLink.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { ReferenceLink } from "../../app/ReferenceLink.tsx";
 import { formatDate, formatList, type MessageKey } from "@bakery/i18n";
@@ -82,13 +82,16 @@ type Column<Row> = Readonly<{
   align?: "end";
 }>;
 
+const TEXT_LINK_CLASS =
+  "rounded-sm text-foreground underline underline-offset-2 hover:no-underline";
+
 function TextLink(
   props: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "className" | "style">,
 ) {
   return (
     <a
       {...props}
-      className="rounded-sm text-foreground underline underline-offset-2 hover:no-underline"
+      className={TEXT_LINK_CLASS}
     />
   );
 }
@@ -259,13 +262,14 @@ function Attention(
       : item.evidenceVersionId === null
       ? null
       : (
-        <TextLink
+        <PanelLink
+          item={{ kind: "file", id: item.evidenceVersionId }}
           href={`/files/versions/${item.evidenceVersionId}`}
-          {...IN_NEW_TAB}
+          className={TEXT_LINK_CLASS}
+          fallback="new-tab"
         >
           {t("tasks.delivery.check.openOutput")}
-          <OpensInNewTab />
-        </TextLink>
+        </PanelLink>
       );
   return (
     <div
@@ -688,13 +692,14 @@ function ChecksTable(
     row.exitCode === null ? "" : String(row.exitCode);
   const link = (row: CheckRow) =>
     row.evidenceVersionId === null ? null : (
-      <TextLink
+      <PanelLink
+        item={{ kind: "file", id: row.evidenceVersionId }}
         href={`/files/versions/${row.evidenceVersionId}`}
-        {...IN_NEW_TAB}
+        className={TEXT_LINK_CLASS}
+        fallback="new-tab"
       >
         {t("tasks.delivery.check.openOutput")}
-        <OpensInNewTab />
-      </TextLink>
+      </PanelLink>
     );
   return (
     <Rows

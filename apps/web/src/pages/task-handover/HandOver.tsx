@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
+import { PanelLink } from "../task-tools/PanelLink.tsx";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -734,14 +734,14 @@ function Given(
                 {t(`tasks.run.handover.check.${check.result}` as never)}
               </Badge>
               {check.evidenceVersionId === null ? null : (
-                <a
+                <PanelLink
+                  item={{ kind: "file", id: check.evidenceVersionId }}
                   href={`/files/versions/${check.evidenceVersionId}`}
                   className={SENTENCE_LINK}
-                  {...IN_NEW_TAB}
+                  fallback="new-tab"
                 >
                   {t("tasks.run.handover.checkEvidence")}
-                  <OpensInNewTab />
-                </a>
+                </PanelLink>
               )}
             </div>
           ))}
