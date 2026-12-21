@@ -15,6 +15,7 @@ import {
   reviewPrompt,
   withCommentFindings,
 } from "../../apps/worker/src/reviewer.ts";
+import { harnessStepPrompt } from "../../apps/worker/src/step-prompt.ts";
 
 function diffOf(file: string, start: number, lines: readonly string[]): string {
   return [
@@ -73,10 +74,150 @@ test("a SQL comment is reported only in a SQL file", () => {
   );
 });
 
-test("a line starting with an asterisk is a comment only inside a block", () => {
+test("an asterisk line that reads as code is not a comment", () => {
   assertEquals(
     findAddedComments(
-      diffOf("src/a.ts", 1, ["+* bullet", "+*pointer = 1;", "+  * 2"]),
+      diffOf("src/a.ts", 1, [
+        "+*pointer = 1;",
+        "+  * 2",
+        "+  * factor;",
+        "+  * (a + b)",
+      ]),
+    ),
+    [],
+  );
+});
+
+test("added asterisk lines in a hunk that starts inside a block are comments", () => {
+  const diff = [
+    "diff --git a/src/a.ts b/src/a.ts",
+    "--- a/src/a.ts",
+    "+++ b/src/a.ts",
+    "@@ -12,2 +12,5 @@",
+    "  * Existing description.",
+    "+ * Added detail.",
+    "+ * @param value the input",
+    "+ *",
+    "  */",
+  ].join("\n");
+  assertEquals(
+    findAddedComments(diff).map(({ line }) => line),
+    [13, 14, 15],
+  );
+});
+
+test("an added block close in a hunk that starts inside a block is a comment", () => {
+  const diff = diffOf("src/a.css", 4, ["+ * trailing note", "+ */"]);
+  assertEquals(
+    findAddedComments(diff).map(({ line }) => line),
+    [4, 5],
+  );
+});
+
+test("asterisk lines are not comments in a file type without block comments", () => {
+  assertEquals(
+    findAddedComments(diffOf("notes.txt", 1, ["+* bullet", "+ * item"])),
+    [],
+  );
+});
+
+test("hash comments are reported in shell, Python, YAML, TOML and Dockerfiles", () => {
+  const files = [
+    "scripts/run.sh",
+    "tools/a.py",
+    ".github/workflows/ci.yml",
+    "config/app.yaml",
+    "pyproject.toml",
+    "Dockerfile",
+    "docker/worker.Dockerfile",
+  ];
+  for (const file of files) {
+    assertEquals(
+      findAddedComments(diffOf(file, 3, ["+value = 1", "+# note"])),
+      [{ file, line: 4 }],
+    );
+  }
+});
+
+test("a trailing hash comment is reported", () => {
+  assertEquals(
+    findAddedComments(
+      diffOf("tools/a.py", 1, ["+total = 1  # running total", "+x = 2#tag"]),
+    ),
+    [{ file: "tools/a.py", line: 1 }],
+  );
+  assertEquals(
+    findAddedComments(diffOf("ci.yml", 1, ["+  run: make # build"])),
+    [{ file: "ci.yml", line: 1 }],
+  );
+});
+
+test("a shebang and hash tool directives pass", () => {
+  const diff = [
+    diffOf("scripts/run.sh", 1, [
+      "+#!/usr/bin/env bash",
+      "+# shellcheck disable=SC2086",
+      "+echo $1 # shellcheck disable=SC2086",
+    ]),
+    diffOf("tools/a.py", 1, [
+      "+#!/usr/bin/env python3",
+      "+# -*- coding: utf-8 -*-",
+      "+import os  # noqa: F401",
+      "+x = []  # type: list[int]",
+      "+# pylint: disable=invalid-name",
+      "+# pyright: strict",
+      "+# fmt: off",
+    ]),
+    diffOf("Dockerfile", 1, ["+# syntax=docker/dockerfile:1", "+FROM node"]),
+    diffOf("a.yaml", 1, ["+# yaml-language-server: $schema=x.json"]),
+  ].join("\n");
+  assertEquals(findAddedComments(diff), []);
+});
+
+test("a hash inside a string or a variable is not a comment", () => {
+  const diff = [
+    diffOf("tools/a.py", 1, [
+      '+label = "# not a comment"',
+      "+color = '#ff0000'",
+      '+escaped = "say \\" # still text"',
+    ]),
+    diffOf("scripts/run.sh", 1, [
+      "+count=${#items[@]}",
+      '+echo "$#"',
+      '+url="https://x.test/#top"',
+    ]),
+    diffOf("config/app.yaml", 1, ['+color: "#fff"', "+anchor: 'a #b'"]),
+  ].join("\n");
+  assertEquals(findAddedComments(diff), []);
+});
+
+test("CSS colours and id selectors are not hash comments", () => {
+  assertEquals(
+    findAddedComments(
+      diffOf("src/a.css", 1, [
+        "+#main {",
+        "+  color: #fff;",
+        "+  background: #1a2b3c;",
+        "+}",
+      ]),
+    ),
+    [],
+  );
+});
+
+test("Markdown headings are not hash comments", () => {
+  assertEquals(
+    findAddedComments(
+      diffOf("docs/a.md", 1, ["+# Heading", "+## Section", "+text # tag"]),
+    ),
+    [],
+  );
+});
+
+test("a hash in a TypeScript file is not a comment", () => {
+  assertEquals(
+    findAddedComments(
+      diffOf("src/a.ts", 1, ["+class A { #secret = 1; }", "+  #count = 0;"]),
     ),
     [],
   );
@@ -281,5 +422,52 @@ test("a repository without the rule leaves the prompt unchanged", async () => {
   );
   await withRepository({}, async (directory) => {
     assertEquals(await withCommentRule("Build it.", directory), "Build it.");
+  });
+});
+
+test("the implement and repair prompts carry the comment rule end to end", async () => {
+  const repair = {
+    revision: "c".repeat(40),
+    findings: [],
+    failedChecks: [{
+      checkRunId: "run-1",
+      checkId: "lint",
+      result: "failed",
+      reason: "lint failed",
+      exitCode: 1,
+      argv: ["pnpm", "lint"],
+    }],
+  };
+  await withRepository(
+    { "AGENTS.md": "- No comments in code.\n" },
+    async (directory) => {
+      const implement = await harnessStepPrompt({
+        repair: undefined,
+        planArtifact: "plan-1",
+        input: { instructions: "Add a button." },
+        worktree: directory,
+        implement: { shell: false },
+      });
+      assertStringIncludes(implement, "plan-1");
+      assertStringIncludes(implement, "Add a button.");
+      assertStringIncludes(implement, COMMENT_RULE_NOTICE);
+      const repaired = await harnessStepPrompt({
+        repair,
+        planArtifact: "plan-1",
+        input: null,
+        worktree: directory,
+      });
+      assertStringIncludes(repaired, "c".repeat(40));
+      assertStringIncludes(repaired, COMMENT_RULE_NOTICE);
+    },
+  );
+  await withRepository({}, async (directory) => {
+    const plain = await harnessStepPrompt({
+      repair,
+      planArtifact: "plan-1",
+      input: null,
+      worktree: directory,
+    });
+    assertEquals(plain.includes(COMMENT_RULE_NOTICE), false);
   });
 });

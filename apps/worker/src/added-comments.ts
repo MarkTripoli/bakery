@@ -12,6 +12,43 @@ const LICENSE_HEADER_LINES = 20;
 const TOOL_DIRECTIVE =
   /^(?:\/\/\s*@[A-Za-z][\w-]*(?:\s|$)|\/\/\s*(?:lane-stacks:\s*exempt|deno-lint-ignore|eslint-disable|eslint-enable|prettier-ignore|biome-ignore)\b|\/\/\/\s*<reference\b)/;
 const BLOCK_OPENERS = ["{/*", "/*"] as const;
+const HASH_COMMENT_FILE =
+  /(?:\.(?:sh|bash|zsh|py|pyi|rb|ya?ml|toml|tf|r)|(?:^|\/)(?:Dockerfile|Containerfile)(?:\.[\w.-]+)?|\.(?:dockerfile|containerfile))$/i;
+const SLASH_STAR_FILE =
+  /\.(?:[cm]?[jt]sx?|css|scss|sass|less|java|kt|kts|scala|swift|go|rs|c|cc|cpp|cxx|h|hpp|cs|php|dart|sql)$/i;
+const HASH_DIRECTIVE =
+  /^#(?:!|\s*(?:shellcheck\b|noqa\b|type:|syntax=|escape=|check=|pylint:|pyright:|mypy:|fmt:\s*(?:on|off|skip)\b|isort:|yaml-language-server:|-\*-))/i;
+const ASTERISK_CODE_REST = /^[\d([]|[;{},)=]$/;
+
+function hashCommentStart(text: string): number {
+  let quote: string | null = null;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quote !== null) {
+      if (character === "\\") index += 1;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === '"' || character === "'" || character === "`") {
+      quote = character;
+      continue;
+    }
+    if (character !== "#") continue;
+    if (index === 0 || /\s/.test(text[index - 1]!)) return index;
+  }
+  return -1;
+}
+
+function isHashComment(text: string): boolean {
+  const start = hashCommentStart(text);
+  return start >= 0 && !HASH_DIRECTIVE.test(text.slice(start));
+}
+
+function isStrayBlockLine(text: string): boolean {
+  if (text === "*" || text.startsWith("*/")) return true;
+  if (!text.startsWith("* ")) return false;
+  return !ASTERISK_CODE_REST.test(text.slice(2).trim());
+}
 
 type Block = { readonly start: number; lines: number[]; license: boolean };
 
@@ -32,6 +69,8 @@ export function findAddedComments(diff: string): AddedComment[] {
   let file: string | null = null;
   let skipFile = false;
   let sql = false;
+  let hash = false;
+  let slashStar = false;
   let next = 0;
   let block: Block | null = null;
   let inHunk = false;
@@ -55,6 +94,8 @@ export function findAddedComments(diff: string): AddedComment[] {
       file = target === "/dev/null" ? null : target.replace(/^b\//, "");
       skipFile = file === null || MARKDOWN_FILE.test(file);
       sql = file !== null && SQL_FILE.test(file);
+      hash = file !== null && HASH_COMMENT_FILE.test(file);
+      slashStar = file !== null && SLASH_STAR_FILE.test(file);
       continue;
     }
     const header = HUNK_HEADER.exec(raw);
@@ -76,6 +117,14 @@ export function findAddedComments(diff: string): AddedComment[] {
     const text = raw.slice(1).trim();
     const added = marker === "+";
 
+    if (hash) {
+      if (added && !skipFile && isHashComment(text)) {
+        if (!(LICENSE_TEXT.test(text) && line <= LICENSE_HEADER_LINES)) {
+          found.push({ file, line });
+        }
+      }
+      continue;
+    }
     if (block !== null) {
       if (added) block.lines.push(line);
       if (LICENSE_TEXT.test(text) && block.start <= LICENSE_HEADER_LINES) {
@@ -95,7 +144,8 @@ export function findAddedComments(diff: string): AddedComment[] {
     }
     if (!added || skipFile) continue;
     const comment = opener !== undefined || text.startsWith("//") ||
-      (sql && text.startsWith("--"));
+      (sql && text.startsWith("--")) ||
+      (slashStar && isStrayBlockLine(text));
     if (!comment) continue;
     if (TOOL_DIRECTIVE.test(text)) continue;
     if (LICENSE_TEXT.test(text) && line <= LICENSE_HEADER_LINES) continue;
@@ -165,7 +215,7 @@ export async function repositoryForbidsComments(
 }
 
 export const COMMENT_RULE_NOTICE =
-  "This repository forbids code comments. Add no comment lines: no `//` or `/* */` comments, no `/** */` doc comments, no JSX `{/* */}` and no SQL `--` comments. Make the code say it through names, small functions, types and tests, and delete any comment on a line you edit. Only shebangs, license headers and tool directives such as `// @ts-expect-error <reason>` or `// @vitest-environment` are allowed. Bakery checks the diff and fails it for each added comment line.";
+  "This repository forbids code comments. Add no comment lines: no `//`, `/* */` or `#` comments, no `/** */` doc comments, no JSX `{/* */}` and no SQL `--` comments. Make the code say it through names, small functions, types and tests, and delete any comment on a line you edit. Only shebangs, license headers and tool directives such as `// @ts-expect-error <reason>`, `// @vitest-environment`, `# shellcheck` or `# noqa` are allowed. Bakery checks the diff and fails it for each added comment line.";
 
 export async function withCommentRule(
   prompt: string,
