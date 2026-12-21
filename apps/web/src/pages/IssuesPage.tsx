@@ -655,7 +655,10 @@ export function IssuesPage() {
                                     className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3"
                                     data-testid="issues-batch-footer"
                                   >
-                                    <p className="text-sm text-subtle" role="status">
+                                    <p
+                                      className="text-sm text-subtle"
+                                      role="status"
+                                    >
                                       {translate("issues.batch.selected", {
                                         count: pickedRows.length,
                                       })}

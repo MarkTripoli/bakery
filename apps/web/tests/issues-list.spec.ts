@@ -702,6 +702,36 @@ for (
       await expect(page.getByText("No issue is ready to start")).toHaveCount(0);
     });
 
+    test("picking issues counts them in the footer and Start as a batch opens the new batch with the repository and the picked issues", async ({ page }) => {
+      await issuesFixture(page, {
+        canControlBatches: true,
+        open: [301, 302, 303].map((number) => ({
+          number,
+          title: `Ready issue ${number}`,
+          verdict: "ready" as const,
+          checks: ready,
+        })),
+      });
+      await page.goto("/tasks/issues");
+      const footer = page.getByTestId("issues-batch-footer");
+      await expect(footer).toHaveCount(0);
+      await row(page, 301).getByRole("checkbox").click();
+      await row(page, 303).getByRole("checkbox").click();
+      await expect(footer).toContainText("2 selected");
+      await footer.getByRole("button", { name: "Start as a batch" }).click();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/new\?/);
+      const search = new URL(page.url()).searchParams;
+      expect(search.get("repository")).toBe(uuid(903));
+      expect(search.get("issues")).toBe(`${uuid(301)},${uuid(303)}`);
+    });
+
+    test("without permission to control batches no issue can be picked", async ({ page }) => {
+      await issuesFixture(page);
+      await page.goto("/tasks/issues");
+      await expect(row(page, 201)).toBeVisible();
+      await expect(row(page, 201).getByRole("checkbox")).toHaveCount(0);
+    });
+
     test("search narrows the list to the issues that match", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/tasks/issues");
