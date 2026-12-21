@@ -88,13 +88,19 @@ test("a webhook call with the right secret starts one run with the payload as it
     };
     const body = { payload: { instructions: "from a webhook" } };
 
-    const first = await expectJson<Run>(await call("webhook", body, headers), 201);
+    const first = await expectJson<Run>(
+      await call("webhook", body, headers),
+      201,
+    );
     assertEquals(first.workflowVersionId, s.published.id);
     assertEquals(first.status, "queued");
     assertEquals(await runInput(first.id, "instructions"), "from a webhook");
     assertEquals((await s.counts()).runs, "1");
 
-    const repeat = await expectJson<Run>(await call("webhook", body, headers), 201);
+    const repeat = await expectJson<Run>(
+      await call("webhook", body, headers),
+      201,
+    );
     assertEquals(repeat.id, first.id);
     assertEquals((await s.counts()).runs, "1");
 

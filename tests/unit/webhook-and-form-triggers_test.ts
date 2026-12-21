@@ -110,7 +110,10 @@ test("malformed webhook and form triggers raise a TriggerError that names the pa
     reason({ type: "webhook", secretDigest: "short" }),
     "secretDigest:secret_digest_invalid",
   );
-  assertEquals(reason({ type: "webhook" }), "secretDigest:secret_digest_invalid");
+  assertEquals(
+    reason({ type: "webhook" }),
+    "secretDigest:secret_digest_invalid",
+  );
   assertEquals(
     reason({ ...formDraft, secretDigest: DIGEST, title: "" }),
     "title:title_invalid",
@@ -168,7 +171,11 @@ test("a client cannot supply the digest of a draft", () => {
 
 test("every trigger has a summary that is one plain sentence", () => {
   const summaries = [
-    parseTrigger({ type: "schedule", cron: "0 9 * * mon-fri", timezone: "UTC" }),
+    parseTrigger({
+      type: "schedule",
+      cron: "0 9 * * mon-fri",
+      timezone: "UTC",
+    }),
     parseTrigger({
       type: "event",
       provider: "github",
@@ -205,7 +212,11 @@ test("the secret is read from a bearer credential and compared by digest", async
 test("a form answer is checked against each declared field and every invalid field is named", () => {
   const fields = storedForm().fields;
   assertEquals(
-    checkFormValues(fields, { summary: "  Broken door ", amount: 3, urgent: true }),
+    checkFormValues(fields, {
+      summary: "  Broken door ",
+      amount: 3,
+      urgent: true,
+    }),
     { summary: "Broken door", amount: 3, urgent: true },
   );
   assertEquals(checkFormValues(fields, { summary: "ok" }), { summary: "ok" });

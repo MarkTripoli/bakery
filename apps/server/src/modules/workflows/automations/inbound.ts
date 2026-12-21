@@ -134,7 +134,9 @@ export async function startFromTrigger(
     if (key !== null) {
       const prior = await priorDelivery(transaction, located, call, key);
       if (prior !== undefined) {
-        if (prior.delivery_digest !== digest || prior.delivery_receipt === null) {
+        if (
+          prior.delivery_digest !== digest || prior.delivery_receipt === null
+        ) {
           throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
         }
         return prior.delivery_receipt;

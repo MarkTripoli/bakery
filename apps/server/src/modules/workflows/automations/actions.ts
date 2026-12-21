@@ -150,7 +150,10 @@ export function createAutomationTriggerActionRegistry(
     handler: handlers.submitForm,
   });
   assertRegisteredActions(registry);
-  assertImplementedActionRegistry(registry, automationTriggerImplementedActions);
+  assertImplementedActionRegistry(
+    registry,
+    automationTriggerImplementedActions,
+  );
   return registry;
 }
 

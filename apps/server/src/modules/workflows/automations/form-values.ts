@@ -52,7 +52,8 @@ function issueFor(
         issue: {
           path,
           code: "too_long",
-          message: `${field.name} must be at most ${MAX_TEXT_LENGTH} characters`,
+          message:
+            `${field.name} must be at most ${MAX_TEXT_LENGTH} characters`,
         },
       };
     }

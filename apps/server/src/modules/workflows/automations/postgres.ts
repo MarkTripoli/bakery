@@ -530,7 +530,7 @@ export async function createAutomationVersion(
   const value = input as VersionCreateInput;
   const automationId = requireAutomationId(context);
   let trigger: AutomationTrigger;
-  let issuedSecret: string | null = null;
+  let issuedSecret: string | null;
   try {
     const sealed = await sealTrigger(parseTriggerDraft(value.trigger));
     trigger = sealed.trigger;
