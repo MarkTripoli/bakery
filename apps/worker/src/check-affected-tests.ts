@@ -258,6 +258,19 @@ export function integrationTestsReport(
   return `${lines.join("\n")}\n`;
 }
 
+export function integrationDatabaseCreatedNotice(name: string): string {
+  return `[bakery] integration database ${name} created.\n`;
+}
+
+export function integrationDatabaseRemovedNotice(
+  name: string,
+  removed: boolean,
+): string {
+  return removed
+    ? `[bakery] integration database ${name} removed.\n`
+    : `[bakery] integration database ${name} could not be removed; the worker sweep drops it later.\n`;
+}
+
 export function integrationTestsNotRunNotice(
   selection: IntegrationSelection,
 ): string {

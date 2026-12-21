@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { join } from "node:path";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   affectedTestsReport,
@@ -7,12 +8,19 @@ import {
   selectIntegrationTests,
 } from "../../apps/worker/src/check-affected-tests.ts";
 import {
+  type IntegrationDatabaseProvider,
+  staticIntegrationDatabase,
+} from "../../apps/worker/src/integration-database.ts";
+import {
   committedScratch,
   completedResult,
   disposeRun,
   evidenceOf,
+  exists,
+  faultCode,
   runCheckExecutor,
   sh,
+  waitFor,
 } from "../helpers/deterministic-checks/runner-fixture.ts";
 
 const PINNED_LIST_TEST =
@@ -253,7 +261,9 @@ test("a selected integration test that fails fails the test check", async () => 
   });
   const run = await runCheckExecutor({
     scratch,
-    integrationDatabase: { DATABASE_URL: "postgres://throwaway" },
+    integrationDatabase: staticIntegrationDatabase({
+      DATABASE_URL: "postgres://throwaway",
+    }),
     integrationCommand: [
       ...sh('echo "integration $DATABASE_URL $*"; echo "not ok"; exit 4'),
       "sh",
@@ -271,6 +281,222 @@ test("a selected integration test that fails fails the test check", async () => 
     assert(
       evidence.stdout.includes(
         "integration postgres://throwaway tests/integration/covers_test.ts",
+      ),
+    );
+    assertEquals(evidence.stdout.includes("integration database"), false);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+function recordingProvider(): {
+  readonly provider: IntegrationDatabaseProvider;
+  readonly calls: string[];
+} {
+  const calls: string[] = [];
+  const provider: IntegrationDatabaseProvider = {
+    acquire: () => {
+      calls.push("acquire");
+      return Promise.resolve({
+        name: "bakery_check_fake",
+        environment: { DATABASE_URL: "postgres://fresh" },
+        loopbackPorts: [],
+        release: () => {
+          calls.push("release");
+          return Promise.resolve(true);
+        },
+      });
+    },
+    sweep: () => Promise.resolve(),
+  };
+  return { provider, calls };
+}
+
+for (
+  const scenario of [
+    { name: "passes", command: 'echo "integration ok"', result: "passed" },
+    { name: "fails", command: "exit 4", result: "failed" },
+  ]
+) {
+  test(`a throwaway integration database is created and removed once when the integration run ${scenario.name}`, async () => {
+    const scratch = await committedScratch({
+      "apps/server/src/code.ts": "export {};\n",
+      "tests/integration/covers_test.ts":
+        'import "../../apps/server/src/code.ts";\n',
+    });
+    const { provider, calls } = recordingProvider();
+    const run = await runCheckExecutor({
+      scratch,
+      integrationDatabase: provider,
+      integrationCommand: [...sh(scenario.command), "sh"],
+      commands: [{
+        id: "test",
+        argv: [...sh('echo "unit ran"'), "sh", "tests/unit/"],
+      }],
+    });
+    try {
+      assertEquals(calls, ["acquire", "release"]);
+      const evidence = evidenceOf(run.publications, "test");
+      assertEquals(evidence.result, scenario.result);
+      assert(
+        evidence.stdout.includes(
+          "integration database bakery_check_fake created.",
+        ),
+      );
+      assert(
+        evidence.stdout.includes(
+          "integration database bakery_check_fake removed.",
+        ),
+      );
+    } finally {
+      await disposeRun(run);
+    }
+  });
+}
+
+test("a throwaway integration database is removed when the integration command does not start", async () => {
+  const scratch = await committedScratch({
+    "apps/server/src/code.ts": "export {};\n",
+    "tests/integration/covers_test.ts":
+      'import "../../apps/server/src/code.ts";\n',
+  });
+  const { provider, calls } = recordingProvider();
+  const run = await runCheckExecutor({
+    scratch,
+    integrationDatabase: provider,
+    integrationCommand: ["/nonexistent/bakery-integration-command"],
+    commands: [{
+      id: "test",
+      argv: [...sh('echo "unit ran"'), "sh", "tests/unit/"],
+    }],
+  });
+  try {
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+const SELECTED_INTEGRATION_FILES = {
+  "apps/server/src/code.ts": "export {};\n",
+  "tests/integration/covers_test.ts":
+    'import "../../apps/server/src/code.ts";\n',
+};
+
+const UNIT_COMMAND = {
+  id: "test",
+  argv: [...sh('echo "unit ran"'), "sh", "tests/unit/"],
+};
+
+test("a throwaway integration database is removed once when the run is canceled while it is being acquired", async () => {
+  const scratch = await committedScratch(SELECTED_INTEGRATION_FILES);
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const run = await runCheckExecutor({
+    scratch,
+    signal: controller.signal,
+    integrationDatabase: {
+      acquire: () => {
+        calls.push("acquire");
+        controller.abort();
+        return Promise.resolve({
+          name: "bakery_check_fake",
+          environment: { DATABASE_URL: "postgres://fresh" },
+          loopbackPorts: [],
+          release: () => {
+            calls.push("release");
+            return Promise.resolve(true);
+          },
+        });
+      },
+      sweep: () => Promise.resolve(),
+    },
+    integrationCommand: [...sh('echo "integration ok"'), "sh"],
+    commands: [UNIT_COMMAND],
+  });
+  try {
+    assertEquals(run.outcome.status, "canceled");
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a throwaway integration database is removed once when the run is canceled during the integration command", async () => {
+  const scratch = await committedScratch(SELECTED_INTEGRATION_FILES);
+  const startedMarker = join(scratch.markers, "integration-started");
+  const controller = new AbortController();
+  const { provider, calls } = recordingProvider();
+  const pending = runCheckExecutor({
+    scratch,
+    signal: controller.signal,
+    integrationDatabase: provider,
+    integrationCommand: [
+      ...sh(`echo started > '${startedMarker}'; exec sleep 60`),
+      "sh",
+    ],
+    commands: [UNIT_COMMAND],
+  });
+  await waitFor(() => exists(startedMarker), "integration command start");
+  controller.abort();
+  const run = await pending;
+  try {
+    assertEquals(run.outcome.status, "canceled");
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a throwaway integration database is removed once when the integration teardown cannot be confirmed", async () => {
+  const scratch = await committedScratch(SELECTED_INTEGRATION_FILES);
+  const { provider, calls } = recordingProvider();
+  const run = await runCheckExecutor({
+    scratch,
+    integrationDatabase: provider,
+    groupKillExecutable: "/nonexistent/bakery-kill",
+    killGroup: () => {
+      throw Object.assign(new Error("group kill refused by the test"), {
+        name: "PermissionDenied",
+        code: "EPERM",
+      });
+    },
+    limits: { outputBytes: 1_024 },
+    integrationCommand: [
+      ...sh("head -c 4096 /dev/zero | tr '\\0' x; exec sleep 5"),
+      "sh",
+    ],
+    commands: [UNIT_COMMAND],
+  });
+  try {
+    assertEquals(faultCode(run.outcome), "CHECK_HARNESS_TEARDOWN_UNCONFIRMED");
+    assertEquals(calls, ["acquire", "release"]);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a provider that cannot create a database leaves the not-run notice", async () => {
+  const scratch = await committedScratch({
+    "apps/server/src/code.ts": "export {};\n",
+    "tests/integration/covers_test.ts":
+      'import "../../apps/server/src/code.ts";\n',
+  });
+  const run = await runCheckExecutor({
+    scratch,
+    integrationDatabase: {
+      acquire: () => Promise.resolve(null),
+      sweep: () => Promise.resolve(),
+    },
+    commands: [{
+      id: "test",
+      argv: [...sh('echo "unit ran"'), "sh", "tests/unit/"],
+    }],
+  });
+  try {
+    assert(
+      evidenceOf(run.publications, "test").stdout.includes(
+        "integration tests selected but not run: no database on this host",
       ),
     );
   } finally {
