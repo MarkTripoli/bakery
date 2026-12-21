@@ -8,6 +8,7 @@ import {
   type DeliverTemplateId,
   FIX_LOOP_ALLOWED_TRIES,
   FIX_LOOP_MAX_TRIES,
+  ATTACHED_REFERENCES_RULE,
   FOLLOW_WHOLE_DESCRIPTION_RULE,
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
@@ -1150,6 +1151,40 @@ test("the plan skill tells the planner to name what it set aside", async () => {
   assert(
     text.replace(/\s+/g, " ").includes(
       "If the plan leaves out any part of the description, add a section headed `## Set aside` before the phases that quotes or names each part set aside and gives the reason. If nothing is set aside, say so in one line.",
+    ),
+  );
+});
+
+test("every Deliver planning prompt tells the planner to open and cite attached references", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const planning = JSON.stringify(deliverTemplateDefinition(id));
+    assertEquals(
+      planning.split(ATTACHED_REFERENCES_RULE).length,
+      planning.split(FOLLOW_WHOLE_DESCRIPTION_RULE).length,
+      id,
+    );
+    assert(planning.includes(ATTACHED_REFERENCES_RULE), id);
+  }
+  assert(ATTACHED_REFERENCES_RULE.includes("images included"));
+  assert(ATTACHED_REFERENCES_RULE.includes("`## References`"));
+  assert(
+    ATTACHED_REFERENCES_RULE.includes(
+      "If nothing was attached, leave that section out.",
+    ),
+  );
+});
+
+test("the plan skill tells the planner to open and cite attached references", async () => {
+  const text = await readFile(
+    new URL(
+      "../../apps/server/src/modules/catalog/bundled-skills/bakery-write-the-plan/SKILL.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert(
+    text.replace(/\s+/g, " ").includes(
+      "If anything was attached, add a section headed `## References` before the phases that names each attached file you used and what you took from it. If nothing was attached, leave that section out.",
     ),
   );
 });

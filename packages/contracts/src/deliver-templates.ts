@@ -54,6 +54,9 @@ const PHASE_HEADINGS =
 export const FOLLOW_WHOLE_DESCRIPTION_RULE =
   "The whole task description is the request, including notes added after the first text. Follow every instruction in it, such as style rules. If the plan leaves out any part of the description, add a section headed `## Set aside` before the phases that quotes or names each part set aside and gives the reason. If nothing is set aside, say so in one line.";
 
+export const ATTACHED_REFERENCES_RULE =
+  "Files the person attached to the task, such as design images and reference documents, are among your inputs; CONTEXT.md lists them as attachment slots. Open each one, images included, and read every file of an attached folder. If anything was attached, add a section headed `## References` before the phases that names each attached file you used and what you took from it. If nothing was attached, leave that section out.";
+
 const RUN_DECISIONS = Object.freeze(["decisions", "$run.decisions"] as const);
 
 export const DELIVER_OUTPUT_KINDS = Object.freeze(
@@ -247,7 +250,7 @@ function revisableSignoff(
                 ...writer(
                   "rewrite",
                   [],
-                  `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
+                  `Write the ${subject} again. The latest request_changes entry in the run decisions holds the note from the person who asked for changes; earlier notes are there too, so keep what they asked for. Start from the current ${subject} and change what the notes ask for. ${rule}${PHASE_HEADINGS} ${FOLLOW_WHOLE_DESCRIPTION_RULE} ${ATTACHED_REFERENCES_RULE}`,
                   [
                     ["brief", BRIEF_REF],
                     [planStep, "$repeat.currentCandidate.plan"],
@@ -341,7 +344,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["brief"],
-            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
+            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE} ${ATTACHED_REFERENCES_RULE}`,
             [["brief", BRIEF_REF]],
             "plan",
             PLAN_BUDGET,
@@ -370,7 +373,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "outline",
             ["research"],
-            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
+            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE} ${ATTACHED_REFERENCES_RULE}`,
             [["brief", BRIEF_REF], ["research", artifactOf("research")]],
             "outline",
             PLAN_BUDGET,
@@ -428,7 +431,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["outline"],
-            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
+            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE} ${ATTACHED_REFERENCES_RULE}`,
             [["brief", BRIEF_REF], ["outline", artifactOf("outline")], [
               "design",
               artifactOf("design"),
@@ -500,7 +503,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["tdd_signoff"],
-            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE}`,
+            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS} ${PUBLISH_WITHOUT_ASKING_RULE} ${FOLLOW_WHOLE_DESCRIPTION_RULE} ${ATTACHED_REFERENCES_RULE}`,
             [["prd", artifactOf("prd")], ["tdd", artifactOf("tdd")]],
             "plan",
             RESEARCH_BUDGET,
