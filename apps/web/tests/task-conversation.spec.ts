@@ -2019,10 +2019,23 @@ test("with no machine connected the task says so above the message box and Start
     .boundingBox())!;
   const run = (await page.getByRole("radio", { name: "New run" })
     .boundingBox())!;
-  expect(
-    Math.abs(start.y + start.height / 2 - (run.y + run.height / 2)),
-    "Start agent shares the switcher row",
-  ).toBeLessThan(4);
+  if ((page.viewportSize()?.width ?? 0) < 640) {
+    expect(
+      start.y + start.height,
+      "Start agent sits above the switcher row on a phone",
+    ).toBeLessThanOrEqual(run.y);
+    const card = (await page.locator("[data-run-dock='startFields']")
+      .boundingBox())!;
+    expect(
+      card.x + card.width - (start.x + start.width),
+      "Start agent keeps to the right edge",
+    ).toBeLessThan(24);
+  } else {
+    expect(
+      Math.abs(start.y + start.height / 2 - (run.y + run.height / 2)),
+      "Start agent shares the switcher row",
+    ).toBeLessThan(4);
+  }
   await page.mouse.move(5, 5);
   await still(page, "task-start-agent-no-machine");
   expect(state.sent).toHaveLength(0);
