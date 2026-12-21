@@ -365,28 +365,33 @@ for (
     { name: "390x844", width: 390, height: 844 },
   ]
 ) {
-  test.describe(`task panel tabs at ${viewport.name}`, () => {
-    test.use({ viewport: { width: viewport.width, height: viewport.height } });
-
-    for (const tab of ["Changes", "Checks", "Artifacts", "Related"]) {
-      test(`${tab} with a task that has checks and artifacts`, async ({ page }) => {
-        await openTask(
-          page,
-          [checkArtifact, patchArtifact],
-          async (prepared) => {
-            await prepared.route(
-              `**/v1/runs/${runId}/checks*`,
-              (route) => route.fulfill({ json: list([passedCheck]) }),
-            );
-            await prepared.route(
-              "**/v1/approvals?*",
-              (route) => route.fulfill({ json: list([decidedApproval]) }),
-            );
-          },
-        );
-        const panel = await openPanelTab(page, tab);
-        await still(page, `task-tabs-${tab.toLowerCase()}`, panel);
+  for (const scheme of ["light", "dark"] as const) {
+    test.describe(`task panel tabs at ${viewport.name} in ${scheme}`, () => {
+      test.use({
+        viewport: { width: viewport.width, height: viewport.height },
+        colorScheme: scheme,
       });
-    }
-  });
+
+      for (const tab of ["Changes", "Checks", "Artifacts", "Related"]) {
+        test(`${tab} with a task that has checks and artifacts`, async ({ page }) => {
+          await openTask(
+            page,
+            [checkArtifact, patchArtifact],
+            async (prepared) => {
+              await prepared.route(
+                `**/v1/runs/${runId}/checks*`,
+                (route) => route.fulfill({ json: list([passedCheck]) }),
+              );
+              await prepared.route(
+                "**/v1/approvals?*",
+                (route) => route.fulfill({ json: list([decidedApproval]) }),
+              );
+            },
+          );
+          const panel = await openPanelTab(page, tab);
+          await still(page, `task-tabs-${tab.toLowerCase()}-${scheme}`, panel);
+        });
+      }
+    });
+  }
 }

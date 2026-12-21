@@ -1072,6 +1072,7 @@ export function TaskConversation(
           tool={id}
           patch={patch}
           at={changesAt}
+          onReview={reviewChanges}
           running={runActive}
         />
       );

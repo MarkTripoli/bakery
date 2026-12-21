@@ -6,16 +6,18 @@ import {
 } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { TaskChanges } from "./TaskChanges.tsx";
 import { TASK_TOOL_ICON, type TaskTool } from "./tools.ts";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
 import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 
 export function ToolContent(
-  { patch, tool, at, running = false }: Readonly<
+  { patch, tool, at, onReview, running = false }: Readonly<
     {
       tool: Exclude<TaskTool, "preview" | "chat" | "simulator" | "run">;
       patch: TaskPatch;
       at: number;
+      onReview: (file: number) => void;
       running?: boolean;
     }
   >,
@@ -33,12 +35,24 @@ export function ToolContent(
       />
     );
   }
-  return <ChangesContent patch={patch} at={at} running={running} />;
+  return (
+    <ChangesContent
+      patch={patch}
+      at={at}
+      onReview={onReview}
+      running={running}
+    />
+  );
 }
 
 function ChangesContent(
-  { patch, at, running }: Readonly<
-    { patch: TaskPatch; at: number; running: boolean }
+  { patch, at, onReview, running }: Readonly<
+    {
+      patch: TaskPatch;
+      at: number;
+      onReview: (file: number) => void;
+      running: boolean;
+    }
   >,
 ) {
   const { translate: t } = useI18n();
@@ -76,36 +90,39 @@ function ChangesContent(
   }
   if (patch.files !== null && patch.files.length > 0) {
     return (
-      <ArtifactViewer
-        data-ui-region="tool-changes-ready"
-        content={{
-          kind: "diff",
-          documentKey: `${patch.artifactId}:${at}`,
-          formatCount: review.formatCount,
-          initialPosition: { file: at, scroll: 0 },
-          files: review.reviewFiles(patch.files),
-          labels: review.labels,
-        }}
-        frame="bare"
-        label={t("tasks.tools.changes.viewer")}
-        size="fill"
-        toolbar={running && patch.checkpoint
-          ? (
-            <span
-              role="status"
-              data-slot="live-mark"
-              data-ui-region="tool-changes-live"
-              className="inline-flex items-center gap-1.5 font-sans text-xs text-muted-foreground"
-            >
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <TaskChanges patch={patch} onReview={onReview} />
+        <ArtifactViewer
+          data-ui-region="tool-changes-ready"
+          content={{
+            kind: "diff",
+            documentKey: `${patch.artifactId}:${at}`,
+            formatCount: review.formatCount,
+            initialPosition: { file: at, scroll: 0 },
+            files: review.reviewFiles(patch.files),
+            labels: review.labels,
+          }}
+          frame="bare"
+          label={t("tasks.tools.changes.viewer")}
+          size="fill"
+          toolbar={running && patch.checkpoint
+            ? (
               <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-sky-500"
-              />
-              {t("tasks.tools.changes.live")}
-            </span>
-          )
-          : undefined}
-      />
+                role="status"
+                data-slot="live-mark"
+                data-ui-region="tool-changes-live"
+                className="inline-flex items-center gap-1.5 font-sans text-xs text-muted-foreground"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 rounded-full bg-sky-500"
+                />
+                {t("tasks.tools.changes.live")}
+              </span>
+            )
+            : undefined}
+        />
+      </div>
     );
   }
   return (
