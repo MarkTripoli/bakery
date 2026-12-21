@@ -18,16 +18,22 @@ export type SqlRunner = (
 ) => Promise<string>;
 
 export type IntegrationDatabaseLease = {
-  readonly name: string;
+  readonly name: string | null;
   readonly environment: Readonly<Record<string, string>>;
   readonly loopbackPorts: readonly number[];
   readonly release: () => Promise<boolean>;
 };
 
-export type IntegrationDatabaseProvider = {
+export type ThrowawayIntegrationDatabaseLease = IntegrationDatabaseLease & {
+  readonly name: string;
+};
+
+export type IntegrationDatabaseProvider<
+  Lease extends IntegrationDatabaseLease = IntegrationDatabaseLease,
+> = {
   readonly acquire: (
     signal: AbortSignal,
-  ) => Promise<IntegrationDatabaseLease | null>;
+  ) => Promise<Lease | null>;
   readonly sweep: () => Promise<void>;
 };
 
@@ -35,7 +41,7 @@ export function staticIntegrationDatabase(
   environment: Readonly<Record<string, string>>,
 ): IntegrationDatabaseProvider {
   const lease: IntegrationDatabaseLease = {
-    name: "the configured test database",
+    name: null,
     environment,
     loopbackPorts: [],
     release: () => Promise.resolve(true),
@@ -98,7 +104,7 @@ export function createThrowawayIntegrationDatabase(options: {
   readonly adminUrl: string;
   readonly runSql?: SqlRunner;
   readonly nowSeconds?: () => number;
-}): IntegrationDatabaseProvider {
+}): IntegrationDatabaseProvider<ThrowawayIntegrationDatabaseLease> {
   const runSql = options.runSql ?? psqlRunner(options.adminUrl);
   const nowSeconds = options.nowSeconds ??
     (() => Math.floor(Date.now() / 1000));

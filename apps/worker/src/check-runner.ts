@@ -1322,7 +1322,9 @@ async function executeCheck(
                         options.integrationCommand,
                       ),
                       `\n${integrationTestsReport(integration) ?? ""}${
-                        integrationDatabaseCreatedNotice(lease.name)
+                        lease.name === null
+                          ? ""
+                          : integrationDatabaseCreatedNotice(lease.name)
                       }`,
                       lease.environment,
                       integrationLaunch,
@@ -1356,13 +1358,15 @@ async function executeCheck(
                   } finally {
                     removed = await lease.release();
                   }
-                  const removal = new TextEncoder().encode(
-                    integrationDatabaseRemovedNotice(lease.name, removed),
-                  );
-                  await output?.write("stdout", removal);
-                  const tail = observed.stdout ?? stdout;
-                  tail.push(removal);
-                  observed = { ...observed, stdout: tail };
+                  if (lease.name !== null) {
+                    const removal = new TextEncoder().encode(
+                      integrationDatabaseRemovedNotice(lease.name, removed),
+                    );
+                    await output?.write("stdout", removal);
+                    const tail = observed.stdout ?? stdout;
+                    tail.push(removal);
+                    observed = { ...observed, stdout: tail };
+                  }
                 }
               }
             }

@@ -283,6 +283,7 @@ test("a selected integration test that fails fails the test check", async () => 
         "integration postgres://throwaway tests/integration/covers_test.ts",
       ),
     );
+    assertEquals(evidence.stdout.includes("integration database"), false);
   } finally {
     await disposeRun(run);
   }
