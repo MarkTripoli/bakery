@@ -52,6 +52,14 @@ export function revealing(
   return still ? view : next;
 }
 
+export function revealRunStep(
+  box: CanvasBox,
+  view: CanvasView,
+  room: Readonly<{ width: number; height: number; side: number; end: number }>,
+): CanvasView {
+  return revealing(box, view, { ...room, floor: view.zoom });
+}
+
 function atZoom(box: CanvasBox, view: CanvasView, zoom: number): CanvasView {
   if (zoom === view.zoom) return view;
   return {

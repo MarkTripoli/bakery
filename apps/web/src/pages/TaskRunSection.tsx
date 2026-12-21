@@ -1784,6 +1784,19 @@ export function TaskRunSection(
           />
         )
         : null}
+      {validRun && run.data?.workflowId !== undefined
+        ? (
+          <RouterLink
+            data-testid="run-on-canvas"
+            params={{ workflowId: run.data.workflowId }}
+            search={{ run: runId }}
+            to="/library/workflows/$workflowId/edit"
+            variant="quiet"
+          >
+            {t("tasks.run.showOnCanvas" as never)}
+          </RouterLink>
+        )
+        : null}
 
       {stepEvents === null ? null : (
         <RunStepRows

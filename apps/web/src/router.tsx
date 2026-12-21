@@ -1728,13 +1728,23 @@ const taskDetailRoute = createRoute({
 const workflowEditorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library/workflows/$workflowId/edit",
+  validateSearch: (search: Record<string, unknown>): { run?: string } =>
+    typeof search.run === "string" && search.run !== ""
+      ? { run: search.run }
+      : {},
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => (
-    <WorkflowEditorPage
-      workflowId={workflowEditorRoute.useParams().workflowId}
-    />
-  ),
+  component: () => {
+    const { run } = workflowEditorRoute.useSearch();
+    const navigate = workflowEditorRoute.useNavigate();
+    return (
+      <WorkflowEditorPage
+        onLeaveRun={() => void navigate({ search: {} })}
+        runId={run}
+        workflowId={workflowEditorRoute.useParams().workflowId}
+      />
+    );
+  },
   errorComponent: ProtectedRouteError,
 });
 

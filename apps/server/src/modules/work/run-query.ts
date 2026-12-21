@@ -66,9 +66,9 @@ async function readWorkflowName(
   transaction: Pick<PgTransactionClient, "query">,
   organizationId: string,
   runId: string,
-): Promise<{ workflowName?: string }> {
-  const row = (await transaction.query<{ name: string }>(
-    `select definition.name
+): Promise<{ workflowName?: string; workflowId?: string }> {
+  const row = (await transaction.query<{ name: string; workflow_id: string }>(
+    `select definition.name, version.workflow_id
        from bakery.workflow_runs run
        join bakery.workflow_versions version
          on version.organization_id = run.organization_id
@@ -79,7 +79,9 @@ async function readWorkflowName(
       where run.organization_id = $1 and run.id = $2`,
     [organizationId, runId],
   )).rows[0];
-  return row === undefined ? {} : { workflowName: row.name };
+  return row === undefined
+    ? {}
+    : { workflowName: row.name, workflowId: row.workflow_id };
 }
 
 export async function readRunPresetId(
