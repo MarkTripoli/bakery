@@ -53,6 +53,7 @@ const lookup: LookupFunction = (hostname, _options, callback) => {
 function fakeHttps(
   answers: (path: string, host: string) => Answer,
   dialled: string[],
+  sent: Record<string, unknown>[] = [],
 ): typeof httpsRequest {
   return ((
     options: Record<string, unknown>,
@@ -70,6 +71,7 @@ function fakeHttps(
           return;
         }
         dialled.push(`${host}${options["path"]}`);
+        sent.push({ ...(options["headers"] as Record<string, unknown>) });
         const answer = answers(options["path"] as string, host);
         const response = Readable.from(
           answer.body === undefined ? [] : [Buffer.from(answer.body)],
@@ -102,14 +104,116 @@ function step(action: string, input: unknown): EngineStepRequest {
 
 function httpRunner(answers: (path: string, host: string) => Answer) {
   const dialled: string[] = [];
+  const sent: Record<string, unknown>[] = [];
   const runner = createHttpRequestStepRunner({
     database: NO_DATABASE,
     environmentOf: live,
     lookup,
-    request: fakeHttps(answers, dialled),
+    request: fakeHttps(answers, dialled, sent),
   });
-  return { runner, dialled };
+  return { runner, dialled, sent };
 }
+
+function silentHttps(): typeof httpsRequest {
+  return ((options: Record<string, unknown>) => {
+    const request = new EventEmitter() as EventEmitter & {
+      end(body?: unknown): void;
+    };
+    request.end = () => {
+      const signal = options["signal"] as AbortSignal;
+      signal.addEventListener("abort", () =>
+        request.emit(
+          "error",
+          Object.assign(new Error("aborted"), { name: "AbortError" }),
+        ));
+    };
+    return request;
+  }) as unknown as typeof httpsRequest;
+}
+
+test("an HTTP request step keeps credentials on its own origin and drops them on a redirect elsewhere", async () => {
+  const secret = {
+    authorization: "Bearer step-secret",
+    "x-api-key": "key-secret",
+    accept: "application/json",
+  };
+  const moved = httpRunner((path, host) =>
+    host === "api.example.com" && path === "/start"
+      ? { status: 302, headers: { location: "/next" } }
+      : host === "api.example.com"
+      ? { status: 302, headers: { location: "https://other.example.com/x" } }
+      : { status: 200 }
+  );
+  const result = await moved.runner.run(
+    step("http.request", {
+      url: "https://api.example.com/start",
+      headers: secret,
+    }),
+  );
+  assert(result.kind === "completed");
+  assertEquals(moved.dialled, [
+    "api.example.com/start",
+    "api.example.com/next",
+    "other.example.com/x",
+  ]);
+  assertEquals(moved.sent[0], secret);
+  assertEquals(moved.sent[1], secret);
+  assertEquals(moved.sent[2], { accept: "application/json" });
+});
+
+test("an HTTP request step drops the body headers when a redirect turns a POST into a GET", async () => {
+  const moved = httpRunner((path) =>
+    path === "/form"
+      ? { status: 303, headers: { location: "/done" } }
+      : { status: 200 }
+  );
+  const result = await moved.runner.run(
+    step("http.request", {
+      method: "POST",
+      url: "https://api.example.com/form",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+  );
+  assert(result.kind === "completed");
+  assertEquals(moved.sent[0]?.["content-type"], "application/json");
+  assertEquals(moved.sent[1], {});
+});
+
+test("an HTTP request step refuses a redirect to a plain http address", async () => {
+  const downgraded = httpRunner((path) =>
+    path === "/start"
+      ? { status: 301, headers: { location: "http://api.example.com/x" } }
+      : { status: 200 }
+  );
+  const result = await downgraded.runner.run(
+    step("http.request", { url: "https://api.example.com/start" }),
+  );
+  assertEquals(
+    result.kind === "failed" && result.code,
+    "HTTP_REQUEST_ADDRESS_REFUSED",
+  );
+  assertEquals(downgraded.dialled, ["api.example.com/start"]);
+});
+
+test("an HTTP request step stops waiting when the address does not answer in time", async () => {
+  const runner = createHttpRequestStepRunner({
+    database: NO_DATABASE,
+    environmentOf: live,
+    lookup,
+    request: silentHttps(),
+  });
+  const started = Date.now();
+  const awake = setInterval(() => undefined, 100);
+  const result = await runner.run(
+    step("http.request", { url: "https://api.example.com/", timeoutMs: 1000 }),
+  ).finally(() => clearInterval(awake));
+  assertEquals(
+    result.kind === "failed" && result.code,
+    "HTTP_REQUEST_TIMED_OUT",
+  );
+  assert(Date.now() - started < 5000);
+});
 
 test("an HTTP request step returns the answer, parsed when it is JSON", async () => {
   const { runner } = httpRunner(() => ({

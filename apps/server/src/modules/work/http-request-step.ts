@@ -47,6 +47,29 @@ function nextHop(status: number, hop: Hop): Hop {
     : hop;
 }
 
+const HEADERS_KEPT_ACROSS_ORIGINS: ReadonlySet<string> = new Set([
+  "accept",
+  "accept-language",
+  "user-agent",
+]);
+
+function headersForHop(
+  headers: Headers,
+  from: URL,
+  to: URL,
+  hop: Hop,
+): Headers {
+  const sameOrigin = from.origin === to.origin;
+  const kept = new Headers();
+  for (const [name, value] of headers) {
+    const bodyKept = hop.body !== undefined || !name.startsWith("content-");
+    if ((sameOrigin || HEADERS_KEPT_ACROSS_ORIGINS.has(name)) && bodyKept) {
+      kept.append(name, value);
+    }
+  }
+  return kept;
+}
+
 function isJson(contentType: string | undefined): boolean {
   return contentType !== undefined &&
     /^application\/([a-z0-9.+-]*\+)?json\b/i.test(contentType);
@@ -90,7 +113,7 @@ export function createHttpRequestStepRunner(
         "Bakery sets the Host, Content-Length and connection headers itself.",
       );
     }
-    const headers = new Headers(
+    let headers = new Headers(
       Object.entries(input.headers ?? {}).map(([name, value]) => [
         name,
         String(value),
@@ -119,8 +142,10 @@ export function createHttpRequestStepRunner(
             );
           }
           redirects += 1;
-          url = new URL(location, url);
+          const next = new URL(location, url);
           hop = nextHop(response.status, hop);
+          headers = headersForHop(headers, url, next, hop);
+          url = next;
           continue;
         }
         const bytes = Buffer.from(await response.arrayBuffer());

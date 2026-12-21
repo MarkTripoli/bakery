@@ -897,8 +897,6 @@ export function createApp(options: {
     ...(skillFileStore
       ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
       : {}),
-    // A remote MCP tool is called by this server's own broker, through the
-    // pinned-tool door; the credential never leaves the server.
     mcp: {
       pinnedState: createPostgresMcpPinnedStatePort(options.database),
       transport: createRemoteMcpToolTransport({
