@@ -384,6 +384,28 @@ test("a delivery.push_run_branch step whose push exits non-zero fails at once wi
     );
     assertEquals(settled.kind, "completed", JSON.stringify(settled));
     assertEquals(await remoteBranch(remote, "bakery/landed"), remote.headSha);
+
+    const timingOut: GitLauncherRunner = (args, stdin) =>
+      args[0] === "push-auth"
+        ? Promise.reject(new DOMException("timed out", "TimeoutError"))
+        : brokeredGitLauncher(args, stdin);
+    const waiting = await runnerWith(timingOut).run(step("bakery/waiting"));
+    assertEquals(waiting, { kind: "pending", reason: "git_launcher_timeout" });
+    assertEquals(await remoteBranch(remote, "bakery/waiting"), null);
+
+    const unreadable: GitLauncherRunner = (args, stdin) =>
+      args[0] === "ls-remote-auth"
+        ? Promise.resolve({
+          code: 128,
+          stdout: new Uint8Array(),
+          stderr: new TextEncoder().encode("fatal: https://secret@host"),
+        })
+        : brokeredGitLauncher(args, stdin);
+    const unread = await runnerWith(unreadable).run(step("bakery/unread"));
+    assertEquals(unread, {
+      kind: "pending",
+      reason: "remote_branch_read_exit_128",
+    });
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

@@ -561,6 +561,63 @@ test("a launcher that refuses, is unreachable or is killed leaves the push unava
   }
 });
 
+test("a launcher that throws leaves the push unavailable with a fixed reason", async () => {
+  const fixture = await openFixture();
+  try {
+    const bundleBytes = await bundleOf(fixture, [fixture.headSha]);
+    const failures: [Error, string][] = [
+      [
+        new DOMException("timed out", "TimeoutError"),
+        "git_launcher_timeout",
+      ],
+      [
+        Object.assign(new Error("spawn /secret/path"), { name: "NotFound" }),
+        "git_launcher_spawn_failed",
+      ],
+      [new Error("token abc at https://x"), "git_launcher_failed"],
+    ];
+    for (const [failure, reason] of failures) {
+      const record = recording(fixture.remoteUrl);
+      const result = await pushRunBranch({
+        bundleBytes,
+        headSha: fixture.headSha,
+        branch: "bakery/throws",
+        remoteUrl: fixture.remoteUrl,
+        token: TOKEN,
+      }, {
+        ...record.deps,
+        runLauncher: () => Promise.reject(failure),
+      });
+      assertEquals(result, { kind: "unavailable", reason });
+    }
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
+test("a remote address that is refused leaves the push unavailable with that reason", async () => {
+  const fixture = await openFixture();
+  try {
+    const record = recording(fixture.remoteUrl);
+    const result = await pushRunBranch({
+      bundleBytes: await bundleOf(fixture, [fixture.headSha]),
+      headSha: fixture.headSha,
+      branch: "bakery/refused-address",
+      remoteUrl: fixture.remoteUrl,
+      token: TOKEN,
+    }, {
+      ...record.deps,
+      approveRemote: () => Promise.reject(new Error("private address 10.0.0.1")),
+    });
+    assertEquals(result, {
+      kind: "unavailable",
+      reason: "remote_address_refused",
+    });
+  } finally {
+    await rm(fixture.root, { recursive: true });
+  }
+});
+
 test("a later step's commit is pushed on top of the run's earlier bundle", async () => {
   const fixture = await openFixture();
   try {

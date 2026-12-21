@@ -220,6 +220,25 @@ function scrubbedTail(stderr: Uint8Array, remote: PushRemote): string {
   return lines.slice(-STDERR_TAIL_LINES).join("\n").slice(-STDERR_TAIL_CHARS);
 }
 
+const REMOTE_ADDRESS_REFUSED = "remote_address_refused";
+
+const FIXED_REASON = /^[A-Za-z0-9_]+$/;
+
+const SPAWN_ERROR_NAMES = new Set(["NotFound", "PermissionDenied"]);
+
+const TIMEOUT_ERROR_NAMES = new Set(["TimeoutError", "AbortError"]);
+
+function unavailableReason(error: unknown): string {
+  if (!(error instanceof Error)) return "git_launcher_failed";
+  if (TIMEOUT_ERROR_NAMES.has(error.name)) return "git_launcher_timeout";
+  if (SPAWN_ERROR_NAMES.has(error.name)) return "git_launcher_spawn_failed";
+  return FIXED_REASON.test(error.message) &&
+      (error.message === REMOTE_ADDRESS_REFUSED ||
+        /^[A-Z0-9_]+$/.test(error.message))
+    ? error.message
+    : "git_launcher_failed";
+}
+
 export async function pushRunBranch(
   request: RunBranchPushRequest,
   dependencies: RunBranchPushDependencies = {},
@@ -274,7 +293,9 @@ export async function pushRunBranch(
       url: request.remoteUrl,
       pin: await (dependencies.approveRemote ?? approvedRemotePin)(
         request.remoteUrl,
-      ),
+      ).catch(() => {
+        throw new Error(REMOTE_ADDRESS_REFUSED);
+      }),
       token: request.token,
     };
     const before = settledBy(
@@ -345,12 +366,7 @@ export async function pushRunBranch(
       stderrTail: scrubbedTail(pushed.stderr, remote),
     };
   } catch (error) {
-    return {
-      kind: "unavailable",
-      reason: error instanceof Error && /^[A-Z0-9_]+$/.test(error.message)
-        ? error.message
-        : "git_launcher_failed",
-    };
+    return { kind: "unavailable", reason: unavailableReason(error) };
   } finally {
     await rm(root, { recursive: true }).catch(() => undefined);
   }
