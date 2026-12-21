@@ -104,6 +104,14 @@ export function runMarksOf(
   return marks;
 }
 
+export function runFocusOf(summary: RunSummary | null): string | null {
+  if (summary === null) return null;
+  if (summary.kind === "running" || summary.kind === "stopped") {
+    return summary.stepKey;
+  }
+  return null;
+}
+
 export function runSummaryOf(
   run: CanvasRunState,
   steps: readonly CanvasRunStep[],

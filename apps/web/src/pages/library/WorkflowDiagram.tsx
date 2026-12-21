@@ -135,6 +135,7 @@ export type DiagramProps = {
   readonly workflowOf?: WorkflowOf;
   readonly history?: CanvasHistory;
   readonly runMarks?: ReadonlyMap<string, RunMark> | undefined;
+  readonly runFocus?: string | null | undefined;
 };
 
 const MARK_TONE: Readonly<Record<SuggestionMark, string>> = {
@@ -196,6 +197,7 @@ export function WorkflowDiagram(
     pickerAt,
     problems,
     readOnlyPage = false,
+    runFocus,
     runMarks,
     selectedId,
     start,
@@ -1182,6 +1184,7 @@ export function WorkflowDiagram(
             history={history}
             mode={mode}
             readable={runMarks !== undefined}
+            focusId={runFocus}
             renderAdd={renderAdd}
             renderBlock={renderBlock}
             onClear={onClear}

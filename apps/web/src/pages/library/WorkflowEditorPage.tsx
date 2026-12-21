@@ -90,6 +90,7 @@ import { publishChanges } from "./publish-changes.ts";
 import { DraftKeptNotice } from "./DraftKeptNotice.tsx";
 import { ViewingNotice } from "./ViewingNotice.tsx";
 import { CanvasRunBar, canvasRunMarks, useCanvasRun } from "./CanvasRun.tsx";
+import { runFocusOf } from "./canvas-run.ts";
 import { WorkflowDock } from "./WorkflowDock.tsx";
 import { UseVersionConfirm, VersionRow } from "./VersionRows.tsx";
 import { LibraryListingNotice } from "./LibraryListingNotice.tsx";
@@ -2763,6 +2764,7 @@ export function WorkflowEditorPage(
                     ? { marks: suggested.preview.marks }
                     : {})}
                   problems={problemsByStep}
+                  runFocus={runFocusOf(canvasRun?.summary ?? null)}
                   runMarks={canvasRunMarks(
                     canvasRun,
                     stepsOfTree(tree).map((one) => one.id),

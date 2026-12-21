@@ -47,6 +47,7 @@ import {
 } from "./canvas-graph.ts";
 import {
   type CanvasRest,
+  revealRunStep,
   revealSelected,
   viewBefore,
 } from "./canvas-reveal.ts";
@@ -61,6 +62,7 @@ export type WorkflowCanvasProps = Readonly<{
   view?: string | undefined;
   history?: CanvasHistory | undefined;
   readable?: boolean | undefined;
+  focusId?: string | null | undefined;
   labels: Readonly<
     {
       canvas: string;
@@ -446,6 +448,34 @@ function Surface(props: WorkflowCanvasProps) {
       .matches ?? false;
     flow.setViewport(shown.view, { duration: calm ? 0 : 200 });
   }, [selectedId, laid, width, height]);
+
+  const focusId = props.focusId ?? null;
+  const focusedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusId === null) {
+      focusedFor.current = null;
+      return;
+    }
+    if (!settled || width === 0 || focusedFor.current === focusId) return;
+    const node = stores.nodesStore.getState().nodeLookup.get(focusId);
+    if (node === undefined) return;
+    focusedFor.current = focusId;
+    const [x, y, scale] = stores.viewportStore.getState().transform;
+    const view = { x, y, zoom: scale };
+    const shown = revealRunStep(
+      {
+        ...node.internals.positionAbsolute,
+        width: node.measured.width ?? 0,
+        height: node.measured.height ?? 0,
+      },
+      view,
+      { width, height, side: PAD, end: PAD + TOOL_ROOM },
+    );
+    if (shown === view) return;
+    const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
+      .matches ?? false;
+    flow.setViewport(shown, { duration: calm ? 0 : 300 });
+  }, [focusId, settled, width, height]);
 
   const wider = (bounds.w + 2 * PAD) * zoom > width;
   const larger = (bounds.h + 2 * PAD) * zoom > height || wider;
