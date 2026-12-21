@@ -656,6 +656,34 @@ test("an engine failure between plan steps ends the run, by owner object and by 
     }
   }));
 
+test("a failed push step keeps its whole multi-line reason on the step", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedPlanRun(fixture, await chain());
+    const message = [
+      "git push https://[redacted]@github.com/acme/app.git abc:refs/heads/x exited 1: remote: first line",
+      "remote: second line: denied",
+    ].join("\n");
+    await seeded.repository.markEngineFailure(
+      seeded.job.runId,
+      `RUN_BRANCH_PUSH_FAILED:${message}`,
+      seeded.owner,
+    );
+    const settled = await fixture.pgDatabase.query<{
+      status: string;
+      error: { code: string; message: string };
+    }>(
+      `select status, error from bakery.run_steps
+        where run_id = $1 and step_key = $2`,
+      [seeded.job.runId, seeded.firstKey],
+    );
+    assertEquals(settled.rows[0].status, "failed");
+    assertEquals(settled.rows[0].error, {
+      code: "RUN_BRANCH_PUSH_FAILED",
+      message,
+    });
+    assertEquals((await state(fixture, seeded)).run.status, "failed");
+  }));
+
 test("a run admitted without a plan gets nothing to run", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(

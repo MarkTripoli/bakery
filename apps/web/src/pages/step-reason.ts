@@ -6,6 +6,7 @@ const REASON_KEYS = {
   DELIVERY_RELEASE_UNKNOWN: "tasks.run.stepReason.releaseUnknown",
   DELIVERY_DEPLOY_REFUSED: "tasks.run.stepReason.deployRefused",
   DELIVERY_DEPLOY_FAILED: "tasks.run.stepReason.deployFailed",
+  RUN_BRANCH_PUSH_FAILED: "tasks.run.stepReason.branchPushFailed",
   DELIVERY_DEPLOY_NOT_KNOWN: "tasks.run.stepReason.targetNoRecord",
   DELIVERY_DEPLOYMENT_UNKNOWN: "tasks.run.stepReason.deploymentUnknown",
   DELIVERY_DEPLOY_NOT_STARTED: "tasks.run.stepReason.deployNotStarted",

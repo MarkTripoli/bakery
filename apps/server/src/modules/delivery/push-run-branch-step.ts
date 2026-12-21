@@ -268,6 +268,19 @@ async function runPush(
       );
       return { kind: "pending", reason: pushed.reason };
     }
+    if (pushed.kind === "failed") {
+      forgetFailedToken(
+        registration,
+        read.authority.connectionId,
+        token.token,
+        new Error("run branch push failed"),
+        signal,
+      );
+      return failed(
+        "RUN_BRANCH_PUSH_FAILED",
+        `${pushed.command} exited ${pushed.exitCode}: ${pushed.stderrTail}`,
+      );
+    }
     if (pushed.kind === "refused") {
       return failed(pushed.code, pushed.code.toLowerCase());
     }

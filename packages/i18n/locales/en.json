@@ -1138,6 +1138,7 @@
   "tasks.run.stepReason.prepareFailed": "The deployment target couldn't prepare the release.",
   "tasks.run.stepReason.deployRefused": "The deployment was refused, so nothing went live.",
   "tasks.run.stepReason.deployFailed": "The deployment target didn't make the release live.",
+  "tasks.run.stepReason.branchPushFailed": "Bakery couldn't push the run's branch to the repository. Check that the repository connection can push to it, then start a new run.",
   "tasks.run.stepReason.deploymentUnknown": "Bakery has no record of this deployment.",
   "tasks.run.stepReason.deployNotStarted": "The deployment never started, so nothing went live.",
   "tasks.run.stepReason.noEvidence": "The deployment ended without showing the release is healthy.",
