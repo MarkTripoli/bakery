@@ -124,6 +124,7 @@ import {
   taskStatusTone,
 } from "./task-status.ts";
 import { TaskStatusBadge } from "./TaskStatusBadge.tsx";
+import { slotWaitOf } from "../task-run-wait/run-wait.ts";
 import { TaskFrame, type TaskFrameState } from "./TaskFrame.tsx";
 import { Notice } from "./Notice.tsx";
 import { TranscriptMessage } from "./TranscriptMessage.tsx";
@@ -711,6 +712,7 @@ export function TaskConversation(
     ? stepTitle(t, runApproval.step)
     : othersSeatRoute.seatTitle;
   const ending = content ? undefined : stageEnding(taskRun, task.stopped);
+  const slotWait = taskRun === undefined ? null : slotWaitOf(taskRun);
   const statusWord = taskStatusOf({
     status: task.status,
     stopped: task.stopped || recutStopped,
@@ -721,6 +723,7 @@ export function TaskConversation(
     runActive,
     runPaused,
     runBlocked,
+    waitsForSlot: slotWait !== null,
     decision: runOutcome(runApproval.latest, runStatus)?.decision,
   });
   const statusText = statusWord === "needsYou" && hold !== undefined
@@ -737,6 +740,10 @@ export function TaskConversation(
       othersSeat,
       waitingStepOf(runApproval.steps)?.waitingFor ?? othersSeatRoute.deciders,
     )
+    : statusWord === "waitingForSlot" && slotWait !== null
+    ? t("tasks.conversation.status.waitingForSlot", {
+      machine: slotWait.machine,
+    })
     : t(`tasks.conversation.status.${statusWord}`);
   const statusLabel = !content &&
       (statusShowsStage(statusWord) || ending !== undefined) &&

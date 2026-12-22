@@ -25,6 +25,7 @@ import {
   toRunActivityEntry,
 } from "./run-activity.ts";
 import { readRunsWaitingOnModel } from "../execution/route-continuations.ts";
+import { readRunSlotWaits, slotWaitFields } from "./slot-wait.ts";
 import {
   agentWaitFields,
   readRunsWaitingOnAgent,
@@ -693,6 +694,11 @@ export function createRunQueryHandlers(secret: string) {
         organizationId,
         visible.map((row) => row.id),
       );
+      const waitingOnSlot = await readRunSlotWaits(
+        transaction,
+        organizationId,
+        visible.map((row) => row.id),
+      );
       const items: RunOutput[] = [];
       for (const row of visible) {
         items.push({
@@ -707,6 +713,7 @@ export function createRunQueryHandlers(secret: string) {
           ...await readRunBlocking(transaction, organizationId, row),
           waitingOnModel: waiting.has(row.id),
           ...agentWaitFields(waitingOnAgent.get(row.id)),
+          ...slotWaitFields(waitingOnSlot.get(row.id)),
         });
       }
       const last = visible.at(-1);
@@ -764,6 +771,10 @@ export function createRunQueryHandlers(secret: string) {
         )).has(run.id),
         ...agentWaitFields(
           (await readRunsWaitingOnAgent(transaction, organizationId, [run.id]))
+            .get(run.id),
+        ),
+        ...slotWaitFields(
+          (await readRunSlotWaits(transaction, organizationId, [run.id]))
             .get(run.id),
         ),
         releaseStep: await readRunReleaseStep(transaction, {

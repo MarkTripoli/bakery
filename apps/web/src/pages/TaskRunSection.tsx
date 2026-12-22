@@ -45,6 +45,7 @@ import {
   hasStartedStep,
   type RunWait,
   runWaitOf,
+  slotWaitOf,
   type StepFault,
   stepFaultOf,
 } from "./task-run-wait/run-wait.ts";
@@ -506,6 +507,7 @@ export function TaskRunSection(
     ? runWaitOf({
       status: run.data.status,
       placementReason: run.data.placementReason,
+      slotWait: slotWaitOf(run.data),
       queuedAt: run.data.createdAt,
       now,
       stepStarted: steps.data === undefined
@@ -1568,6 +1570,8 @@ export function TaskRunSection(
     ? t("tasks.run.status.stalled")
     : wait?.kind === "noSignIn"
     ? t("tasks.run.status.waitingSignIn")
+    : wait?.kind === "slot"
+    ? t("tasks.run.status.waitingSlot")
     : wait !== null
     ? t("tasks.run.status.queued")
     : t(`tasks.run.status.${run.data.status}`);

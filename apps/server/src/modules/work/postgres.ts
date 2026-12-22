@@ -18,6 +18,7 @@ import {
   type TaskApprovalPolicy,
 } from "./stage-policy.ts";
 import { isWorkTypeLabel } from "@bakery/contracts/scope-profiles";
+import { runWaitsForSlotSql } from "./slot-wait.ts";
 
 const taskStatuses: Record<
   | "draft"
@@ -146,7 +147,10 @@ export const CURRENT_TASK_STATUS = `case
   else coalesce((
     select case run.status
              when 'waiting_input' then 'waiting_input'
-             when 'running' then 'active'
+             when 'running' then case
+               when ${runWaitsForSlotSql("run")} then 'queued'
+               else 'active'
+             end
              when 'canceling' then 'active'
            end
       from bakery.workflow_runs as run
