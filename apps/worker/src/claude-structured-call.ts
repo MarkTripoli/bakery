@@ -6,6 +6,7 @@ import {
   CLAUDE_UUID_PATTERN,
   claudeConfigDirectory,
   type ClaudeHarnessOptions,
+  claudeModelFor,
   ClaudeStreamParser,
   type ClaudeStreamState,
   type JsonObject,
@@ -135,6 +136,7 @@ export async function runClaudeStructuredCall(
     } catch {
       return { kind: "credential_unavailable" };
     }
+    const model = claudeModelFor(assignment, options.model);
     const parser = new ClaudeStreamParser(options.eventRecorder);
     const args = [
       "-p",
@@ -150,7 +152,7 @@ export async function runClaudeStructuredCall(
       "none",
       "--json-schema",
       JSON.stringify(request.jsonSchema),
-      ...(options.model === undefined ? [] : ["--model", options.model]),
+      ...(model === undefined ? [] : ["--model", model]),
       "--effort",
       request.effort,
     ];
@@ -173,7 +175,7 @@ export async function runClaudeStructuredCall(
       args,
     });
     parser.finish();
-    recordClaudeRun(parser.state, options.model);
+    recordClaudeRun(parser.state, model);
     if (request.signal.aborted) return { kind: "canceled" };
     if (run.timedOut) return { kind: "timeout" };
     if (
@@ -206,7 +208,7 @@ export async function runClaudeStructuredCall(
       state,
       sessionId,
       claudeCodeVersion: state.claudeCodeVersion,
-      model: state.model ?? options.model,
+      model: state.model ?? model,
       usage: claudeCallUsage(record, state.totalCostUsd),
     };
   } finally {

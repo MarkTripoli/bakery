@@ -1538,6 +1538,14 @@ export async function claudeConfigDirectory(
   return { root, path, home: await prepareHarnessHome(root) };
 }
 
+export function claudeModelFor(
+  assignment: Pick<JobAssignment, "billing">,
+  workerDefault: string | undefined,
+): string | undefined {
+  const assigned = assignment.billing?.model;
+  return assigned !== undefined && assigned !== "" ? assigned : workerDefault;
+}
+
 function claudeFinalText(
   state: Pick<ClaudeStreamState, "resultRecord" | "answerText">,
 ): string {
@@ -1811,6 +1819,7 @@ async function executeClaudeHarness(
         false,
       );
     }
+    const model = claudeModelFor(assignment, options.model);
     let retried = false;
     let turnPrompt = `${prompt}${context.promptSection}`;
     let patchSecrets: string[] = [];
@@ -1833,7 +1842,7 @@ async function executeClaudeHarness(
         ...claudeReadDenials(config.path),
         `Edit(/${resolve(config.path)}/**)`,
         ...claudeSkillEditDenials(context.skillDirectories),
-        ...(options.model === undefined ? [] : ["--model", options.model]),
+        ...(model === undefined ? [] : ["--model", model]),
         ...(options.effort === undefined ? [] : ["--effort", options.effort]),
         ...(resumeSession ? ["--resume", resumeSession] : []),
         ...claudeAddedDirectories(context),
@@ -1854,7 +1863,7 @@ async function executeClaudeHarness(
       });
       const run = await checkpointWhile(checkpoints, null, () => claudeRun);
       parser.finish();
-      recordClaudeRun(parser.state, options.model);
+      recordClaudeRun(parser.state, model);
       const sessionId = parser.state.sessionId;
       if (signal.aborted) return harnessCanceledOutcome(run.teardown);
       if (run.timedOut) {
@@ -2224,6 +2233,7 @@ async function runClaudeFreeform(
     const allowed = gatewayArgs.length === 0
       ? tools
       : [...tools, `mcp__${TOOL_GATEWAY_SERVER_NAME}`];
+    const model = claudeModelFor(assignment, options.model);
     const args = [
       "-p",
       "--output-format",
@@ -2243,7 +2253,7 @@ async function runClaudeFreeform(
       ...claudeSkillEditDenials(context.skillDirectories),
       "--max-budget-usd",
       String(request.maxCostUsd),
-      ...(options.model === undefined ? [] : ["--model", options.model]),
+      ...(model === undefined ? [] : ["--model", model]),
       ...(options.effort === undefined ? [] : ["--effort", options.effort]),
       ...claudeAddedDirectories(context),
     ];
@@ -2277,7 +2287,7 @@ async function runClaudeFreeform(
       signal.removeEventListener("abort", relay);
     }
     parser.finish();
-    recordClaudeRun(parser.state, options.model);
+    recordClaudeRun(parser.state, model);
     if (
       run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
     ) return harnessTeardownFault("CLAUDE", run.teardown);
