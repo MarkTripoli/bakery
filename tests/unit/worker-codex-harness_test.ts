@@ -1018,7 +1018,7 @@ test("Codex freeform refuses a tool it does not offer, and a request for no tool
   }
 });
 
-test("Codex freeform refuses the web tools the step editor says it cannot run", async () => {
+test("Codex freeform refuses the web and file tools the step editor says it cannot run", async () => {
   for (const tool of TASK_TOOLS) {
     if (!harnessesWithout(tool).includes("codex")) continue;
     const run = await freeformRun(answer("never"), {
@@ -1033,7 +1033,7 @@ test("Codex freeform refuses the web tools the step editor says it cannot run", 
   }
   assertEquals(
     TASK_TOOLS.filter((tool) => harnessesWithout(tool).includes("codex")),
-    ["WebSearch", "WebFetch"],
+    ["WebSearch", "WebFetch", "Write", "Edit", "RenderMock"],
   );
 });
 

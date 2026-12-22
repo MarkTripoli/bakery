@@ -162,6 +162,7 @@ import { workerActionCapabilities } from "../../../packages/contracts/src/contra
 import {
   FREEFORM_RENDER_TOOL,
   FREEFORM_STEP_TOOLS,
+  FREEFORM_WEB_TOOLS,
   FREEFORM_WRITE_TOOLS,
 } from "../../../packages/contracts/src/freeform-tools.ts";
 import {
