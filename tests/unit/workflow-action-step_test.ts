@@ -127,6 +127,18 @@ test("a message step keeps the connection and resource of the chosen channel", (
   });
   assertEquals(actionProblems(MESSAGE_SEND_ACTION, fields), []);
   assertEquals(actionOfNode(MESSAGE_SEND_ACTION, { with: input }), fields);
+  assertEquals(
+    actionSummary(
+      MESSAGE_SEND_ACTION,
+      fields,
+      new Map([[`${CONNECTION}/${RESOURCE}`, "releases"]]),
+    ),
+    'Posts "Build is ready" in #releases.',
+  );
+  assertEquals(
+    actionSummary(MESSAGE_SEND_ACTION, fields),
+    'Posts "Build is ready" in C024BE91L.',
+  );
 });
 
 test("a step that reads an earlier step's value stays in code", () => {

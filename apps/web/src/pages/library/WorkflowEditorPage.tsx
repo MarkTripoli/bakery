@@ -1613,11 +1613,20 @@ export function WorkflowEditorPage(
       })),
     };
   }, [messageRead.status, messageRead.data, messageRead.refetch]);
+  const channelNames = useMemo<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        messageChannels.state === "ready"
+          ? messageChannels.channels.map((one) => [one.value, one.name])
+          : [],
+      ),
+    [messageChannels],
+  );
   const cardLines = useMemo<ReadonlyMap<string, string>>(() => {
     const lines = new Map<string, string>();
     for (const step of steps) {
       if (step.action !== undefined && !actionIssues.has(step.id)) {
-        lines.set(step.id, actionSummary(step.uses, step.action));
+        lines.set(step.id, actionSummary(step.uses, step.action, channelNames));
       }
       if (step.startWorkflow !== undefined) {
         const target = step.startWorkflow.workflow;
@@ -1660,6 +1669,7 @@ export function WorkflowEditorPage(
     lists,
     startChoices,
     actionIssues,
+    channelNames,
     translate,
   ]);
   const needs = useMemo(
@@ -2422,7 +2432,7 @@ export function WorkflowEditorPage(
         stepId: live.id,
         uses: live.uses,
         fields: live.action,
-        summary: actionSummary(live.uses, live.action),
+        summary: actionSummary(live.uses, live.action, channelNames),
         onChange: canChange(live)
           ? (fields: NonNullable<EditorStep["action"]>, typing?: string) =>
             dispatch({
@@ -2492,6 +2502,7 @@ export function WorkflowEditorPage(
     startWorkflowIssues,
     actionIssues,
     messageChannels,
+    channelNames,
     startChoices,
     choices,
     lists,

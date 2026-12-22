@@ -208,8 +208,19 @@ export function actionProblems(
   );
 }
 
-export function actionSummary(uses: string, fields: ActionFields): string {
-  return workflowStepSummary(uses, actionInput(uses, fields));
+export function actionSummary(
+  uses: string,
+  fields: ActionFields,
+  channelNames: ReadonlyMap<string, string> = new Map(),
+): string {
+  const input = actionInput(uses, fields);
+  const name = channelNames.get(fields.connection ?? "");
+  return workflowStepSummary(
+    uses,
+    uses === MESSAGE_SEND_ACTION && name !== undefined
+      ? { ...input, channel: `#${name}` }
+      : input,
+  );
 }
 
 export const isActionField = (field: string): field is ActionField =>
