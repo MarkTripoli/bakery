@@ -415,10 +415,25 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         ? null
         : (
           <div className="flex flex-col gap-2" data-testid="machine-add-other">
-            <InlineLink href="/machines/link">
+            <InlineLink
+              href="/machines/link"
+              onClick={(event) => {
+                event.preventDefault();
+                void navigate({ to: "/machines/link" });
+              }}
+            >
               {translate("machines.add.linkLink" as never)}
             </InlineLink>
-            <InlineLink href="/machines/new/by-hand">
+            <InlineLink
+              href="/machines/new/by-hand"
+              onClick={(event) => {
+                event.preventDefault();
+                void navigate({
+                  to: "/machines/new/by-hand",
+                  search: { finish: undefined },
+                });
+              }}
+            >
               {translate("machines.add.byHandLink" as never)}
             </InlineLink>
           </div>
