@@ -15,6 +15,7 @@ import {
   rpiFreeformAssignment,
   rpiOutcome,
   rpiResearchAssignment,
+  RPI_WEB_RULE,
 } from "../../apps/worker/src/harness-rpi.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
@@ -96,6 +97,72 @@ test("a plan runs as a read-only freeform session on the worker's own bounds, na
     "timeout",
   ]);
   assertEquals(derived.contextInputs, [PIN]);
+});
+
+const WEB = ["WebSearch", "WebFetch"] as const;
+const researchInput = {
+  taskId: "44444444-4444-4444-8444-444444444444",
+  repositoryId: "55555555-5555-4555-8555-555555555555",
+};
+const sessionInputOf = (derived: unknown) =>
+  (derived as JobAssignment).input as {
+    allowedTools: string[];
+    prompt: string;
+  };
+
+test("research and design are given web search and fetch when the harness offers them, and told to cite pages", () => {
+  const sessions = [
+    rpiResearchAssignment(assignment(RPI_RESEARCH_ACTION, researchInput), WEB),
+    rpiFreeformAssignment(assignment(RPI_DESIGN_ACTION, designInput), {
+      designToolAvailable: true,
+      webTools: WEB,
+    }),
+  ];
+  for (const session of sessions) {
+    const input = sessionInputOf(session);
+    assertEquals(input.allowedTools, ["Read", "WebSearch", "WebFetch"]);
+    assert(input.prompt.endsWith(RPI_WEB_RULE), input.prompt);
+    assert(input.prompt.includes("cite the URL of every page you use"));
+  }
+});
+
+test("a plan never gets the web, and research or design without web tools stays read-only", () => {
+  const plan = sessionInputOf(
+    rpiFreeformAssignment(assignment(RPI_PLAN_ACTION, planInput), {
+      designToolAvailable: false,
+      webTools: WEB,
+    }),
+  );
+  assertEquals(plan.allowedTools, ["Read"]);
+  assert(!plan.prompt.includes(RPI_WEB_RULE));
+  const sessions = [
+    rpiResearchAssignment(assignment(RPI_RESEARCH_ACTION, researchInput)),
+    rpiFreeformAssignment(assignment(RPI_DESIGN_ACTION, designInput), {
+      designToolAvailable: true,
+    }),
+  ];
+  for (const session of sessions) {
+    const input = sessionInputOf(session);
+    assertEquals(input.allowedTools, ["Read"]);
+    assert(!input.prompt.includes(RPI_WEB_RULE));
+  }
+});
+
+test("the design runner passes the harness's web tools to the session it starts", async () => {
+  let given: unknown;
+  await executeRpiFreeform(
+    assignment(RPI_DESIGN_ACTION, designInput),
+    (derived) => {
+      given = derived;
+      return Promise.resolve(finished("completed"));
+    },
+    { designToolAvailable: true, webTools: WEB },
+  );
+  assertEquals(sessionInputOf(given).allowedTools, [
+    "Read",
+    "WebSearch",
+    "WebFetch",
+  ]);
 });
 
 test("notes left for a plan or research step reach the session it becomes", () => {

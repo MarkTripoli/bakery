@@ -6,6 +6,10 @@ import {
   assertThrows,
 } from "../helpers/assert.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
+import {
+  harnessesWithout,
+  TASK_TOOLS,
+} from "../../apps/web/src/pages/library/task-step.ts";
 import type { ToolGatewayFactory } from "../../apps/worker/src/tool-gateway.ts";
 import {
   LARGE_INPUT_TOKEN,
@@ -895,7 +899,12 @@ test("Codex freeform stops a session whose reported tokens exceed the cost limit
     { maxCostUsd: 1 },
     20_000,
   );
-  assertEquals(freeformResult(run.outcome).status, "failed");
+  assertEquals(run.outcome.status, "failed");
+  const fault = (run.outcome as unknown as {
+    fault: { code: string; detail: string };
+  }).fault;
+  assertEquals(fault.code, "FREEFORM_STOPPED_AT_SPEND_LIMIT");
+  assert(fault.detail.includes("limit of 1 USD"));
   assert(run.published[0].includes("limit of 1 USD"));
 });
 
@@ -1007,6 +1016,25 @@ test("Codex freeform refuses a tool it does not offer, and a request for no tool
     assertEquals(faultOf(run.outcome as never).code, code);
     assertEquals(run.args, "", "no process was started");
   }
+});
+
+test("Codex freeform refuses the web tools the step editor says it cannot run", async () => {
+  for (const tool of TASK_TOOLS) {
+    if (!harnessesWithout(tool).includes("codex")) continue;
+    const run = await freeformRun(answer("never"), {
+      allowedTools: ["Read", tool],
+    });
+    assertEquals(
+      faultOf(run.outcome as never).code,
+      "CODEX_HARNESS_FREEFORM_TOOL_REFUSED",
+      tool,
+    );
+    assertEquals(run.args, "", "no process was started");
+  }
+  assertEquals(
+    TASK_TOOLS.filter((tool) => harnessesWithout(tool).includes("codex")),
+    ["WebSearch", "WebFetch"],
+  );
 });
 
 test("Codex freeform refuses an unbounded timeout and a run with no final message", async () => {

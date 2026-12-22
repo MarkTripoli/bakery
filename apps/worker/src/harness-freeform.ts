@@ -393,6 +393,22 @@ function unhandedFault(
   );
 }
 
+export const SPEND_LIMIT_FAULT_CODE = "FREEFORM_STOPPED_AT_SPEND_LIMIT";
+
+function stoppedAtSpendLimitFault(
+  artifact: ArtifactRef,
+  limits: FreeformLimits,
+): ExecutionOutcome {
+  return harnessFault(
+    SPEND_LIMIT_FAULT_CODE,
+    `Bakery stopped this step at the spend limit: ${
+      stopReason("max_cost", limits)
+    }. What it wrote is kept in artifact ${artifact.artifactId} and is not the step's result. Raise the step's limit, then start a new run.`,
+    500,
+    false,
+  );
+}
+
 export function renderFreeformAnswer(options: {
   answer: string;
   stop: FreeformStop | undefined;
@@ -510,6 +526,9 @@ export async function freeformOutcome(options: {
     : undefined;
   if (route !== undefined && handoff === undefined) {
     return unhandedFault(route, options.stop, read, options.limits);
+  }
+  if (route === undefined && options.stop === "max_cost") {
+    return stoppedAtSpendLimitFault(artifact, options.limits);
   }
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,

@@ -73,6 +73,7 @@ const REASON_KEYS = {
   REVIEW_INPUT_FORBIDDEN: "tasks.run.stepReason.reviewInput",
   ENGINE_STEP_REQUESTER_MISSING: "tasks.run.stepReason.requesterMissing",
   FREEFORM_HANDOFF_INVALID: "tasks.run.stepReason.notHandedOn",
+  FREEFORM_STOPPED_AT_SPEND_LIMIT: "tasks.run.stepReason.spendLimit",
   CHECK_CONTEXT_CHANGED: "tasks.run.stepReason.inputsChanged",
   TOOL_CALL_CONNECTION_NOT_FOUND: "tasks.run.stepReason.connectionMissing",
   TOOL_CALL_MCP_UNAVAILABLE: "tasks.run.stepReason.mcpUnavailable",
