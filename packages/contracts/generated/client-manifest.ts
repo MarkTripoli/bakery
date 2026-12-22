@@ -49442,6 +49442,17 @@ export const clientManifest = {
                   "earlier_run_pushed_no_branch",
                   "earlier_branch_delivered"
                 ]
+              },
+              "slotWaitMachine": {
+                "description": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "slotWaitPlace": {
+                "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -74717,6 +74728,17 @@ export const clientManifest = {
             "earlier_run_pushed_no_branch",
             "earlier_branch_delivered"
           ]
+        },
+        "slotWaitMachine": {
+          "description": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "slotWaitPlace": {
+          "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
         }
       },
       "required": [
