@@ -6794,6 +6794,61 @@
       ],
       "description": "Checks a candidate workflow definition against the workflow schema and required repository-profile agent bindings before it is published as a version."
     },
+    "WorkflowTestRunCreate": {
+      "fields": [
+        {
+          "name": "definition",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 100000
+          },
+          "description": "Unsaved workflow draft to test, in the same shape a draft saves; it goes through exactly the checks workflows.validate and publication apply, and it is never stored."
+        },
+        {
+          "name": "inputs",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 100000
+          },
+          "description": "Sample values for the draft's declared workflow inputs, as a JSON object keyed by input name. Each value must match the declared input type; a declared input left out gets a placeholder built from its type."
+        },
+        {
+          "name": "stepOutputs",
+          "type": "WorkflowTestRunStepOutput[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 100
+          },
+          "description": "Sample outputs for chosen steps, used instead of the placeholder built from each step's declared output shape; at most one per step key, and each must match that shape."
+        }
+      ],
+      "description": "Starts a test run of an unsaved workflow draft: the draft is validated as a saved version would be, then the run engine walks it once with every step completing on sample output. Nothing is stored, dispatched to a worker, charged or published."
+    },
+    "WorkflowTestRunStepOutput": {
+      "fields": [
+        {
+          "name": "stepKey",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 300
+          },
+          "description": "Step the sample belongs to: its qualified id (dot-joined step ids from the root, lane ids included) applies to every iteration, while a run key with @n after each enclosing repeat, forEach or route applies to that iteration only and wins over the qualified id."
+        },
+        {
+          "name": "output",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 100000
+          },
+          "description": "Value the step completes with in the test run; later steps and conditions read it as they would read the step's real output."
+        }
+      ],
+      "description": "One sample step output supplied to a test run, replacing the placeholder the server would otherwise build from the step's declared output shape."
+    },
     "WorkflowVersionCreate": {
       "fields": [
         {
@@ -30601,6 +30656,129 @@
         "compilerVersion": "Identity of the workflow compiler whose normalization and digest rules produced semanticDigest.",
         "semanticDigest": "Compiler semantic digest of the normalized definition, identical for equivalent JSON and YAML formatting and different for execution-affecting edits; null when the compiler rejected the definition.",
         "compilerDiagnostics": "Compiler findings with JSON Pointer path, stable code and catalogued message, never a submitted value. Advisory: they do not change valid."
+      }
+    },
+    "WorkflowTestRun": {
+      "fields": [
+        "outcome",
+        "validation",
+        "declaredOutputs",
+        "steps",
+        "stoppedAt",
+        "engineError",
+        "sampleErrors"
+      ],
+      "fieldTypes": {
+        "outcome": "enum(invalid|unsupported|finished|failed|canceled|timed_out|needs_human|paused|step_limit_reached|engine_error)",
+        "validation": "ValidationReport",
+        "declaredOutputs": "WorkflowStepOutputDeclaration[]",
+        "steps": "WorkflowTestRunStep[]",
+        "stoppedAt": "string|null",
+        "engineError": "ValidationIssue|null",
+        "sampleErrors": "ValidationIssue[]"
+      },
+      "bounds": {
+        "declaredOutputsMaxItems": 1000,
+        "stepsMaxItems": 1000,
+        "sampleErrorsMaxItems": 100
+      },
+      "description": "Result of one test run of an unsaved workflow draft through workflowTestRuns.create: the validation report publication would give, the typed output each step declares, and the steps the run engine walked with the sample output each completed on. A test run stores nothing and dispatches no step to a worker.",
+      "fieldDescriptions": {
+        "outcome": "How the test run ended: invalid when validation or the sample values failed and nothing ran; unsupported for a valid legacy flat definition the run engine does not walk; finished when every step completed or was skipped; failed, canceled, timed_out or needs_human when a step outside any repeat ended that way; paused when a repeat reached its allowed tries; step_limit_reached when the walk hit the test-run step cap; engine_error when the run engine refused to continue.",
+        "validation": "The same report workflows.validate returns for this definition, including organization-scoped agent binding, skill, tool and chain checks; the test run walks the draft only when it is valid.",
+        "declaredOutputs": "Typed output of every action and wait step in authored order, whether or not this test run reached it, so a builder can offer earlier steps' fields by name; empty when the draft is invalid or unsupported.",
+        "steps": "Steps the run engine dispatched, in the order it dispatched them, each with its resolved input and the output it completed on; empty when nothing ran.",
+        "stoppedAt": "Run key of the step the run ended on when it halted or paused at one; null when it finished, never started, or stopped for another reason.",
+        "engineError": "Fixed-text refusal the run engine gave when outcome is engine_error, for example a condition that did not evaluate to a boolean; null otherwise. It never echoes a submitted value.",
+        "sampleErrors": "Problems with the submitted sample inputs or step outputs, each at a JSON Pointer into the request; when any exist the outcome is invalid and nothing ran."
+      }
+    },
+    "WorkflowTestRunStep": {
+      "fields": [
+        "key",
+        "stepId",
+        "kind",
+        "uses",
+        "input",
+        "output",
+        "outputSource"
+      ],
+      "fieldTypes": {
+        "key": "string",
+        "stepId": "string",
+        "kind": "enum(action|wait)",
+        "uses": "string|null",
+        "input": "json|null",
+        "output": "json",
+        "outputSource": "enum(sample|generated|projected)"
+      },
+      "description": "One step the run engine dispatched during a test run, with the input it resolved for the step and the output the step completed on.",
+      "fieldDescriptions": {
+        "key": "Run key of the step: its qualified id with @n after each enclosing repeat, forEach or route, the same key a real run records.",
+        "stepId": "Qualified id of the step, dot-joined from the root with lane ids included; matches stepId in declaredOutputs.",
+        "kind": "Whether the step runs a registered workflow action or waits for a duration or an event.",
+        "uses": "Registered workflow action the step runs; null for a wait.",
+        "input": "Input the run engine resolved for an action step from its with mapping and the earlier outputs it references; null for a wait.",
+        "output": "Output the step completed on in this test run, which later steps and conditions read.",
+        "outputSource": "Where the output came from: sample when the request supplied it, projected when the engine completes the action from its own input as in a real run, generated when it is a placeholder built from the step's declared output shape."
+      }
+    },
+    "WorkflowStepOutputDeclaration": {
+      "fields": [
+        "stepId",
+        "kind",
+        "uses",
+        "fields"
+      ],
+      "fieldTypes": {
+        "stepId": "string",
+        "kind": "enum(action|wait)",
+        "uses": "string|null",
+        "fields": "WorkflowStepOutputField[]"
+      },
+      "bounds": {
+        "fieldsMaxItems": 200
+      },
+      "description": "Typed output one workflow step declares: the registered action's output contract, any named document slot under outputs, or a wait's outcome, flattened into the fields a later step may reference.",
+      "fieldDescriptions": {
+        "stepId": "Qualified id of the step, dot-joined from the root with lane ids included; a later step references a field as $step.<stepId>.<path>.",
+        "kind": "Whether the step runs a registered workflow action or waits for a duration or an event.",
+        "uses": "Registered workflow action whose output contract the shape comes from; null for a wait.",
+        "fields": "The whole output first (empty path), then each nested field depth first, at most 200 entries and 8 levels deep; a field that is itself a secret is listed but its children are not."
+      }
+    },
+    "WorkflowStepOutputField": {
+      "fields": [
+        "path",
+        "type",
+        "itemType",
+        "required",
+        "nullable",
+        "allowedValues",
+        "sensitive"
+      ],
+      "fieldTypes": {
+        "path": "string[]",
+        "type": "enum(null|string|number|integer|boolean|list|object|json)",
+        "itemType": "enum(null|string|number|integer|boolean|list|object|json)|null",
+        "required": "boolean",
+        "nullable": "boolean",
+        "allowedValues": "string[]|null",
+        "sensitive": "boolean"
+      },
+      "bounds": {
+        "pathMaxItems": 8,
+        "allowedValuesMaxItems": 256
+      },
+      "description": "One field of a step's declared output, typed the way the workflow compiler checks a reference to it.",
+      "fieldDescriptions": {
+        "path": "Field names from the step's output root to this field; empty for the whole output.",
+        "type": "Value type, with nullability reported separately in nullable: json means any JSON value whose fields cannot be referenced, list a list whose items cannot be referenced one by one, and null a field that only ever holds null.",
+        "itemType": "Type of each item when type is list; null for every other type.",
+        "required": "Whether the step always sets the field; a reference to a field that is not required reads null when it is absent.",
+        "nullable": "Whether the field may hold null even when present.",
+        "allowedValues": "The only strings the field can hold when it is an enumerated string; null otherwise.",
+        "sensitive": "Whether the field is a secret or holds one at any depth; the compiler refuses a reference to it, so a builder should not offer it."
       }
     },
     "ActionResult": {

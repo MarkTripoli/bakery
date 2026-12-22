@@ -127,7 +127,7 @@ function documentFacts(
   return facts;
 }
 
-function documentReference(kind: string | undefined): ValueType {
+export function documentReference(kind: string | undefined): ValueType {
   const definition = BUILT_IN_ARTIFACT_KINDS.get(kind ?? "");
   const facts = definition ? documentFacts(definition) : [];
   if (facts.length === 0) return ARTIFACT_REFERENCE;

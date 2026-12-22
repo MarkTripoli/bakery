@@ -167,4 +167,20 @@ export {
   SERVER_WRITTEN_DOCUMENTS,
 } from "./document-slots.ts";
 export { isReviewerStep, stepOutputKind } from "./passes/reviewer-inputs.ts";
+export {
+  declaredStepOutputs,
+  MAX_STEP_OUTPUT_FIELD_DEPTH,
+  MAX_STEP_OUTPUT_FIELDS,
+  sampleStepOutput,
+  STEP_OUTPUT_FIELD_KINDS,
+  stepIdOfKey,
+  stepOutputFields,
+  stepOutputType,
+} from "./step-outputs.ts";
+export type {
+  DeclaredStepOutput,
+  StepOutputField,
+  StepOutputFieldKind,
+  WorkflowStepOutputNode,
+} from "./step-outputs.ts";
 export { stepSkillsOf } from "./step-skills.ts";
