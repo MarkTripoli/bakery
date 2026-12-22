@@ -17,6 +17,7 @@ import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import type { JobSeed } from "./worker-execution.ts";
 import { enforceSpendLimits } from "./spend-limits.ts";
+import type { ObservedRepository } from "./observed-repository.ts";
 
 export const fundedModelPolicy = {
   installationMonthlyLimitUsd: "1.000000",
@@ -91,6 +92,7 @@ export type AdmissibleRunOptions = Readonly<{
   input?: Record<string, unknown>;
   agentConfig?: AgentVersionCreateConfig | null;
   skillRefs?: readonly { versionId: string; digest: string }[];
+  observedRepository?: ObservedRepository;
 }>;
 
 export type AdmissionOptions = Readonly<{
@@ -122,13 +124,16 @@ export async function seedAdmissibleRun(
   const runId = crypto.randomUUID();
   const runStepId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
-  const applicationId = options.applicationId ?? crypto.randomUUID();
+  const observed = options.observedRepository;
+  const applicationId = observed?.applicationId ?? options.applicationId ??
+    crypto.randomUUID();
   const conversationId = crypto.randomUUID();
   const suppliedRepositoryId = typeof options.input?.repositoryId === "string"
     ? options.input.repositoryId
     : undefined;
-  const repositoryId = suppliedRepositoryId ?? crypto.randomUUID();
-  const profileId = crypto.randomUUID();
+  const repositoryId = observed?.repositoryId ?? suppliedRepositoryId ??
+    crypto.randomUUID();
+  const profileId = observed?.profile.id ?? crypto.randomUUID();
   const workflowId = crypto.randomUUID();
   const workflowVersionId = crypto.randomUUID();
   const agentId = crypto.randomUUID();
@@ -162,18 +167,23 @@ export async function seedAdmissibleRun(
       : isModelAction
       ? { repositoryId, planArtifact: crypto.randomUUID() }
       : { repositoryId, revision: "a".repeat(40), checks: ["fmt"] });
-  const profileDigest = await sha256Hex(canonicalJson(defaultProfileConfig));
+  const profileDigest = observed?.profile.digest ??
+    await sha256Hex(canonicalJson(defaultProfileConfig));
+  const profileRevision = observed?.profile.revision ?? 1;
+  const observationId = observed?.profile.observationId ?? null;
+  const observationDigest = observed?.profile.observationDigest ?? null;
+  const baseSha = observed?.profile.baseSha ?? null;
   const profile = {
     organizationId,
     applicationId,
     repositoryId,
     id: profileId,
-    revision: 1,
+    revision: profileRevision,
     digest: profileDigest,
-    config: defaultProfileConfig,
-    observationId: null,
-    observationDigest: null,
-    baseSha: null,
+    config: observed?.profile.config ?? defaultProfileConfig,
+    observationId,
+    observationDigest,
+    baseSha,
   };
   const spec = {
     apiVersion: "bakery.dev/v1",
@@ -208,7 +218,7 @@ export async function seedAdmissibleRun(
     admission: { dependencies: [], status: "queued", reason: null },
   };
 
-  if (options.applicationId === undefined) {
+  if (observed === undefined && options.applicationId === undefined) {
     await database.query(
       `insert into bakery.applications (id, organization_id, slug, name)
        values ($1, $2, $3, $4)`,
@@ -220,34 +230,36 @@ export async function seedAdmissibleRun(
       ],
     );
   }
-  await database.query(
-    `insert into bakery.repositories (
-       id, organization_id, application_id, integration_connection_id,
-       provider_repo_id, owner, name, default_branch
-     ) values ($1, $2, $3, $4, $5, 'funded-test', $5, 'main')`,
-    [
-      repositoryId,
-      organizationId,
-      applicationId,
-      crypto.randomUUID(),
-      `funded-${runId}`,
-    ],
-  );
-  await database.query(
-    `insert into bakery.repository_profiles (
-       id, organization_id, application_id, repository_id, revision, config,
-       digest, created_by
-     ) values ($1, $2, $3, $4, 1, $5::jsonb, $6, $7)`,
-    [
-      profileId,
-      organizationId,
-      applicationId,
-      repositoryId,
-      JSON.stringify(defaultProfileConfig),
-      profileDigest,
-      principalId,
-    ],
-  );
+  if (observed === undefined) {
+    await database.query(
+      `insert into bakery.repositories (
+         id, organization_id, application_id, integration_connection_id,
+         provider_repo_id, owner, name, default_branch
+       ) values ($1, $2, $3, $4, $5, 'funded-test', $5, 'main')`,
+      [
+        repositoryId,
+        organizationId,
+        applicationId,
+        crypto.randomUUID(),
+        `funded-${runId}`,
+      ],
+    );
+    await database.query(
+      `insert into bakery.repository_profiles (
+         id, organization_id, application_id, repository_id, revision, config,
+         digest, created_by
+       ) values ($1, $2, $3, $4, 1, $5::jsonb, $6, $7)`,
+      [
+        profileId,
+        organizationId,
+        applicationId,
+        repositoryId,
+        JSON.stringify(defaultProfileConfig),
+        profileDigest,
+        principalId,
+      ],
+    );
+  }
   await database.query(
     `insert into bakery.conversations (
        id, organization_id, application_id, repository_id, title, created_by
@@ -266,9 +278,10 @@ export async function seedAdmissibleRun(
        id, organization_id, application_id, repository_id, conversation_id,
        title, description, task_type, status, priority, created_by,
        repository_profile_id, repository_profile_revision,
-       repository_profile_digest
+       repository_profile_digest, observation_id, observation_digest,
+       base_revision
      ) values ($1, $2, $3, $4, $5, $6, '', 'feature', 'queued', 50,
-               $7, $8, 1, $9)`,
+               $7, $8, $9, $10, $11, $12, $13)`,
     [
       taskId,
       organizationId,
@@ -278,7 +291,11 @@ export async function seedAdmissibleRun(
       `Funded ${runId}`,
       principalId,
       profileId,
+      profileRevision,
       profileDigest,
+      observationId,
+      observationDigest,
+      baseSha,
     ],
   );
   if (agentConfig !== null && agentDigest !== null) {
@@ -331,8 +348,10 @@ export async function seedAdmissibleRun(
     `insert into bakery.workflow_runs (
        id, organization_id, task_id, workflow_version_id, requested_by,
        status, snapshot, budget_limit_usd, application_id, repository_id,
-       repository_profile_id, repository_profile_revision, repository_profile_digest
-     ) values ($1, $2, $3, $4, $5, 'running', $6::jsonb, $7, $8, $9, $10, 1, $11)`,
+       repository_profile_id, repository_profile_revision, repository_profile_digest,
+       observation_id, observation_digest, base_revision
+     ) values ($1, $2, $3, $4, $5, 'running', $6::jsonb, $7, $8, $9, $10, $11,
+               $12, $13, $14, $15)`,
     [
       runId,
       organizationId,
@@ -344,7 +363,11 @@ export async function seedAdmissibleRun(
       applicationId,
       repositoryId,
       profileId,
+      profileRevision,
       profileDigest,
+      observationId,
+      observationDigest,
+      baseSha,
     ],
   );
   await database.query(
