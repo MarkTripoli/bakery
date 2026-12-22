@@ -60,13 +60,14 @@ class ProblemGlyph extends GutterMarker {
     const told = this.tips.filter((tip) => tip.sentence);
     if (told.length === 0) return glyph;
     const wrapper = document.createElement("span");
-    wrapper.className = "ui-code-editor__tip relative inline-grid self-start";
+    wrapper.className =
+      "ui-code-editor__tip group/tip relative inline-grid self-start";
     wrapper.dataset.state = "closed";
     wrapper.dataset.uiComponent = "tooltip";
     wrapper.dataset.variant = "description";
     const content = document.createElement("span");
     content.className =
-      "fixed z-50 hidden flex-col gap-2 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md [.ui-code-editor\\_\\_tip:is(:hover,:focus-within,[data-open=true]):not([data-dismissed=true])_&]:flex";
+      "fixed z-50 hidden flex-col gap-2 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md group-[:is(:hover,:focus-within,[data-open=true]):not([data-dismissed=true])]/tip:flex";
     content.id = `ui-code-tip-${++tipCount}`;
     content.setAttribute("role", "tooltip");
     const trigger = document.createElement("button");

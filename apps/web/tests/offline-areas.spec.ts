@@ -163,10 +163,11 @@ test("the sidebar draws no placeholder for an organization it cannot read offlin
   await expect(rail.locator('[data-slot="skeleton"]')).not.toHaveCount(0);
   await goOffline(page);
   release();
-  await expect(rail.getByText("Organization", { exact: true })).toBeVisible();
+  const switcherName = rail.locator('[data-slot="workspace-switcher-name"]');
+  await expect(switcherName).toHaveText("Organization");
   await expect(rail.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await context.setOffline(false);
-  await expect(rail.getByText("Fixture Org", { exact: true })).toBeVisible();
+  await expect(switcherName).toHaveText("Fixture Org");
 });
 
 const AREAS = [
