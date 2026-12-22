@@ -151,25 +151,28 @@ test("a changed spec that did not run or failed is a blocking finding and fails 
     { spec: "apps/web/tests/ok.spec.ts", status: "passed" },
   ] as const;
   const findings = browserSpecFindings(verdicts);
-  assertEquals(findings.map(({ path, title, severity, line }) => ({
-    path,
-    title,
-    severity,
-    line,
-  })), [
-    {
-      path: MENU,
-      title: BROWSER_SPEC_FAILED_TITLE,
-      severity: "major",
-      line: null,
-    },
-    {
-      path: TASKS,
-      title: BROWSER_SPEC_NOT_RUN_TITLE,
-      severity: "major",
-      line: null,
-    },
-  ]);
+  assertEquals(
+    findings.map(({ path, title, severity, line }) => ({
+      path,
+      title,
+      severity,
+      line,
+    })),
+    [
+      {
+        path: MENU,
+        title: BROWSER_SPEC_FAILED_TITLE,
+        severity: "major",
+        line: null,
+      },
+      {
+        path: TASKS,
+        title: BROWSER_SPEC_NOT_RUN_TITLE,
+        severity: "major",
+        line: null,
+      },
+    ],
+  );
   const assembled = await assembleReviewReport(
     IDENTITY,
     withBrowserSpecFindings([], verdicts),
