@@ -930,6 +930,28 @@
     },
     {
       "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/transcript",
+      "action": "tasks.transcript",
+      "access": "Developer",
+      "permission": "task:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "CursorQuery",
+      "output": "Page<TaskTranscriptItem>",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
       "method": "POST",
       "path": "/v1/tasks",
       "action": "tasks.create",
