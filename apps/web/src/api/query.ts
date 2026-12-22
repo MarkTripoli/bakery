@@ -4734,6 +4734,8 @@ export function stepSessionsQueryOptions(
   });
 }
 
+const ARCHIVE_SETTLE_POLL_MS = 5000;
+
 export function archivedStepOutputQueryOptions(
   client: Pick<BakeryApiClient, "output">,
   scope: ApiScope,
@@ -4761,16 +4763,22 @@ export function archivedStepOutputQueryOptions(
         }, signal)
       );
       const closed = listed.items.filter((stream) => stream.closed);
-      return await Promise.all(
+      const reads = await Promise.all(
         closed.map(async (stream) =>
           unwrap(
             await client.output.read(organizationId, stream.streamId, signal),
           )
         ),
       );
+      return {
+        reads,
+        settled: closed.length === listed.items.length,
+      };
     },
     retry: retryNetworkOnce,
-    staleTime: Infinity,
+    staleTime: (query) => query.state.data?.settled === true ? Infinity : 0,
+    refetchInterval: (query) =>
+      query.state.data?.settled === false ? ARCHIVE_SETTLE_POLL_MS : false,
   });
 }
 
