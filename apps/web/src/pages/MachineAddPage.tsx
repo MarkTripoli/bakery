@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { InlineLink } from "@/components/ui/inline-link";
+import { ActionLink } from "../screens/action-link.tsx";
 import type { WorkerEnrollmentListResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -415,27 +415,22 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         ? null
         : (
           <div className="flex flex-col gap-2" data-testid="machine-add-other">
-            <InlineLink
+            <ActionLink
               href="/machines/link"
-              onClick={(event) => {
-                event.preventDefault();
-                void navigate({ to: "/machines/link" });
-              }}
+              onActivate={() => void navigate({ to: "/machines/link" })}
             >
               {translate("machines.add.linkLink" as never)}
-            </InlineLink>
-            <InlineLink
+            </ActionLink>
+            <ActionLink
               href="/machines/new/by-hand"
-              onClick={(event) => {
-                event.preventDefault();
+              onActivate={() =>
                 void navigate({
                   to: "/machines/new/by-hand",
                   search: { finish: undefined },
-                });
-              }}
+                })}
             >
               {translate("machines.add.byHandLink" as never)}
-            </InlineLink>
+            </ActionLink>
           </div>
         )}
     </div>
