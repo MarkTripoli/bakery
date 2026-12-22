@@ -1,5 +1,6 @@
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { chmod, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   harnessCredentialSecrets,
   readHarnessCredentialFile,
@@ -47,12 +48,21 @@ export async function writeClaudeSignInCopy(
     return false;
   }
   if (signIn === undefined) return false;
-  await mkdir(dirname(destinationFile), { recursive: true, mode: 0o700 });
-  await writeFile(
-    destinationFile,
-    JSON.stringify({ [CLAUDE_SIGN_IN_KEY]: signIn }),
-    { mode: 0o600 },
-  );
-  await chmod(destinationFile, 0o600);
+  const destinationRoot = dirname(destinationFile);
+  await mkdir(destinationRoot, { recursive: true, mode: 0o700 });
+  await chmod(destinationRoot, 0o700);
+  const staged = join(destinationRoot, `.sign-in-${randomUUID()}.tmp`);
+  try {
+    await writeFile(
+      staged,
+      JSON.stringify({ [CLAUDE_SIGN_IN_KEY]: signIn }),
+      { mode: 0o600, flag: "wx" },
+    );
+    await chmod(staged, 0o600);
+    await rename(staged, destinationFile);
+  } catch (error) {
+    await rm(staged, { force: true });
+    throw error;
+  }
   return true;
 }

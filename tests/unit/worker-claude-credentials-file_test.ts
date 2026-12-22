@@ -1,6 +1,15 @@
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { test } from "node:test";
 import {
   claudeCredentialSecrets,
@@ -110,5 +119,27 @@ test("a Claude credentials file over the size bound or without a Claude sign-in 
       Error,
       "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
     );
+  });
+});
+
+test("the job copy replaces a planted link instead of writing through it", async () => {
+  await withDirectory(async (directory) => {
+    const source = join(directory, "source");
+    const destination = join(directory, "destination");
+    const outside = join(directory, "outside.json");
+    await mkdir(source, { recursive: true });
+    await mkdir(destination, { recursive: true, mode: 0o755 });
+    await writeFile(
+      join(source, ".credentials.json"),
+      JSON.stringify(realisticCredentials()),
+    );
+    await writeFile(outside, "untouched");
+    await symlink(outside, join(destination, ".credentials.json"));
+    await prepareClaudeAuth(source, destination);
+    assertEquals(await readFile(outside, "utf8"), "untouched");
+    const copiedFile = join(destination, ".credentials.json");
+    assertEquals((await lstat(copiedFile)).isSymbolicLink(), false);
+    assertEquals((await stat(destination)).mode & 0o777, 0o700);
+    assertEquals(await readdir(destination), [".credentials.json"]);
   });
 });
