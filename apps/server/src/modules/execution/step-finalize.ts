@@ -14,6 +14,10 @@ import { readPlanHost } from "../delivery/plan-host.ts";
 import { endPlanRunAfterStepFailure } from "../workflow-adapter/bakery-postgres-store.ts";
 import { type FileRefusal, refusedFile } from "./refused-file.ts";
 import type { RequestMetadata } from "./shared.ts";
+import {
+  readStepTranscriptLink,
+  withTranscriptLink,
+} from "./step-transcript.ts";
 
 const SELF_PUBLISHING_ACTION = "agent.freeform";
 
@@ -49,12 +53,18 @@ async function finalizeRunStep(
     })
     : undefined;
   const refused = captured?.kind === "refused";
+  const status = refused ? "failed" : step.status;
   const finalized = await createResultsRepository(transaction).finalizeRunStep({
     attempt: step.finished,
-    status: refused ? "failed" : step.status,
-    input: refused
-      ? { ...step.input, fault: workspaceRefusalError(captured.code) }
-      : step.input,
+    status,
+    input: await withFailedStepTranscript(
+      transaction,
+      step,
+      status,
+      refused
+        ? { ...step.input, fault: workspaceRefusalError(captured.code) }
+        : step.input,
+    ),
     principalId: step.principalId,
     metadata: step.metadata,
   });
@@ -72,6 +82,21 @@ async function finalizeRunStep(
       traceId: step.metadata.traceId,
     });
   }
+}
+
+async function withFailedStepTranscript(
+  transaction: PgTransactionClient,
+  step: StepResultInput,
+  status: StepResultInput["status"],
+  input: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (status !== "failed" || step.runStepId === null) return input;
+  const link = await readStepTranscriptLink(
+    transaction,
+    step.finished.organizationId,
+    step.runStepId,
+  );
+  return { ...input, fault: withTranscriptLink(input.fault, link) };
 }
 
 function savedVersionIds(result: unknown): string[] {

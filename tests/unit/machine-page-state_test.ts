@@ -75,6 +75,18 @@ test("a capability check is about what the machine can do, and names its agent w
   assertEquals(stopsWholeMachine("capability:model"), false);
 });
 
+test("an agent's sign-in check names that agent so an expired sign-in shows on the machine page", () => {
+  assertEquals(checkInfo("capability:harness:claude_code"), {
+    group: "capability",
+    nameKey: "machines.check.name.capability.harness",
+    fixKey: "machines.check.fix.capability.harness",
+    agent: "claude",
+  });
+  assertEquals(checkInfo("capability:harness:codex").agent, "codex");
+  assertEquals(checkInfo("capability:harness:somethingelse").group, "other");
+  assertEquals(stopsWholeMachine("capability:harness:claude_code"), false);
+});
+
 test("an id nobody named is shown as it is with no advice made up for it", () => {
   for (
     const id of [
