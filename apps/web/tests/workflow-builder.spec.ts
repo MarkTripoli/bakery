@@ -214,25 +214,28 @@ test("an empty builder asks what starts the workflow and cannot test-run yet", a
   await still(page, "workflow-builder-empty");
 });
 
-test("on a phone the builder title keeps its words whole and the actions sit below it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "mobile", "the phone header layout");
-  await openBuilder(page);
-  const title = page.locator("[data-ui-region='builder-head'] h1");
-  await expect(title).toHaveText(WORKFLOW.name);
-  const actions = page.locator(
-    "[data-ui-region='builder-head'] [data-slot='page-header-actions']",
-  );
-  await expect(actions.getByRole("link", { name: "Open in the editor" }))
-    .toBeVisible();
-  expect(await title.evaluate(wordsBrokenAcrossLines)).toEqual([]);
-  const titleBottom = await title.evaluate((heading) =>
-    heading.getBoundingClientRect().bottom
-  );
-  const actionsTop = await actions.evaluate((row) =>
-    row.getBoundingClientRect().top
-  );
-  expect(actionsTop).toBeGreaterThanOrEqual(titleBottom);
-});
+test(
+  "on a phone the builder title keeps its words whole and the actions sit below it",
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "the phone header layout");
+    await openBuilder(page);
+    const title = page.locator("[data-ui-region='builder-head'] h1");
+    await expect(title).toHaveText(WORKFLOW.name);
+    const actions = page.locator(
+      "[data-ui-region='builder-head'] [data-slot='page-header-actions']",
+    );
+    await expect(actions.getByRole("link", { name: "Open in the editor" }))
+      .toBeVisible();
+    expect(await title.evaluate(wordsBrokenAcrossLines)).toEqual([]);
+    const titleBottom = await title.evaluate((heading) =>
+      heading.getBoundingClientRect().bottom
+    );
+    const actionsTop = await actions.evaluate((row) =>
+      row.getBoundingClientRect().top
+    );
+    expect(actionsTop).toBeGreaterThanOrEqual(titleBottom);
+  },
+);
 
 test("a two-step draft reads a field of the first step and its test run shows each result inline", async ({ page }) => {
   const { sent } = await openBuilder(page);
