@@ -6,8 +6,22 @@ const DEFAULT_OVERFLOW_UID = 65534;
 const HOST_ROOT_UID = 0;
 const UID_MAP_LINE = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*$/;
 const DECIMAL_ID = /^\d+$/;
+const ROOT_OWNED_SYSTEM_PATHS: ReadonlySet<string> = new Set([
+  "/",
+  "/home",
+  "/run",
+  "/run/user",
+  "/tmp",
+  "/var",
+  "/var/tmp",
+]);
 
 type UidRange = { inside: number; outside: number; count: number };
+
+export type AncestorOwners = {
+  rootUids: readonly number[];
+  unmappedUid: number | undefined;
+};
 
 function uidRangesOf(uidMap: string): UidRange[] {
   return uidMap.split("\n").flatMap((line) => {
@@ -22,18 +36,41 @@ function uidRangesOf(uidMap: string): UidRange[] {
   });
 }
 
-export function hostRootUidIn(uidMap: string, overflowUid: number): number {
-  const rootRange = uidRangesOf(uidMap).find((range) =>
+function mappedHostRootUid(uidMap: string): number | undefined {
+  return uidRangesOf(uidMap).find((range) =>
     range.outside === HOST_ROOT_UID && range.count > 0
-  );
-  return rootRange?.inside ?? overflowUid;
+  )?.inside;
 }
 
-export function rootOwnerUidsIn(
+export function hostRootUidIn(uidMap: string, overflowUid: number): number {
+  return mappedHostRootUid(uidMap) ?? overflowUid;
+}
+
+export function rootOwnerUidsIn(uidMap: string): readonly number[] {
+  const mapped = mappedHostRootUid(uidMap);
+  return mapped === undefined
+    ? [HOST_ROOT_UID]
+    : [...new Set([HOST_ROOT_UID, mapped])];
+}
+
+export function unmappedOwnerUidIn(
   uidMap: string,
   overflowUid: number,
-): readonly number[] {
-  return [...new Set([HOST_ROOT_UID, hostRootUidIn(uidMap, overflowUid)])];
+): number | undefined {
+  const overflowIsMapped = uidRangesOf(uidMap).some((range) =>
+    overflowUid >= range.inside && overflowUid < range.inside + range.count
+  );
+  return overflowIsMapped ? undefined : overflowUid;
+}
+
+export function isRootOwnedAncestor(
+  owners: AncestorOwners,
+  ancestor: string,
+  owner: number,
+): boolean {
+  if (owners.rootUids.includes(owner)) return true;
+  return owner === owners.unmappedUid &&
+    ROOT_OWNED_SYSTEM_PATHS.has(ancestor);
 }
 
 async function readTrimmed(path: string): Promise<string | undefined> {
@@ -51,8 +88,16 @@ async function overflowUid(): Promise<number> {
     : DEFAULT_OVERFLOW_UID;
 }
 
-export async function rootOwnerUids(): Promise<readonly number[]> {
+export const HOST_ROOT_ONLY: AncestorOwners = {
+  rootUids: [HOST_ROOT_UID],
+  unmappedUid: undefined,
+};
+
+export async function ancestorOwners(): Promise<AncestorOwners> {
   const uidMap = await readTrimmed(UID_MAP_PATH);
-  if (uidMap === undefined) return [HOST_ROOT_UID];
-  return rootOwnerUidsIn(uidMap, await overflowUid());
+  if (uidMap === undefined) return HOST_ROOT_ONLY;
+  return {
+    rootUids: rootOwnerUidsIn(uidMap),
+    unmappedUid: unmappedOwnerUidIn(uidMap, await overflowUid()),
+  };
 }
