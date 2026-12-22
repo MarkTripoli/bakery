@@ -20,6 +20,11 @@ import {
   pickAnsweringAgent,
 } from "./coordinator-harness.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
+import {
+  assertModelNeedsAgentRequest,
+  chooseTurnModel,
+  replaysSameModel,
+} from "./chat-model.ts";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import {
   commitMessageMentions,
@@ -378,6 +383,7 @@ export async function admitQueuedTurn(
     triggerMessageId: string;
     contextThroughSequence: string;
     agentVersionId: string | null;
+    model: string | null;
     retryOfTurnId: string | null;
     traceId: string;
   },
@@ -387,8 +393,8 @@ export async function admitQueuedTurn(
   const turn = await transaction.query<{ id: string }>(
     `insert into bakery.conversation_turns (
        organization_id, conversation_id, trigger_message_id, status,
-       context_through_sequence, agent_version_id, retry_of_turn_id
-     ) values ($1, $2, $3, 'queued', $4, $5, $6)
+       context_through_sequence, agent_version_id, retry_of_turn_id, model
+     ) values ($1, $2, $3, 'queued', $4, $5, $6, $7)
      returning id`,
     [
       organizationId,
@@ -397,6 +403,7 @@ export async function admitQueuedTurn(
       facts.contextThroughSequence,
       facts.agentVersionId,
       facts.retryOfTurnId,
+      facts.model,
     ],
   );
   const turnId = turn.rows[0]?.id;
@@ -473,6 +480,12 @@ export async function createMessage(
       !sameMentions(
         await storedMessageMentions(transaction, organizationId, existing.id),
         input.mentions,
+      ) ||
+      !await replaysSameModel(
+        transaction,
+        organizationId,
+        existing.id,
+        input.model,
       )
     ) {
       throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
@@ -496,6 +509,7 @@ export async function createMessage(
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
+  assertModelNeedsAgentRequest(input.model, input.intent);
   const commentContext = await captureCommentContext(
     context,
     input.commentRefs ?? [],
@@ -521,6 +535,14 @@ export async function createMessage(
     kind: "conversation",
     conversationId,
   }, input.mentions);
+
+  const turnModel = input.intent === "agent_request"
+    ? await chooseTurnModel(transaction, {
+      organizationId,
+      conversationId,
+      requested: input.model,
+    })
+    : null;
 
   const sequence = await allocateConversationFeedSequence(
     transaction,
@@ -586,6 +608,7 @@ export async function createMessage(
       scope,
       triggerMessageId: message.id,
       contextThroughSequence: sequence,
+      model: turnModel,
       retryOfTurnId: null,
       traceId: context.traceId,
     });

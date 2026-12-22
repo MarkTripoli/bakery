@@ -100,6 +100,7 @@ type TurnRow = {
   version: number;
   context_through_sequence: string | null;
   agent_version_id: string | null;
+  model: string | null;
   lease_expired: boolean;
   author_id: string | null;
 };
@@ -238,6 +239,7 @@ async function rerouteToNextAnswerer(
     triggerMessageId: turn.trigger_message_id,
     contextThroughSequence: turn.context_through_sequence,
     agentVersionId: next.versionId,
+    model: turn.model,
     retryOfTurnId: turn.id,
     traceId,
   });
@@ -413,6 +415,7 @@ export async function claimNextTurn(
     const turns = await transaction.query<TurnRow>(
       `select turn.id, turn.trigger_message_id, turn.status, turn.version,
               turn.context_through_sequence::text, turn.agent_version_id,
+              turn.model,
               coalesce(turn.lease_expires_at < now(), true) as lease_expired,
               message.author_id
          from bakery.conversation_turns turn
@@ -587,9 +590,10 @@ async function loadInput(
     opened_workflow_drafts: readonly OpenedWorkflowDraft[] | null;
     author_id: string | null;
     side_task_id: string | null;
+    model: string | null;
   }>(
     `select turn.trigger_message_id, trigger.author_id, turn.context_through_sequence::text,
-            turn.opened_workflow_drafts,
+            turn.opened_workflow_drafts, turn.model,
             turn.agent_version_id, version.agent_id, version.revision,
             version.config, conversation.application_id,
             conversation.repository_id, conversation.side_task_id
@@ -676,6 +680,7 @@ async function loadInput(
       revision: row.revision,
       config: row.config,
     },
+    model: row.model,
     openQuestions: await readOpenQuestions(
       database,
       organizationId,
@@ -733,7 +738,7 @@ async function applyOutcome(
     const found = await transaction.query<TurnRow>(
       `select turn.id, turn.trigger_message_id, turn.status, turn.version,
               turn.context_through_sequence::text, turn.agent_version_id,
-              false as lease_expired, null::uuid as author_id
+              turn.model, false as lease_expired, null::uuid as author_id
          from bakery.conversation_turns turn
         where turn.organization_id = $1 and turn.id = $2 for update`,
       [organizationId, turnId],

@@ -123,6 +123,7 @@ function taskActionRegistry(): ActionRegistry {
     deleteDependency: () => null as never,
     targetGet: () => null as never,
     targetSave: () => null as never,
+    modelsList: () => null as never,
     previewGet: () => null as never,
     previewStart: () => null as never,
     previewStop: () => null as never,

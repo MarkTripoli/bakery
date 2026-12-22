@@ -75,6 +75,7 @@ export type CoordinatorTurnInput = Readonly<{
     revision: number;
     config: unknown;
   }>;
+  model?: string | null;
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
   workflowDrafts: readonly CoordinatorWorkflowDraft[];

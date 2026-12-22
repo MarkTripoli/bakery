@@ -459,6 +459,7 @@ test("every task action has one fail-closed HTTP case", async () => {
     deleteDependency: () => null as never,
     targetGet: () => null as never,
     targetSave: () => null as never,
+    modelsList: () => null as never,
     previewGet: () => null as never,
     previewStart: () => null as never,
     previewStop: () => null as never,
@@ -530,6 +531,7 @@ test("every task action has one fail-closed HTTP case", async () => {
       }),
     ],
     ["taskTargets.get", new Request(`http://test/v1/tasks/${id}/target`)],
+    ["taskModels.list", new Request(`http://test/v1/tasks/${id}/models`)],
     ["taskPreview.get", new Request(`http://test/v1/tasks/${id}/preview`)],
     [
       "taskPreview.start",

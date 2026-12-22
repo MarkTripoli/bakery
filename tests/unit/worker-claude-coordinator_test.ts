@@ -125,6 +125,31 @@ test("coordinator turn returns validated structured output with a hardened read-
   }
 });
 
+test("a task's chosen chat model runs the coordinator turn instead of the agent's model", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(f, [
+    initLine(),
+    resultLine({
+      result: "ignored prose",
+      structured_output: { effects: [REPLY] },
+    }),
+  ]);
+  const assignment = coordinatorAssignment();
+  const outcome = await executorFor(f, fake).execute(
+    {
+      ...assignment,
+      input: {
+        ...(assignment.input as Record<string, unknown>),
+        model: "claude-haiku-5-5",
+      },
+    } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  const args = (await readFile(f.argsPath, "utf8")).split("\n");
+  assertEquals(args[args.indexOf("--model") + 1], "claude-haiku-5-5");
+});
+
 test("coordinator turn falls back to the single JSON object in result text", async () => {
   const f = await fixture();
   const outcome = await run(f, [

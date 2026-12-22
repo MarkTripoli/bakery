@@ -3089,6 +3089,16 @@
             "maxItems": 20
           },
           "description": "Principal ids of the people this message @-mentions, in the order they appear. Each distinct non-self person is notified once; a person without access to the conversation is given read and reply access to it in the same transaction when the writer may share. If any one cannot be mentioned the whole send is refused with UNPROCESSABLE naming the mention by index and nothing is written. Text that merely looks like @name never mentions anyone."
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Model name, as GET /v1/tasks/{id}/models lists it, the agent turn this message starts runs on; only with intent agent_request. It becomes the task's chat model, so later agent requests without a model run on it too; omitted, the turn uses the task's chat model or else the answering agent's own model. Workflow steps keep the model their agent names. A model the organization has no Claude Code route for is refused with UNPROCESSABLE."
         }
       ],
       "rules": [
@@ -45964,6 +45974,59 @@
       "description": "Everything a task refers to.",
       "fieldDescriptions": {
         "items": "The task's references in position order, at most 10."
+      }
+    },
+    "TaskModel": {
+      "fields": [
+        "harness",
+        "provider",
+        "model",
+        "availability",
+        "reason",
+        "detail",
+        "nextAction"
+      ],
+      "fieldTypes": {
+        "harness": "enum(pi|claude_code|codex|mastra)",
+        "provider": "string",
+        "model": "string",
+        "availability": "enum(available|unavailable)",
+        "reason": "enum(signed_out|quota_exceeded|no_machine_online|not_billed|chat_unsupported)|null",
+        "detail": "string|null",
+        "nextAction": "enum(sign_in|wait_for_quota|start_machine|set_up_billing|choose_another_model)|null"
+      },
+      "nullableFields": [
+        "reason",
+        "detail",
+        "nextAction"
+      ],
+      "description": "One model the organization's machines route work to, with whether a chat turn on this task can run on it now; no account, endpoint, credential or machine detail.",
+      "fieldDescriptions": {
+        "harness": "Coding agent that runs the model; the list is grouped by it.",
+        "provider": "Model provider the model is reached through, such as anthropic or openai.",
+        "model": "Model name; send it as MessageCreate.model to run chat turns on it.",
+        "availability": "available when at least one online machine can run a chat turn on the model now; otherwise unavailable.",
+        "reason": "Why the model is unavailable: signed_out (the coding agent or its account is signed out), quota_exceeded (the provider's quota or rate limit is used up), no_machine_online (no machine with the model is online), not_billed (it is paid per use and spend limits allow chat only on a subscription) or chat_unsupported (chat turns run only on Claude Code); null when available.",
+        "detail": "Plain sentence saying why the model is unavailable and what to do next; null when available.",
+        "nextAction": "What makes the model usable: sign_in, wait_for_quota, start_machine, set_up_billing or choose_another_model; null when available."
+      }
+    },
+    "TaskModelList": {
+      "fields": [
+        "items",
+        "selectedModel"
+      ],
+      "fieldTypes": {
+        "items": "TaskModel[]",
+        "selectedModel": "string|null"
+      },
+      "nullableFields": [
+        "selectedModel"
+      ],
+      "description": "Every model the organization can use for a task's chat turns, from the machines' model routes, sign-ins, provider health and spend settings, with the task's chosen chat model.",
+      "fieldDescriptions": {
+        "items": "Models ordered by harness, then model, then provider, at most 200.",
+        "selectedModel": "The task's chat model, set by the last agent request that named one; null when chat turns use the answering agent's own model."
       }
     },
     "WorkerBuild": {
