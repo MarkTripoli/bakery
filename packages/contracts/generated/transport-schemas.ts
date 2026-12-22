@@ -25511,7 +25511,7 @@ const transportSchemas = {
         "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise.",
         "seatMemory": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record.",
         "childRun": "On a team seat filled by a workflow: the child run the visit started, with its workflow, version and spend; null when the step started no child run.",
-        "waitingReason": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled."
+        "waitingReason": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled."
       },
       "optionalFields": [
         "passes",
@@ -29741,7 +29741,7 @@ const transportSchemas = {
         "workerVersion": "Worker release version the machine last reported in a heartbeat; null before it reports one.",
         "serverWorkerVersion": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot.",
         "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one.",
-        "waitingRunNames": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+        "waitingRunNames": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
       },
       "optionalFields": [
         "desiredMode",

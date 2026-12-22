@@ -17,7 +17,10 @@ import {
   WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
 } from "@bakery/persistence";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
-import { cancelOpenMaintenanceOnRevoke } from "./maintenance.ts";
+import {
+  ACTIVE_ATTEMPT_STATUSES,
+  cancelOpenMaintenanceOnRevoke,
+} from "./maintenance.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import { replayedJsonCommand } from "./replayed-command.ts";
 import type { AuthVariables } from "../auth/middleware.ts";
@@ -316,11 +319,11 @@ export async function safeWorkerProjection(
          on task.organization_id = run.organization_id
         and task.id = run.task_id
       where attempt.organization_id = $1 and attempt.worker_host_id = $2
-        and attempt.status in ('leased', 'running', 'canceling', 'quarantined')
+        and attempt.status = any($3::text[])
       group by task.id, task.title
       order by min(attempt.created_at), task.id
       limit 5`,
-    [host.organization_id, host.id],
+    [host.organization_id, host.id, ACTIVE_ATTEMPT_STATUSES],
   );
   // Same database clock the heartbeat writes, so skew cannot flip stale.
   const now = host.now;
