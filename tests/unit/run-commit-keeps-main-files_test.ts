@@ -15,6 +15,11 @@ const MAIN_GAINED = [
   "gained/five.txt",
 ];
 
+const MANY_MAIN_GAINED = Array.from(
+  { length: 22 },
+  (_, index) => `gained/file-${String(index).padStart(2, "0")}.txt`,
+);
+
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   return Array.from(
@@ -51,12 +56,13 @@ async function publishFrom(repository: string, baseSha: string) {
 
 async function mainGainsFilesUnderTheRun(
   repository: string,
+  gainedPaths: readonly string[] = MAIN_GAINED,
 ): Promise<string> {
   await gitText(repository, ["worktree", "add", "-q", "--detach", "other"]);
   const other = `${repository}/other`;
   try {
     await mkdir(`${other}/gained`, { recursive: true });
-    for (const path of MAIN_GAINED) {
+    for (const path of gainedPaths) {
       await writeFile(`${other}/${path}`, `main's ${path}`);
     }
     await gitText(other, ["add", "-A"]);
@@ -67,6 +73,16 @@ async function mainGainsFilesUnderTheRun(
   } finally {
     await gitText(repository, ["worktree", "remove", "--force", other]);
   }
+}
+
+async function loseMainBlob(
+  repository: string,
+  mainHead: string,
+  path: string,
+): Promise<void> {
+  const blob = await gitText(repository, ["rev-parse", `${mainHead}:${path}`]);
+  const looseObject = `${blob.slice(0, 2)}/${blob.slice(2)}`;
+  await rm(`${repository}/.git/objects/${looseObject}`);
 }
 
 test("a run commit keeps every file main gained while the run worked", async () => {
@@ -114,6 +130,52 @@ test("a run that wrote its own version of a file main gained names it and publis
     assertEquals(result.fault.retryable, false);
     assert(result.fault.detail.includes("gained/one.txt"));
     assert(result.fault.detail.includes("Choose which version to keep"));
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a run that cannot restore a file main gained names it and publishes nothing", async () => {
+  const repo = await prepareScratchRepository("run-keeps-main-files-");
+  try {
+    await writeFile(`${repo.dir}/feature.txt`, "the run's work");
+    const mainHead = await mainGainsFilesUnderTheRun(repo.dir);
+    await loseMainBlob(repo.dir, mainHead, "gained/one.txt");
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_MAIN_FILES_NOT_KEPT");
+    assertEquals(result.fault.retryable, false);
+    for (const path of MAIN_GAINED) {
+      assert(result.fault.detail.includes(path));
+    }
+    assert(result.fault.detail.includes("could not keep them"));
+    assertEquals(published.length, 0);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a fault over more than twenty files main gained lists twenty and counts the rest", async () => {
+  const repo = await prepareScratchRepository("run-keeps-main-files-");
+  try {
+    await mkdir(`${repo.dir}/gained`, { recursive: true });
+    for (const path of MANY_MAIN_GAINED) {
+      await writeFile(`${repo.dir}/${path}`, `the run's ${path}`);
+    }
+    await mainGainsFilesUnderTheRun(repo.dir, MANY_MAIN_GAINED);
+    const { result, published } = await publishFrom(repo.dir, repo.baseSha);
+    assert("status" in result);
+    assert(result.status === "failed");
+    assertEquals(result.fault.code, "HARNESS_MAIN_FILES_CONFLICT");
+    for (const path of MANY_MAIN_GAINED.slice(0, 20)) {
+      assert(result.fault.detail.includes(path));
+    }
+    for (const path of MANY_MAIN_GAINED.slice(20)) {
+      assert(!result.fault.detail.includes(path));
+    }
+    assert(result.fault.detail.includes("and 2 more"));
     assertEquals(published.length, 0);
   } finally {
     await rm(repo.dir, { recursive: true });
