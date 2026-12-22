@@ -405,6 +405,26 @@ export function documentRefusalWords(
     : undefined;
 }
 
+const AGENT_REQUEST_REFUSED_CODE =
+  /^(?:CLAUDE|CODEX|PI)_HARNESS_INPUT_INVALID$/;
+
+export function agentRequestRefusalWords(
+  t: Translator,
+  step: Pick<RunStep, "error">,
+): string | undefined {
+  const error = step.error as
+    | { code?: unknown; detail?: unknown }
+    | null
+    | undefined;
+  return typeof error?.code === "string" &&
+      AGENT_REQUEST_REFUSED_CODE.test(error.code) &&
+      typeof error.detail === "string" && error.detail.trim() !== ""
+    ? t("tasks.run.stepReason.agentNotStarted", {
+      reason: error.detail.trim(),
+    })
+    : undefined;
+}
+
 export function knownFailureWords(
   t: Translator,
   step: Pick<RunStep, "error">,
@@ -420,7 +440,8 @@ export function knownFailureWords(
   if (quota !== undefined) return quota;
   const reasonKey = bakeryReasonKey(faultCodeOf(step), fixesSetup);
   return publishRefusal(step) ?? noChangesWords(step) ??
-    documentRefusalWords(step) ?? (reasonKey && t(reasonKey));
+    documentRefusalWords(step) ?? agentRequestRefusalWords(t, step) ??
+    (reasonKey && t(reasonKey));
 }
 
 export type EndedRunLine =

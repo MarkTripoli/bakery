@@ -17,6 +17,9 @@ import type {
   CoordinatorTurnInput,
 } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import { processNextConversationTurn } from "../../apps/server/src/modules/conversation/turn-runtime.ts";
+import { readTaskState } from "../../apps/server/src/modules/conversation/task-state.ts";
+import { publishedPlanVersionId } from "../../apps/server/src/modules/work/run-plan-read.ts";
+import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import {
   buildCoordinatorTurnJobInput,
   COORDINATOR_TASK_BRIEF_MAX_CHARS,
@@ -532,6 +535,7 @@ test("both chats answer from the task's brief, approved plan, run steps and open
         approved: true,
         text: plan,
         truncated: false,
+        approval: { decidedAt: null, note: null },
       });
       assertEquals(state.latestRun, {
         id: runId,
@@ -556,4 +560,133 @@ test("both chats answer from the task's brief, approved plan, run steps and open
       assertEquals(job.taskState, state);
       assert(CoordinatorTurnJobInputSchema.safeParse(job).success);
     }
+  }));
+
+async function seedSignedOffPlanOfOtherType(
+  fixture: Fixture,
+  seed: Seed,
+  taskId: string,
+) {
+  const db = fixture.pgDatabase;
+  const workflowId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  const runId = crypto.randomUUID();
+  const planStepId = crypto.randomUUID();
+  const artifactId = crypto.randomUUID();
+  const planVersionId = crypto.randomUUID();
+  const plan = "# Plan\n\n## Phase 1: Six new steps\n\nBuild them.\n";
+  const content = Buffer.from(plan);
+  const spec = {
+    name: "d",
+    steps: [
+      { id: "brief", uses: "task.brief" },
+      {
+        id: "plan",
+        uses: "agent.freeform",
+        outputs: [{ name: "plan", kind: "bakery-plan" }],
+      },
+    ],
+  };
+  await db.query(
+    `insert into bakery.workflow_definitions (id, organization_id, slug, name)
+     values ($1, $2, $3, 'Deliver one shot')`,
+    [workflowId, seed.organizationId, `d-${workflowId}`],
+  );
+  await db.query(
+    `insert into bakery.workflow_versions (id, organization_id, workflow_id,
+       revision, source_yaml, normalized_spec, digest, status, created_by)
+     values ($1, $2, $3, 1, 'name: d', $4, $5, 'published', $6)`,
+    [
+      versionId,
+      seed.organizationId,
+      workflowId,
+      JSON.stringify(spec),
+      `d-${versionId}`,
+      seed.principalId,
+    ],
+  );
+  await db.query(
+    `insert into bakery.workflow_runs (id, organization_id, task_id,
+       workflow_version_id, requested_by, status, snapshot, budget_limit_usd)
+     values ($1, $2, $3, $4, $5, 'failed', '{"name":"d"}', 0)`,
+    [runId, seed.organizationId, taskId, versionId, seed.principalId],
+  );
+  await db.query(
+    `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+       position, iteration, status, input, output)
+     values ($1, $2, $3, 'plan', 1, 0, 'completed', '{}', $4)`,
+    [
+      planStepId,
+      seed.organizationId,
+      runId,
+      JSON.stringify({ artifacts: [{ versionId: planVersionId }] }),
+    ],
+  );
+  await db.query(
+    `insert into bakery.artifacts
+       (id, organization_id, task_id, artifact_type, name, revision, version)
+     values ($1, $2, $3, 'other', 'plan.md', 1, 1)`,
+    [artifactId, seed.organizationId, taskId],
+  );
+  await db.query(
+    `insert into bakery.artifact_versions
+       (id, organization_id, artifact_id, task_id, run_id, run_step_id,
+        revision, author_id, metadata, content, sha256, size_bytes, media_type)
+     values ($1, $2, $3, $4, $5, $6, 1, $7, '{}', $8, $9, $10, 'text/markdown')`,
+    [
+      planVersionId,
+      seed.organizationId,
+      artifactId,
+      taskId,
+      runId,
+      planStepId,
+      seed.principalId,
+      content,
+      createHash("sha256").update(content).digest("hex"),
+      content.byteLength,
+    ],
+  );
+  await db.query(
+    `insert into bakery.questions (organization_id, kind, conversation_id,
+       task_id, run_id, generation, prompt, status, decision, decided_at,
+       decision_comment, step_key)
+     values ($1, 'approval', $2, $3, $4, 1, 'Approve the plan?', 'answered',
+             'approve', '2026-12-21T17:34:26.682Z',
+             'Approved. Keep every earlier condition.',
+             'plan_signoff.approve')`,
+    [seed.organizationId, seed.conversationId, taskId, runId],
+  );
+  return { runId, plan, planVersionId };
+}
+
+test("task state finds a signed-off plan the plan step stored as another type", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "plan-other-type");
+    const taskId = await seedTask(fixture, seed);
+    const { runId, plan, planVersionId } = await seedSignedOffPlanOfOtherType(
+      fixture,
+      seed,
+      taskId,
+    );
+    const state = await readTaskState(
+      fixture.runtimePgDatabase,
+      seed.organizationId,
+      taskId,
+    );
+    assertEquals(state?.approvedPlan, {
+      source: "run_approval",
+      approved: true,
+      text: plan,
+      truncated: false,
+      approval: {
+        decidedAt: "2026-12-21T17:34:26.682Z",
+        note: "Approved. Keep every earlier condition.",
+      },
+    });
+    const bound = await withPgTransaction(
+      fixture.runtimePgDatabase,
+      (transaction) =>
+        publishedPlanVersionId(transaction, seed.organizationId, runId),
+    );
+    assertEquals(bound, planVersionId);
   }));

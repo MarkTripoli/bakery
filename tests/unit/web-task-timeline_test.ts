@@ -1150,3 +1150,45 @@ test("a Deliver sign-off is named for what it approves, never for its step key (
   assertEquals(custom.title, "Release approve");
   assertEquals(custom.review, "Review the release approve");
 });
+
+test("a step the agent machine refused names the stored reason instead of couldn't tell why", () => {
+  const english = createTranslator({ locale: "en", surface: "unit" });
+  const reason =
+    "The step's instructions are longer than the 65,536 characters an agent accepts.";
+  for (
+    const code of [
+      "CLAUDE_HARNESS_INPUT_INVALID",
+      "CODEX_HARNESS_INPUT_INVALID",
+      "PI_HARNESS_INPUT_INVALID",
+    ]
+  ) {
+    const step = {
+      stepKey: "verification",
+      status: "failed" as const,
+      passes: [],
+      error: { code, detail: reason },
+    };
+    assertEquals(
+      knownFailureWords(english, step),
+      `Bakery couldn't start the agent for this step: ${reason}`,
+    );
+    assertEquals(
+      endedRunLine(
+        english,
+        { status: "failed", seatLimitStop: false },
+        [step] as never,
+        true,
+      ),
+      {
+        kind: "reason",
+        text: `Bakery couldn't start the agent for this step: ${reason}`,
+      },
+    );
+  }
+  assertEquals(
+    knownFailureWords(english, {
+      error: { code: "CLAUDE_HARNESS_INPUT_INVALID", detail: " " },
+    }),
+    undefined,
+  );
+});
