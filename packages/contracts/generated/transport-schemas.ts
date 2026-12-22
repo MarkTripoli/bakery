@@ -14834,7 +14834,7 @@ const transportSchemas = {
           "name": "externalTicketIds",
           "type": "uuid[]",
           "required": false,
-          "description": "The issues, by external ticket id, this batch may start, in number order. Each one is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository.",
+          "description": "The issues, by external ticket id, this batch may start, in number order. The start is refused, and nothing is stored, when any of them is closed, belongs to another repository or is not a numbered issue from an enabled source. Each one that is accepted is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository.",
           "bounds": {
             "minItems": 1,
             "maxItems": 20
