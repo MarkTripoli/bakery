@@ -146,7 +146,7 @@ test("a text extract the server refuses as not matching its record turns Downloa
   await expectRefusedPage(page);
 });
 
-test("HTML is shown as inert text: the markup is escaped characters, nothing runs, nothing is fetched", async ({ page }) => {
+test("HTML is shown as a closed mock: framed with no permissions, nothing runs, nothing is fetched", async ({ page }) => {
   const html = [
     "<!doctype html><html><head>",
     '<link rel="stylesheet" href="https://hostile.example/a.css">',
@@ -167,18 +167,22 @@ test("HTML is shown as inert text: the markup is escaped characters, nothing run
     content: html,
   });
   await page.goto(PATH);
-  // Nothing was probed, so the declared type decides: text, drawn as characters.
   const preview = page.getByRole("region", { name: "Preview" });
   await expect(preview).toBeVisible();
-  await expect.poll(() => preview.evaluate((node) => node.textContent ?? ""))
-    .toContain(html);
-  // The markup is characters, not elements: the preview holds none of its tags.
-  await expect(preview.locator("script, img, iframe, link, style")).toHaveCount(
-    0,
+  const mock = preview.locator("iframe[data-slot='artifact-mock']");
+  await expect(mock).toHaveCount(1);
+  await expect(mock).toHaveAttribute("sandbox", "");
+  await expect(mock).toHaveAttribute("referrerpolicy", "no-referrer");
+  expect(await mock.getAttribute("src")).toBeNull();
+  const framed = await mock.getAttribute("srcdoc") ?? "";
+  expect(framed).toContain("Content-Security-Policy");
+  expect(framed).toContain("default-src 'none'");
+  expect(framed.indexOf("Content-Security-Policy")).toBeLessThan(
+    framed.indexOf("hostile.example"),
   );
-  await expect(page.locator("iframe, img[src*='hostile.example']")).toHaveCount(
-    0,
-  );
+  await expect(preview.locator("script, img, link, style")).toHaveCount(0);
+  await expect(page.locator("iframe")).toHaveCount(1);
+  await expect(page.locator("img[src*='hostile.example']")).toHaveCount(0);
   await expect(page.getByTestId("artifact-retrieval-download")).toBeEnabled();
   await page.waitForLoadState("networkidle");
   expect(hostile).toEqual([]);

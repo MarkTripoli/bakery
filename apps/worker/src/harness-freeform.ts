@@ -26,6 +26,11 @@ import {
 import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
+import {
+  type FreeformFile,
+  isFreeformFileFault,
+  publishFreeformFiles,
+} from "./freeform-files.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import type { PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
@@ -476,6 +481,7 @@ export async function freeformOutcome(options: {
   limits: FreeformLimits;
   source: string;
   extra?: Record<string, JsonValue>;
+  files?: readonly FreeformFile[];
 }): Promise<ExecutionOutcome> {
   const judged = judgedCommit(options.assignment);
   let artifact: ArtifactRef;
@@ -530,9 +536,18 @@ export async function freeformOutcome(options: {
   if (route === undefined && options.stop === "max_cost") {
     return stoppedAtSpendLimitFault(artifact, options.limits);
   }
+  const files = await publishFreeformFiles({
+    assignment: options.assignment,
+    publish: options.publish,
+    signal: options.signal,
+    files: options.files ?? [],
+    source: options.source,
+    ...(judged === undefined ? {} : { subjectHeadSha: judged }),
+  });
+  if (isFreeformFileFault(files)) return files;
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,
-    artifacts: [artifact],
+    artifacts: [artifact, ...files],
     status: statusOfStop(options.stop),
     ...(handoff === undefined ? {} : { handoff }),
     ...options.extra,
