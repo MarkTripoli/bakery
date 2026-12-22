@@ -29,6 +29,7 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   connectivityState,
   evaluateReadiness,
+  workerHostStatus,
 } from "@bakery/persistence/machine-readiness";
 
 /**
@@ -128,7 +129,11 @@ async function resourceStateForScope(
     capabilities: host.capabilities as JsonValue,
     toolchainVersions: host.toolchain_versions as JsonValue,
     slots: host.slots,
-    status: host.status,
+    status: workerHostStatus({
+      status: host.status,
+      desiredMode: host.desired_mode,
+      connectivity,
+    }),
     desiredMode: host.desired_mode,
     connectivity,
     readiness: readiness.state,
