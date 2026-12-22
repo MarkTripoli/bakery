@@ -197,3 +197,20 @@ test("a prompt over the limit fails in plain words", () => {
     true,
   );
 });
+
+test("a prompt exactly at the limit is one an agent accepts", () => {
+  const request = readFreeformRequest(
+    {
+      attemptId: "attempt-at-limit",
+      input: {
+        prompt: "p".repeat(FREEFORM_PROMPT_MAX_CHARACTERS),
+        maxTurns: 5,
+        timeout: "5m",
+        maxCostUsd: 1,
+        allowedTools: ["Read"],
+      },
+    } as unknown as JobAssignment,
+    { prefix: "CLAUDE_HARNESS", title: "t" },
+  );
+  assertEquals("prompt" in request, true);
+});

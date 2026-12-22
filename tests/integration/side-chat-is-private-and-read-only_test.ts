@@ -566,6 +566,7 @@ async function seedSignedOffPlanOfOtherType(
   fixture: Fixture,
   seed: Seed,
   taskId: string,
+  approvalAskedAt = "2026-12-21T17:30:00.000Z",
 ) {
   const db = fixture.pgDatabase;
   const workflowId = crypto.randomUUID();
@@ -631,8 +632,10 @@ async function seedSignedOffPlanOfOtherType(
   await db.query(
     `insert into bakery.artifact_versions
        (id, organization_id, artifact_id, task_id, run_id, run_step_id,
-        revision, author_id, metadata, content, sha256, size_bytes, media_type)
-     values ($1, $2, $3, $4, $5, $6, 1, $7, '{}', $8, $9, $10, 'text/markdown')`,
+        revision, author_id, metadata, content, sha256, size_bytes, media_type,
+        created_at)
+     values ($1, $2, $3, $4, $5, $6, 1, $7, '{}', $8, $9, $10, 'text/markdown',
+             '2026-12-21T17:20:00.000Z')`,
     [
       planVersionId,
       seed.organizationId,
@@ -649,12 +652,12 @@ async function seedSignedOffPlanOfOtherType(
   await db.query(
     `insert into bakery.questions (organization_id, kind, conversation_id,
        task_id, run_id, generation, prompt, status, decision, decided_at,
-       decision_comment, step_key)
+       decision_comment, step_key, subject_type, subject_id, created_at)
      values ($1, 'approval', $2, $3, $4, 1, 'Approve the plan?', 'answered',
              'approve', '2026-12-21T17:34:26.682Z',
              'Approved. Keep every earlier condition.',
-             'plan_signoff.approve')`,
-    [seed.organizationId, seed.conversationId, taskId, runId],
+             'plan_signoff.approve', 'run_step', $4, $5)`,
+    [seed.organizationId, seed.conversationId, taskId, runId, approvalAskedAt],
   );
   return { runId, plan, planVersionId };
 }
@@ -689,4 +692,24 @@ test("task state finds a signed-off plan the plan step stored as another type", 
         publishedPlanVersionId(transaction, seed.organizationId, runId),
     );
     assertEquals(bound, planVersionId);
+  }));
+
+test("an approval asked before the plan existed does not sign off that plan", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "plan-asked-before");
+    const taskId = await seedTask(fixture, seed);
+    const { plan } = await seedSignedOffPlanOfOtherType(
+      fixture,
+      seed,
+      taskId,
+      "2026-12-21T17:10:00.000Z",
+    );
+    const state = await readTaskState(
+      fixture.runtimePgDatabase,
+      seed.organizationId,
+      taskId,
+    );
+    assertEquals(state?.approvedPlan?.approved, false);
+    assertEquals(state?.approvedPlan?.text, plan);
+    assertEquals(state?.approvedPlan?.approval, null);
   }));

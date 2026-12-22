@@ -43,8 +43,9 @@ async function readRunPlanText(
     `select version.content, plan.approved, plan.decided_at, plan.note
        from (
          select coalesce(question.plan_version_id,
-                  ${runPlanVersionSql("$1", "question.run_id", "$3")})
-                  as version_id,
+                  case when question.subject_type = 'run_step'
+                       then ${runPlanVersionSql("$1", "question.run_id", "$3")}
+                  end) as version_id,
                 true as approved, question.created_at as at, 0 as rank,
                 question.decided_at,
                 coalesce(nullif(question.decision_comment, ''),
@@ -73,7 +74,10 @@ async function readRunPlanText(
        join bakery.artifact_versions version
          on version.organization_id = $1 and version.id = plan.version_id
       where version.purged_at is null and version.content is not null
-      order by plan.at desc, plan.rank asc
+        and (plan.rank = 1 or version.created_at <= plan.at)
+      order by case when plan.rank = 1 then version.created_at else plan.at end
+               desc,
+               plan.rank asc
       limit 1`,
     [organizationId, taskId, RUN_PLAN_ARTIFACT_TYPE],
   );
