@@ -111,6 +111,10 @@ test("an evidence code with no home is unknown, the known ones are not", () => {
   assertEquals(unknownEvidence(["candidate_moved", "something_new"]), true);
 });
 
+test("a failed run step is known evidence", () => {
+  assertEquals(unknownEvidence(["run_step_failed:implement"]), false);
+});
+
 test("a button shows only when the trace lists the action", () => {
   const listed = deliveryTrace(trace({ allowedActions: ["rollback"] }));
   assert(mayDo(listed, "rollback", true));
