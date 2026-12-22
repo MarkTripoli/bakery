@@ -616,6 +616,7 @@ export const WorkflowImplementedAction = Object.freeze(
     WorkflowVersionsPublish: "workflowVersions.publish",
     WorkflowActivationsCreate: "workflowActivations.create",
     WorkflowsValidate: "workflows.validate",
+    WorkflowTestRunsCreate: "workflowTestRuns.create",
     WorkflowListingsCreate: "workflowListings.create",
     WorkflowDefinitionProposalsGet: "workflowDefinitionProposals.get",
     WorkflowDefinitionProposalDecisionsCreate:

@@ -2689,6 +2689,31 @@
     },
     {
       "group": "Definitions",
+      "method": "POST",
+      "path": "/v1/workflow-test-runs",
+      "action": "workflowTestRuns.create",
+      "access": "Developer",
+      "permission": "workflow:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "WorkflowTestRunCreate",
+      "output": "WorkflowTestRun",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
       "method": "GET",
       "path": "/v1/workflow-actions",
       "action": "workflowActions.list",

@@ -855,6 +855,78 @@ nodeTest(
         assertEquals(validated.status, 200);
       });
 
+      await test.test("5b-7 a test run answers invalid, unsupported or a walk, beside the validation report", async () => {
+        const reportOf = async (definition: unknown) => {
+          const response = await send(
+            "POST",
+            "/v1/workflow-validations",
+            command({ body: { definition } }),
+          );
+          assertEquals(response.status, 200);
+          return await response.json() as Record<string, unknown>;
+        };
+        const testRunOf = async (definition: unknown) => {
+          const response = await send(
+            "POST",
+            "/v1/workflow-test-runs",
+            command({ body: { definition } }),
+          );
+          assertEquals(response.status, 200, await response.clone().text());
+          return await response.json() as {
+            outcome: string;
+            validation: Record<string, unknown>;
+            declaredOutputs: unknown[];
+            steps: { key: string }[];
+            stoppedAt: string | null;
+            engineError: unknown;
+            sampleErrors: unknown[];
+          };
+        };
+        const notRun = {
+          declaredOutputs: [],
+          steps: [],
+          stoppedAt: null,
+          engineError: null,
+          sampleErrors: [],
+        };
+
+        const invalid = {
+          kind: "fixed",
+          steps: [{ id: "first", uses: "secret.value.action" }],
+        };
+        const invalidRun = await testRunOf(invalid);
+        assertEquals(invalidRun, {
+          outcome: "invalid",
+          validation: await reportOf(invalid),
+          ...notRun,
+        });
+        assertEquals(invalidRun.validation.valid, false);
+
+        const unsupportedRun = await testRunOf(validDefinition);
+        assertEquals(unsupportedRun, {
+          outcome: "unsupported",
+          validation: await reportOf(validDefinition),
+          ...notRun,
+        });
+        assertEquals(unsupportedRun.validation.valid, true);
+
+        const grammar = {
+          apiVersion: "bakery.dev/v1",
+          kind: "workflow",
+          name: "test-run-flow",
+          description: "Walks one step on generated output.",
+          inputs: { target: { type: "string", required: true } },
+          steps: [{ id: "first", uses: "workflow.noop", with: {} }],
+        };
+        const walked = await testRunOf(grammar);
+        assertEquals(walked.outcome, "finished");
+        assertEquals(walked.validation, await reportOf(grammar));
+        assertEquals(walked.validation.valid, true);
+        assertEquals(walked.steps.map((step) => step.key), ["first"]);
+        assertEquals(walked.engineError, null);
+        assertEquals(walked.sampleErrors, []);
+      });
+
       type Problem = {
         code: string;
         reason?: string;

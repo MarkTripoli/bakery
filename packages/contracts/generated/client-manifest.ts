@@ -2735,6 +2735,32 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "POST",
+      "path": "/v1/workflow-test-runs",
+      "action": "workflowTestRuns.create",
+      "access": "Developer",
+      "permission": "workflow:read",
+      "input": "WorkflowTestRunCreate",
+      "output": "WorkflowTestRun",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "GET",
       "path": "/v1/workflow-actions",
       "action": "workflowActions.list",
@@ -23813,6 +23839,7 @@ export const clientManifest = {
             "agentPowerGrants.create",
             "agentPowerGrants.delete",
             "workflows.validate",
+            "workflowTestRuns.create",
             "workflowActions.list",
             "workflowActions.get",
             "agents.list",
@@ -28821,6 +28848,493 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "WorkflowTestRunCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "description": "Unsaved workflow draft to test, in the same shape a draft saves; it goes through exactly the checks workflows.validate and publication apply, and it is never stored. WorkflowTestRunCreate.definition must contain at most 100000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 100000
+        },
+        "inputs": {
+          "description": "Sample values for the draft's declared workflow inputs, as a JSON object keyed by input name. Each value must match the declared input type; a declared input left out gets a placeholder built from its type. WorkflowTestRunCreate.inputs must contain at most 100000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 100000
+        },
+        "stepOutputs": {
+          "description": "Sample outputs for chosen steps, used instead of the placeholder built from each step's declared output shape; at most one per step key, and each must match that shape. WorkflowTestRunCreate.stepOutputs must contain at most 100 items.",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stepKey": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Step the sample belongs to: its qualified id (dot-joined step ids from the root, lane ids included) applies to every iteration, while a run key with @n after each enclosing repeat, forEach or route applies to that iteration only and wins over the qualified id. WorkflowTestRunStepOutput.stepKey must contain at most 300 characters."
+              },
+              "output": {
+                "description": "Value the step completes with in the test run; later steps and conditions read it as they would read the step's real output. WorkflowTestRunStepOutput.output must contain at most 100000 UTF-8 bytes.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "x-utf8-max-bytes": 100000
+              }
+            },
+            "required": [
+              "stepKey",
+              "output"
+            ],
+            "additionalProperties": false,
+            "description": "Sample outputs for chosen steps, used instead of the placeholder built from each step's declared output shape; at most one per step key, and each must match that shape. Each array item follows this format."
+          }
+        }
+      },
+      "required": [
+        "definition"
+      ],
+      "additionalProperties": false,
+      "description": "Starts a test run of an unsaved workflow draft: the draft is validated as a saved version would be, then the run engine walks it once with every step completing on sample output. Nothing is stored, dispatched to a worker, charged or published.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema2": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
@@ -58986,6 +59500,7 @@ export const clientManifest = {
                   "agentPowerGrants.create",
                   "agentPowerGrants.delete",
                   "workflows.validate",
+                  "workflowTestRuns.create",
                   "workflowActions.list",
                   "workflowActions.get",
                   "agents.list",
@@ -87566,6 +88081,7 @@ export const clientManifest = {
             "agentPowerGrants.create",
             "agentPowerGrants.delete",
             "workflows.validate",
+            "workflowTestRuns.create",
             "workflowActions.list",
             "workflowActions.get",
             "agents.list",
@@ -93689,6 +94205,1096 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "WorkflowTestRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "invalid",
+            "unsupported",
+            "finished",
+            "failed",
+            "canceled",
+            "timed_out",
+            "needs_human",
+            "paused",
+            "step_limit_reached",
+            "engine_error"
+          ],
+          "description": "How the test run ended: invalid when validation or the sample values failed and nothing ran; unsupported for a valid legacy flat definition the run engine does not walk; finished when every step completed or was skipped; failed, canceled, timed_out or needs_human when a step outside any repeat ended that way; paused when a repeat reached its allowed tries; step_limit_reached when the walk hit the test-run step cap; engine_error when the run engine refused to continue."
+        },
+        "validation": {
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean",
+              "description": "Whether the validation completed without errors."
+            },
+            "errors": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "description": "Contract-defined errors associated with the validation report record. Each array item follows this format."
+              },
+              "description": "Contract-defined errors associated with the validation report record. ValidationReport.errors must contain at most 100 items."
+            },
+            "warnings": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "description": "Non-blocking validation findings. Each array item follows this format."
+              },
+              "description": "Non-blocking validation findings. ValidationReport.warnings must contain at most 100 items."
+            },
+            "normalizedDigest": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "Digest of the normalized specification."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ValidationReport.normalizedDigest may be null in this transport value."
+            },
+            "graph": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "Step dependency graph of a statically valid definition; omitted when the definition is invalid."
+            },
+            "requiresRepository": {
+              "description": "Whether a statically valid definition needs a repository checkout; omitted when the definition is invalid.",
+              "type": "boolean"
+            },
+            "registryVersion": {
+              "description": "Workflow action registry version the definition was checked against; omitted when the definition is invalid.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "registryDigest": {
+              "description": "Digest of the workflow action registry metadata the definition was checked against; omitted when the definition is invalid.",
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "stepBindings": {
+              "description": "Effective agent binding of each top-level workflow step: the level that supplied the agent version, its revision and digest, and the capabilities the step requires; omitted when the definition is invalid. ValidationReport.stepBindings must contain at most 100 items.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "stepId": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Identifier of the workflow step."
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "rpi.research",
+                      "rpi.design",
+                      "rpi.plan",
+                      "harness.implement",
+                      "harness.repair",
+                      "quality.check",
+                      "review.independent",
+                      "tool.call",
+                      "coordination.split",
+                      "delivery.candidate_evidence",
+                      "delivery.prepare",
+                      "delivery.open_pull_request",
+                      "delivery.push_run_branch",
+                      "delivery.merge",
+                      "delivery.deploy",
+                      "delivery.health",
+                      "agent.freeform",
+                      "workflow.noop",
+                      "workflow.stop",
+                      "human.approval",
+                      "workflow.child_run",
+                      "workflow.start",
+                      "human.ask",
+                      "people.tag",
+                      "artifact.publish",
+                      "memory.promote",
+                      "evaluation.sample",
+                      "evaluation.check",
+                      "evaluation.score",
+                      "task.brief",
+                      "secret.identity.read",
+                      "http.request",
+                      "message.send",
+                      "document.write",
+                      "workflow.decision"
+                    ],
+                    "description": "Registered workflow action the step runs."
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "step",
+                      "workflow",
+                      "profile",
+                      "none"
+                    ],
+                    "description": "Level that supplied the agent version: step (the step's own agentVersionId), workflow (the definition's agents map), profile, or none. Precedence is step, then workflow, then profile. workflows.validate never emits profile because it has no repository profile; none there means admission falls back to the repository profile binding, which admission alone resolves."
+                  },
+                  "agentVersionId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Immutable agent version bound at the step or workflow level, or null when the step has none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowStepBinding.agentVersionId may be null in this transport value."
+                  },
+                  "revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "Revision number of the bound agent version, or null when unbound. WorkflowStepBinding.revision must be at least 1."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowStepBinding.revision may be null in this transport value."
+                  },
+                  "digest": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$",
+                        "description": "Content digest of the bound agent version as 64 lowercase hexadecimal characters without a prefix, or null when unbound."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowStepBinding.digest may be null in this transport value."
+                  },
+                  "requiredCapabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "model",
+                        "web",
+                        "paper",
+                        "git",
+                        "shell",
+                        "browser",
+                        "reviewer",
+                        "integration",
+                        "delivery",
+                        "storage",
+                        "secret.identity"
+                      ],
+                      "description": "Capabilities the step's action requires of its agent. Each array item follows this format."
+                    },
+                    "description": "Capabilities the step's action requires of its agent."
+                  },
+                  "modelBillingRequired": {
+                    "type": "boolean",
+                    "description": "Whether the step's action needs an agent version with a billed model while the organization enforces spend limits."
+                  }
+                },
+                "required": [
+                  "stepId",
+                  "action",
+                  "source",
+                  "agentVersionId",
+                  "revision",
+                  "digest",
+                  "requiredCapabilities",
+                  "modelBillingRequired"
+                ],
+                "additionalProperties": false,
+                "description": "Effective agent binding of each top-level workflow step: the level that supplied the agent version, its revision and digest, and the capabilities the step requires; omitted when the definition is invalid. Each array item follows this format."
+              }
+            },
+            "compilerVersion": {
+              "description": "Identity of the workflow compiler whose normalization and digest rules produced semanticDigest.",
+              "type": "string",
+              "maxLength": 65536
+            },
+            "semanticDigest": {
+              "description": "ValidationReport.semanticDigest may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "Compiler semantic digest of the normalized definition, identical for equivalent JSON and YAML formatting and different for execution-affecting edits; null when the compiler rejected the definition."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "compilerDiagnostics": {
+              "description": "Compiler findings with JSON Pointer path, stable code and catalogued message, never a submitted value. Advisory: they do not change valid. ValidationReport.compilerDiagnostics must contain at most 100 items.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "description": "Compiler findings with JSON Pointer path, stable code and catalogued message, never a submitted value. Advisory: they do not change valid. Each array item follows this format."
+              }
+            }
+          },
+          "required": [
+            "valid",
+            "errors",
+            "warnings",
+            "normalizedDigest"
+          ],
+          "additionalProperties": false,
+          "description": "The same report workflows.validate returns for this definition, including organization-scoped agent binding, skill, tool and chain checks; the test run walks the draft only when it is valid."
+        },
+        "declaredOutputs": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stepId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Qualified id of the step, dot-joined from the root with lane ids included; a later step references a field as $step.<stepId>.<path>."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "wait"
+                ],
+                "description": "Whether the step runs a registered workflow action or waits for a duration or an event."
+              },
+              "uses": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Registered workflow action whose output contract the shape comes from; null for a wait."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowStepOutputDeclaration.uses may be null in this transport value."
+              },
+              "fields": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Field names from the step's output root to this field; empty for the whole output. Each array item follows this format."
+                      },
+                      "description": "Field names from the step's output root to this field; empty for the whole output. WorkflowStepOutputField.path must contain at most 8 items."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "null",
+                        "string",
+                        "number",
+                        "integer",
+                        "boolean",
+                        "list",
+                        "object",
+                        "json"
+                      ],
+                      "description": "Value type, with nullability reported separately in nullable: json means any JSON value whose fields cannot be referenced, list a list whose items cannot be referenced one by one, and null a field that only ever holds null."
+                    },
+                    "itemType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "null",
+                            "string",
+                            "number",
+                            "integer",
+                            "boolean",
+                            "list",
+                            "object",
+                            "json"
+                          ],
+                          "description": "Type of each item when type is list; null for every other type."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkflowStepOutputField.itemType may be null in this transport value."
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "Whether the step always sets the field; a reference to a field that is not required reads null when it is absent."
+                    },
+                    "nullable": {
+                      "type": "boolean",
+                      "description": "Whether the field may hold null even when present."
+                    },
+                    "allowedValues": {
+                      "anyOf": [
+                        {
+                          "maxItems": 256,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The only strings the field can hold when it is an enumerated string; null otherwise. Each array item follows this format."
+                          },
+                          "description": "The only strings the field can hold when it is an enumerated string; null otherwise. WorkflowStepOutputField.allowedValues must contain at most 256 items."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkflowStepOutputField.allowedValues may be null in this transport value."
+                    },
+                    "sensitive": {
+                      "type": "boolean",
+                      "description": "Whether the field is a secret or holds one at any depth; the compiler refuses a reference to it, so a builder should not offer it."
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "type",
+                    "itemType",
+                    "required",
+                    "nullable",
+                    "allowedValues",
+                    "sensitive"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The whole output first (empty path), then each nested field depth first, at most 200 entries and 8 levels deep; a field that is itself a secret is listed but its children are not. Each array item follows this format."
+                },
+                "description": "The whole output first (empty path), then each nested field depth first, at most 200 entries and 8 levels deep; a field that is itself a secret is listed but its children are not. WorkflowStepOutputDeclaration.fields must contain at most 200 items."
+              }
+            },
+            "required": [
+              "stepId",
+              "kind",
+              "uses",
+              "fields"
+            ],
+            "additionalProperties": false,
+            "description": "Typed output of every action and wait step in authored order, whether or not this test run reached it, so a builder can offer earlier steps' fields by name; empty when the draft is invalid or unsupported. Each array item follows this format."
+          },
+          "description": "Typed output of every action and wait step in authored order, whether or not this test run reached it, so a builder can offer earlier steps' fields by name; empty when the draft is invalid or unsupported. WorkflowTestRun.declaredOutputs must contain at most 1000 items."
+        },
+        "steps": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Run key of the step: its qualified id with @n after each enclosing repeat, forEach or route, the same key a real run records."
+              },
+              "stepId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Qualified id of the step, dot-joined from the root with lane ids included; matches stepId in declaredOutputs."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "wait"
+                ],
+                "description": "Whether the step runs a registered workflow action or waits for a duration or an event."
+              },
+              "uses": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Registered workflow action the step runs; null for a wait."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowTestRunStep.uses may be null in this transport value."
+              },
+              "input": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "JSON string value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "JSON number value."
+                      },
+                      {
+                        "type": "boolean",
+                        "description": "JSON boolean value."
+                      },
+                      {
+                        "type": "null",
+                        "description": "JSON null value."
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "description": "JSON array value."
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "description": "JSON object key."
+                        },
+                        "additionalProperties": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "description": "JSON object value."
+                      }
+                    ],
+                    "description": "Input the run engine resolved for an action step from its with mapping and the earlier outputs it references; null for a wait."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowTestRunStep.input may be null in this transport value."
+              },
+              "output": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "Output the step completed on in this test run, which later steps and conditions read."
+              },
+              "outputSource": {
+                "type": "string",
+                "enum": [
+                  "sample",
+                  "generated",
+                  "projected"
+                ],
+                "description": "Where the output came from: sample when the request supplied it, projected when the engine completes the action from its own input as in a real run, generated when it is a placeholder built from the step's declared output shape."
+              }
+            },
+            "required": [
+              "key",
+              "stepId",
+              "kind",
+              "uses",
+              "input",
+              "output",
+              "outputSource"
+            ],
+            "additionalProperties": false,
+            "description": "Steps the run engine dispatched, in the order it dispatched them, each with its resolved input and the output it completed on; empty when nothing ran. Each array item follows this format."
+          },
+          "description": "Steps the run engine dispatched, in the order it dispatched them, each with its resolved input and the output it completed on; empty when nothing ran. WorkflowTestRun.steps must contain at most 1000 items."
+        },
+        "stoppedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Run key of the step the run ended on when it halted or paused at one; null when it finished, never started, or stopped for another reason."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowTestRun.stoppedAt may be null in this transport value."
+        },
+        "engineError": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                },
+                "code": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                }
+              },
+              "required": [
+                "path",
+                "code",
+                "message"
+              ],
+              "additionalProperties": false,
+              "description": "Fixed-text refusal the run engine gave when outcome is engine_error, for example a condition that did not evaluate to a boolean; null otherwise. It never echoes a submitted value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowTestRun.engineError may be null in this transport value."
+        },
+        "sampleErrors": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+              },
+              "code": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+              }
+            },
+            "required": [
+              "path",
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "description": "Problems with the submitted sample inputs or step outputs, each at a JSON Pointer into the request; when any exist the outcome is invalid and nothing ran. Each array item follows this format."
+          },
+          "description": "Problems with the submitted sample inputs or step outputs, each at a JSON Pointer into the request; when any exist the outcome is invalid and nothing ran. WorkflowTestRun.sampleErrors must contain at most 100 items."
+        }
+      },
+      "required": [
+        "outcome",
+        "validation",
+        "declaredOutputs",
+        "steps",
+        "stoppedAt",
+        "engineError",
+        "sampleErrors"
+      ],
+      "additionalProperties": false,
+      "description": "Result of one test run of an unsaved workflow draft through workflowTestRuns.create: the validation report publication would give, the typed output each step declares, and the steps the run engine walked with the sample output each completed on. A test run stores nothing and dispatches no step to a worker.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
