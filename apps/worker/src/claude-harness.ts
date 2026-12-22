@@ -16,6 +16,10 @@ import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { harnessStepPrompt } from "./step-prompt.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
+import {
+  claudeCredentialSecrets,
+  writeClaudeSignInCopy,
+} from "./claude-credentials.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
@@ -61,7 +65,6 @@ import {
   createHarnessBusyLatch,
   HARNESS_REPAIR_ACTION,
   harnessCanceledOutcome,
-  harnessCredentialSecrets,
   harnessCredentialUnavailable,
   harnessFault as commonHarnessFault,
   harnessHeadRevision,
@@ -1403,10 +1406,9 @@ export async function prepareClaudeAuth(
   if (!(await claudeAuthSourceAvailable(sourceRoot))) {
     throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
   }
-  const copied = await copyClaudeAllowlist(
-    sourceRoot,
-    destinationRoot,
-    CLAUDE_AUTH_ALLOWLIST,
+  const copied = await writeClaudeSignInCopy(
+    join(sourceRoot, CLAUDE_AUTH_ALLOWLIST[0]),
+    join(destinationRoot, CLAUDE_AUTH_ALLOWLIST[0]),
   );
   if (!copied) throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
 }
@@ -1712,7 +1714,7 @@ async function executeClaudeHarness(
     source: "claude-harness",
     secrets: async () => [
       ...(restore.secrets ?? []),
-      ...await harnessCredentialSecrets(
+      ...await claudeCredentialSecrets(
         join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
       ),
     ],
@@ -1937,7 +1939,7 @@ async function executeClaudeHarness(
       if (changed) return changed;
       let refreshedSecrets: readonly string[];
       try {
-        refreshedSecrets = await harnessCredentialSecrets(
+        refreshedSecrets = await claudeCredentialSecrets(
           join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
         );
       } catch {
@@ -2390,7 +2392,7 @@ function claudeCredentials(
     variables: CLAUDE_MODEL_KEY_VARIABLES,
     prepareNative: async () => prepareClaudeAuth(await source(), configPath),
     nativeSecrets: async () =>
-      harnessCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
+      claudeCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
     unavailable: () =>
       harnessCredentialUnavailable(
         "CLAUDE",
@@ -2556,7 +2558,7 @@ export function createClaudeHarnessExecutor(
         assignment,
         options.authSourceDir,
       );
-      return await harnessCredentialSecrets(
+      return await claudeCredentialSecrets(
         join(source, CLAUDE_AUTH_ALLOWLIST[0]),
       );
     },

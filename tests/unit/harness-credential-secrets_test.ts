@@ -80,7 +80,7 @@ test("an unreadable credential file fails closed without leaking a value (#430)"
         const big = join(directory, "big.json");
         await writeFile(
           big,
-          JSON.stringify({ token: TOKEN_A, pad: "p".repeat(70 * 1024) }),
+          JSON.stringify({ token: TOKEN_A, pad: "p".repeat(1100 * 1024) }),
         );
         return big;
       }],

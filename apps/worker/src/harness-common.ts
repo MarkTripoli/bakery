@@ -82,21 +82,20 @@ export type BoundedHarnessOutputHandler = (
   chunk: Uint8Array,
 ) => void;
 
-const CREDENTIAL_FILE_MAX_BYTES = 64 * 1024;
+const CREDENTIAL_FILE_MAX_BYTES = 1024 * 1024;
 const CREDENTIAL_SECRET_MIN_LENGTH = 16;
 const CREDENTIAL_WALK_MAX_DEPTH = 6;
 const CREDENTIAL_WALK_MAX_LEAVES = 64;
 const CREDENTIAL_SECRETS_MAX_BYTES = 4_096;
 
-export async function harnessCredentialSecrets(
+export async function readHarnessCredentialFile(
   file: string,
-  secretPart: (parsed: unknown) => unknown = (parsed) => parsed,
-): Promise<readonly string[]> {
+): Promise<unknown> {
   let info: Stats;
   try {
     info = await lstat(file);
   } catch (error) {
-    if (isNotFound(error)) return [];
+    if (isNotFound(error)) return undefined;
     throw new Error("HARNESS_CREDENTIAL_FILE_INVALID", { cause: error });
   }
   if (
@@ -105,12 +104,19 @@ export async function harnessCredentialSecrets(
   ) {
     throw new Error("HARNESS_CREDENTIAL_FILE_INVALID");
   }
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(await readFile(file, "utf8"));
+    return JSON.parse(await readFile(file, "utf8"));
   } catch {
     throw new Error("HARNESS_CREDENTIAL_FILE_INVALID");
   }
+}
+
+export async function harnessCredentialSecrets(
+  file: string,
+  secretPart: (parsed: unknown) => unknown = (parsed) => parsed,
+): Promise<readonly string[]> {
+  const parsed = await readHarnessCredentialFile(file);
+  if (parsed === undefined) return [];
   const secrets = new Set<string>();
   let leaves = 0;
   const visit = (value: unknown, depth: number): void => {
