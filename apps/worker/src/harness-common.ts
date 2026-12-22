@@ -2649,7 +2649,7 @@ export async function keepFilesMainGained(
   if (conflicting.length > 0) {
     return { kind: "conflict", paths: conflicting };
   }
-  if (absent.length === 0) return { kind: "kept", paths: [] };
+  if (absent.length === 0) return NOTHING_MAIN_GAINED;
   const restored = await runHarnessGit(repository, [
     "checkout",
     mainGained.mainHead,
@@ -2664,9 +2664,7 @@ export async function keepFilesMainGained(
 function listedPaths(paths: readonly string[]): string {
   const shown = paths.slice(0, MAX_LISTED_OMITTED_PATHS);
   const more = paths.length - shown.length;
-  return more > 0
-    ? `${shown.join(", ")} and ${more} more`
-    : joinWithAnd(shown);
+  return more > 0 ? `${shown.join(", ")} and ${more} more` : joinWithAnd(shown);
 }
 
 function mainGainedFault(
