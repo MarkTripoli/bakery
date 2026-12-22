@@ -68,6 +68,8 @@ const message = (sequence: number) => ({
   sequence: String(sequence),
   intent: "discussion",
   commentContext: null,
+  reasoning: null,
+  reasoningDurationMs: null,
 });
 
 const PAGES: Record<string, { items: number[]; next: string | null }> = {

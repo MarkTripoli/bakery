@@ -100,6 +100,8 @@ const message = (
     ? "agent_request"
     : "discussion",
   commentContext: null,
+  reasoning: null,
+  reasoningDurationMs: null,
 });
 
 const turn = (

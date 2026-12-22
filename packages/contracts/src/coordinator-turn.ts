@@ -188,10 +188,27 @@ export const CoordinatorModelOutputSchema = z.object({
   "Structured coordinator turn answer emitted by the model.",
 );
 
+export const COORDINATOR_REASONING_MAX_CHARS = 8_000;
+
+export const CoordinatorReasoningSchema = z.object({
+  text: z.string().min(1).max(COORDINATOR_REASONING_MAX_CHARS).describe(
+    "The model's reasoning for this turn as the harness streamed it, trimmed to the most recent characters that fit.",
+  ),
+  durationMs: z.number().int().min(0).max(24 * 60 * 60 * 1000).describe(
+    "Milliseconds the model spent reasoning before it answered.",
+  ),
+}).strict().describe(
+  "Reasoning the agent showed while it worked on one turn; Bakery stores it on the turn's first reply so people can see how the agent got there.",
+);
+export type CoordinatorReasoning = z.infer<typeof CoordinatorReasoningSchema>;
+
 /** Worker result for one coordinator turn. */
 export const CoordinatorTurnJobOutputSchema = z.object({
   effects: z.array(CoordinatorAgentEffectSchema).max(20).describe(
     "Ordered effects Bakery applies for this turn; at most twenty.",
+  ),
+  reasoning: CoordinatorReasoningSchema.optional().describe(
+    "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
   ),
   model: z.string().min(1).max(200).describe(
     "Model identifier that produced the answer.",

@@ -83393,6 +83393,29 @@
                           },
                           "description": "Ordered effects Bakery applies for this turn; at most twenty."
                         },
+                        "reasoning": {
+                          "description": "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 8000,
+                              "description": "The model's reasoning for this turn as the harness streamed it, trimmed to the most recent characters that fit."
+                            },
+                            "durationMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 86400000,
+                              "description": "Milliseconds the model spent reasoning before it answered."
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "durationMs"
+                          ],
+                          "additionalProperties": false
+                        },
                         "model": {
                           "type": "string",
                           "minLength": 1,
@@ -116665,6 +116688,35 @@
                 }
               ],
               "description": "messages.commentContext may be null in this transport value."
+            },
+            "reasoning": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "messages.reasoning may be null in this transport value."
+            },
+            "reasoningDurationMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "messages.reasoningDurationMs may be null in this transport value."
             }
           },
           "required": [
@@ -116681,7 +116733,9 @@
             "version",
             "sequence",
             "intent",
-            "commentContext"
+            "commentContext",
+            "reasoning",
+            "reasoningDurationMs"
           ],
           "additionalProperties": false,
           "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema."
@@ -117114,6 +117168,35 @@
                 }
               ],
               "description": "messages.commentContext may be null in this transport value."
+            },
+            "reasoning": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "messages.reasoning may be null in this transport value."
+            },
+            "reasoningDurationMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "messages.reasoningDurationMs may be null in this transport value."
             }
           },
           "required": [
@@ -117130,7 +117213,9 @@
             "version",
             "sequence",
             "intent",
-            "commentContext"
+            "commentContext",
+            "reasoning",
+            "reasoningDurationMs"
           ],
           "additionalProperties": false,
           "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema."
@@ -117563,6 +117648,35 @@
                 }
               ],
               "description": "Message.commentContext may be null in this transport value."
+            },
+            "reasoning": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "Message.reasoning may be null in this transport value."
+            },
+            "reasoningDurationMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "Message.reasoningDurationMs may be null in this transport value."
             }
           },
           "required": [
@@ -117579,10 +117693,12 @@
             "version",
             "sequence",
             "intent",
-            "commentContext"
+            "commentContext",
+            "reasoning",
+            "reasoningDurationMs"
           ],
           "additionalProperties": false,
-          "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+          "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
         },
         "channel_links": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -177778,6 +177894,35 @@
                       }
                     ],
                     "description": "Message.commentContext may be null in this transport value."
+                  },
+                  "reasoning": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "Message.reasoning may be null in this transport value."
+                  },
+                  "reasoningDurationMs": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "Message.reasoningDurationMs may be null in this transport value."
                   }
                 },
                 "required": [
@@ -177794,10 +177939,12 @@
                   "version",
                   "sequence",
                   "intent",
-                  "commentContext"
+                  "commentContext",
+                  "reasoning",
+                  "reasoningDurationMs"
                 ],
                 "additionalProperties": false,
-                "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+                "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
               },
               "description": "Message items in this cursor page. Page<Message>.items must contain at most 100 items."
             },
@@ -201509,6 +201656,29 @@
                 "description": "One typed effect the live coordinator agent may ask Bakery to apply."
               },
               "description": "Ordered effects Bakery applies for this turn; at most twenty."
+            },
+            "reasoning": {
+              "description": "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000,
+                  "description": "The model's reasoning for this turn as the harness streamed it, trimmed to the most recent characters that fit."
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 86400000,
+                  "description": "Milliseconds the model spent reasoning before it answered."
+                }
+              },
+              "required": [
+                "text",
+                "durationMs"
+              ],
+              "additionalProperties": false
             },
             "model": {
               "type": "string",
@@ -365138,6 +365308,29 @@
                       },
                       "description": "Ordered effects Bakery applies for this turn; at most twenty."
                     },
+                    "reasoning": {
+                      "description": "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8000,
+                          "description": "The model's reasoning for this turn as the harness streamed it, trimmed to the most recent characters that fit."
+                        },
+                        "durationMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 86400000,
+                          "description": "Milliseconds the model spent reasoning before it answered."
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "durationMs"
+                      ],
+                      "additionalProperties": false
+                    },
                     "model": {
                       "type": "string",
                       "minLength": 1,
@@ -398514,6 +398707,35 @@
             }
           ],
           "description": "messages.commentContext may be null in this transport value."
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "messages.reasoning may be null in this transport value."
+        },
+        "reasoningDurationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "messages.reasoningDurationMs may be null in this transport value."
         }
       },
       "required": [
@@ -398530,7 +398752,9 @@
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "additionalProperties": false,
       "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema."
@@ -398963,6 +399187,35 @@
             }
           ],
           "description": "messages.commentContext may be null in this transport value."
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "messages.reasoning may be null in this transport value."
+        },
+        "reasoningDurationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "messages.reasoningDurationMs may be null in this transport value."
         }
       },
       "required": [
@@ -398979,7 +399232,9 @@
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "additionalProperties": false,
       "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema."
@@ -399412,6 +399667,35 @@
             }
           ],
           "description": "Message.commentContext may be null in this transport value."
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Message.reasoning may be null in this transport value."
+        },
+        "reasoningDurationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Message.reasoningDurationMs may be null in this transport value."
         }
       },
       "required": [
@@ -399428,10 +399712,12 @@
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "additionalProperties": false,
-      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
     },
     "channel_links": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -459823,6 +460109,35 @@
                   }
                 ],
                 "description": "Message.commentContext may be null in this transport value."
+              },
+              "reasoning": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Message.reasoning may be null in this transport value."
+              },
+              "reasoningDurationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Message.reasoningDurationMs may be null in this transport value."
               }
             },
             "required": [
@@ -459839,10 +460154,12 @@
               "version",
               "sequence",
               "intent",
-              "commentContext"
+              "commentContext",
+              "reasoning",
+              "reasoningDurationMs"
             ],
             "additionalProperties": false,
-            "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+            "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
           },
           "description": "Message items in this cursor page. Page<Message>.items must contain at most 100 items."
         },
@@ -483604,6 +483921,29 @@
             "description": "One typed effect the live coordinator agent may ask Bakery to apply."
           },
           "description": "Ordered effects Bakery applies for this turn; at most twenty."
+        },
+        "reasoning": {
+          "description": "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000,
+              "description": "The model's reasoning for this turn as the harness streamed it, trimmed to the most recent characters that fit."
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400000,
+              "description": "Milliseconds the model spent reasoning before it answered."
+            }
+          },
+          "required": [
+            "text",
+            "durationMs"
+          ],
+          "additionalProperties": false
         },
         "model": {
           "type": "string",
