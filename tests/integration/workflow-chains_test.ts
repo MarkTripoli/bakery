@@ -99,6 +99,25 @@ async function askedQuestion(fixture: SocketFixture, runId: string) {
   return found.rows[0]!;
 }
 
+async function transcriptQuestionIds(
+  fixture: SocketFixture,
+  taskId: string,
+): Promise<string[]> {
+  const response = await api(
+    fixture,
+    fixture.cookie,
+    "GET",
+    `/v1/tasks/${taskId}/transcript`,
+  );
+  assertEquals(response.status, 200);
+  const body = await response.json() as {
+    items: { kind: string; question: { id: string } | null }[];
+  };
+  return body.items.flatMap((item) =>
+    item.kind === "question" && item.question !== null ? [item.question.id] : []
+  );
+}
+
 async function openWaits(fixture: SocketFixture, runId: string) {
   const found = await fixture.pgDatabase.query<{ kind: string }>(
     `select kind from bakery.run_waits
@@ -132,6 +151,9 @@ async function askAndAnswer(answer: "yes" | "no") {
       principalIds: [fixture.principalId],
     });
     assertEquals(await openWaits(fixture, run.runId), ["human.ask"]);
+    assertEquals(await transcriptQuestionIds(fixture, run.taskId), [
+      question.id,
+    ]);
     const answered = await api(
       fixture,
       fixture.cookie,

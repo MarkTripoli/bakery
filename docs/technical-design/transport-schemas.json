@@ -46225,6 +46225,100 @@
         "selectedModel": "The task's chat model, set by the last agent request that named one; null when chat turns use the answering agent's own model."
       }
     },
+    "TurnWorkRecord": {
+      "fields": [
+        "id",
+        "conversationId",
+        "turnId",
+        "triggerMessageId",
+        "outputMessageId",
+        "outcome",
+        "failureCode",
+        "summary",
+        "toolsUsed",
+        "filesChanged",
+        "model",
+        "startedAt",
+        "finishedAt",
+        "durationMs",
+        "createdAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "conversationId": "uuid",
+        "turnId": "uuid",
+        "triggerMessageId": "uuid",
+        "outputMessageId": "uuid|null",
+        "outcome": "enum(completed|failed|canceled)",
+        "failureCode": "string|null",
+        "summary": "string",
+        "toolsUsed": "string[]",
+        "filesChanged": "string[]",
+        "model": "string|null",
+        "startedAt": "timestamp|null",
+        "finishedAt": "timestamp",
+        "durationMs": "nonnegativeInteger|null",
+        "createdAt": "timestamp"
+      },
+      "nullableFields": [
+        "outputMessageId",
+        "failureCode",
+        "model",
+        "startedAt",
+        "durationMs"
+      ],
+      "description": "What one agent turn did, written once when the turn ends: a plain summary, the tools it called, the files it changed and how it ended, linked to the message that asked and the reply it gave.",
+      "fieldDescriptions": {
+        "id": "Stable UUID identifying the work record.",
+        "conversationId": "Conversation the turn ran in.",
+        "turnId": "The agent turn this record describes; each turn has at most one record.",
+        "triggerMessageId": "The message that asked for the turn.",
+        "outputMessageId": "The first reply the turn posted, which carries the turn's reasoning; null when it posted none.",
+        "outcome": "How the turn ended: completed, failed or canceled.",
+        "failureCode": "Stable failure code when the turn failed; null otherwise.",
+        "summary": "One plain sentence saying what the turn did, such as Replied, asked 1 question.",
+        "toolsUsed": "Distinct tools the agent called, in first-use order; empty when it called none or the agent did not report them.",
+        "filesChanged": "Distinct repository-relative paths the turn changed, in first-change order; empty when it changed none.",
+        "model": "Model the turn ran on when the task's chat picked one; null when the answering agent's own model applied.",
+        "startedAt": "UTC timestamp when the turn started running; null when it ended before it started.",
+        "finishedAt": "UTC timestamp when the turn ended.",
+        "durationMs": "How long the turn ran, in milliseconds; null when it never started.",
+        "createdAt": "UTC timestamp when the record was written."
+      }
+    },
+    "TaskTranscriptItem": {
+      "fields": [
+        "sequence",
+        "kind",
+        "message",
+        "question",
+        "workRecord"
+      ],
+      "fieldTypes": {
+        "sequence": "decimalString",
+        "kind": "enum(message|question|work_record)",
+        "message": "Message|null",
+        "question": "Question|null",
+        "workRecord": "TurnWorkRecord|null"
+      },
+      "nullableFields": [
+        "message",
+        "question",
+        "workRecord"
+      ],
+      "description": "One entry of a task's transcript in the order it happened: a message, a question the agent asked or the work record of an agent turn. Agent replies carry the agent's reasoning on the message. Exactly the field named by kind is set; the others are null.",
+      "fieldDescriptions": {
+        "sequence": "Position in the task conversation, shared by every kind of entry, so entries sort into the order they happened.",
+        "kind": "Which entry this is: message, question or work_record.",
+        "message": "The message, with any reasoning the agent streamed before it, when kind is message; null otherwise.",
+        "question": "The question when kind is question; null otherwise. Questions addressed to other people are left out.",
+        "workRecord": "The turn's work record when kind is work_record; null otherwise."
+      }
+    },
+    "Page<TaskTranscriptItem>": {
+      "pageOf": "TaskTranscriptItem",
+      "description": "Cursor page of a task's transcript, newest entry first by sequence; reverse each page to show it in time order. items and nextCursor are always present, with nextCursor=null marking the earliest page; there are no page numbers or offsets."
+    },
     "WorkerBuild": {
       "fields": [
         "version",

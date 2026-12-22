@@ -124,6 +124,7 @@ function taskActionRegistry(): ActionRegistry {
     targetGet: () => null as never,
     targetSave: () => null as never,
     modelsList: () => null as never,
+    transcriptList: () => null as never,
     previewGet: () => null as never,
     previewStart: () => null as never,
     previewStop: () => null as never,
