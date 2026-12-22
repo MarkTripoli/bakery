@@ -12,6 +12,7 @@ import {
 } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
+  MAX_TEST_RUN_STEPS,
   testRunCompiledWorkflow,
   WorkflowTestRunOutcome,
   WorkflowTestRunOutputSource,
@@ -275,4 +276,118 @@ test("a wait completes on its declared outcome so the steps after it run", async
   assertEquals(run.steps[0]?.input, null);
   assertEquals(run.steps[0]?.output, { outcome: "elapsed" });
   assertEquals(run.steps.map((step) => step.key), ["pause", "after"]);
+});
+
+type SemanticNode = WorkflowSemanticDocument["steps"][number];
+
+async function compiledNoops(): Promise<{
+  document: WorkflowSemanticDocument;
+  first: SemanticNode;
+  work: SemanticNode;
+}> {
+  const document = await compile([noop("first"), noop("work")]);
+  const [first, work] = document.steps;
+  assert(first && work, "both noops compiled");
+  return { document, first, work };
+}
+
+function withSteps(
+  document: WorkflowSemanticDocument,
+  steps: SemanticNode[],
+): WorkflowSemanticDocument {
+  return { ...document, steps };
+}
+
+function endlessRepeat(
+  id: string,
+  steps: SemanticNode[],
+  bounds: { max: number; allow?: number },
+): SemanticNode {
+  return {
+    kind: "repeat",
+    id,
+    needs: [],
+    ...bounds,
+    seed: {
+      form: "mapping",
+      currentCandidate: { kind: "literal", value: {} },
+    },
+    until: { kind: "literal", value: false },
+    steps,
+    currentCandidate: { kind: "literal", value: {} },
+  };
+}
+
+test("a loop given more items than its max halts the test run at the loop as failed", async () => {
+  const { document, work } = await compiledNoops();
+  const run = testRunCompiledWorkflow(
+    withSteps(document, [{
+      kind: "forEach",
+      id: "cases",
+      needs: [],
+      items: { kind: "literal", value: ["a", "b", "c"] },
+      max: 2,
+      as: "case",
+      steps: [work],
+    }]),
+    catalog,
+    {},
+  );
+  assertEquals(run.outcome, WorkflowTestRunOutcome.Failed);
+  assertEquals(run.stoppedAt, "cases");
+  assertEquals(run.steps, []);
+  assertEquals(run.engineError, null);
+});
+
+test("a repeat that reaches its allowed tries pauses the test run at the repeat", async () => {
+  const { document, work } = await compiledNoops();
+  const run = testRunCompiledWorkflow(
+    withSteps(document, [endlessRepeat("fix", [work], { max: 3, allow: 1 })]),
+    catalog,
+    {},
+  );
+  assertEquals(run.outcome, WorkflowTestRunOutcome.Paused);
+  assertEquals(run.stoppedAt, "fix");
+  assertEquals(run.steps.map((step) => step.key), ["fix@1.work"]);
+  assertEquals(run.engineError, null);
+});
+
+test("a walk longer than the test-run step cap stops at the cap", async () => {
+  const { document, work } = await compiledNoops();
+  const nested = ["d", "c", "b", "a"].reduce<SemanticNode>(
+    (inner, id) => endlessRepeat(id, [inner], { max: 8 }),
+    work,
+  );
+  const run = testRunCompiledWorkflow(
+    withSteps(document, [nested]),
+    catalog,
+    {},
+  );
+  assertEquals(run.outcome, WorkflowTestRunOutcome.StepLimitReached);
+  assertEquals(run.steps.length, MAX_TEST_RUN_STEPS);
+  assertEquals(
+    new Set(run.steps.map((step) => step.key)).size,
+    MAX_TEST_RUN_STEPS,
+  );
+  assert(run.steps.every((step) => step.stepId === "a.b.c.d.work"));
+  assertEquals(run.stoppedAt, null);
+  assertEquals(run.engineError, null);
+});
+
+test("an engine refusal ends the test run as engine_error and keeps the steps walked before it", async () => {
+  const { document, first, work } = await compiledNoops();
+  const run = testRunCompiledWorkflow(
+    withSteps(document, [first, {
+      ...work,
+      if: { kind: "literal", value: 1 },
+    }]),
+    catalog,
+    {},
+  );
+  assertEquals(run.outcome, WorkflowTestRunOutcome.EngineError);
+  assertEquals(run.steps.map((step) => step.key), ["first"]);
+  assertEquals(run.stoppedAt, null);
+  assertEquals(run.engineError?.code, "condition_not_boolean");
+  assertEquals(run.engineError?.path, "");
+  assertEquals(run.sampleErrors, []);
 });
