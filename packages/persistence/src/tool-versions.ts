@@ -10,7 +10,7 @@ import type { PgTransactionClient } from "./postgres.ts";
 
 export const TOOL_VERSION_CHECK_PREFIX = "tool_version:";
 
-const REPOSITORY_REQUIREMENT_SCAN_LIMIT = 64;
+export const REPOSITORY_REQUIREMENT_PAGE_SIZE = 64;
 
 type Queryable = Pick<PgTransactionClient, "query">;
 
@@ -23,6 +23,12 @@ export type ToolVersionBlocker = Readonly<{
   checkId: string;
   reason: string;
 }>;
+
+type RepositoryRequirementRow = {
+  owner: string;
+  name: string;
+  config: unknown;
+};
 
 export async function loadReportedToolVersions(
   transaction: Queryable,
@@ -75,16 +81,13 @@ export function toolVersionBlockers(
   );
 }
 
-export async function loadRepositoryToolRequirements(
+async function repositoryRequirementPage(
   transaction: Queryable,
   organizationId: string,
-): Promise<RepositoryToolRequirements[]> {
-  const rows = await transaction.query<{
-    repository: string;
-    config: unknown;
-  }>(
-    `select repository.owner || '/' || repository.name as repository,
-            profile.config
+  after: RepositoryRequirementRow | null,
+): Promise<RepositoryRequirementRow[]> {
+  const rows = await transaction.query<RepositoryRequirementRow>(
+    `select repository.owner, repository.name, profile.config
        from bakery.repositories repository
        join bakery.repository_profiles profile
          on profile.organization_id = repository.organization_id
@@ -92,9 +95,39 @@ export async function loadRepositoryToolRequirements(
       where repository.organization_id = $1
         and repository.archived_at is null
         and profile.config ? 'toolRequirements'
+        and ($2::text is null
+             or (repository.owner, repository.name) > ($2::text, $3::text))
       order by repository.owner asc, repository.name asc
-      limit $2`,
-    [organizationId, REPOSITORY_REQUIREMENT_SCAN_LIMIT],
+      limit $4`,
+    [
+      organizationId,
+      after?.owner ?? null,
+      after?.name ?? null,
+      REPOSITORY_REQUIREMENT_PAGE_SIZE,
+    ],
   );
   return rows.rows;
+}
+
+export async function loadRepositoryToolRequirements(
+  transaction: Queryable,
+  organizationId: string,
+): Promise<RepositoryToolRequirements[]> {
+  const repositories: RepositoryToolRequirements[] = [];
+  let after: RepositoryRequirementRow | null = null;
+  for (;;) {
+    const page = await repositoryRequirementPage(
+      transaction,
+      organizationId,
+      after,
+    );
+    for (const row of page) {
+      repositories.push({
+        repository: `${row.owner}/${row.name}`,
+        config: row.config,
+      });
+    }
+    if (page.length < REPOSITORY_REQUIREMENT_PAGE_SIZE) return repositories;
+    after = page[page.length - 1] ?? null;
+  }
 }

@@ -17,6 +17,8 @@ import { RepositoryObservedProfileConfigSchema } from "../../packages/contracts/
 import { createClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import {
   jobToolShortfalls,
+  loadRepositoryToolRequirements,
+  REPOSITORY_REQUIREMENT_PAGE_SIZE,
   TOOL_VERSION_CHECK_PREFIX,
   toolVersionBlockers,
 } from "../../packages/persistence/src/tool-versions.ts";
@@ -243,5 +245,71 @@ test("the machine page names the tool and both versions when runs skip it", () =
   assertEquals(
     toolVersionBlockers([web], [{ tool: "git", version: "2.55" }]),
     [],
+  );
+});
+
+type StoredRepository = { owner: string; name: string; config: unknown };
+
+function repositoryStore(repositories: readonly StoredRepository[]) {
+  const pageQueries: unknown[][] = [];
+  const isAfter = (
+    repository: StoredRepository,
+    owner: string,
+    name: string,
+  ) =>
+    repository.owner > owner ||
+    (repository.owner === owner && repository.name > name);
+  const transaction = {
+    query: (_sql: string, params: unknown[]) => {
+      pageQueries.push(params);
+      const [organizationId, afterOwner, afterName, limit] = params as [
+        string,
+        string | null,
+        string | null,
+        number,
+      ];
+      const rows = organizationId !== ORGANIZATION_ID ? [] : repositories
+        .filter((repository) =>
+          afterOwner === null ||
+          isAfter(repository, afterOwner, afterName ?? "")
+        )
+        .slice(0, limit);
+      return Promise.resolve({ rows });
+    },
+  } as unknown as PgTransactionClient;
+  return { transaction, pageQueries };
+}
+
+test("the machine page names every repository that states a minimum, past the first page", async () => {
+  const count = REPOSITORY_REQUIREMENT_PAGE_SIZE * 2 + 22;
+  const repositories = Array.from({ length: count }, (_, index) => ({
+    owner: "acme",
+    name: `repo-${String(index).padStart(3, "0")}`,
+    config: { toolRequirements: NEEDS_GIT_2_40 },
+  }));
+  const { transaction, pageQueries } = repositoryStore(repositories);
+  const loaded = await loadRepositoryToolRequirements(
+    transaction,
+    ORGANIZATION_ID,
+  );
+  assertEquals(loaded.length, count);
+  assertEquals(
+    loaded.map((entry) => entry.repository),
+    repositories.map((repository) => `acme/${repository.name}`),
+  );
+  assertEquals(pageQueries.length, 3);
+  assertEquals(pageQueries[1]?.slice(1, 3), [
+    "acme",
+    `repo-${String(REPOSITORY_REQUIREMENT_PAGE_SIZE - 1).padStart(3, "0")}`,
+  ]);
+  const blockers = toolVersionBlockers(loaded, [
+    { tool: "git", version: "2.34.1" },
+  ]);
+  assertEquals(blockers.length, count);
+  assertEquals(
+    blockers.at(-1)?.checkId,
+    `${TOOL_VERSION_CHECK_PREFIX}git:acme/repo-${
+      String(count - 1).padStart(3, "0")
+    }`,
   );
 });
