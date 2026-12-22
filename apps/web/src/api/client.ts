@@ -674,6 +674,7 @@ export type QuestionListResponse = ClientOutputMap["Page<Question>"];
 export type QuestionAnswer = ClientInputMap["QuestionAnswer"];
 export type ConversationParticipantListResponse =
   ClientOutputMap["Page<ConversationParticipant>"];
+export type TaskModelListResponse = ClientOutputMap["TaskModelList"];
 export type CoordinationPlanResponse = ClientOutputMap["CoordinationPlan"];
 export type CoordinationPlanListResponse =
   ClientOutputMap["Page<CoordinationPlan>"];
@@ -3727,6 +3728,11 @@ export type BakeryApiClient = {
     readonly conversationId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ConversationParticipantListResponse>>;
+  readonly listTaskModels: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<TaskModelListResponse>>;
   readonly listCoordinationPlans: (options: {
     readonly organizationId: string;
     readonly parentTaskId: string;
@@ -8150,6 +8156,21 @@ export function createBakeryApiClient({
       try {
         const data = await client.actions["conversationParticipants.list"](
           { id: options.conversationId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listTaskModels(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskModels.list"](
+          { id: options.taskId },
           { signal: options.signal },
         );
         return { ok: true, data };

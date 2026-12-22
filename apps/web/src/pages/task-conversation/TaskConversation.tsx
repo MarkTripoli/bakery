@@ -29,7 +29,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { TaskResponse } from "../../api/client.ts";
+import type { MessageResponse, TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   applicationQueryOptions,
@@ -47,6 +47,7 @@ import {
   everyRunStepQueryOptions,
   runStepsListQueryOptions,
   taskArtifactsAllQueryOptions,
+  taskModelsQueryOptions,
 } from "../../api/query.ts";
 import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
@@ -70,6 +71,15 @@ import { latestFailedStep } from "./failed-step.ts";
 import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
 import { Composer, MESSAGE_FIELD_ID } from "./Composer.tsx";
+import { ModelPicker } from "./ModelPicker.tsx";
+import {
+  chosenModelName,
+  chosenUnavailable,
+  modelDisplayName,
+  modelForTurn,
+  modelRefused,
+  pickerState,
+} from "./chat-model-choice.ts";
 import { PeopleAddedDialog } from "../../mentions/PeopleAddedDialog.tsx";
 import {
   browserDraftStore,
@@ -100,6 +110,7 @@ import {
   stagesOf,
   stageWait,
   videoStage,
+  withSentMessages,
 } from "./model.ts";
 import { StageStrip } from "./StageStrip.tsx";
 import {
@@ -162,6 +173,7 @@ import type { TaskTool } from "../task-tools/tools.ts";
 import { useTaskPatch } from "../task-tools/useTaskPatch.ts";
 
 const POLL_MS = 3_000;
+const MODELS_POLL_MS = 30_000;
 /** While the event stream is live it drives reads; polling is a slow backstop. */
 const LIVE_POLL_MS = 10_000;
 
@@ -264,6 +276,12 @@ export function TaskConversation(
     enabled,
     refetchInterval: poll,
   });
+  const modelsQuery = taskModelsQueryOptions(api, scope, task.id);
+  const modelList = useQuery({
+    ...modelsQuery,
+    enabled,
+    refetchInterval: online ? MODELS_POLL_MS : false,
+  });
 
   const refresh = () => {
     void rereadRequests(cache, organizationId, task.currentRunId);
@@ -363,13 +381,56 @@ export function TaskConversation(
     };
   }, []);
 
+  const chosenModel = chosenModelName(
+    draft.model,
+    modelList.data?.selectedModel,
+  );
+  const [refusedModel, setRefusedModel] = useState<string | null>(null);
+  const [sentMessages, setSentMessages] = useState<readonly MessageResponse[]>(
+    [],
+  );
+  const unavailableModel = chosenUnavailable(
+    modelList.data?.items ?? [],
+    chosenModel,
+  );
+  const modelNote = draft.intent !== "ask"
+    ? null
+    : refusedModel !== null
+    ? t("tasks.conversation.model.refused", {
+      model: modelDisplayName(refusedModel),
+    })
+    : unavailableModel !== undefined && unavailableModel.reason !== null
+    ? t("tasks.conversation.model.chosenUnavailable", {
+      model: modelDisplayName(unavailableModel.model),
+      reason: t(`tasks.conversation.model.reason.${unavailableModel.reason}`),
+    })
+    : null;
+  const chooseModel = (model: string) => {
+    setDraft({ ...draft, model });
+    setRefusedModel(null);
+    if (sendPhase === "error") setSendPhase("idle");
+  };
+  const keepSentModel = (model: string) =>
+    cache.setQueryData(
+      modelsQuery.queryKey,
+      (current) =>
+        current === undefined ? current : { ...current, selectedModel: model },
+    );
+
   const send = async () => {
     if (organizationId === null || draft.body.trim() === "") return;
     const sendId = draft.sendId !== null && draft.sendBody === draft.body
       ? draft.sendId
       : crypto.randomUUID();
-    const frozen: Draft = { ...draft, sendId, sendBody: draft.body };
+    const model = modelForTurn(draft.intent, chosenModel);
+    const frozen: Draft = {
+      ...draft,
+      sendId,
+      sendBody: draft.body,
+      model: model ?? draft.model ?? null,
+    };
     setDraft(frozen);
+    setRefusedModel(null);
     setSendPhase("sending");
     const result = await api.createMessage({
       organizationId,
@@ -379,6 +440,7 @@ export function TaskConversation(
         body: frozen.body.trim(),
         clientMessageId: sendId,
         intent: frozen.intent === "ask" ? "agent_request" : "discussion",
+        ...(model === undefined ? {} : { model }),
         ...(mentionField.mentions.length > 0
           ? {
             mentions: mentionField.mentions.map((mention) =>
@@ -391,7 +453,15 @@ export function TaskConversation(
     if (!alive.current) return;
     if (result.ok) {
       mentionField.clear();
-      setDraft({ ...frozen, body: "", sendId: null, sendBody: null });
+      if (model !== undefined) keepSentModel(model);
+      setSentMessages((sent) => [...sent, result.data]);
+      setDraft({
+        ...frozen,
+        body: "",
+        sendId: null,
+        sendBody: null,
+        model: model === undefined ? frozen.model : null,
+      });
       setSendPhase("idle");
       void refresh();
       return;
@@ -399,6 +469,10 @@ export function TaskConversation(
     const failure = commandFailure(result.error);
     if (failure === "unknown") return setSendPhase("unknown");
     setDraft({ ...frozen, sendId: null, sendBody: null });
+    if (model !== undefined && modelRefused(result.error)) {
+      setRefusedModel(model);
+      return setSendPhase("idle");
+    }
     // The server refused a mention and wrote nothing: the draft stays, the
     // refused names turn red and say why.
     if (mentionField.refuse(result.error)) return setSendPhase("idle");
@@ -604,7 +678,10 @@ export function TaskConversation(
       .format(new Date(iso));
   const failed = messages.error?.kind === "problem" &&
     messages.error.problem.status === 403;
-  const transcript = chronological(messages.data?.pages ?? []);
+  const transcript = withSentMessages(
+    chronological(messages.data?.pages ?? []),
+    sentMessages.filter((message) => message.conversationId === conversationId),
+  );
   const loading = messages.isPending && !messages.isError;
   const hardError = messages.isError && messages.data === undefined;
   const stale = messages.isError && messages.data !== undefined;
@@ -1457,6 +1534,21 @@ export function TaskConversation(
                         runPaused={runPaused}
                         runBlocked={runBlocked}
                         mentionField={mentionField}
+                        modelPicker={
+                          <ModelPicker
+                            state={pickerState(modelList)}
+                            models={modelList.data?.items ?? []}
+                            chosen={chosenModel}
+                            locked={sendPhase === "sending" ||
+                              sendPhase === "unknown"}
+                            disabledReason={draft.intent === "discuss"
+                              ? t("tasks.conversation.model.disabled")
+                              : null}
+                            onChoose={chooseModel}
+                            onRetry={() => void modelList.refetch()}
+                          />
+                        }
+                        modelNote={modelNote}
                         onIntent={(intent: DraftIntent) =>
                           setDraft({ ...draft, intent })}
                         onSend={() => void send()}

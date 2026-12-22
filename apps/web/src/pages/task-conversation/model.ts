@@ -274,6 +274,21 @@ export function chronological(
   });
 }
 
+export function withSentMessages(
+  read: readonly MessageResponse[],
+  sent: readonly MessageResponse[],
+): MessageResponse[] {
+  const known = new Set(
+    read.flatMap((message) => [message.id, message.clientMessageId]),
+  );
+  const unread = sent.filter((message) =>
+    !known.has(message.id) && !known.has(message.clientMessageId)
+  );
+  return unread.length === 0
+    ? [...read]
+    : chronological([{ items: [...read, ...unread] }]);
+}
+
 export type QuestionOption = Readonly<{ id: string; label: string }>;
 
 export function questionOptions(

@@ -16,6 +16,7 @@ export type Draft = Readonly<{
   sendId: string | null;
   /** Body the `sendId` was minted for. */
   sendBody: string | null;
+  model?: string | null;
 }>;
 
 export type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -60,6 +61,9 @@ export function loadDraft(store: DraftStore | undefined, key: string): Draft {
       intent: parsed.intent === "discuss" ? "discuss" : "ask",
       sendId: typeof parsed.sendId === "string" ? parsed.sendId : null,
       sendBody: typeof parsed.sendBody === "string" ? parsed.sendBody : null,
+      model: typeof parsed.model === "string" && parsed.model !== ""
+        ? parsed.model
+        : null,
     };
   } catch {
     return EMPTY_DRAFT;
@@ -72,7 +76,7 @@ export function saveDraft(
   draft: Draft,
 ): void {
   try {
-    if (draft.body === "" && draft.sendId === null) {
+    if (draft.body === "" && draft.sendId === null && !draft.model) {
       if (draft.intent === "ask") return store?.removeItem(key);
     }
     store?.setItem(key, JSON.stringify(draft));
