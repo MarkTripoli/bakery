@@ -1089,6 +1089,7 @@ async function commitRegistration(
     url: read.url,
     headSha: read.headSha,
     baseSha: read.baseSha,
+    ...(read.headRef === undefined ? {} : { headBranch: read.headRef }),
     ...(currentAuthority.runId === null
       ? {}
       : { runId: currentAuthority.runId }),

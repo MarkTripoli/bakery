@@ -180,6 +180,9 @@ export const PullRequestRegistrationSchema = z.object({
   runId: z.string().uuid().optional().describe(
     "Workflow run of the task that opened the pull request; omitted when no run opened it. Its check runs and review cycles at the pull request's head name this pull request.",
   ),
+  headBranch: z.string().min(1).max(255).optional().describe(
+    "Branch the pull request is opened from, as the provider reports it; omitted when the provider read did not name it.",
+  ),
 }).strict().describe(
   "Registration of one pull request a task opened: where it lives and the two commits it joined.",
 );
@@ -203,8 +206,8 @@ export async function registerPullRequest(
   const inserted = await transaction.query(
     `insert into bakery.pull_requests (
        id, organization_id, task_id, repository_id, provider_number, url,
-       head_sha, base_sha, status, run_id, version
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1)
+       head_sha, base_sha, status, run_id, head_branch, version
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 1)
      on conflict (repository_id, provider_number) do nothing
      returning ${PULL_REQUEST_COLUMNS}`,
     [
@@ -218,6 +221,7 @@ export async function registerPullRequest(
       registration.baseSha,
       PullRequestStatus.Open,
       registration.runId ?? null,
+      registration.headBranch ?? null,
     ],
   );
   if (inserted.rows[0] !== undefined) {
