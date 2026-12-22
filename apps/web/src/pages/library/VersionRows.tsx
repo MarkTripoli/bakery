@@ -83,6 +83,7 @@ export function VersionRow(
         title={translate("library.workflow.versions.row", {
           version: version.revision,
         })}
+        titleLines="wrap"
         status={
           <VersionStateBadge
             version={version}

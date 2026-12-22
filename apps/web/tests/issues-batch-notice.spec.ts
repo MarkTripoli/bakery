@@ -225,8 +225,9 @@ for (
         ],
       });
       await page.goto("/tasks/issues");
-      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
-        .toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Issues from GitHub", level: 1 }),
+      ).toBeVisible();
       await expect(row(page, 201)).toBeVisible();
       await chooseFilter(page, "All open");
       await expect(row(page, 204)).toBeVisible();

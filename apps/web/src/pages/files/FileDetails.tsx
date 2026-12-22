@@ -12,7 +12,12 @@ import {
   Notice,
 } from "../../components/page-layout.tsx";
 import { PageHero } from "@/components/ui/page-hero";
-import { NothingHereState } from "../../components/states.tsx";
+import {
+  EmptyState,
+  FailedState,
+  LoadingRows,
+  NoAccessState,
+} from "@/components/ui/list-state";
 import { HelpTip } from "../../components/help-tip.tsx";
 import { ActionMenu } from "./action-menu.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -27,6 +32,7 @@ import {
   storageFileVersionsQueryOptions,
 } from "../../api/query.ts";
 import { takesTextChange } from "@bakery/contracts/task-target-types";
+import { useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -87,6 +93,7 @@ export function FileDetails(
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
   const offline = useOffline();
+  const refuses = useAccessRefusal();
   const ready = scope.organizationId !== null;
   const versions = useInfiniteQuery({
     ...storageFileVersionsQueryOptions(api, scope, file.id),
@@ -375,20 +382,33 @@ export function FileDetails(
     ? translate("files.versions.note.scratch")
     : translate("files.versions.note.working");
 
-  const versionsTab = versions.isError
+  const noAccess = (
+    <div data-testid="no-access">
+      <NoAccessState
+        body={translate("shell.states.noAccessDescription")}
+        title={translate("shell.states.noAccessTitle", {
+          page: translate("files.title"),
+        })}
+      />
+    </div>
+  );
+  const versionsTab = versions.isError && refuses(versions.error)
+    ? noAccess
+    : versions.isError
     ? (
-      <Notice tone="error">
-        {translate("files.panel.error")}
-      </Notice>
+      <FailedState
+        body={translate("files.errorBody")}
+        onRetry={() => void versions.refetch()}
+        retryLabel={translate("files.retry")}
+        title={translate("files.panel.error")}
+      />
     )
     : offline && versions.isPending
     ? <OfflineRead />
-    : versionRows.length === 0 && !versions.isPending
-    ? (
-      <p className="text-sm text-muted-foreground">
-        {translate("files.versions.empty")}
-      </p>
-    )
+    : versions.isPending
+    ? <LoadingRows label={translate("files.versions.loading")} rows={3} />
+    : versionRows.length === 0
+    ? <EmptyState body={note} title={translate("files.versions.empty")} />
     : (
       <div className="flex flex-col gap-4">
         <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
@@ -499,20 +519,26 @@ export function FileDetails(
       </InlineLink>
     );
   };
-  const usesTab = uses.isError
+  const usesTab = uses.isError && refuses(uses.error)
+    ? noAccess
+    : uses.isError
     ? (
-      <Notice tone="error">
-        {translate("files.panel.error")}
-      </Notice>
+      <FailedState
+        body={translate("files.errorBody")}
+        onRetry={() => void uses.refetch()}
+        retryLabel={translate("files.retry")}
+        title={translate("files.panel.error")}
+      />
     )
     : offline && uses.isPending
     ? <OfflineRead />
-    : useRows.length === 0 && !uses.isPending
+    : uses.isPending
+    ? <LoadingRows label={translate("files.uses.loading")} rows={3} />
+    : useRows.length === 0
     ? (
-      <NothingHereState
-        size="panel"
+      <EmptyState
+        body={translate("files.uses.empty.description")}
         title={translate("files.uses.empty.title")}
-        description={translate("files.uses.empty.description")}
       />
     )
     : (

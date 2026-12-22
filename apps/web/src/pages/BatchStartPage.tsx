@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { InlineLink } from "@/components/ui/inline-link";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,8 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import {
+  askedIssueIds,
+  chosenIssueIds,
   type ContinueMode,
   isDirty,
   planValues,
@@ -34,6 +37,7 @@ import {
   startBody,
   type StartForm,
   timeAgo,
+  unlistedIssueCount,
   validateStart,
 } from "./batches/batch-display.ts";
 import {
@@ -153,9 +157,20 @@ export function BatchStartPage() {
     : [];
   const setupLabels = composerLabels(translate as never);
   const smallest = smallestSpend(startable.data);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const chosen = chosenIssueIds(picked ?? askedIssueIds(search.issues));
   const view = startable.data === undefined
     ? null
-    : startableView(startable.data);
+    : startableView(startable.data, chosen);
+  const toggleIssue = (id: string, on: boolean) =>
+    setPicked(
+      on
+        ? [...chosen.filter((other) => other !== id), id]
+        : chosen.filter((other) => other !== id),
+    );
+  const firstIssue =
+    view?.issues.find((issue) => chosen.includes(issue.externalTicketId)) ??
+      view?.issues[0];
 
   const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const spendRequired = startable.data?.spendRequired ?? spendLimited;
@@ -176,7 +191,7 @@ export function BatchStartPage() {
   const start = useMutation({
     mutationKey: ["batches.create"],
     mutationFn: async () => {
-      const input = startBody(entered, spendRequired);
+      const input = startBody(entered, spendRequired, chosen);
       if (input === null) throw new Error("form is not valid");
       const result = await api.batches.create({
         organizationId: scope.organizationId as string,
@@ -278,7 +293,7 @@ export function BatchStartPage() {
     ? refusalText
     : null;
 
-  const plan = planValues(entered, repositoryName, locale);
+  const plan = planValues(entered, repositoryName, locale, chosen);
   const issuesPart = plan.issues === "…" ? null : translate(
     "batches.start.summary.issuesPart" as never,
     { count: Number(plan.issues) },
@@ -431,8 +446,18 @@ export function BatchStartPage() {
               key={issue.externalTicketId}
               role="listitem"
             >
+              <Checkbox
+                id={`batch-issue-${issue.externalTicketId}`}
+                checked={chosen.includes(issue.externalTicketId)}
+                onCheckedChange={(on) =>
+                  toggleIssue(issue.externalTicketId, on === true)}
+                aria-label={`#${issue.number} ${
+                  issue.title ??
+                    translate("batches.start.startable.untitled" as never)
+                }`}
+              />
               <p className="m-0 text-sm text-subtle">{index + 1}.</p>
-              <p className="m-0 min-w-0 text-sm break-words">
+              <p className="m-0 min-w-0 flex-1 text-sm break-words">
                 <InlineLink
                   href={`/tasks/issues/${issue.externalTicketId}`}
                   onClick={(event) => {
@@ -452,6 +477,15 @@ export function BatchStartPage() {
             </div>
           ))}
         </div>
+        {unlistedIssueCount(chosen, view.issues) > 0
+          ? (
+            <p className="m-0 text-sm" data-testid="batch-startable-unlisted">
+              {translate("batches.start.startable.unlisted" as never, {
+                count: unlistedIssueCount(chosen, view.issues),
+              })}
+            </p>
+          )
+          : null}
         <p className="m-0 text-xs text-subtle">
           {translate(
             (view.more
@@ -558,6 +592,7 @@ export function BatchStartPage() {
                   value={form.repositoryId}
                   onChange={(event) => {
                     setRepositoryTouched(true);
+                    setPicked([]);
                     change({ repositoryId: event.target.value });
                   }}
                 >
@@ -844,10 +879,10 @@ export function BatchStartPage() {
                     ? translate(
                       "batches.start.summary.workNoRepository" as never,
                     )
-                    : view !== null && view.issues[0] !== undefined
+                    : firstIssue !== undefined
                     ? translate("batches.start.summary.workFrom" as never, {
                       repository: plan.repository,
-                      number: `#${view.issues[0].number}`,
+                      number: `#${firstIssue.number}`,
                     })
                     : translate("batches.start.summary.work" as never, {
                       repository: plan.repository,

@@ -2,8 +2,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FailedState, LoadingRows } from "@/components/ui/list-state";
-import { NothingHereState } from "@/components/states";
+import {
+  EmptyState,
+  FailedState,
+  LoadingRows,
+} from "@/components/ui/list-state";
 import type { EvaluationBatch } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { evaluationBatchesQueryOptions } from "../../api/query.ts";
@@ -80,10 +83,9 @@ export function EvaluationsTab() {
         <h2 className="text-base font-medium text-foreground">
           {translate("library.evaluations.title")}
         </h2>
-        <NothingHereState
+        <EmptyState
+          body={translate("library.evaluations.emptyDescription")}
           title={translate("library.evaluations.emptyTitle")}
-          description={translate("library.evaluations.emptyDescription")}
-          size="panel"
         />
       </section>
     );

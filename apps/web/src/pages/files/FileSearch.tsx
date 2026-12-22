@@ -3,6 +3,13 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { formatNumber } from "@bakery/i18n";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import {
+  EmptyState,
+  FailedState,
+  LoadingRows,
+  PageNoAccess,
+} from "@/components/ui/list-state";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -16,8 +23,6 @@ import {
 } from "@/components/ui/sheet";
 import { InlineLink } from "@/components/ui/inline-link";
 import { HelpTip } from "../../components/help-tip.tsx";
-import { Notice } from "../../components/page-layout.tsx";
-import { NothingHereState } from "../../components/states.tsx";
 import type { FileSearchHit } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -26,6 +31,7 @@ import {
   fileSearchQueryOptions,
   organizationPeopleQueryOptions,
 } from "../../api/query.ts";
+import { useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -541,11 +547,9 @@ export function libraryItemHref(hit: FileSearchHit): string | null {
     : `/library/agents/${target.params.agentId}`;
 }
 
-/** The hits of one search as a list; a file opens in its folder, a library item by its path. */
 export function FileSearchResults(
   { state, folderPath, onOpen }: {
     readonly state: SearchState;
-    /** The folder being browsed ("" at the top). */
     readonly folderPath: string;
     readonly onOpen: (hit: FileSearchHit) => void;
   },
@@ -553,7 +557,7 @@ export function FileSearchResults(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate, locale } = useI18n();
-  const phone = useShellViewport() === "phone";
+  const refuses = useAccessRefusal();
   const search = useInfiniteQuery({
     ...fileSearchQueryOptions(api, scope, {
       ...(state.q.trim() !== "" && !isOverSearchLimit(state.q)
@@ -568,30 +572,30 @@ export function FileSearchResults(
     enabled: scope.organizationId !== null,
   });
   const hits = search.data?.pages.flatMap((page) => page.items) ?? [];
+  if (search.isError && refuses(search.error)) {
+    return (
+      <PageNoAccess
+        body={translate("shell.states.noAccessDescription")}
+        title={translate("shell.states.noAccessTitle", {
+          page: translate("files.title"),
+        })}
+      />
+    );
+  }
   if (search.isError) {
     return (
-      <Notice
-        tone="error"
-        action={
-          <Button
-            variant="outline"
-            className="pointer-coarse:h-11"
-            onClick={() => void search.refetch()}
-          >
-            {translate("files.retry")}
-          </Button>
-        }
-      >
-        {translate("files.search.error")}
-      </Notice>
+      <FailedState
+        body={translate("files.errorBody")}
+        onRetry={() => void search.refetch()}
+        retryLabel={translate("files.retry")}
+        title={translate("files.search.error")}
+      />
     );
   }
   if (search.isPending) {
     return (
       <LoadingArea page>
-        <p className="text-sm" aria-busy="true" role="status">
-          {translate("files.loading")}
-        </p>
+        <LoadingRows label={translate("files.loading")} />
       </LoadingArea>
     );
   }
@@ -602,10 +606,10 @@ export function FileSearchResults(
     const set = textSet && filterSet ? "both" : filterSet ? "filters" : "text";
     const where = !state.everywhere && folderPath !== "" ? "folder" : "all";
     return (
-      <NothingHereState
-        scene="empty-search"
+      <EmptyState
+        body={translate(`files.search.none.${set}.${where}` as never)}
+        icon={<SearchIcon />}
         title={translate("files.search.none.title")}
-        description={translate(`files.search.none.${set}.${where}` as never)}
       />
     );
   }
@@ -626,122 +630,82 @@ export function FileSearchResults(
     hit.source === "library"
       ? translate("files.search.library")
       : searchPlace(hit, translate);
-  const link = (hit: FileSearchHit) => (
-    <InlineLink
-      href={libraryItemHref(hit) ?? hit.path}
-      className="font-normal text-foreground no-underline hover:underline"
-      data-name="true"
-      onClick={(event) => {
-        event.preventDefault();
-        onOpen(hit);
-      }}
-    >
-      {hit.name}
-    </InlineLink>
+  const labelled = (label: string, value: ReactNode) => (
+    <>
+      <span className="text-muted-foreground md:hidden">{label}:</span> {value}
+    </>
   );
-  const more = search.hasNextPage
-    ? (
-      <Button
-        variant="outline"
-        className="self-start pointer-coarse:h-11"
-        disabled={search.isFetchingNextPage}
-        onClick={() => void search.fetchNextPage()}
-      >
-        {search.isFetchingNextPage
-          ? translate("files.loadingMore")
-          : translate("files.loadMore")}
-      </Button>
-    )
-    : null;
-  if (phone) {
-    return (
-      <div className="flex flex-col gap-4" data-testid="files-results">
-        <ul
-          className="flex flex-col divide-y divide-border"
-          aria-label={translate("files.search.results")}
+  const columns: DataTableColumn<FileSearchHit>[] = [
+    {
+      id: "name",
+      header: translate("files.search.column.name"),
+      width: "30%",
+      cell: (hit) => (
+        <InlineLink
+          href={libraryItemHref(hit) ?? hit.path}
+          className="font-normal text-foreground no-underline hover:underline"
+          data-name="true"
+          onClick={(event) => {
+            event.preventDefault();
+            onOpen(hit);
+          }}
         >
-          {hits.map((hit) => (
-            <li
-              key={`${hit.source}:${hit.path}`}
-              data-hit-path={hit.path}
-            >
-              <article className="flex flex-col gap-1 py-3">
-                <span className="text-sm font-medium">{link(hit)}</span>
-                <p className="text-xs text-muted-foreground">
-                  {translate("files.search.column.where")}: {where(hit)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {translate("files.table.kind")}: {kindName(hit)}
-                </p>
-                {hit.producerName === null
-                  ? null
-                  : (
-                    <p className="text-xs text-muted-foreground">
-                      {translate("files.search.column.madeBy")}:{" "}
-                      {hit.producerName}
-                    </p>
-                  )}
-                {hit.sizeBytes === null
-                  ? null
-                  : (
-                    <p className="text-xs text-muted-foreground">
-                      {translate("files.table.size")}: {size(hit)}
-                    </p>
-                  )}
-              </article>
-            </li>
-          ))}
-        </ul>
-        {more}
-      </div>
-    );
-  }
-  const head = "px-3 py-2 text-left text-xs font-medium text-muted-foreground";
-  const cell = "px-3 py-2 align-middle";
+          {hit.name}
+        </InlineLink>
+      ),
+    },
+    {
+      id: "where",
+      header: translate("files.search.column.where"),
+      cell: (hit) =>
+        labelled(translate("files.search.column.where"), where(hit)),
+    },
+    {
+      id: "kind",
+      header: translate("files.table.kind"),
+      cell: (hit) => labelled(translate("files.table.kind"), kindName(hit)),
+    },
+    {
+      id: "madeBy",
+      header: translate("files.search.column.madeBy"),
+      cell: (hit) =>
+        labelled(
+          translate("files.search.column.madeBy"),
+          hit.producerName ?? translate("files.kind.none"),
+        ),
+    },
+    {
+      id: "size",
+      header: translate("files.table.size"),
+      align: "end",
+      nowrap: true,
+      cell: (hit) => labelled(translate("files.table.size"), size(hit)),
+    },
+  ];
   return (
     <div className="flex flex-col gap-4" data-testid="files-results">
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">
-          {translate("files.search.results")}
-        </caption>
-        <thead>
-          <tr className="border-b border-border">
-            <th scope="col" className={`${head} w-[30%]`}>
-              {translate("files.search.column.name")}
-            </th>
-            <th scope="col" className={head}>
-              {translate("files.search.column.where")}
-            </th>
-            <th scope="col" className={head}>
-              {translate("files.table.kind")}
-            </th>
-            <th scope="col" className={head}>
-              {translate("files.search.column.madeBy")}
-            </th>
-            <th scope="col" className={`${head} text-right`}>
-              {translate("files.table.size")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {hits.map((hit) => (
-            <tr
-              key={`${hit.source}:${hit.path}`}
-              data-hit-path={hit.path}
-              className="border-b border-border hover:bg-muted/50"
-            >
-              <td className={cell}>{link(hit)}</td>
-              <td className={`${cell} text-muted-foreground`}>{where(hit)}</td>
-              <td className={cell}>{kindName(hit)}</td>
-              <td className={cell}>
-                {hit.producerName ?? translate("files.kind.none")}
-              </td>
-              <td className={`${cell} text-right tabular-nums`}>{size(hit)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {more}
+      <DataTable
+        caption={translate("files.search.results")}
+        captionHidden
+        columns={columns}
+        getRowAttributes={(hit) => ({ "data-hit-path": hit.path })}
+        getRowKey={(hit) => `${hit.source}:${hit.path}`}
+        rows={hits}
+      />
+      {search.hasNextPage
+        ? (
+          <Button
+            variant="outline"
+            className="self-start pointer-coarse:h-11"
+            disabled={search.isFetchingNextPage}
+            onClick={() => void search.fetchNextPage()}
+          >
+            {search.isFetchingNextPage
+              ? translate("files.loadingMore")
+              : translate("files.loadMore")}
+          </Button>
+        )
+        : null}
     </div>
   );
 }

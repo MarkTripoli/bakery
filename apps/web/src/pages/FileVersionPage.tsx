@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHero } from "@/components/ui/page-hero";
 import {
   EmptyState,
+  FailedState,
   LoadingRows,
   NoAccessState,
 } from "@/components/ui/list-state";
@@ -16,6 +17,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { failureStatus } from "../app/async-state.ts";
 import { useAccessRefusal } from "../app/no-access.tsx";
 
 export function FileVersionPage({ versionId }: { readonly versionId: string }) {
@@ -58,6 +60,15 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
                 })}
               />
             </div>
+          )
+          : found.isError && failureStatus(found.error) !== 404
+          ? (
+            <FailedState
+              body={translate("files.errorBody")}
+              onRetry={() => void found.refetch()}
+              retryLabel={translate("files.retry")}
+              title={translate("files.panel.error")}
+            />
           )
           : found.isError
           ? (

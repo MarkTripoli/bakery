@@ -475,9 +475,184 @@ test("an empty folder says how to add files (#446)", async ({ page }) => {
   await expect(page.getByText(/Upload files/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Upload", exact: true }))
     .toHaveCount(1);
+  await expect(page.getByTestId("files-upload-empty")).toBeVisible();
+  await expect(page.getByTestId("files-upload")).toHaveCount(0);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await still(page, "files-upload-empty-folder");
 });
+
+const entriesPath = (url: URL) =>
+  /^\/v1\/storage\/folders\/[^/]+\/entries$/.test(url.pathname);
+
+const listState = (page: Page, kind: string) =>
+  page.locator(`[data-slot="list-state"][data-state-kind="${kind}"]`);
+
+test("a folder list shows the shared loading state while it loads", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(entriesPath, () => undefined);
+  await page.goto(FOLDER);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("a folder list shows the shared empty state with Upload as its action", async ({ page }) => {
+  await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
+  await page.goto(FOLDER);
+  await expect(listState(page, "empty")).toBeVisible();
+  await expect(
+    listState(page, "empty").getByRole("button", {
+      name: "Upload",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("a folder list shows the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(entriesPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(FOLDER);
+  await expect(listState(page, "error")).toBeVisible();
+  await expect(
+    listState(page, "error").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+});
+
+test("a folder list shows the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(entriesPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(FOLDER);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+const searchPath = (url: URL) => url.pathname === "/v1/files/search";
+const versionsPath = (url: URL) =>
+  /^\/v1\/storage\/files\/[^/]+\/versions$/.test(url.pathname);
+const usesPath = (url: URL) =>
+  /^\/v1\/storage\/files\/[^/]+\/uses$/.test(url.pathname);
+const SEARCHED = `${FOLDER}?q=plan`;
+const PLAN_FILE = `${FOLDER}?file=${uuid(40)}`;
+
+test("search results show the shared loading state while they load", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(searchPath, () => undefined);
+  await page.goto(SEARCHED);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("search results show the shared empty state when nothing matches", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.goto(`${FOLDER}?q=zzzz`);
+  await expect(listState(page, "empty")).toContainText("Nothing matches");
+});
+
+test("search results show the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(searchPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(SEARCHED);
+  await expect(listState(page, "error")).toContainText(
+    "The search did not run.",
+  );
+  await expect(
+    listState(page, "error").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+});
+
+test("search results show the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(searchPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(SEARCHED);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+test("a file's versions show the shared loading state while they load", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(versionsPath, () => undefined);
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("a file's versions show the shared empty state when it has none", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(
+    versionsPath,
+    (route) => answer(route, 200, { items: [], nextCursor: null }),
+  );
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(listState(page, "empty")).toContainText(
+    "This file has no saved versions.",
+  );
+});
+
+test("a file's versions show the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(versionsPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(listState(page, "error")).toContainText(
+    "The details did not load.",
+  );
+  await expect(
+    listState(page, "error").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+});
+
+test("a file's versions show the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(versionsPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(`${PLAN_FILE}&tab=versions`);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+test("a file's uses show the shared failed state with a retry", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(usesPath, (route) => refusal(route, 500, "INTERNAL"));
+  await page.goto(`${PLAN_FILE}&tab=uses`);
+  await expect(listState(page, "error")).toContainText(
+    "The details did not load.",
+  );
+});
+
+test("a file's uses show the shared loading state while they load", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(usesPath, () => undefined);
+  await page.goto(`${PLAN_FILE}&tab=uses`);
+  await expect(page.locator('[data-slot="loading-rows"]')).toBeVisible();
+});
+
+test("a file's uses show the shared no-access state when forbidden", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.route(usesPath, (route) => refusal(route, 403, "FORBIDDEN"));
+  await page.goto(`${PLAN_FILE}&tab=uses`);
+  await expect(listState(page, "no-access")).toBeVisible();
+});
+
+test("search hits and Library rows are wrapped, not cut, at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await uploadServer(page, writable());
+  const cutNames = (selector: string) =>
+    page.locator(selector).evaluateAll((names) =>
+      names.filter((name) => name.scrollWidth > name.clientWidth).length
+    );
+  await page.goto(SEARCHED);
+  await expect(page.getByTestId("files-results")).toBeVisible();
+  expect(await cutNames('[data-hit-path] [data-name="true"]')).toBe(0);
+  await page.goto("/files/library/workflows");
+  await expect(page.getByRole("link", { name: "Ship a change" })).toBeVisible();
+  expect(await cutNames('[data-slot="data-table"] [data-name="true"]')).toBe(0);
+});
+
+for (const width of [1440, 390]) {
+  test(`no file row text is cut at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await uploadServer(page, writable());
+    await page.goto(FOLDER);
+    await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+    const cut = await page.getByTestId("files-page").locator(
+      '[data-entry-id] [data-name="true"]',
+    ).evaluateAll((names) =>
+      names.filter((name) => name.scrollWidth > name.clientWidth).length
+    );
+    expect(cut).toBe(0);
+  });
+}
 
 test("a folder the person cannot add to offers no Upload (#446)", async ({ page }) => {
   await uploadServer(page, [...TREE]);
@@ -502,6 +677,6 @@ test("on a phone a folder page names the folder Upload saves into (#446)", async
   const titleBox = (await title.boundingBox())!;
   expect(buttonWidth).toBeGreaterThan(page.viewportSize()!.width * 0.8);
   expect(titleBox.x).toBeLessThan((await button.boundingBox())!.x + 1);
-  await expect(page.getByText("Walk to any stored file")).toHaveCount(0);
+  await expect(page.getByText("Everything tasks produced")).toHaveCount(0);
   await still(page, "files-upload-folder-title");
 });

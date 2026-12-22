@@ -426,6 +426,41 @@ export function createBatchesListHandler(cursorSecret: string) {
   };
 }
 
+async function requireStartableIssues(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+  named: readonly string[],
+): Promise<void> {
+  const found = await transaction.query<{ id: string }>(
+    `select ticket.id
+       from bakery.external_tickets as ticket
+       join bakery.ticket_sources as source
+         on source.organization_id = ticket.organization_id
+        and source.id = ticket.ticket_source_id
+      where ticket.organization_id = $1 and source.repository_id = $2
+        and source.enabled and ticket.state = 'open'
+        and ticket.number ~ '^[0-9]+$'
+        and ticket.id = any($3::uuid[])`,
+    [organizationId, repositoryId, named],
+  );
+  const startable = new Set(found.rows.map((row) => row.id));
+  const refused = named.flatMap((id, index) =>
+    startable.has(id) ? [] : [index]
+  );
+  if (refused.length === 0) return;
+  throw new StandardError({
+    code: "UNPROCESSABLE",
+    params: {
+      issues: refused.map((index) => ({
+        path: ["externalTicketIds", index],
+        code: "issue_not_startable",
+        message: "issue not startable",
+      })),
+    },
+  });
+}
+
 export function createBatchHandler(
   dependencies: { budget: BudgetRuntimeConfig | undefined },
 ) {
@@ -473,6 +508,17 @@ export async function createBatch(
   if (preset === undefined) {
     throw unprocessable(["presetId"], "workflow_unknown");
   }
+  const named = input.externalTicketIds === undefined
+    ? null
+    : [...new Set(input.externalTicketIds)];
+  if (named !== null) {
+    await requireStartableIssues(
+      transaction,
+      organizationId,
+      input.repositoryId,
+      named,
+    );
+  }
   const smallest = spend === null ? null : await smallestBatchSpend(
     transaction,
     organizationId,
@@ -491,8 +537,8 @@ export async function createBatch(
     id = (await transaction.query<{ id: string }>(
       `insert into bakery.batches (
          organization_id, repository_id, preset_id, started_by, max_issues,
-         max_hours, max_spend_usd, continue_mode
-       ) values ($1, $2, $3, $4, $5, $6, $7::numeric, $8)
+         max_hours, max_spend_usd, continue_mode, external_ticket_ids
+       ) values ($1, $2, $3, $4, $5, $6, $7::numeric, $8, $9::uuid[])
        returning id`,
       [
         organizationId,
@@ -503,6 +549,7 @@ export async function createBatch(
         input.maxHours,
         spend === null ? null : formatUsd(spend),
         input.continueMode,
+        named,
       ],
     )).rows[0]!.id;
   } catch (error) {

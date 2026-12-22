@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { SettingsContent } from "@/components/ui/page-header";
 import { LibraryHero } from "@/components/skills/library-hero";
 import { PageWithRail } from "@/components/page-rail/page-rail";
@@ -376,6 +376,7 @@ export function LibraryPage() {
         setCreating(true);
       }}
     >
+      <PlusIcon aria-hidden="true" />
       {translate("library.workflow.new")}
     </Button>
   );
@@ -584,7 +585,7 @@ export function LibraryPage() {
                     {empty(
                       translate("library.workflows.emptyTitle" as never),
                       translate("library.workflows.emptyDescription" as never),
-                      canManage ? newWorkflowButton("default") : undefined,
+                      canManage ? newWorkflowButton("outline") : undefined,
                     )}
                   </ListSection>
                 )}

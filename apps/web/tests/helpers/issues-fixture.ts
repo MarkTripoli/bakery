@@ -245,6 +245,7 @@ export type Options = {
   batches?: readonly { repositoryId: string }[];
   /** A second repository that is taking issues (acme/api, repository uuid(913)), with no issues of its own. */
   secondSource?: boolean | "unread";
+  canControlBatches?: boolean;
   sourcesOff?: boolean;
   firstSourceOff?: boolean;
   secondSourceOff?: boolean;
@@ -359,7 +360,10 @@ export async function issuesFixture(page: Page, options: Options = {}) {
         body: JSON.stringify({
           organizationId: MOCK_ORGANIZATION_ID,
           role: options.role ?? "admin",
-          capabilities: options.batches === undefined ? [] : ["batch:read"],
+          capabilities: [
+            ...(options.batches === undefined ? [] : ["batch:read"]),
+            ...(options.canControlBatches === true ? ["batch:control"] : []),
+          ],
         }),
       }),
   );
