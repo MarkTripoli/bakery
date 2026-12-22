@@ -33531,7 +33531,11 @@ export const clientManifest = {
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -48853,6 +48857,12 @@ export const clientManifest = {
                 "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
                 "type": "string",
                 "maxLength": 65536
+              },
+              "workflowId": {
+                "description": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
               "startPoint": {
                 "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
@@ -74087,6 +74097,12 @@ export const clientManifest = {
           "type": "string",
           "maxLength": 65536
         },
+        "workflowId": {
+          "description": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
         "startPoint": {
           "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
           "type": "string",
@@ -92835,7 +92851,11 @@ export const clientManifest = {
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name."
         },
@@ -93005,7 +93025,11 @@ export const clientManifest = {
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action name."
               },
@@ -93371,7 +93395,11 @@ export const clientManifest = {
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action the step runs."
               },

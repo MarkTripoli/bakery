@@ -26,6 +26,7 @@ import {
   ChatMessage,
   ChatNotSent,
   NoAnsweringAgentNotice,
+  ChatNotice,
   ChatPending,
   ChatStopped,
   SendToTask,
@@ -287,6 +288,8 @@ function SideChat(
                         {row.message.body}
                       </ChatMessage>
                     );
+                  case "notice":
+                    return <ChatNotice key={row.id}>{row.body}</ChatNotice>;
                   case "pending":
                     return <ChatPending key={row.id} />;
                   case "stopped":

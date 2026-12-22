@@ -16,7 +16,7 @@ import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still, transitionsFinished } from "./helpers/stills.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
-import { openRunTool } from "./helpers/run-view.ts";
+import { openPanelTab, openRunTool } from "./helpers/run-view.ts";
 
 registerPageHealth(test);
 
@@ -490,6 +490,16 @@ type ApprovalsMock = {
 };
 
 /** Serves the task's approvals and records every decision sent. */
+async function openTaskChecks(page: Page, id: string) {
+  await page.goto(`/tasks/${id}`);
+  await openPanelTab(page, "Checks");
+}
+
+async function reloadTaskChecks(page: Page) {
+  await page.reload();
+  await openPanelTab(page, "Checks");
+}
+
 async function mockApprovals(
   page: Page,
   approvals: ApprovalRow[],
@@ -824,7 +834,7 @@ test("loading shows the shape of what is coming: one banner block and two rows",
   await mockDelivery(page, CLEAN);
   await stubSidePanel(page);
   await page.route(`**/v1/runs/${runId}/checks*`, () => {});
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const loading = page.getByTestId("delivery-section").getByRole("status");
   await expect(loading.locator('[data-shape="surface"]')).toHaveCount(1);
   await expect(loading.locator('[data-shape="row"]')).toHaveCount(2);
@@ -837,7 +847,7 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
   // The side panel loads (nothing to show) rather than reporting an error, so
   // the stills show no banner that has nothing to do with the card.
   await stubSidePanel(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   await expect(section.getByRole("heading", { name: "Delivery", level: 2 }))
     .toBeVisible();
@@ -944,7 +954,7 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
 test("results for an older commit are said once, in the headline, and the card says a fix is running", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, FIXING);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   const now = section.getByTestId("delivery-now");
   await expect(now).toContainText("Bakery is fixing this");
@@ -980,7 +990,7 @@ test("results for an older commit are said once, in the headline, and the card s
 test("a stopped run names the reason once, lists what remains, and its one button moves focus to the message box", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, STOPPED);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   const now = section.getByTestId("delivery-now");
   await expect(now).toContainText("Bakery could not fix this");
@@ -1027,7 +1037,7 @@ const CHECK_DID_NOT_START: Scenario = {
 test("a run stopped by a check that did not start names the check and the cause (#2214)", async ({ page }) => {
   await mockRun(page, FAILED_RUN);
   await mockDelivery(page, CHECK_DID_NOT_START);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText("Some checks could not run");
   await expect(now).toContainText(
@@ -1060,7 +1070,7 @@ for (
   test(`a failed run leaves the next step to the card for ${name} (#429)`, async ({ page }) => {
     await mockRun(page, FAILED_RUN);
     await mockDelivery(page, scenario);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await expect(page.getByTestId("delivery-now")).toContainText(
       "Send a message to say what to do next.",
     );
@@ -1071,7 +1081,7 @@ for (
 test("a failed run with no delivery card still says what to do next (#429)", async ({ page }) => {
   await mockRun(page, FAILED_RUN);
   await mockDelivery(page, { checks: [] });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
@@ -1091,7 +1101,7 @@ test("a disputed finding says the fix and the review disagree and links both doc
       },
     }),
   );
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText("The fix and the review disagree");
   await expect(now).toContainText(
@@ -1110,7 +1120,7 @@ test("a disputed finding says the fix and the review disagree and links both doc
 test("a disputed stop with no documents to open says what happened and offers no dead link (#429)", async ({ page }) => {
   await mockRun(page, FAILED_RUN);
   await mockDelivery(page, disputed(disputeStop));
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText(
     "The fix disputed a blocking finding, and the next review still blocks on it. Start a new run.",
@@ -1140,7 +1150,7 @@ for (
       ...CLEAN,
       decisions: [...CLEAN.decisions, stop],
     });
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     const now = page.getByTestId("delivery-section").getByTestId(
       "delivery-now",
     );
@@ -1237,7 +1247,7 @@ for (const signInExpired of [true, false]) {
             },
           }),
       );
-      await page.goto(`/tasks/${id}`);
+      await openTaskChecks(page, id);
       const section = page.getByTestId("delivery-section");
       const now = section.getByTestId("delivery-now");
       const expired =
@@ -1282,7 +1292,7 @@ test("a disputed stop with one document links it and says to read it (#429)", as
       },
     }),
   );
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText(
     "and the next review still blocks on it. Read it, then start a new run.",
@@ -1332,7 +1342,7 @@ test("a run that ran out of tries can be given more by an administrator, with th
   await mockRun(page);
   await mockDelivery(page, STOPPED);
   const posted = await mockMoreTries(page, { status: 200 });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await button(now, "Give Bakery more tries").click();
   const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
@@ -1375,7 +1385,7 @@ async function mockLimitStop(
 test("a run stopped at its repeat limit says how many more it can try and gives them", async ({ page }) => {
   const clear = await mockLimitStop(page, "admin");
   const posted = await mockMoreTries(page, { status: 200 }, clear);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await expect(now).toContainText("Bakery stopped to ask you");
   await expect(now).toContainText(
@@ -1402,7 +1412,7 @@ test("a phase that ran out of tries is named on the line that says so (#429)", a
     (route) =>
       route.fulfill({ json: { ...run, status: "failed", currentPhase } }),
   );
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toContainText(
     "Bakery could not fix phase 2: Show retries",
   );
@@ -1419,7 +1429,7 @@ test("a phase stopped at its repeat limit is named where more tries are offered 
         json: { ...run, status: "failed", limitStop: atLimit, currentPhase },
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toContainText(
     "Bakery stopped to ask you about phase 1: Retry uploads",
   );
@@ -1427,7 +1437,7 @@ test("a phase stopped at its repeat limit is named where more tries are offered 
 
 test("a repeat limit with nothing delivered shows only the banner and one next step", async ({ page }) => {
   await mockLimitStop(page, "admin", { checks: [] });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   await expect(nowCard(page)).toContainText(
     "It tried 3 times. This workflow allows up to 5 tries, so it can try 2 more.",
@@ -1443,7 +1453,7 @@ test("a new run is hidden while more tries are offered and back once the offer e
     status: 409,
     reason: "run_not_stopped_by_limit",
   }, clear);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const startNew = page.getByRole("button", { name: "Start a new run" });
   await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
   await expect(startNew).toHaveCount(0);
@@ -1461,7 +1471,7 @@ test("a new run is hidden while more tries are offered and back once the offer e
 
 test("a new run stays offered when this person cannot give more tries", async ({ page }) => {
   await mockLimitStop(page, "developer", { checks: [] });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toContainText(
     "An organization administrator can give Bakery more tries.",
   );
@@ -1471,7 +1481,7 @@ test("a new run stays offered when this person cannot give more tries", async ({
 
 test("someone who cannot give tries at a repeat limit is told who can", async ({ page }) => {
   await mockLimitStop(page, "developer");
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await expect(now).toContainText(
     "An organization administrator can give Bakery more tries.",
@@ -1495,7 +1505,7 @@ for (
   test("when " + name + ", the dialog stays and says so", async ({ page }) => {
     const clear = await mockLimitStop(page, "admin", { checks: [] });
     const posted = await mockMoreTries(page, reply, clear);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await button(nowCard(page), "Give Bakery more tries").click();
     const dialog = page.getByRole("dialog", {
       name: "Give Bakery more tries?",
@@ -1522,7 +1532,7 @@ test("a refused allowance keeps the dialog open and says why", async ({ page }) 
     status: 409,
     reason: "allowance_exceeds_workflow_maximum",
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await button(nowCard(page), "Give Bakery more tries").click();
   const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
   await dialog.getByRole("button", { name: "Give more tries" }).click();
@@ -1535,7 +1545,7 @@ test("a refusal for lack of permission says who to ask and keeps the dialog", as
   await mockRun(page);
   await mockDelivery(page, STOPPED);
   await mockMoreTries(page, { status: 403 });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await button(nowCard(page), "Give Bakery more tries").click();
   const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
   await dialog.getByRole("button", { name: "Give more tries" }).click();
@@ -1564,7 +1574,7 @@ test("a retry after no answer sends the same idempotency key", async ({ page }) 
       json: { ...allowanceAnswer(), addedTries: 2 },
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await button(nowCard(page), "Give Bakery more tries").click();
   const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
   await dialog.getByRole("button", { name: "Give more tries" }).click();
@@ -1584,7 +1594,7 @@ test("a run no longer stopped says so and offers only Close", async ({ page }) =
     status: 409,
     reason: "run_not_stopped_by_limit",
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await button(nowCard(page), "Give Bakery more tries").click();
   const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
   await dialog.getByRole("button", { name: "Give more tries" }).click();
@@ -1600,7 +1610,7 @@ test("a run no longer stopped says so and offers only Close", async ({ page }) =
 test("when all 8 tries are used the card says so and offers no button for more", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, ALL_USED);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toContainText("All 8 tries are used.");
   await expect(button(nowCard(page), "Give Bakery more tries")).toHaveCount(0);
   await expect(button(nowCard(page), "Tell Bakery what to change"))
@@ -1610,7 +1620,7 @@ test("when all 8 tries are used the card says so and offers no button for more",
 test("someone who cannot allow more tries is told who can, and one whose role holds review:accept is offered the button", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, { ...STOPPED, role: "developer" });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await expect(now).toContainText(
     "An organization administrator can give Bakery more tries.",
@@ -1627,7 +1637,7 @@ test("someone who cannot allow more tries is told who can, and one whose role ho
         },
       }),
   );
-  await page.reload();
+  await reloadTaskChecks(page);
   await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
   await expect(nowCard(page)).not.toContainText(
     "An organization administrator",
@@ -1641,7 +1651,7 @@ test("a paused run draws no second Paused card in Delivery", async ({ page }) =>
     (route) => route.fulfill({ json: { ...run, status: "paused" } }),
   );
   await mockDelivery(page, CLEAN);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(page.getByTestId("delivery-section")).toBeVisible();
   await expect(nowCard(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Resume run" })).toBeVisible();
@@ -1665,7 +1675,7 @@ test("a denied read says there is no access and draws no steps", async ({ page }
         retryable: false,
       },
     }));
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   await expect(section).toContainText(
     "You don't have access to this task's outputs. Ask an administrator.",
@@ -1697,7 +1707,7 @@ test("a failed load offers Try again, and the retry shows the steps", async ({ p
     }
     return route.fulfill({ json: page_(CLEAN.checks.map(checkRow)) });
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   await expect(section).toContainText("Delivery status could not be loaded.");
   failing = false;
@@ -1708,7 +1718,7 @@ test("a failed load offers Try again, and the retry shows the steps", async ({ p
 test("a run with no changes yet draws no delivery section", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, { checks: [] });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   // The run section is drawn (its heading), and it has no Delivery part.
   await expect(page.getByRole("heading", { name: "Current run" }))
     .toBeVisible();
@@ -1719,7 +1729,7 @@ test("the section has no accessibility violations and fits a 390px screen", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await mockRun(page);
   await mockDelivery(page, FIXING);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   await expect(section.getByTestId("delivery-settled")).toBeVisible();
   // Both links open, so the whole section is what is checked.
@@ -1750,7 +1760,7 @@ async function openApproval(page: Page, approvals = [approvalRow()]) {
   await mockRun(page);
   await mockDelivery(page, CLEAN);
   const mock = await mockApprovals(page, approvals);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toContainText("Ready for your approval");
   return mock;
 }
@@ -1882,7 +1892,7 @@ test("a decision that lost to another says so under the card, moves focus to it 
       json: problemBody(409, "STATE_CONFLICT"),
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await button(now, "Approve").click();
   await button(
@@ -1910,7 +1920,7 @@ test("a person who may not decide is told so, the answers go away and nothing ch
       contentType: "application/problem+json",
       json: problemBody(403, "AUTH_FORBIDDEN"),
     }));
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await button(now, "Approve").click();
   await button(
@@ -1947,7 +1957,7 @@ test("a lost answer keeps the key, so asking again is the same decision", async 
     }));
     return await route.fulfill({ json: m.approvals[0] });
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   const dialog = page.getByRole("alertdialog", {
     name: "Approve these changes?",
@@ -1969,7 +1979,7 @@ test("an approval asked about an earlier candidate is not shown", async ({ page 
   await mockRun(page);
   await mockDelivery(page, CLEAN);
   await mockApprovals(page, [approvalRow({ subjectId: uuid(999) })]);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await expect(now).toContainText(
     "Nothing is waiting for you",
@@ -2021,7 +2031,7 @@ for (const failure of FAILURES) {
         return await route.fulfill({ json: m.approvals[0] });
       },
     );
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     const now = nowCard(page);
     await button(now, "Request changes").click();
     const dialog = page.getByRole("dialog", { name: "Request changes" });
@@ -2077,7 +2087,7 @@ test("a failed approvals read says it could not check, not that nothing is waiti
   await mockDelivery(page, CLEAN);
   const mock = await mockApprovals(page, [approvalRow()]);
   mock.listFails = true;
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = nowCard(page);
   await expect(now).toContainText(
     "Bakery could not check whether approval is needed",
@@ -2246,7 +2256,7 @@ for (
         await page.emulateMedia({ colorScheme: scheme });
         await mockRun(page);
         await mockDelivery(page, scenario);
-        await page.goto(`/tasks/${id}`);
+        await openTaskChecks(page, id);
         const section = page.getByTestId("delivery-section");
         await expect(section.getByTestId("delivery-now")).toBeVisible();
         await section.scrollIntoViewIfNeeded();
@@ -2321,7 +2331,7 @@ for (const name of APPROVAL_STILLS) {
         );
         const unavailable = name === "approval-unavailable";
         if (unavailable) mock.listFails = true;
-        await page.goto(`/tasks/${id}`);
+        await openTaskChecks(page, id);
         const section = page.getByTestId("delivery-section");
         const now = section.getByTestId("delivery-now");
         await expect(now).toContainText(
@@ -2415,7 +2425,7 @@ async function openApproved(page: Page, scenario: Scenario) {
   await mockDelivery(page, { ...CLEAN, ...scenario });
   await mockApprovals(page, [approvedRow()]);
   await stubSidePanel(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toBeVisible();
 }
 
@@ -2426,7 +2436,7 @@ test("before approval no pull request line and no merge sentence are drawn", asy
     pullRequests: [pullRequestRow(482)],
   });
   await stubSidePanel(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   // A clean candidate with no approval asked: the trace ends at review, so
   // nothing about a pull request stands yet.
   await expect(nowCard(page)).toBeVisible();
@@ -2696,7 +2706,7 @@ async function openMerge(
     if (answers.reconcile) return await answers.reconcile(route);
     await route.fulfill({ json: { reconciled: 0, merged: 0, refused: 0 } });
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toBeVisible();
   return seen;
 }
@@ -2799,7 +2809,7 @@ for (
     await expect(now.getByRole("button")).toHaveCount(0);
     await expect(mergeStep(page)).toContainText(sentence);
     // A reload, or another person looking, sees the same.
-    await page.reload();
+    await reloadTaskChecks(page);
     await expect(nowCard(page)).toContainText("Checking before the merge");
     expect(seen.merges).toHaveLength(0);
   });
@@ -2987,7 +2997,7 @@ test("an attempt whose outcome is unknown says so after a reload, offers only Ch
     "Bakery cannot tell whether these changes were merged.",
   );
   // A reload shows the same: the answer is read, not remembered by the page.
-  await page.reload();
+  await reloadTaskChecks(page);
   await expect(nowCard(page)).toContainText(
     "Bakery does not know whether this merged",
   );
@@ -3612,7 +3622,7 @@ const rowsOf = (_page: Page, within: Locator) => within.getByRole("row");
 async function openDelivery(page: Page, scenario: Scenario) {
   await mockRun(page);
   await mockDelivery(page, scenario);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const section = page.getByTestId("delivery-section");
   await expect(section).toBeVisible();
   return section;
@@ -3865,7 +3875,7 @@ for (const [ending, over, body] of RUN_ENDINGS) {
     test(`a ${ending} run does not claim work is going on while ${during} (#429)`, async ({ page }) => {
       await mockRun(page, over);
       await mockDelivery(page, scenario);
-      await page.goto(`/tasks/${id}`);
+      await openTaskChecks(page, id);
       const now = page.getByTestId("delivery-now");
       await expect(now.getByRole("heading")).toHaveText(title);
       await expect(now).toContainText(body);
@@ -3915,7 +3925,7 @@ test("a completed run with no checks or pull request says it finished without on
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverPreset(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-now");
   await expect(now.getByRole("heading")).toHaveText(
     "Finished without a pull request",
@@ -3960,7 +3970,7 @@ test("Open Changes on a run that finished without a pull request opens the Chang
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverPreset(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await page.getByTestId("delivery-now").getByRole("button", {
     name: "Open Changes",
   }).click();
@@ -3972,7 +3982,7 @@ test("a Deliver run that ended before its pull request says it stopped early", a
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverPreset(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-now");
   await expect(now.getByRole("heading")).toHaveText(
     "Stopped before a pull request",
@@ -4028,7 +4038,7 @@ async function openStartRunAfterDeliverRun(
   await mockDelivery(page, scenario);
   await stubSidePanel(page);
   await offerDeliverAndFixedPresets(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const startNew = scenario.pullRequests === undefined
     ? page.getByTestId("delivery-now").getByRole("button", {
       name: "Start a new run",
@@ -4069,7 +4079,7 @@ async function openStartRunWithoutRun(page: Page) {
       }),
   );
   await offerDeliverAndFixedPresets(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
   await expect(workflow).toHaveValue("fixed-coding");
   return workflow;
@@ -4113,7 +4123,7 @@ test("a fixed run whose step shares a Deliver step name still finished without a
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverPreset(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(page.getByTestId("delivery-now").getByRole("heading"))
     .toHaveText("Finished without a pull request");
 });
@@ -4122,7 +4132,7 @@ test("a finished run that ran no checks says none ran", async ({ page }) => {
   await mockRun(page, { status: "completed" });
   await mockDelivery(page, { ...CLEAN, checks: [] });
   await stubSidePanel(page);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const checks = page.getByTestId("delivery-settled-checks");
   await expect(checks).toHaveText("No checks ran");
   await expect(checks).toHaveAttribute("data-not-run", "");
@@ -4151,7 +4161,7 @@ for (const [ending, over] of RUN_ENDINGS) {
   test(`a ${ending} run shows no check or review as in progress after a new head (#429)`, async ({ page }) => {
     await mockRun(page, over);
     await mockDelivery(page, FIXED_AFTER_REVIEW);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await expect(
       page.getByTestId("delivery-now").getByRole("heading"),
     ).toHaveText("Stopped before the checks finished");
@@ -4205,7 +4215,7 @@ for (const refused of REFUSED_FILES) {
         }),
     );
     await mockDelivery(page, CHECKING);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await expect(page.getByTestId("delivery-now"))
       .toContainText(refused.sentence);
     await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
@@ -4224,7 +4234,7 @@ test("a run stopped by a seat limit keeps its line and the card gives no second 
     seatLimitStop: true,
   });
   await mockDelivery(page, CHECKING);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const now = page.getByTestId("delivery-now");
   await expect(now).toContainText(
     "The run failed, so nothing is working on this now.",
@@ -4257,9 +4267,9 @@ test(
     expect(why).not.toBeNull();
     // The reason has clearly more room than the name (not equal thirds).
     expect(why!.width).toBeGreaterThan(name!.width * 1.2);
-    // The whole finding is on screen: nothing is cut behind Show all.
-    await expect(attention.getByRole("button", { name: "Show all" }))
-      .toHaveCount(0);
+    await attention.getByRole("button", { name: "Show all" }).click();
+    await expect(attention.getByRole("button", { name: "Show less" }))
+      .toBeVisible();
     const finding = attention.getByText(
       "Refund amount is not validated against the original charge.",
     );
@@ -4358,7 +4368,7 @@ for (
         await mockRun(page);
         await mockDelivery(page, scenario);
         if (approve) await mockApprovals(page, [approvalRow()]);
-        await page.goto(`/tasks/${id}`);
+        await openTaskChecks(page, id);
         const section = page.getByTestId("delivery-section");
         await expect(section.getByTestId("delivery-now")).toBeVisible();
         // Both links open: "What Bakery tried" exists once a repair was tried.
@@ -4595,7 +4605,7 @@ test("a failed release offers Roll back, and a failed rollback is the headline",
         json: page_([deploymentRow("failed", { rollbackFailed: true })]),
       }),
   );
-  await page.reload();
+  await reloadTaskChecks(page);
   await expect(nowCard(page)).toContainText("The rollback did not finish");
   await expect(nowCard(page)).toContainText(
     "Staging may not be running any release. Ask an administrator to check it.",
@@ -4756,7 +4766,7 @@ test("Give Bakery more tries shows only when the trace lists allow_more_tries", 
     ...STOPPED,
     trace: traceBody({ allowedActions: [] }),
   });
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toContainText("Bakery could not fix this");
   await expect(button(nowCard(page), "Give Bakery more tries")).toHaveCount(0);
   await page.unroute(`**/v1/runs/${runId}/delivery`);
@@ -4764,7 +4774,7 @@ test("Give Bakery more tries shows only when the trace lists allow_more_tries", 
     route.fulfill({
       json: traceBody({ allowedActions: ["allow_more_tries"] }),
     }));
-  await page.reload();
+  await reloadTaskChecks(page);
   await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
 });
 
@@ -4779,7 +4789,7 @@ test("an unknown reason Bakery cannot merge adds one row, a known one adds none"
     }),
   });
   await mockApprovals(page, [approvedRow()]);
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   const attention = page.getByTestId("delivery-attention");
   await expect(attention).toContainText("Bakery cannot merge this yet");
   await page.unroute(`**/v1/runs/${runId}/delivery`);
@@ -4790,7 +4800,7 @@ test("an unknown reason Bakery cannot merge adds one row, a known one adds none"
         missingEvidence: ["candidate_moved", "review_missing"],
       }),
     }));
-  await page.reload();
+  await reloadTaskChecks(page);
   await expect(nowCard(page)).toBeVisible();
   await expect(page.getByText("Bakery cannot merge this yet")).toHaveCount(0);
 });
@@ -4833,7 +4843,7 @@ async function openReleaseStill(
     `**/v1/tasks/${id}`,
     (route) => route.fulfill({ json: { ...task, status: "completed" } }),
   );
-  await page.goto(`/tasks/${id}`);
+  await openTaskChecks(page, id);
   await expect(nowCard(page)).toBeVisible();
 }
 
@@ -4987,7 +4997,7 @@ for (const [name, scenario] of TRIES_STILLS) {
         await mockRun(page);
         await mockDelivery(page, { ...STOPPED, ...scenario });
         await stubStillsPage(page);
-        await page.goto(`/tasks/${id}`);
+        await openTaskChecks(page, id);
         await expect(nowCard(page)).toBeVisible();
         await page.setViewportSize({ width, height: TALL[size] });
         await stillOfSection(page, `delivery-${name}-${size}-${scheme}.png`);
@@ -5016,7 +5026,7 @@ for (const scheme of ["light", "dark"] as const) {
       await mockRun(page);
       await mockDelivery(page, CLEAN);
       await stubStillsPage(page);
-      await page.goto(`/tasks/${id}`);
+      await openTaskChecks(page, id);
       await openRunTool(page);
       const row = page.getByTestId("run-id-row");
       await expect(row).toContainText("Run ID");
@@ -5040,7 +5050,7 @@ for (const [size, scheme] of RULED_STILLS) {
   };
   const openDialog = async (page: Page) => {
     await stubStillsPage(page);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await button(nowCard(page), "Give Bakery more tries").click();
     const dialog = page.getByRole("dialog", {
       name: "Give Bakery more tries?",
@@ -5055,7 +5065,7 @@ for (const [size, scheme] of RULED_STILLS) {
     await mockRun(page);
     await mockDelivery(page, ALL_USED);
     await stubStillsPage(page);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await expect(nowCard(page)).toContainText("All 8 tries are used.");
     await page.setViewportSize({ width, height: TALL[size] });
     await stillOfSection(page, `delivery-all-8-used-${size}-${scheme}.png`);
@@ -5107,7 +5117,7 @@ for (const [size, scheme] of RULED_STILLS) {
     );
     await mockDelivery(page, CLEAN);
     await stubSidePanel(page);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await expect(page.getByRole("button", { name: "Resume run" }))
       .toBeVisible();
     await expect(nowCard(page)).toHaveCount(0);
@@ -5393,7 +5403,7 @@ test.describe("a check that needed a host it may not reach", () => {
         `**/v1/tasks/${id}`,
         (route) => route.fulfill({ json: { ...task, repositoryId: null } }),
       );
-      await page.goto(`/tasks/${id}`);
+      await openTaskChecks(page, id);
       const now = page.getByTestId("delivery-section").getByTestId(
         "delivery-now",
       );
@@ -5522,7 +5532,7 @@ for (const role of ["admin", "developer"] as const) {
         await mockRun(page);
         await stubStillsPage(page);
         await mockDelivery(page, { ...KNOWN, role });
-        await page.goto(`/tasks/${id}`);
+        await openTaskChecks(page, id);
         await expect(page.getByTestId("delivery-section")).toBeVisible();
         await expect(page.getByTestId("delivery-now")).toContainText(
           "deno check needed jsr.io",
@@ -5548,7 +5558,7 @@ for (const [size, width, height] of STILL_SIZES) {
     await mockRun(page);
     await stubStillsPage(page);
     await mockDelivery(page, MIXED);
-    await page.goto(`/tasks/${id}`);
+    await openTaskChecks(page, id);
     await expect(page.getByTestId("delivery-now")).toContainText(
       "It also needed jsr.io, which is blocked.",
     );
@@ -5570,7 +5580,7 @@ for (const scheme of ["light", "dark"] as const) {
       await mockRun(page);
       await stubStillsPage(page);
       await mockDelivery(page, BLOCKED);
-      await page.goto(`/tasks/${id}`);
+      await openTaskChecks(page, id);
       await expect(page.getByTestId("delivery-now")).toContainText(
         "deno check tried to reach the network",
       );
@@ -5595,7 +5605,7 @@ for (const scheme of ["light", "dark"] as const) {
       await mockRun(page);
       await stubStillsPage(page);
       await mockDelivery(page, { ...KNOWN, repositoryArchived: true });
-      await page.goto(`/tasks/${id}`);
+      await openTaskChecks(page, id);
       await expect(page.getByTestId("delivery-now")).toContainText(
         "This repository is archived, so its hosts can't be changed.",
       );

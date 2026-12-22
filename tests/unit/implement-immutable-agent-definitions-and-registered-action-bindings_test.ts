@@ -556,13 +556,16 @@ const runtimeSet = [
   "delivery.open_pull_request",
   "delivery.prepare",
   "delivery.push_run_branch",
+  "document.write",
   "evaluation.check",
   "evaluation.score",
   "harness.implement",
   "harness.repair",
+  "http.request",
   "human.approval",
   "human.ask",
   "memory.promote",
+  "message.send",
   "people.tag",
   "quality.check",
   "review.independent",
@@ -617,6 +620,8 @@ test("worker-dispatched declarations pin outputSchema to the registry and the wo
       name === "people.tag" || name === "artifact.publish" ||
       name === "memory.promote" || name === "workflow.child_run" ||
       name === "workflow.start" || name === "human.ask" ||
+      name === "http.request" || name === "message.send" ||
+      name === "document.write" ||
       name.startsWith("delivery.")
     ) continue;
     const metadata = WORKFLOW_ACTION_METADATA[name as "quality.check"];

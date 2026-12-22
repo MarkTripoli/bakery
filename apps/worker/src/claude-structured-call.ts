@@ -62,6 +62,7 @@ export type ClaudeStructuredCallResult =
   | Readonly<{ kind: "canceled" }>
   | Readonly<{ kind: "timeout" }>
   | Readonly<{ kind: "exit_nonzero"; code: number }>
+  | Readonly<{ kind: "usage_limited" }>
   | Readonly<{ kind: "invalid_stream" }>
   | Readonly<{ kind: "credential_rejected"; sessionId: string }>
   | Readonly<{ kind: "failure_result"; sessionId: string }>
@@ -175,6 +176,9 @@ export async function runClaudeStructuredCall(
     recordClaudeRun(parser.state, options.model);
     if (request.signal.aborted) return { kind: "canceled" };
     if (run.timedOut) return { kind: "timeout" };
+    if (
+      parser.state.quota !== undefined && parser.state.terminal !== "success"
+    ) return { kind: "usage_limited" };
     if (run.code !== 0) return { kind: "exit_nonzero", code: run.code };
     const state = parser.state;
     const record = state.resultRecord;

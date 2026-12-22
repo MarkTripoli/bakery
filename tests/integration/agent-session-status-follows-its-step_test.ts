@@ -11,6 +11,7 @@ import {
   registeredWorker,
   seedFundedModelJob,
   type WorkerFixture,
+  workerRequest,
 } from "../helpers/worker-execution.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import {
@@ -113,6 +114,35 @@ test("a step's session is failed when its step fails for good", () =>
     assertEquals(await sessionStatus(fixture, job.sessionId), "failed");
   }));
 
+async function openOutput(
+  fixture: WorkerFixture,
+  worker: Awaited<ReturnType<typeof registeredWorker>>,
+  assignment: Awaited<ReturnType<typeof claimAssignment>>,
+): Promise<Response> {
+  const protocolVersion = (await fixture.pgDatabase.query<{ version: number }>(
+    "select protocol_version as version from bakery.worker_hosts where id = $1",
+    [worker.registration.workerHostId],
+  )).rows[0]?.version;
+  assert(protocolVersion !== undefined);
+  return await workerRequest(
+    fixture,
+    worker.credential,
+    `/v1/worker/attempts/${assignment.attemptId}/output-bindings`,
+    {
+      leaseToken: assignment.leaseToken,
+      fence: assignment.fence,
+      workerSessionId: worker.registration.workerSessionId,
+      workerSessionGeneration: worker.registration.workerSessionGeneration,
+    },
+    {
+      idempotencyKey: crypto.randomUUID(),
+      headers: {
+        "X-Bakery-Worker-Protocol-Version": String(protocolVersion),
+      },
+    },
+  );
+}
+
 async function lapseLease(fixture: WorkerFixture, attemptId: string) {
   await fixture.pgDatabase.query(
     "update bakery.job_attempts set lease_expires_at = clock_timestamp() - interval '1 second' where id = $1",
@@ -167,6 +197,35 @@ test("a step's session is failed when its lease lapses with no attempts left", (
     );
     await lapseLease(fixture, assignment.attemptId);
     assertEquals(await sessionStatus(fixture, job.sessionId), "failed");
+  }));
+
+test("a step whose lease lapses for good closes its output, so its messages stay readable (#2257)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { worker, job, assignment } = await claimedFromStarting(
+      fixture,
+      "issue2257-output-lease-exhausted",
+    );
+    const opened = await openOutput(fixture, worker, assignment);
+    assertEquals(opened.status, 200, await opened.clone().text());
+    const binding = await opened.json() as { sessionId: string };
+    await fixture.pgDatabase.query(
+      "update bakery.jobs set max_attempts = 1 where id = $1",
+      [job.jobId],
+    );
+    await lapseLease(fixture, assignment.attemptId);
+    assertEquals(await sessionStatus(fixture, job.sessionId), "failed");
+    const stream = (await fixture.pgDatabase.query<{
+      closed: boolean;
+      archive_failure: string | null;
+      history_expires_at: Date | null;
+    }>(
+      `select closed, archive_failure, history_expires_at
+         from bakery.session_output_streams where id = $1`,
+      [binding.sessionId],
+    )).rows[0];
+    assertEquals(stream?.closed, true);
+    assertEquals(stream?.archive_failure, "finalization_authority_unavailable");
+    assert(stream?.history_expires_at !== null);
   }));
 
 test("a step's session is interrupted when its run is canceled while waiting for a retry", () =>

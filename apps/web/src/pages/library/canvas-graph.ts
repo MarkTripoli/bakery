@@ -44,6 +44,20 @@ export const STEP_SIZE: Size = { width: 320, height: 64 };
 export const END_SIZE: Size = { width: 96, height: 32 };
 export const BOX_PADDING = { top: 40, side: 16, bottom: 16 } as const;
 export const WIRE_LENGTH = 48;
+export const EDITOR_MIN_FIT = 0.5;
+
+export function editorFitZoom(
+  room: Size,
+  graph: Size,
+  readable: boolean,
+): number {
+  if (room.width <= 0 || room.height <= 0 || graph.width === 0) return 1;
+  const across = room.width / graph.width;
+  const down = readable || graph.height === 0
+    ? Number.POSITIVE_INFINITY
+    : room.height / graph.height;
+  return Math.max(EDITOR_MIN_FIT, Math.min(1, across, down));
+}
 export const SIDE_GAP = 24;
 export const BOX_GAP = 28;
 export const TEAM_PADDING = { top: 104, plainTop: 64, bottom: 48 } as const;

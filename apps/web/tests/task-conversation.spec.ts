@@ -2201,7 +2201,8 @@ const staleFailure = () =>
       type: "about:blank",
       title: "Failed",
       status: 500,
-      detail: "Switch this chat to Claude Code with Change below",
+      detail:
+        "None of your agents can answer chat. Add a Claude Code agent to answer",
       code: "coordinator_harness_unsupported",
       requestId: "00000000-0000-4000-8000-000000000110",
       traceId: "00000000-0000-4000-8000-000000000111",
@@ -2224,17 +2225,59 @@ test("a failed turn newer than the run still shows its failure", async ({ page }
   });
   await expect(page.getByText("The last agent turn failed")).toBeVisible();
   await expect(
-    page.getByText("Switch this chat to Claude Code with Change below"),
+    page.getByText(
+      "None of your agents can answer chat. Add a Claude Code agent to answer",
+    ),
   ).toBeVisible();
   await expect(page.getByText("claude_code harness")).toHaveCount(0);
 });
 
-test("a refused turn shows the switch guidance in the chat too", async ({ page }) => {
+test("a refused turn shows the no-agent guidance in the chat too", async ({ page }) => {
   await open(page, world({ turns: [staleFailure()] }));
   await expect(
-    page.getByText("Switch this chat to Claude Code with Change below").first(),
+    page.getByText(
+      "None of your agents can answer chat. Add a Claude Code agent to answer",
+    ).first(),
   ).toBeVisible();
   await expect(page.getByText("claude_code harness")).toHaveCount(0);
+});
+
+test("an agent turn answered by the next agent shows one muted line above the answer", async ({ page }) => {
+  await page.setViewportSize(
+    (page.viewportSize()?.width ?? 1280) <= 743
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 900 },
+  );
+  await open(
+    page,
+    world({
+      messages: [
+        message(1, "user", "What is left on this task?"),
+        {
+          ...message(
+            2,
+            "system",
+            "Codex agent can't answer here, so Claude Code answered.",
+          ),
+          intent: "agent_output",
+        },
+        message(3, "assistant", "Only the docs are left."),
+      ],
+      turns: [turn("completed", { finishedAt: stamp(3) })],
+      revisions: [],
+      approvals: [],
+      questions: [],
+    }),
+  );
+  const line = page.locator('article[data-variant="system"]', {
+    hasText: "Codex agent can't answer here, so Claude Code answered.",
+  });
+  await expect(line).toHaveCount(1);
+  await expect(page.getByText("Only the docs are left.")).toBeVisible();
+  await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
+  await expect(page.getByText("Change below")).toHaveCount(0);
+  await page.getByText("Only the docs are left.").scrollIntoViewIfNeeded();
+  await windowStill(page, "task-conversation-answerer-fallback");
 });
 
 test("a successful turn after a failed one clears the failure line", async ({ page }) => {

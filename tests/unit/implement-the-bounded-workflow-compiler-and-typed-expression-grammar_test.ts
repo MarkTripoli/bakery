@@ -2014,6 +2014,159 @@ test("wait and parallel shapes", async () => {
   }
 });
 
+const SWITCH_NODE = {
+  id: "route_by_target",
+  switch: {
+    cases: [
+      { id: "prod", when: '$input.target == "prod"', steps: [noop("ship")] },
+      { id: "dev", when: '$input.target == "dev"', steps: [noop("try")] },
+    ],
+    default: [noop("skip")],
+  },
+};
+
+test("switch and wait until shapes", async () => {
+  const switchNode = (body: unknown): Def => ({ id: "pick", switch: body });
+  const oneCase = (extra: Def = {}): Def => ({
+    id: "prod",
+    when: '$input.target == "prod"',
+    steps: [noop("ship")],
+    ...extra,
+  });
+  await runCases([
+    [
+      "switch not an object",
+      workflow([switchNode("prod")]),
+      [{ path: "/steps/0/switch", code: "switch_shape_invalid" }],
+    ],
+    [
+      "switch without cases",
+      workflow([switchNode({ cases: [] })]),
+      [{ path: "/steps/0/switch/cases", code: "switch_shape_invalid" }],
+    ],
+    [
+      "switch case not an object",
+      workflow([switchNode({ cases: ["prod"] })]),
+      [{ path: "/steps/0/switch/cases/0", code: "switch_shape_invalid" }],
+    ],
+    [
+      "switch case named default",
+      workflow([switchNode({ cases: [oneCase({ id: "default" })] })]),
+      [{ path: "/steps/0/switch/cases/0/id", code: "switch_case_id_invalid" }],
+    ],
+    [
+      "switch cases sharing an id",
+      workflow([switchNode({ cases: [oneCase(), oneCase()] })]),
+      [{ path: "/steps/0/switch/cases/1/id", code: "switch_case_id_invalid" }],
+    ],
+    [
+      "switch case without steps",
+      workflow([switchNode({ cases: [oneCase({ steps: undefined })] })]),
+      [{ path: "/steps/0/switch/cases/0/steps", code: "field_missing" }],
+    ],
+    [
+      "wait until that is not a date",
+      workflow([{ id: "pause", wait: { until: "next tuesday" } }]),
+      [{ path: "/steps/0/wait/until", code: "wait_shape_invalid" }],
+    ],
+    [
+      "wait until beside a duration",
+      workflow([{
+        id: "pause",
+        wait: { until: "2026-12-25T09:00:00Z", duration: "1m" },
+      }]),
+      [{ path: "/steps/0/wait", code: "wait_shape_invalid" }],
+    ],
+  ]);
+});
+
+test("a switch lowers to guarded branches that each record why they ran", async () => {
+  const result = await accepted(workflow([SWITCH_NODE]));
+  const [lowered] = result.document.steps;
+  assert(lowered?.kind === "sequence");
+  assertEquals(lowered.id, "route_by_target");
+  const arms = lowered.steps.map((arm) => {
+    assert(arm.kind === "branch");
+    const [decision] = arm.then;
+    assert(decision?.kind === "action");
+    assertEquals(decision.action, "workflow.decision");
+    assertEquals(decision.id, "matched");
+    return { id: arm.id, when: arm.when, with: decision.with };
+  });
+  assertEquals(arms.map((arm) => arm.id), ["prod", "dev", "default"]);
+  assertEquals(arms[1]!.when.kind, "logical");
+  assertEquals(arms[2]!.when.kind, "not");
+  assertEquals(arms[0]!.with, {
+    kind: "literal",
+    value: {
+      step: "route_by_target",
+      matched: "prod",
+      reason: 'Case prod matched because input.target == "prod" held.',
+    },
+  });
+  assertEquals(arms[2]!.with, {
+    kind: "literal",
+    value: {
+      step: "route_by_target",
+      matched: "default",
+      reason: "No case matched, so the default path ran.",
+    },
+  });
+});
+
+test("a wait until a date keeps the date and the duration ceiling", async () => {
+  const result = await accepted(workflow([{
+    id: "pause",
+    wait: { until: "2026-12-25T10:00:00+01:00" },
+  }]));
+  const [pause] = result.document.steps;
+  assert(pause?.kind === "wait");
+  assertEquals(pause.wait, {
+    kind: "duration",
+    durationMs: 86_400_000,
+    until: "2026-12-25T09:00:00.000Z",
+  });
+});
+
+test("the HTTP, message, document and switch steps compile against the design catalog", async () => {
+  const result = await compileWorkflowDocument(
+    plain(workflow([
+      {
+        id: "call_api",
+        uses: "http.request",
+        with: { method: "POST", url: "https://example.com/hook", body: "{}" },
+      },
+      {
+        id: "tell_team",
+        uses: "message.send",
+        with: {
+          connectionId: "00000000-0000-4000-8000-000000000001",
+          resourceId: "00000000-0000-4000-8000-000000000002",
+          channel: "C024BE91L",
+          text: "Deployed",
+        },
+      },
+      {
+        id: "write_notes",
+        uses: "document.write",
+        with: { title: "Notes", content: "$step.call_api.body" },
+      },
+      SWITCH_NODE,
+    ])),
+    { catalog: createDesignCatalog() },
+  );
+  assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
+  const missing = await compileWorkflowDocument(
+    plain(workflow([{ id: "call_api", uses: "http.request", with: {} }])),
+    { catalog: createDesignCatalog() },
+  );
+  assert(!missing.ok);
+  assertEquals(
+    missing.diagnostics.map(({ path, code }) => ({ path, code })),
+    [{ path: "/steps/0/with/url", code: "input_field_missing" }],
+  );
+});
+
 test("presentation keys are stripped only at the root, node and lane levels", async () => {
   const presentation = {
     name: "n",

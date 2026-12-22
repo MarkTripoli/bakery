@@ -18,7 +18,13 @@ import {
   type OpenedWorkflowDraft,
   pinTurnWorkflowDrafts,
 } from "../workflows/opened-drafts.ts";
-import { lockConversationScope } from "./postgres.ts";
+import { failureMovesToNextAgent } from "./coordinator-harness.ts";
+import {
+  admitQueuedTurn,
+  lockConversationScope,
+  postAnswererNotice,
+  resolveAnsweringAgent,
+} from "./postgres.ts";
 import {
   queueSlackProgressClose,
   queueSlackThreadCopy,
@@ -32,6 +38,7 @@ import {
   proposeWorkflowDefinitions,
 } from "../workflows/definition-proposals.ts";
 import { pushCoordinatorCancelToWorker } from "./coordinator-worker.ts";
+import { readTaskState } from "./task-state.ts";
 import {
   proposePlanRevisions,
   readCurrentPlanContext,
@@ -187,6 +194,62 @@ async function scopeFacts(
     applicationId: row.rows[0]?.application_id ?? null,
     repositoryId: row.rows[0]?.repository_id ?? null,
   };
+}
+
+async function rerouteToNextAnswerer(
+  transaction: PgTransactionClient,
+  turn: TurnRow,
+  organizationId: string,
+  conversationId: string,
+): Promise<void> {
+  if (turn.context_through_sequence === null) return;
+  const tried = await transaction.query<{ agent_id: string; name: string }>(
+    `select version.agent_id, definition.name,
+            bool_or(sibling.id = $3) as current
+       from bakery.conversation_turns sibling
+       join bakery.agent_versions version
+         on version.organization_id = sibling.organization_id
+        and version.id = sibling.agent_version_id
+       join bakery.agent_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.agent_id
+      where sibling.organization_id = $1 and sibling.trigger_message_id = $2
+      group by version.agent_id, definition.name
+      order by bool_or(sibling.id = $3) desc`,
+    [organizationId, turn.trigger_message_id, turn.id],
+  );
+  const failed = tried.rows[0];
+  if (failed === undefined) return;
+  const next = await resolveAnsweringAgent(
+    transaction,
+    organizationId,
+    tried.rows.map((row) => row.agent_id),
+  );
+  if (next === null) return;
+  const scope = await scopeFacts(transaction, organizationId, conversationId);
+  const traceId = crypto.randomUUID();
+  const turnId = await admitQueuedTurn(transaction, {
+    organizationId,
+    scope: {
+      id: conversationId,
+      ...scope,
+      sideChat: await isSideChat(transaction, organizationId, conversationId),
+    },
+    triggerMessageId: turn.trigger_message_id,
+    contextThroughSequence: turn.context_through_sequence,
+    agentVersionId: next.versionId,
+    retryOfTurnId: turn.id,
+    traceId,
+  });
+  await postAnswererNotice(transaction, {
+    organizationId,
+    conversationId,
+    ...scope,
+    turnId,
+    insteadOf: failed.name,
+    answeredBy: next.name,
+    traceId,
+  });
 }
 
 async function isSideChat(
@@ -623,6 +686,11 @@ async function loadInput(
       organizationId,
       task.rows[0]?.id ?? null,
     ),
+    taskState: await readTaskState(
+      database,
+      organizationId,
+      task.rows[0]?.id ?? null,
+    ),
     ...(sideChat === undefined ? {} : { sideChat }),
     workflowDrafts: maskWorkflowDefinitions(
       row.opened_workflow_drafts ?? [],
@@ -687,6 +755,14 @@ async function applyOutcome(
       return { kind: "lost" } as const;
     }
     if (outcome.status === "failed") {
+      if (failureMovesToNextAgent(outcome.code)) {
+        await rerouteToNextAnswerer(
+          transaction,
+          turn,
+          organizationId,
+          conversationId,
+        );
+      }
       await finishTurn(
         transaction,
         turn,

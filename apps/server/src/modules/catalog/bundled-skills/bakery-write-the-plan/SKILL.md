@@ -30,7 +30,12 @@ you were given and where each one is. You need:
    the plan leaves out any part of the description, add a section headed
    `## Set aside` before the phases that quotes or names each part set aside and
    gives the reason. If nothing is set aside, say so in one line.
-7. Publish the pull request body without asking, confirming or pausing for the
+7. Open every file the person attached to the task, such as design images and
+   reference documents; `CONTEXT.md` lists them as attachment slots. Read every
+   file of an attached folder. If anything was attached, add a section headed
+   `## References` before the phases that names each attached file you used and
+   what you took from it. If nothing was attached, leave that section out.
+8. Publish the pull request body without asking, confirming or pausing for the
    user. No step may wait for the user before the body is published.
 
 ## Done

@@ -33,6 +33,7 @@ import { Notice } from "../task-conversation/Notice.tsx";
 import {
   agentOptionLabel,
   agentsByName,
+  answeringPreselection,
   chatAnswerers,
   unusableWarning,
 } from "../default-agents/model.ts";
@@ -63,12 +64,7 @@ export function AnsweringAgentForm(
     chatAnswerers(options.data?.items ?? []),
     locale,
   );
-  const firstReady = agents.find((agent) => agent.state === "ready");
-  const current = defaults.data?.answering ?? defaults.data?.answerer ?? null;
-  const preselected =
-    agents.find((agent) =>
-      agent.agentId === current?.agentId && agent.state === "ready"
-    ) ?? firstReady;
+  const preselected = answeringPreselection(agents, defaults.data);
   const value = picked ?? preselected?.agentId ?? "";
   const loading = defaults.data === undefined || options.data === undefined;
   const nobody = !loading && agents.every((agent) => agent.state !== "ready");

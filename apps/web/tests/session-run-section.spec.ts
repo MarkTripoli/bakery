@@ -6,6 +6,7 @@ import {
 } from "./helpers/mock-session.ts";
 import {
   closeTools,
+  openPanelTab,
   openRunTool,
   rawOutput,
   runStepsToggle,
@@ -322,6 +323,7 @@ type Options = {
   feedItems?: unknown[];
   archivedStream?: boolean;
   streamStatus?: number | "pending";
+  stepError?: unknown;
 };
 
 async function prepare(page: Page, options: Options = {}) {
@@ -355,7 +357,11 @@ async function prepare(page: Page, options: Options = {}) {
           options.twoPasses
             ? { ...step(doneStepId, "implement", doneStatus), iteration: 0 }
             : step(doneStepId, "publish", doneStatus),
-        ],
+        ].map((item) =>
+          item.status === "failed" && options.stepError !== undefined
+            ? { ...item, error: options.stepError }
+            : item
+        ),
         nextCursor: null,
       },
     }));
@@ -545,6 +551,67 @@ test("a finished step whose session kept nothing shows its archived output (#442
   await expect(thread(page).getByText('"type"')).toHaveCount(0);
   await expect(thread(page).getByText("Nothing here yet")).toHaveCount(0);
   expect(reads).toContain(`/v1/output-streams/${streamId}`);
+});
+
+const documentRefusal =
+  "The answer does not fit the document kind this step has to write, so it was not saved. The verification has no status.";
+const refusedDocument = {
+  type: "about:blank",
+  title: "Harness failed",
+  status: 422,
+  detail: documentRefusal,
+  code: "FREEFORM_DOCUMENT_REFUSED",
+  requestId: "00000000-0000-4000-8000-000000000099",
+  retryable: true,
+};
+
+test("a failed step shows the messages its agent wrote and the check that refused it (#2257)", async ({ page }) => {
+  await prepare(page, {
+    stepStatuses: ["failed", "failed"],
+    sessionsByStep: {
+      [runningStepId]: [session(runningStepId, "failed")],
+      [doneStepId]: [session(doneStepId, "failed")],
+    },
+    feedItems: [],
+    archivedStream: true,
+    stepError: refusedDocument,
+  });
+  await page.goto(`/tasks/${taskId}`);
+  await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  await expect(thread(page).getByText("Bakery kept no messages")).toHaveCount(
+    0,
+  );
+  await expect(thread(page).getByText(documentRefusal).first()).toBeVisible();
+  const fold = thread(page).getByRole("button", {
+    name: /2 messages · 1 tool call · 4 s/,
+  });
+  await fold.click();
+  await expect(
+    thread(page).getByText("Bakery now writes text content for tasks."),
+  ).toBeVisible();
+  await still(page, "failed-step-messages-and-reason", undefined, {
+    scrollTo: thread(page),
+  });
+});
+
+test("a failed step with no kept messages still says why it failed (#2257)", async ({ page }) => {
+  await prepare(page, {
+    stepStatuses: ["failed", "failed"],
+    sessionsByStep: {
+      [runningStepId]: [session(runningStepId, "failed")],
+      [doneStepId]: [session(doneStepId, "failed")],
+    },
+    feedItems: [],
+    stepError: refusedDocument,
+  });
+  await page.goto(`/tasks/${taskId}`);
+  await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  await expect(
+    thread(page).getByText("This step failed. Bakery kept no messages for it."),
+  ).toBeVisible();
+  await expect(
+    thread(page).locator("[data-thread-failure]"),
+  ).toHaveText(documentRefusal);
 });
 
 test("another pass selected: the line names the running pass", async ({ page }) => {
@@ -809,8 +876,9 @@ test("a failed artifacts read is a compact error with a secondary Try again", as
       },
     }));
   await page.goto(`/tasks/${taskId}`);
+  await openPanelTab(page, "Artifacts");
   const error = loadFailed(page).filter({
-    hasText: "Artifacts could not be loaded",
+    hasText: "Can't load the files from this task",
   });
   await expect(error).toBeVisible({ timeout: 20_000 });
   await still(page, "task-artifacts-load-failed", undefined, {

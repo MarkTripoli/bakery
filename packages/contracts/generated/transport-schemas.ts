@@ -10280,7 +10280,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -18316,6 +18316,158 @@ const transportSchemas = {
         }
       ],
       "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
+    },
+    "HttpRequestInput": {
+      "description": "Input to the http.request workflow action: one HTTPS call the server makes for the run, with the answer kept as the step output. Every address, the first and each redirect, must resolve to a public address; the call follows at most five redirects, keeps at most 256 KiB of the answer and stops at its time limit. An offline run sends nothing.",
+      "fields": [
+        {
+          "name": "method",
+          "type": "enum(GET|POST|PUT|PATCH|DELETE|HEAD)",
+          "required": false,
+          "description": "HTTP method; GET when left out."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "description": "The https address to call. It must point at a public address; private and local networks are refused, also after a redirect."
+        },
+        {
+          "name": "headers",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16384
+          },
+          "description": "Extra request headers as an object of header name to text value, at most 20; Host, Content-Length and the connection headers are set by Bakery."
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 65536
+          },
+          "description": "Request body sent as written, at most 65536 bytes; not sent with GET or HEAD."
+        },
+        {
+          "name": "timeoutMs",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1000,
+            "max": 30000
+          },
+          "description": "Longest the whole call may take, redirects included, in milliseconds; 10000 when left out, at most 30000."
+        }
+      ]
+    },
+    "MessageSendInput": {
+      "description": "Input to the message.send workflow action: one message posted through an integration connection of the run's organization, as the person who started the run. The send is keyed by the step, so a retry never posts twice, and an offline run sends nothing.",
+      "fields": [
+        {
+          "name": "connectionId",
+          "type": "uuid",
+          "required": true,
+          "description": "The integration connection the message is sent through, such as the organization's Slack workspace."
+        },
+        {
+          "name": "resourceId",
+          "type": "uuid",
+          "required": true,
+          "description": "The connected resource of that connection the message goes to, such as the Slack workspace resource."
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "The channel or conversation id the message is posted in, such as C024BE91L."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 3000
+          },
+          "description": "The message text, 1 to 3000 characters, sent as written."
+        }
+      ]
+    },
+    "DocumentWriteInput": {
+      "description": "Input to the document.write workflow action: one document the run writes and keeps, readable by later steps and by people who can see the run. Writing again for the same step returns the document already written.",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "The document title, 1 to 200 characters."
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 262144
+          },
+          "description": "The document body, at most 262144 bytes."
+        },
+        {
+          "name": "format",
+          "type": "enum(markdown|text)",
+          "required": false,
+          "description": "How the body is read: markdown, the default, or plain text."
+        }
+      ]
+    },
+    "WorkflowDecisionInput": {
+      "description": "Input to the workflow.decision workflow action: the record a switch step writes on the path it took, naming the case that matched and why. The compiler adds it to each path of a switch; the engine completes it itself.",
+      "fields": [
+        {
+          "name": "step",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Id of the switch step that chose the path."
+        },
+        {
+          "name": "matched",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Id of the case that matched, or default when none did."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Plain sentence saying why that path ran, built from the case condition."
+        }
+      ]
     }
   },
   "projections": {
@@ -27067,6 +27219,7 @@ const transportSchemas = {
         "placementReason",
         "presetId",
         "workflowName",
+        "workflowId",
         "startPoint"
       ],
       "fieldTypes": {
@@ -27113,6 +27266,7 @@ const transportSchemas = {
         "placementReason": "enum(no_machine_online|no_permitted_account)",
         "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
         "workflowName": "string",
+        "workflowId": "uuid",
         "startPoint": "enum(continues_branch|start_fresh|no_earlier_run|earlier_run_pushed_no_branch|earlier_branch_delivered)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
@@ -27163,6 +27317,7 @@ const transportSchemas = {
         "placementReason",
         "presetId",
         "workflowName",
+        "workflowId",
         "startPoint"
       ],
       "computedFields": {
@@ -27185,6 +27340,7 @@ const transportSchemas = {
         "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
         "presetId": "origin_catalog_key of the workflow definition that owns the run's workflow version, when that definition is a code-owned preset (origin_kind catalog) and the key names a known preset. Served by runs.get.",
         "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read.",
+        "workflowId": "workflow_versions.workflow_id of the run's version, read in the same join as workflowName. Served on the run read.",
         "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get."
       },
       "fieldDescriptions": {
@@ -27231,6 +27387,7 @@ const transportSchemas = {
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
         "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses.",
         "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+        "workflowId": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
         "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
@@ -30326,7 +30483,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -30371,7 +30528,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",

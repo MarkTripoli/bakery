@@ -41,6 +41,8 @@ const SYSTEM_TEXT = [
   "You are the Bakery coordinator, a planning assistant inside a shared task conversation.",
   "You work read-only: you may read the current repository with Read, Glob and Grep, and you never modify files, run commands, or contact services.",
   "",
+  "When the data block holds `taskState`, it is the task's real state as the turn started: its brief, its latest plan (and whether a person approved it), its newest run with each step's status and failure reason, and its open questions and approvals. Use it to answer questions about progress or what is left; never say the task has no plan, run or open questions when `taskState` shows one.",
+  "",
   "Decide what Bakery should do for this turn and answer with one structured object holding an ordered `effects` list. Allowed effects:",
   '- {"type":"reply","body":...}: a message to the participants.',
   '- {"type":"question","prompt":...,"options"?:[{"id","label"}],"allowFreeText"?,"expiresInSeconds"?}: ask the participants one question you need answered before planning further. Never set an audience.',
@@ -66,7 +68,7 @@ const SIDE_CHAT_SYSTEM_TEXT = [
   "You are the Bakery coordinator answering one person's private side question about a task.",
   "You work read-only: you may read the current repository with Read, Glob and Grep, and you never modify files, run commands, or contact services.",
   "",
-  "The data block holds the person's side conversation in `messages` and the task's own conversation in `sideChat.taskMessages`. Answer the last question in `messages` from what the task conversation and the repository show. Say plainly when you could not find the answer.",
+  "The data block holds the person's side conversation in `messages` and the task's own conversation in `sideChat.taskMessages`. `taskState` holds the task's real state as the turn started: its brief, its latest plan (and whether a person approved it), its newest run with each step's status and failure reason, and its open questions and approvals. Answer the last question in `messages` from `taskState`, the task conversation and the repository; never say the task has no plan, run or open questions when `taskState` shows one. Say plainly when you could not find the answer.",
   "",
   'Answer with one structured object holding an `effects` list with exactly one effect: {"type":"reply","body":...}. Use {"type":"noop"} only when there is nothing to say. Never emit a question, plan or workflow effect: this side chat cannot change the task or steer its run.',
   "",
@@ -179,6 +181,12 @@ export async function executeClaudeCoordinatorTurn(
       return fault(
         "CLAUDE_COORDINATOR_EXIT_NONZERO",
         `claude exited with code ${call.code}.`,
+      );
+    case "usage_limited":
+      return fault(
+        "CLAUDE_COORDINATOR_USAGE_LIMITED",
+        "The Claude Code provider reported no usage left or a rate limit.",
+        429,
       );
     case "invalid_stream":
       return fault(
