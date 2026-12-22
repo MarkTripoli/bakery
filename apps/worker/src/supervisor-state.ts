@@ -45,6 +45,9 @@ export type SupervisorAgentDetection = {
   firstDetection(): Promise<void>;
   setRegistryAgents?(agents: readonly RegistryAgentOffer[]): void;
 };
+export type SupervisorToolchain = {
+  inventoryComponents(observedAt: string): Promise<WorkerInventoryComponent[]>;
+};
 export type SupervisorAccountFolders = {
   sync(signal: AbortSignal): Promise<boolean>;
 };
@@ -61,6 +64,7 @@ export type SupervisorState = {
   maintenance: SupervisorMaintenance | null;
   workerUpdate: WorkerUpdater | null;
   agentDetection: SupervisorAgentDetection | null;
+  toolchain: SupervisorToolchain | null;
   accountFolders: SupervisorAccountFolders | null;
   sleep: Sleep;
   processSessionId: string;
@@ -128,6 +132,7 @@ export function createSupervisorState(options: {
   maintenance?: SupervisorMaintenance;
   workerUpdate?: WorkerUpdater | null;
   agentDetection?: SupervisorAgentDetection;
+  toolchain?: SupervisorToolchain;
   accountFolders?: SupervisorAccountFolders;
   sleep: Sleep;
   monotonicNow?: () => number;
@@ -145,6 +150,7 @@ export function createSupervisorState(options: {
     maintenance: options.maintenance ?? null,
     workerUpdate: options.workerUpdate ?? null,
     agentDetection: options.agentDetection ?? null,
+    toolchain: options.toolchain ?? null,
     accountFolders: options.accountFolders ?? null,
     sleep: options.sleep,
     processSessionId: crypto.randomUUID(),

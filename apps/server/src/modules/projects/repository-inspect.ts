@@ -937,5 +937,8 @@ export function deriveRepositoryInspectionConfig(
     ...(config.repositoryRules === undefined
       ? {}
       : { repositoryRules: config.repositoryRules }),
+    ...(config.toolRequirements === undefined
+      ? {}
+      : { toolRequirements: config.toolRequirements }),
   });
 }

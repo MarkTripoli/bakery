@@ -107,6 +107,7 @@ import {
   WorkerShutdownQuiescenceError,
   WorkerSupervisor,
 } from "./supervisor.ts";
+import { createToolchainInventory } from "./toolchain-inventory.ts";
 import {
   forgetModelKeyWhenAttemptEnds,
   readOncePerAttempt,
@@ -776,6 +777,7 @@ export async function main(
       maintenance,
       workerUpdate,
       agentDetection,
+      toolchain: createToolchainInventory(),
       accountFolders,
       config,
       client,

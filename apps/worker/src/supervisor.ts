@@ -20,6 +20,7 @@ import {
   type SupervisorAgentDetection,
   type SupervisorMaintenance,
   type SupervisorState,
+  type SupervisorToolchain,
 } from "./supervisor-state.ts";
 import { awaitAgentInstallationChange } from "./supervisor-installation.ts";
 import { refreshDetectedAgents } from "./supervisor-readiness.ts";
@@ -99,6 +100,7 @@ export class WorkerSupervisor {
     maintenance?: SupervisorMaintenance;
     workerUpdate?: WorkerUpdater | null;
     agentDetection?: SupervisorAgentDetection;
+    toolchain?: SupervisorToolchain;
     accountFolders?: SupervisorAccountFolders;
     sleep?: Sleep;
     monotonicNow?: () => number;

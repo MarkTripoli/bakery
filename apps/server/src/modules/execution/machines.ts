@@ -17,6 +17,11 @@ import {
   WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
 } from "@bakery/persistence";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
+import {
+  loadReportedToolVersions,
+  loadRepositoryToolRequirements,
+  toolVersionBlockers,
+} from "@bakery/persistence/tool-versions";
 import { cancelOpenMaintenanceOnRevoke } from "./maintenance.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import { replayedJsonCommand } from "./replayed-command.ts";
@@ -1045,9 +1050,14 @@ export async function dispatchBlockers(
           projection,
           await hostHoldsModelKey(transaction, organization, workerHostId),
         );
+      const toolBlockers = toolVersionBlockers(
+        await loadRepositoryToolRequirements(transaction, organization),
+        await loadReportedToolVersions(transaction, workerHostId),
+      );
       const response = contractSchemas.DispatchBlockers.parse({
         workerHostId,
         ...projection,
+        failedChecks: [...projection.failedChecks, ...toolBlockers],
         connectivity,
         credentialGeneration: host.credential_generation,
         inventoryRevision: host.inventory_revision,

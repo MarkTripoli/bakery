@@ -14,6 +14,7 @@
     "./event-journal": "./src/event-journal.ts",
     "./event-audit": "./src/event-audit.ts",
     "./machine-readiness": "./src/machine-readiness.ts",
+    "./tool-versions": "./src/tool-versions.ts",
     "./results": "./src/results.ts",
     "./coordination": "./src/coordination.ts",
     "./secret-identity": "./src/secret-identity.ts",
