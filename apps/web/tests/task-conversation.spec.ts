@@ -1198,6 +1198,54 @@ test("the brief shows what was tagged as chips, never as markers", async ({ page
   await still(page, "task-brief-chips");
 });
 
+test(
+  "a reference the brief does not mark is still listed as a chip (#2303)",
+  async ({ page }, testInfo) => {
+    const phone = testInfo.project.name === "mobile";
+    if (phone) await page.setViewportSize({ width: 390, height: 844 });
+    else await wideWindow(page);
+    await open(
+      page,
+      world({
+        task: { ...baseTask, description: "Review the attached pull request." },
+        references: [
+          sentReference(1, {
+            type: "github.pull_request",
+            key: "acme/storefront!219",
+            label: "Pull request #219",
+            href: "https://github.com/acme/storefront/pull/219",
+            title: "Add the basket total",
+            state: "open",
+          }),
+        ],
+      }),
+    );
+    await expect(brief(page).getByText("Review the attached pull request."))
+      .toBeVisible();
+    await expect(brief(page).getByText("Sent with this task")).toBeVisible();
+    const chip = brief(page).getByRole("button", {
+      name: "GitHub pull request #219, Add the basket total",
+    });
+    await chip.scrollIntoViewIfNeeded();
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText(
+      "Pull request #219 · Add the basket total",
+    );
+    await expect(page.getByText("[ref:")).toHaveCount(0);
+    const frame = (await brief(page).boundingBox())!;
+    const box = (await chip.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(frame.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth
+      ),
+    ).toBe(true);
+    await still(page, phone ? "task-brief-sent-phone" : "task-brief-sent");
+  },
+);
+
 test("when the tags did not load, Edit says why and Try again brings the chips back", async ({ page }) => {
   const state = await open(page, { ...taggedBrief(), referencesStatus: 503 });
   await expect(editBrief(page)).toBeDisabled();

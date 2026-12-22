@@ -91,6 +91,7 @@ export const TaskImplementedAction = Object.freeze(
     TaskTargetsGet: "taskTargets.get",
     TaskTargetsSave: "taskTargets.save",
     TaskModelsList: "taskModels.list",
+    TasksTranscript: "tasks.transcript",
     TaskPreviewGet: "taskPreview.get",
     TaskPreviewStart: "taskPreview.start",
     TaskPreviewStop: "taskPreview.stop",

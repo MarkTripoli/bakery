@@ -10,6 +10,7 @@ import { artifactRetentionBackfill } from "./migrations/data/0074_artifact_reten
 import { workflowOriginProvenanceBackfill } from "./migrations/data/0175_workflow_origin_provenance.ts";
 import { workflowActiveVersionSetAtBackfill } from "./migrations/data/0374_workflow_active_version_set_at.ts";
 import { modelProviderAccountOwnerBackfill } from "./migrations/data/0387_model_provider_account_owner.ts";
+import { questionFeedSequenceBackfill } from "./migrations/data/0474_question_feed_sequence.ts";
 
 export const workBakeryMigrationSource: MigrationSource = {
   owner: MigrationOwner.Bakery,
@@ -27,4 +28,5 @@ export const workDataMigrations = Object.freeze([
   workflowOriginProvenanceBackfill,
   workflowActiveVersionSetAtBackfill,
   modelProviderAccountOwnerBackfill,
+  questionFeedSequenceBackfill,
 ]);

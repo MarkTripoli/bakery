@@ -327,6 +327,7 @@ function terminalOutcome(
       status: "completed",
       effects: parsed.data.effects,
       ...(parsed.data.reasoning ? { reasoning: parsed.data.reasoning } : {}),
+      ...(parsed.data.work ? { work: parsed.data.work } : {}),
     };
   }
   if (state.status === "canceled") {

@@ -19,6 +19,11 @@ import {
   hasQueuedTurnCapacity,
   lockConversationScope,
 } from "./postgres.ts";
+import {
+  CANCELED_TURN_SUMMARY,
+  NO_TURN_WORK,
+  recordTurnWork,
+} from "./work-records.ts";
 
 type ConversationRow = {
   id: string;
@@ -482,6 +487,19 @@ export async function cancelConversationTurn(context: ActionContext) {
   );
   const row = updated.rows[0];
   if (!row) throw new Error("CONVERSATION_TURN_CANCEL_FAILED");
+  if (next === "canceled") {
+    await recordTurnWork(transaction, {
+      organizationId,
+      conversationId: row.conversation_id,
+      turnId: row.id,
+      triggerMessageId: row.trigger_message_id,
+      outputMessageId: null,
+      outcome: "canceled",
+      failureCode: null,
+      summary: CANCELED_TURN_SUMMARY,
+      work: NO_TURN_WORK,
+    });
+  }
   const scope = await transaction.query<
     { application_id: string | null; repository_id: string | null }
   >(

@@ -75,6 +75,12 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.TaskModelList>
     | Promise<z.output<typeof contractSchemas.TaskModelList>>;
+  transcriptList: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) =>
+    | z.output<typeof contractSchemas["Page<TaskTranscriptItem>"]>
+    | Promise<z.output<typeof contractSchemas["Page<TaskTranscriptItem>"]>>;
   previewGet: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.IdPath>,
@@ -300,6 +306,16 @@ export function createTaskActionRegistry(
     output: contractSchemas.TaskModelList,
     policy,
     handler: handlers.modelsList,
+  });
+  registry.register({
+    name: TaskImplementedAction.TasksTranscript,
+    method: HttpMethod.Get,
+    path: "/v1/tasks/:id/transcript",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<TaskTranscriptItem>"],
+    policy,
+    transactionIsolation: TransactionIsolation.RepeatableRead,
+    handler: handlers.transcriptList,
   });
   registry.register({
     name: TaskImplementedAction.TaskPreviewGet,

@@ -14,6 +14,7 @@ import {
   type PgTransactionClient,
   withPgTransaction,
 } from "../../platform/database.ts";
+import { allocateConversationFeedSequence } from "../conversation/feed-sequence.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
@@ -218,14 +219,19 @@ async function openQuestion(
   input: HumanAskStepInput,
   principalIds: readonly string[],
 ): Promise<void> {
+  const feedSequence = await allocateConversationFeedSequence(
+    transaction,
+    request.organizationId,
+    facts.conversationId,
+  );
   const inserted = await transaction.query<{ id: string }>(
     `insert into bakery.questions
        (organization_id, kind, conversation_id, task_id, run_id, generation,
         prompt, options, allow_free_text, audience, expires_at, status,
-        subject_type, subject_id, step_key)
+        subject_type, subject_id, step_key, feed_sequence)
      values ($1, 'question', $2, $3, $4, 1, $5, $6::jsonb, false, $7::jsonb,
              now() + ($8::bigint * interval '1 millisecond'), 'open',
-             'run_step', $9, $10)
+             'run_step', $9, $10, $11)
      returning id`,
     [
       request.organizationId,
@@ -238,6 +244,7 @@ async function openQuestion(
       humanAskTimeoutMs(input),
       facts.stepId,
       request.stepKey,
+      feedSequence,
     ],
   );
   const questionId = inserted.rows[0]!.id;

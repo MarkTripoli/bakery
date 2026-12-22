@@ -41,6 +41,7 @@ type Reference = {
   status: string;
   type: string;
   key: string;
+  label: string;
   title: string | null;
   artifactId: string;
   versionId: string;
@@ -68,6 +69,23 @@ function referenceGitHub() {
         labels: [{ name: "bug" }],
         comments: 1,
       });
+    }
+    if (path === "pulls/219") {
+      return Response.json({
+        title: "Add the basket total",
+        state: "open",
+        body: "Adds the total.",
+        user: { login: "outside-author" },
+        base: { ref: "main" },
+        head: { ref: "basket-total", sha: "a".repeat(40) },
+        changed_files: 0,
+      });
+    }
+    if (
+      path === "pulls/219/files" || path === "pulls/219/comments" ||
+      path === "issues/219/comments"
+    ) {
+      return Response.json([]);
     }
     if (path === "readme") {
       return Response.json({ encoding: "base64", content: "!!!" });
@@ -304,6 +322,35 @@ test("a task keeps what it referred to as files marked as outside content (#1531
       assertStringIncludes(await refused.text(), code);
       assertEquals(refused.status, 422);
     }
+  }));
+
+test("a pull request sent at task creation is returned when the task is read (#2303)", () =>
+  withDesk(async ({ fixture, shared, applicationId }) => {
+    const created = await expectBody<{ id: string }>(
+      await adminJson(fixture, "POST", "/v1/tasks", {
+        ...task(applicationId, [
+          { type: "github.pull_request", key: `${shared}!219` },
+        ]),
+        description: "Review the attached pull request.",
+      }),
+      201,
+    );
+    const read = await expectBody<{ id: string }>(
+      await adminJson(fixture, "GET", `/v1/tasks/${created.id}`),
+      200,
+    );
+    assertEquals(read.id, created.id);
+    const references = await referencesOf(fixture, created.id);
+    assertEquals(
+      references.map((item) => [
+        item.position,
+        item.type,
+        item.key,
+        item.label,
+      ]),
+      [[1, "github.pull_request", `${shared}!219`, "Pull request #219"]],
+    );
+    assert(references[0].versionId !== null);
   }));
 
 test("references are read with the creator's own repository access (#1531)", () =>

@@ -59,6 +59,23 @@ function ordered(
   return [...items].sort((a, b) => a.position - b.position);
 }
 
+export function unmarkedReferences(
+  description: string,
+  items: readonly TaskReferenceItem[],
+): readonly TaskReferenceItem[] {
+  const marked = new Set(
+    Array.from(description.matchAll(MARKER), (found) => Number(found[1])),
+  );
+  return ordered(items).filter((item) => !marked.has(item.position));
+}
+
+export function chipRowText(count: number): string {
+  return Array.from(
+    { length: count },
+    (_, index) => "[ref:" + (index + 1) + "]",
+  ).join(" ");
+}
+
 export function briefText(
   description: string,
   items: readonly TaskReferenceItem[],
