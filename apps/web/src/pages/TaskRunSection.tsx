@@ -1,3 +1,4 @@
+import { RouterLink } from "../app/router-link.tsx";
 import {
   Fragment,
   type ReactNode,
@@ -32,6 +33,7 @@ import {
 } from "./task-tools/PanelLink.tsx";
 import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { endReasonLine, endReasonStep } from "./task-run-end-reason.ts";
+import { runStartPointLines } from "./run-start-point.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -817,6 +819,7 @@ export function TaskRunSection(
     ? usageRecord.value
     : null;
   const failure = run.error ?? steps.error;
+  const startPoint = runStartPointLines(t, run.data?.startPoint);
   const rules = useRunRules({
     taskId,
     runId,
@@ -1786,6 +1789,19 @@ export function TaskRunSection(
           />
         )
         : null}
+      {validRun && run.data?.workflowId !== undefined
+        ? (
+          <RouterLink
+            data-testid="run-on-canvas"
+            params={{ workflowId: run.data.workflowId }}
+            search={{ run: runId }}
+            to="/library/workflows/$workflowId/edit"
+            variant="quiet"
+          >
+            {t("tasks.run.showOnCanvas" as never)}
+          </RouterLink>
+        )
+        : null}
 
       {stepEvents === null ? null : (
         <RunStepRows
@@ -2127,6 +2143,18 @@ export function TaskRunSection(
                     />
                   </p>
                 )}
+              {startPoint === null ? null : (
+                <div data-testid="run-start-point">
+                  <p>{startPoint.line}</p>
+                  {startPoint.reason === null
+                    ? null
+                    : (
+                      <p className="text-muted-foreground">
+                        {startPoint.reason}
+                      </p>
+                    )}
+                </div>
+              )}
               <RunRulesDetails
                 finished={run.data.finishedAt !== null}
                 model={rules}

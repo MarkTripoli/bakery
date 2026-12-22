@@ -7,6 +7,7 @@ import {
   WORKFLOW_ACTION_NAMES,
   type WorkflowActionName,
 } from "../../../packages/contracts/src/workflow-action-registry.ts";
+import { HTTP_MAX_REDIRECTS } from "../../../packages/contracts/src/workflow-steps.ts";
 
 /**
  * JSON Schema mirror of the IO types in docs/technical-design/
@@ -384,6 +385,56 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     answeredAt: str({ format: "date-time" }),
     questionId: uuid(),
   }, ["answer", "answerLabel", "timedOut", "questionId"]),
+  HttpRequestInput: obj({
+    method: enumOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"),
+    url: nonEmpty({ maxLength: 2048 }),
+    headers: jsonValue(),
+    body: str({ maxLength: 65536 }),
+    timeoutMs: int({ minimum: 1000, maximum: 30000 }),
+  }, ["url"]),
+  HttpRequestOutput: obj({
+    status: int({ minimum: 100, maximum: 599 }),
+    ok: bool(),
+    url: str({ maxLength: 2048 }),
+    redirects: int({ minimum: 0, maximum: HTTP_MAX_REDIRECTS }),
+    contentType: str({ maxLength: 200 }),
+    body: str({ maxLength: 262144 }),
+    truncated: bool(),
+    json: jsonValue(),
+  }, ["status", "ok", "url", "redirects", "body", "truncated"]),
+  MessageSendInput: obj({
+    connectionId: uuid(),
+    resourceId: uuid(),
+    channel: nonEmpty({ maxLength: 80 }),
+    text: nonEmpty({ maxLength: 3000 }),
+  }),
+  MessageSendOutput: obj({
+    channel: nonEmpty({ maxLength: 80 }),
+    operation: nonEmpty({ maxLength: 200 }),
+    externalEffectId: str({ maxLength: 200 }),
+  }, ["channel", "operation"]),
+  DocumentWriteInput: obj({
+    title: nonEmpty({ maxLength: 200 }),
+    content: nonEmpty({ maxLength: 262144 }),
+    format: enumOf("markdown", "text"),
+  }, ["title", "content"]),
+  DocumentWriteOutput: obj({
+    documentId: uuid(),
+    title: nonEmpty({ maxLength: 200 }),
+    format: enumOf("markdown", "text"),
+    bytes: int({ minimum: 1, maximum: 262144 }),
+    sha256: str({ pattern: "^[0-9a-f]{64}$" }),
+  }),
+  WorkflowDecisionInput: obj({
+    step: nonEmpty({ maxLength: 64 }),
+    matched: nonEmpty({ maxLength: 64 }),
+    reason: nonEmpty({ maxLength: 500 }),
+  }),
+  WorkflowDecisionOutput: obj({
+    step: nonEmpty({ maxLength: 64 }),
+    matched: nonEmpty({ maxLength: 64 }),
+    reason: nonEmpty({ maxLength: 500 }),
+  }),
 });
 
 /** Check names of the design set (doc 06 specimen `checks` lists). */

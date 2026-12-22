@@ -426,6 +426,13 @@ export function SessionThread(
             {emptyCopy.body
               ? <EmptyDescription>{translate(emptyCopy.body)}</EmptyDescription>
               : null}
+            {failedReason !== undefined && sessionStatus === "failed"
+              ? (
+                <EmptyDescription data-thread-failure="">
+                  {failedReason}
+                </EmptyDescription>
+              )
+              : null}
           </EmptyHeader>
         </Empty>
       }

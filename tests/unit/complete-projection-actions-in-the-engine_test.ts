@@ -33,11 +33,11 @@ const evidence = (over: Record<string, unknown> = {}) => ({
 const reasonOf = (error: unknown) =>
   error instanceof StandardError ? error.params?.reason : undefined;
 
-test("the engine completes exactly the actions the registry declares projection_only, and today that is one", () => {
+test("the engine completes exactly the actions the registry declares projection_only, and today that is two", () => {
   const declared = Object.entries(WORKFLOW_ACTION_METADATA)
     .filter(([, metadata]) => metadata.effectPolicy === "projection_only")
     .map(([name]) => name).sort();
-  assertEquals(declared, ["delivery.candidate_evidence"]);
+  assertEquals(declared, ["delivery.candidate_evidence", "workflow.decision"]);
   assertEquals([...ENGINE_PROJECTION_ACTIONS].sort(), declared);
   for (const name of Object.keys(WORKFLOW_ACTION_METADATA)) {
     assertEquals(

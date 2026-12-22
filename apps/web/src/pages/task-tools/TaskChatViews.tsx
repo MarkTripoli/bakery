@@ -167,6 +167,17 @@ export function ChatPending() {
   );
 }
 
+export function ChatNotice({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <p
+      data-ui-region="tool-chat-answerer-fallback"
+      className="px-1 text-xs text-muted-foreground"
+    >
+      {children}
+    </p>
+  );
+}
+
 const FOLLOW_UP = "flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm";
 
 export function ChatStopped(

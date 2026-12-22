@@ -347,6 +347,11 @@ function terminalOutcome(
         "coordinator_credential_unavailable",
         "The worker host has no usable model credential",
       );
+    case "CLAUDE_COORDINATOR_USAGE_LIMITED":
+      return failure(
+        "coordinator_usage_limited",
+        "The agent's provider reported no usage left or a rate limit",
+      );
     case "CLAUDE_COORDINATOR_TIMEOUT":
       return failure(
         "coordinator_timeout",

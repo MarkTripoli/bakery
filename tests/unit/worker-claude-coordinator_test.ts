@@ -256,6 +256,38 @@ test("nonzero exit and failure results are non-retryable faults", async () => {
   assertEquals(faultOf(malformed).code, "CLAUDE_COORDINATOR_EXIT_NONZERO");
 });
 
+test("a provider usage limit or rate limit faults USAGE_LIMITED so chat can move to the next agent", async () => {
+  const limited = await run(await fixture(), [
+    initLine(),
+    JSON.stringify({
+      type: "assistant",
+      error: "rate_limit",
+      session_id: SESSION_ID,
+      message: {
+        role: "assistant",
+        content: [{ type: "text", text: "You've hit your usage limit" }],
+      },
+    }),
+    resultLine({
+      subtype: "success",
+      is_error: true,
+      result: "You've hit your usage limit",
+    }),
+  ], { exitCode: 1 });
+  assertEquals(faultOf(limited).code, "CLAUDE_COORDINATOR_USAGE_LIMITED");
+
+  const rejected = await run(await fixture(), [
+    initLine(),
+    JSON.stringify({
+      type: "rate_limit_event",
+      session_id: SESSION_ID,
+      rate_limit_info: { status: "rejected", rateLimitType: "five_hour" },
+    }),
+    resultLine({ subtype: "error_during_execution", is_error: true }),
+  ]);
+  assertEquals(faultOf(rejected).code, "CLAUDE_COORDINATOR_USAGE_LIMITED");
+});
+
 test("rejected credentials and a missing auth source fault CREDENTIAL_UNAVAILABLE", async () => {
   const f = await fixture();
   const rejected = await run(f, [

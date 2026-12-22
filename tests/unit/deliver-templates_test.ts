@@ -8,6 +8,7 @@ import {
   type DeliverTemplateId,
   FIX_LOOP_ALLOWED_TRIES,
   FIX_LOOP_MAX_TRIES,
+  ATTACHED_REFERENCES_RULE,
   FOLLOW_WHOLE_DESCRIPTION_RULE,
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
@@ -482,8 +483,17 @@ test("every Deliver template pushes its run branch and opens the pull request af
       '$step.verification_fix.currentCandidate.status == "changes"',
       id,
     );
+    const [keep, stop] = (verdict.branch as {
+      then: { id: string; uses: string; needs?: string[]; with: unknown }[];
+    }).then;
+    assertEquals(keep.uses, "delivery.push_run_branch", id);
+    assertEquals(keep.with, {
+      repositoryId: "$input.repositoryId",
+      headSha: "$step.verification_fix.currentCandidate.headSha",
+    }, id);
+    assertEquals(stop.needs, [keep.id], id);
     assertEquals(
-      (verdict.branch as { then: { with: unknown }[] }).then[0].with,
+      stop.with,
       { outcome: "needs_human", reason: UNVERIFIED_STOP_SENTENCE },
       id,
     );
@@ -662,6 +672,7 @@ test("a run whose verification asks for changes repairs on the same run and then
   assertEquals(given.findings, []);
   assertEquals(given.failedChecks, []);
   assertEquals(keyIn(trace, "stop_on_failed_verification"), []);
+  assertEquals(keyIn(trace, "push_unverified_branch"), []);
   assert(trace.includes("pr_description"));
   assert(trace.includes("open_pull_request"));
 });
@@ -755,6 +766,20 @@ test("a run whose verification still asks for changes at the cap stops with the 
     reason: UNVERIFIED_STOP_SENTENCE,
   });
   assertEquals(keyIn(trace, "open_pull_request"), []);
+  const push = keyIn(trace, "push_unverified_branch");
+  assertEquals(push.length, 1);
+  assert(
+    trace.indexOf(push[0]!) <
+      trace.indexOf(keyIn(trace, "stop_on_failed_verification")[0]!),
+    JSON.stringify(trace),
+  );
+  const pushed = dispatched.find((step) =>
+    step.key.endsWith("push_unverified_branch")
+  ) as ActionDispatch;
+  assertEquals(pushed.input, {
+    repositoryId: REPO_ID,
+    headSha: `head-${FIX_LOOP_ALLOWED_TRIES}`,
+  });
   const last = dispatched.find((step) =>
     step.key ===
       `verification_fix@${FIX_LOOP_ALLOWED_TRIES}.fix_the_verification_findings`
@@ -1150,6 +1175,40 @@ test("the plan skill tells the planner to name what it set aside", async () => {
   assert(
     text.replace(/\s+/g, " ").includes(
       "If the plan leaves out any part of the description, add a section headed `## Set aside` before the phases that quotes or names each part set aside and gives the reason. If nothing is set aside, say so in one line.",
+    ),
+  );
+});
+
+test("every Deliver planning prompt tells the planner to open and cite attached references", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const planning = JSON.stringify(deliverTemplateDefinition(id));
+    assertEquals(
+      planning.split(ATTACHED_REFERENCES_RULE).length,
+      planning.split(FOLLOW_WHOLE_DESCRIPTION_RULE).length,
+      id,
+    );
+    assert(planning.includes(ATTACHED_REFERENCES_RULE), id);
+  }
+  assert(ATTACHED_REFERENCES_RULE.includes("images included"));
+  assert(ATTACHED_REFERENCES_RULE.includes("`## References`"));
+  assert(
+    ATTACHED_REFERENCES_RULE.includes(
+      "If nothing was attached, leave that section out.",
+    ),
+  );
+});
+
+test("the plan skill tells the planner to open and cite attached references", async () => {
+  const text = await readFile(
+    new URL(
+      "../../apps/server/src/modules/catalog/bundled-skills/bakery-write-the-plan/SKILL.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert(
+    text.replace(/\s+/g, " ").includes(
+      "If anything was attached, add a section headed `## References` before the phases that names each attached file you used and what you took from it. If nothing was attached, leave that section out.",
     ),
   );
 });

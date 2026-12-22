@@ -752,6 +752,16 @@ export const automationImplementedActions = Object.freeze(
   Object.values(AutomationImplementedAction),
 );
 
+export const AutomationTriggerImplementedAction = Object.freeze(
+  {
+    AutomationTriggersCallWebhook: "automationTriggers.callWebhook",
+    AutomationTriggersSubmitForm: "automationTriggers.submitForm",
+  } as const satisfies Record<string, CatalogActionName>,
+);
+export const automationTriggerImplementedActions = Object.freeze(
+  Object.values(AutomationTriggerImplementedAction),
+);
+
 export const ArtifactImplementedAction = Object.freeze(
   {
     ArtifactCommentsCreate: "artifactComments.create",
@@ -1159,6 +1169,7 @@ export const implementedActions = Object.freeze(
     ...workflowImplementedActions,
     ...workflowActionDiscoveryImplementedActions,
     ...automationImplementedActions,
+    ...automationTriggerImplementedActions,
     ...artifactImplementedActions,
     ...contextPackImplementedActions,
     ...draftImplementedActions,
@@ -1248,6 +1259,9 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     HumanAsk: "human.ask",
     ArtifactPublish: "artifact.publish",
     MemoryPromote: "memory.promote",
+    HttpRequest: "http.request",
+    MessageSend: "message.send",
+    DocumentWrite: "document.write",
   } as const satisfies Record<string, WorkflowActionName>,
 );
 
@@ -1275,6 +1289,9 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.ChildRun,
     WorkflowRuntimeImplementedAction.WorkflowStart,
     WorkflowRuntimeImplementedAction.HumanAsk,
+    WorkflowRuntimeImplementedAction.HttpRequest,
+    WorkflowRuntimeImplementedAction.MessageSend,
+    WorkflowRuntimeImplementedAction.DocumentWrite,
   ] as const,
 );
 

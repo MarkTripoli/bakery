@@ -89,6 +89,8 @@ import type { StartFocus } from "./StartPanel.tsx";
 import { publishChanges } from "./publish-changes.ts";
 import { DraftKeptNotice } from "./DraftKeptNotice.tsx";
 import { ViewingNotice } from "./ViewingNotice.tsx";
+import { CanvasRunBar, canvasRunMarks, useCanvasRun } from "./CanvasRun.tsx";
+import { runFocusOf } from "./canvas-run.ts";
 import { WorkflowDock } from "./WorkflowDock.tsx";
 import { UseVersionConfirm, VersionRow } from "./VersionRows.tsx";
 import { LibraryListingNotice } from "./LibraryListingNotice.tsx";
@@ -513,7 +515,11 @@ const NO_FINDINGS: CheckFindings = {
 };
 
 export function WorkflowEditorPage(
-  { workflowId }: { readonly workflowId: string },
+  { workflowId, runId, onLeaveRun }: {
+    readonly workflowId: string;
+    readonly runId?: string | undefined;
+    readonly onLeaveRun?: (() => void) | undefined;
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -536,13 +542,17 @@ export function WorkflowEditorPage(
   const [viewAfterSave, setViewAfterSave] = useState<
     WorkflowVersionResponse | null
   >(null);
+  const canvasRun = useCanvasRun(runId, workflowId);
+  const shownVersion = canvasRun?.versionId ?? viewing;
   const viewed = useMemo(
     () =>
-      viewing === null
+      shownVersion === null
         ? null
-        : (versions.data?.items ?? []).find((item) => item.id === viewing) ??
+        : (versions.data?.items ?? []).find((item) =>
+          item.id === shownVersion
+        ) ??
           null,
-    [versions.data, viewing],
+    [versions.data, shownVersion],
   );
   const canEdit = canManage && viewed === null;
   const home = useMemo(() => {
@@ -1350,6 +1360,10 @@ export function WorkflowEditorPage(
   );
   const showsSuggestion = reading && suggested.view === "suggested" &&
     previewTree !== null;
+  const runStepName = (id: string): string => {
+    const found = stepsOfTree(tree).find((one) => one.id === id);
+    return found === undefined ? id : stepName(found, translate);
+  };
   const suggestedName = (id: string): string => {
     const found = stepsOfTree(previewTree ?? tree).find((one) => one.id === id);
     return found === undefined ? id : stepName(found, translate);
@@ -2750,6 +2764,11 @@ export function WorkflowEditorPage(
                     ? { marks: suggested.preview.marks }
                     : {})}
                   problems={problemsByStep}
+                  runFocus={runFocusOf(canvasRun?.summary ?? null)}
+                  runMarks={canvasRunMarks(
+                    canvasRun,
+                    stepsOfTree(tree).map((one) => one.id),
+                  )}
                   lines={cardLines}
                   {...(startCard === undefined ? {} : { start: startCard })}
                   canManage={canEdit}
@@ -3191,7 +3210,15 @@ export function WorkflowEditorPage(
           />
         )}
         {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
-        {showsSteps && viewed !== null
+        {showsSteps && canvasRun !== null
+          ? (
+            <CanvasRunBar
+              nameOf={runStepName}
+              onLeave={() => onLeaveRun?.()}
+              run={canvasRun}
+            />
+          )
+          : showsSteps && viewed !== null
           ? (
             <ViewingNotice
               backLabel={home?.status === "draft"

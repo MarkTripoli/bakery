@@ -163,7 +163,7 @@ import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
 import { withRunIdentity } from "./run-identity.ts";
-import { continuedPullRequestOf } from "@bakery/contracts/continued-pull-request";
+import { runContinuesFrom } from "@bakery/contracts/continued-pull-request";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
@@ -245,10 +245,8 @@ function jsonRecord(value: unknown): JsonRecord | undefined {
 }
 
 function continueFromOf(snapshot: unknown): { continueFrom?: string } {
-  const continued = continuedPullRequestOf(
-    jsonRecord(snapshot)?.continuesPullRequest ?? null,
-  );
-  return continued === null ? {} : { continueFrom: continued.headSha };
+  const continueFrom = runContinuesFrom(snapshot);
+  return continueFrom === null ? {} : { continueFrom };
 }
 
 function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
@@ -1703,6 +1701,18 @@ async function findNextPlanKeys(
   return keys;
 }
 
+export function untilWaitDispatch(
+  planned: WaitDispatch,
+  now: number = Date.now(),
+): WaitDispatch | undefined {
+  if (planned.wait.kind !== "duration" || planned.wait.until === undefined) {
+    return planned;
+  }
+  const left = Math.max(0, Date.parse(planned.wait.until) - now);
+  if (left > planned.wait.durationMs) return undefined;
+  return { ...planned, wait: { ...planned.wait, durationMs: left } };
+}
+
 /**
  * Appends the row of one step the plan asked for, idempotently, and returns
  * its key; or ends the run failed with a stable code and returns undefined.
@@ -1735,10 +1745,16 @@ async function appendPlanStep(
       );
       return undefined;
     }
-    // A duration wait is a row without a job. Its start is the database clock
-    // at the first insert and never moves: a replay, a restart or a second
-    // engine run finds the same row (the insert is a no-op) and sleeps only
-    // what is left.
+    const timed = untilWaitDispatch(planned);
+    if (timed === undefined) {
+      await endPlanRunFailed(
+        transaction,
+        context,
+        activeOwner,
+        "plan_wait_until_too_far",
+      );
+      return undefined;
+    }
     await transaction.query(
       `insert into bakery.run_steps (
          organization_id, run_id, step_key, position, iteration, status, input,
@@ -1753,7 +1769,7 @@ async function appendPlanStep(
         context.organizationId,
         context.runId,
         planned.key,
-        JSON.stringify(planned),
+        JSON.stringify(timed),
       ],
     );
     return keyOf(planned.key);

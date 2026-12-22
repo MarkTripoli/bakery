@@ -323,7 +323,7 @@ export async function admitCoordinatorTurnJob(
             turn.status as "turnStatus",
             turn.agent_version_id as "turnAgentVersionId",
             version.config as "versionConfig",
-            coalesce(definition.enabled and definition.slug = 'coordinator'
+            coalesce(definition.enabled
               and definition.active_version_id = version.id, false)
               as "versionOk"
        from bakery.jobs job

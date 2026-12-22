@@ -12,6 +12,13 @@ import {
   type PgTransactionClient,
 } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import {
+  ANSWERER_FALLBACK_INTENT,
+  answererFallbackNotice,
+  type AnsweringPick,
+  canAnswerLiveTurn,
+  pickAnsweringAgent,
+} from "./coordinator-harness.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import {
@@ -67,7 +74,7 @@ export async function appendMessageCreateAudit(
   });
 }
 
-type ConversationScope = {
+export type ConversationScope = {
   id: string;
   applicationId: string | null;
   repositoryId: string | null;
@@ -229,36 +236,52 @@ export async function lockConversationScope(
 }
 
 export const COORDINATOR_AGENT_SLUG = "coordinator";
-export type AnsweringAgent = Readonly<{ agentId: string; versionId: string }>;
+export type AnsweringAgent = AnsweringPick;
 
 export async function resolveAnsweringAgent(
   transaction: PgTransactionClient,
   organizationId: string,
+  excludedAgentIds: readonly string[] = [],
 ): Promise<AnsweringAgent | null> {
-  const result = await transaction.query<
-    { agent_id: string; active_version_id: string }
-  >(
-    `select definition.id as agent_id, definition.active_version_id
+  const result = await transaction.query<{
+    agent_id: string;
+    name: string;
+    active_version_id: string;
+    harness: string | null;
+    preferred: boolean;
+  }>(
+    `select definition.id as agent_id, definition.name,
+            definition.active_version_id,
+            version.config ->> 'harness' as harness,
+            (defaults.answering_agent_id = definition.id
+              or definition.slug = $2
+              or defaults.writer_agent_id = definition.id) is true
+              as preferred
        from bakery.agent_definitions definition
+       join bakery.agent_versions version
+         on version.organization_id = definition.organization_id
+        and version.id = definition.active_version_id
        left join bakery.organization_agent_defaults defaults
          on defaults.organization_id = definition.organization_id
       where definition.organization_id = $1 and definition.enabled
-        and definition.active_version_id is not null
-        and (defaults.answering_agent_id = definition.id
-          or definition.slug = $2
-          or defaults.writer_agent_id = definition.id)
       order by case
           when defaults.answering_agent_id = definition.id then 0
           when definition.slug = $2 then 1
-          else 2
-        end
-      limit 1`,
+          when defaults.writer_agent_id = definition.id then 2
+          else 3
+        end, definition.created_at asc, definition.id asc`,
     [organizationId, COORDINATOR_AGENT_SLUG],
   );
-  const row = result.rows[0];
-  return row === undefined
-    ? null
-    : { agentId: row.agent_id, versionId: row.active_version_id };
+  return pickAnsweringAgent(
+    result.rows.map((row) => ({
+      agentId: row.agent_id,
+      versionId: row.active_version_id,
+      name: row.name,
+      answers: row.harness === null || canAnswerLiveTurn(row.harness),
+      preferred: row.preferred,
+    })),
+    excludedAgentIds,
+  );
 }
 
 export async function resolveCoordinatorAgentVersion(
@@ -267,6 +290,88 @@ export async function resolveCoordinatorAgentVersion(
 ): Promise<string | null> {
   return (await resolveAnsweringAgent(transaction, organizationId))
     ?.versionId ?? null;
+}
+
+export async function postAnswererNotice(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    conversationId: string;
+    applicationId: string | null;
+    repositoryId: string | null;
+    turnId: string;
+    insteadOf: string;
+    answeredBy: string;
+    traceId: string;
+  }>,
+): Promise<void> {
+  const { organizationId, conversationId } = facts;
+  const sequence = await allocateConversationFeedSequence(
+    transaction,
+    organizationId,
+    conversationId,
+  );
+  const inserted = await transaction.query<{ id: string }>(
+    `insert into bakery.messages (
+       organization_id, conversation_id, author_id, message_type, body,
+       client_message_id, sequence, intent
+     ) values ($1, $2, null, 'system', $3, $4, $5, $6)
+     returning id`,
+    [
+      organizationId,
+      conversationId,
+      answererFallbackNotice(facts.insteadOf, facts.answeredBy),
+      `turn:${facts.turnId}:answerer`,
+      sequence,
+      ANSWERER_FALLBACK_INTENT,
+    ],
+  );
+  const messageId = inserted.rows[0]?.id;
+  if (!messageId) throw new Error("MESSAGE_INSERT_FAILED");
+  await appendDomainEvent(transaction, {
+    organizationId,
+    applicationId: facts.applicationId,
+    repositoryId: facts.repositoryId,
+    conversationId,
+    eventType: "conversation.message_created",
+    aggregateId: messageId,
+    aggregateVersion: 1,
+    payload: {
+      resourceId: messageId,
+      resourceVersion: 1,
+      conversationId,
+      messageSequence: sequence,
+      intent: ANSWERER_FALLBACK_INTENT,
+    },
+    traceId: facts.traceId,
+  });
+}
+
+export async function admitAnsweredTurn(
+  transaction: PgTransactionClient,
+  facts: Omit<Parameters<typeof admitQueuedTurn>[1], "agentVersionId">,
+): Promise<string> {
+  const answerer = await resolveAnsweringAgent(
+    transaction,
+    facts.organizationId,
+  );
+  const turnId = await admitQueuedTurn(transaction, {
+    ...facts,
+    agentVersionId: answerer?.versionId ?? null,
+  });
+  if (answerer?.insteadOf != null) {
+    await postAnswererNotice(transaction, {
+      organizationId: facts.organizationId,
+      conversationId: facts.scope.id,
+      applicationId: facts.scope.applicationId,
+      repositoryId: facts.scope.repositoryId,
+      turnId,
+      insteadOf: answerer.insteadOf,
+      answeredBy: answerer.name,
+      traceId: facts.traceId,
+    });
+  }
+  return turnId;
 }
 
 export async function admitQueuedTurn(
@@ -481,16 +586,11 @@ export async function createMessage(
   });
 
   if (input.intent === "agent_request") {
-    const agentVersionId = await resolveCoordinatorAgentVersion(
-      transaction,
-      organizationId,
-    );
-    await admitQueuedTurn(transaction, {
+    await admitAnsweredTurn(transaction, {
       organizationId,
       scope,
       triggerMessageId: message.id,
       contextThroughSequence: sequence,
-      agentVersionId,
       retryOfTurnId: null,
       traceId: context.traceId,
     });

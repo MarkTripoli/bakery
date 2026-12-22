@@ -1140,6 +1140,10 @@
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0466_task_column_visits.sql"
       },
+      "workflow_documents": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0469_workflow_documents.sql"
+      },
       "task_references": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0432_task_references.sql"

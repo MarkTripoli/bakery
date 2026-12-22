@@ -21,6 +21,14 @@ import { implementedActions as implementedActionNames } from "./implemented-acti
 import { descriptionDefectKind } from "./description-quality.ts";
 import { CHECK_OBSERVATION_MAX_ITEMS } from "./check-evidence.ts";
 import {
+  DOCUMENT_MAX_CONTENT_BYTES,
+  DOCUMENT_MAX_TITLE_LENGTH,
+  HTTP_MAX_REDIRECTS,
+  HTTP_MAX_RESPONSE_BYTES,
+  HTTP_MAX_URL_LENGTH,
+  WORKFLOW_DECISION_MAX_REASON_LENGTH,
+} from "./workflow-steps.ts";
+import {
   DELIVERY_DECISION_REASONS,
   DELIVERY_DECISIONS,
   REVIEW_LOOP_LIMITS,
@@ -2280,6 +2288,95 @@ const actionSpecs: Record<
       answeredAt: "UTC instant of the answer; absent when the step timed out.",
       questionId:
         "The question shown in the Inbox, which the answer was given on.",
+    },
+  },
+  HttpRequestOutput: {
+    fields: {
+      status: "integer",
+      ok: "boolean",
+      url: "string",
+      redirects: "integer",
+      contentType: "string?",
+      body: "string",
+      truncated: "boolean",
+      json: "json?",
+    },
+    bounds: {
+      status: { min: 100, max: 599 },
+      url: { maxLength: HTTP_MAX_URL_LENGTH },
+      redirects: { min: 0, max: HTTP_MAX_REDIRECTS },
+      contentType: { maxLength: 200 },
+      body: { maxLength: HTTP_MAX_RESPONSE_BYTES },
+    },
+    meanings: {
+      status: "The HTTP status of the final answer, such as 200 or 404.",
+      ok: "True when the final status is from 200 to 299.",
+      url: "The address that gave the final answer, after any redirects.",
+      redirects: "How many redirects the call followed to reach that answer.",
+      contentType:
+        "The media type the answer declared; absent when it declared none.",
+      body: "The answer text, cut at the size limit.",
+      truncated:
+        "True when the answer was longer than the size limit and was cut.",
+      json:
+        "The answer read as JSON when it declared a JSON media type and was not cut; absent otherwise.",
+    },
+  },
+  MessageSendOutput: {
+    fields: {
+      channel: "string",
+      operation: "string",
+      externalEffectId: "string?",
+    },
+    bounds: {
+      channel: { minLength: 1, maxLength: 80 },
+      operation: { minLength: 1, maxLength: 200 },
+      externalEffectId: { maxLength: 200 },
+    },
+    meanings: {
+      channel: "The channel the message was posted in.",
+      operation:
+        "The integration action that posted it, such as slack.message.post.",
+      externalEffectId:
+        "The recorded effect of the send; absent when the connection reported none.",
+    },
+  },
+  DocumentWriteOutput: {
+    fields: {
+      documentId: "uuid",
+      title: "string",
+      format: "enum(markdown|text)",
+      bytes: "integer",
+      sha256: "sha256",
+    },
+    bounds: {
+      title: { minLength: 1, maxLength: DOCUMENT_MAX_TITLE_LENGTH },
+      bytes: { min: 1, max: DOCUMENT_MAX_CONTENT_BYTES },
+    },
+    meanings: {
+      documentId: "The document the step wrote.",
+      title: "Its title as written.",
+      format: "How its body is read: markdown or plain text.",
+      bytes: "Size of the body in bytes.",
+      sha256:
+        "Digest of the body, so a later step can tell it is the same document.",
+    },
+  },
+  WorkflowDecisionOutput: {
+    fields: {
+      step: "string",
+      matched: "string",
+      reason: "string",
+    },
+    bounds: {
+      step: { minLength: 1, maxLength: 64 },
+      matched: { minLength: 1, maxLength: 64 },
+      reason: { minLength: 1, maxLength: WORKFLOW_DECISION_MAX_REASON_LENGTH },
+    },
+    meanings: {
+      step: "Id of the switch step that chose the path.",
+      matched: "Id of the case that matched, or default when none did.",
+      reason: "Plain sentence saying why that path ran.",
     },
   },
   PeopleTagOutput: {

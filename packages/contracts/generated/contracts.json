@@ -3587,6 +3587,58 @@
     },
     {
       "group": "Automation",
+      "method": "POST",
+      "path": "/v1/automation-triggers/{id}/webhook",
+      "action": "automationTriggers.callWebhook",
+      "access": "Public",
+      "permission": null,
+      "input": "AutomationWebhookCall",
+      "output": "Run",
+      "event": "run.requested",
+      "mcp": "",
+      "idempotency": "Idempotency-Key header optional; a repeat with the same key and payload returns the first run and starts no second, a different payload under the same key is refused",
+      "errors": [
+        "AUTH_INVALID",
+        "UNPROCESSABLE",
+        "BODY_TOO_LARGE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "MALFORMED_JSON",
+        "UNSUPPORTED_MEDIA_TYPE"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Automation",
+      "method": "POST",
+      "path": "/v1/automation-triggers/{id}/form",
+      "action": "automationTriggers.submitForm",
+      "access": "Public",
+      "permission": null,
+      "input": "AutomationFormSubmit",
+      "output": "Run",
+      "event": "run.requested",
+      "mcp": "",
+      "idempotency": "Idempotency-Key header optional; a repeat with the same key and values returns the first run and starts no second, different values under the same key are refused",
+      "errors": [
+        "AUTH_INVALID",
+        "UNPROCESSABLE",
+        "BODY_TOO_LARGE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "MALFORMED_JSON",
+        "UNSUPPORTED_MEDIA_TYPE"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Automation",
       "method": "GET",
       "path": "/v1/automations/{id}/firings",
       "action": "automationFirings.list",
@@ -17709,6 +17761,8 @@
     "automationVersions.create",
     "automationFirings.list",
     "automations.run",
+    "automationTriggers.callWebhook",
+    "automationTriggers.submitForm",
     "artifactComments.create",
     "artifactComments.update",
     "artifactComments.list",
@@ -26108,7 +26162,11 @@
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
               }
@@ -28389,6 +28447,140 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ManualAutomationRun"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/automation-triggers/{id}/webhook": {
+        "post": {
+          "operationId": "automationTriggers.callWebhook",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Run"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST, MALFORMED_JSON)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_INVALID)."
+            },
+            "403": {
+              "description": "Forbidden."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
+            },
+            "413": {
+              "description": "Content too large (BODY_TOO_LARGE)."
+            },
+            "415": {
+              "description": "Unsupported media type (UNSUPPORTED_MEDIA_TYPE)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationWebhookCall"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/automation-triggers/{id}/form": {
+        "post": {
+          "operationId": "automationTriggers.submitForm",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Run"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST, MALFORMED_JSON)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_INVALID)."
+            },
+            "403": {
+              "description": "Forbidden."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
+            },
+            "413": {
+              "description": "Content too large (BODY_TOO_LARGE)."
+            },
+            "415": {
+              "description": "Unsupported media type (UNSUPPORTED_MEDIA_TYPE)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationFormSubmit"
                 }
               }
             }
@@ -69388,6 +69580,330 @@
           "additionalProperties": false,
           "description": "Query over the append-only audit_events trail: filters by acting principal, operation, outcome and time window, and returns pages through a cursor bound to the current principal, scope, filters and ordering."
         },
+        "AutomationFormSubmit": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "values": {
+              "description": "Answers to the form's declared fields, as an object keyed by field name; each is checked against the declared type and required flag, and a field the form does not declare is refused; the checked answers are laid over the active automation version's stored inputs key by key and become the inputs of the run. AutomationFormSubmit.values must contain at most 64000 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationFormSubmit____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AutomationFormSubmit____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 64000
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false,
+          "description": "Submits the form of an automation's active form trigger, authenticated by the form's secret as a bearer credential; valid answers start one run with them as its inputs, and every invalid field is named in the 422 response."
+        },
+        "AutomationFormSubmit____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AutomationFormSubmit____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/AutomationFormSubmit____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AutomationFormSubmit____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/AutomationFormSubmit____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "AutomationWebhookCall": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "payload": {
+              "description": "JSON object the calling system sends; it is laid over the active automation version's stored inputs key by key and becomes the inputs of the run this call starts, so its keys must be inputs the pinned workflow declares. AutomationWebhookCall.payload must contain at most 64000 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationWebhookCall____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AutomationWebhookCall____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 64000
+            }
+          },
+          "required": [
+            "payload"
+          ],
+          "additionalProperties": false,
+          "description": "Calls the webhook of an automation's active webhook trigger, authenticated by the webhook's secret as a bearer credential; a call with the right secret starts one run with the payload as its input."
+        },
+        "AutomationWebhookCall____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AutomationWebhookCall____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/AutomationWebhookCall____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AutomationWebhookCall____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/AutomationWebhookCall____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
         "AutomationUpdate": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -69425,7 +69941,7 @@
           "type": "object",
           "properties": {
             "trigger": {
-              "description": "Schedule or event definition for this automation version: a cron expression with its IANA timezone, or a registered event predicate; never an executable expression. AutomationVersionCreate.trigger must contain at most 16000 UTF-8 bytes.",
+              "description": "Trigger definition for this automation version: a cron expression with its IANA timezone, a registered event predicate, a webhook (the server issues its secret and returns it once in the created version), or a form with declared fields (also issued a secret); never an executable expression. AutomationVersionCreate.trigger must contain at most 16000 UTF-8 bytes.",
               "anyOf": [
                 {
                   "type": "string",
@@ -74153,6 +74669,8 @@
                 "automationVersions.create",
                 "automationVersions.list",
                 "automations.run",
+                "automationTriggers.callWebhook",
+                "automationTriggers.submitForm",
                 "automationFirings.list",
                 "skillSources.list",
                 "skillSources.get",
@@ -75060,6 +75578,236 @@
                 "additionalProperties": false,
                 "description": "One workflow this conversation may refine, as it stood when the turn started."
               }
+            },
+            "taskState": {
+              "description": "The task's real state; omitted when the conversation has no task.",
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Task title a person sees."
+                },
+                "status": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Task status, such as active or failed."
+                },
+                "brief": {
+                  "type": "string",
+                  "maxLength": 8000,
+                  "description": "Task brief (its description), cut at the limit."
+                },
+                "briefTruncated": {
+                  "type": "boolean",
+                  "description": "True when the brief was longer than the limit and was cut."
+                },
+                "approvedPlan": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "run_approval",
+                            "run_published",
+                            "task_revision"
+                          ],
+                          "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                        },
+                        "approved": {
+                          "type": "boolean",
+                          "description": "True when a person approved this plan."
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 10000,
+                          "description": "Plan text, cut at the limit."
+                        },
+                        "truncated": {
+                          "type": "boolean",
+                          "description": "True when the plan text was cut."
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "approved",
+                        "text",
+                        "truncated"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Latest plan of the task."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Explicit absent value."
+                    }
+                  ],
+                  "description": "Latest plan of the task, or null when it has none."
+                },
+                "latestRun": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Run identifier."
+                        },
+                        "workflowName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "Workflow name."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Workflow the run ran, or null when unknown."
+                        },
+                        "status": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "description": "Run status."
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80,
+                              "description": "Run outcome."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Run outcome, or null while it has none."
+                        },
+                        "outcomeReason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400,
+                              "description": "Why the run ended this way."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Why the run ended this way, or null."
+                        },
+                        "steps": {
+                          "maxItems": 40,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "stepKey": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "description": "Step key in the workflow."
+                              },
+                              "status": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "description": "Step status."
+                              },
+                              "failureReason": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 400,
+                                    "description": "Why the step failed."
+                                  },
+                                  {
+                                    "type": "null",
+                                    "description": "Explicit absent value."
+                                  }
+                                ],
+                                "description": "Why the step failed, or null when it did not."
+                              }
+                            },
+                            "required": [
+                              "stepKey",
+                              "status",
+                              "failureReason"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Latest attempt of one run step."
+                          },
+                          "description": "Latest attempt of each step, in workflow order."
+                        },
+                        "stepsOmitted": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Steps left out because of the limit."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "workflowName",
+                        "status",
+                        "outcome",
+                        "outcomeReason",
+                        "steps",
+                        "stepsOmitted"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The task's newest run."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Explicit absent value."
+                    }
+                  ],
+                  "description": "The task's newest run, or null when it never ran."
+                },
+                "openQuestions": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "Question or approval."
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "What the question asks, cut at the limit."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "prompt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One open question or approval on the task."
+                  },
+                  "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+                }
+              },
+              "required": [
+                "title",
+                "status",
+                "brief",
+                "briefTruncated",
+                "approvedPlan",
+                "latestRun",
+                "openQuestions"
+              ],
+              "additionalProperties": false
             },
             "sideChat": {
               "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
@@ -94186,7 +94934,11 @@
                 "evaluation.check",
                 "evaluation.score",
                 "task.brief",
-                "secret.identity.read"
+                "secret.identity.read",
+                "http.request",
+                "message.send",
+                "document.write",
+                "workflow.decision"
               ],
               "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
             },
@@ -105920,6 +106672,298 @@
           ],
           "additionalProperties": false,
           "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
+        },
+        "HttpRequestInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "method": {
+              "description": "HTTP method; GET when left out.",
+              "type": "string",
+              "enum": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "HEAD"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "The https address to call. It must point at a public address; private and local networks are refused, also after a redirect. HttpRequestInput.url must contain at least 1 characters. HttpRequestInput.url must contain at most 2048 characters."
+            },
+            "headers": {
+              "description": "Extra request headers as an object of header name to text value, at most 20; Host, Content-Length and the connection headers are set by Bakery. HttpRequestInput.headers must contain at most 16384 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 16384
+            },
+            "body": {
+              "description": "Request body sent as written, at most 65536 bytes; not sent with GET or HEAD. HttpRequestInput.body must contain at most 65536 characters.",
+              "type": "string",
+              "maxLength": 65536
+            },
+            "timeoutMs": {
+              "description": "Longest the whole call may take, redirects included, in milliseconds; 10000 when left out, at most 30000. HttpRequestInput.timeoutMs must be at least 1000. HttpRequestInput.timeoutMs must be at most 30000.",
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the http.request workflow action: one HTTPS call the server makes for the run, with the answer kept as the step output. Every address, the first and each redirect, must resolve to a public address; the call follows at most five redirects, keeps at most 256 KiB of the answer and stops at its time limit. An offline run sends nothing."
+        },
+        "HttpRequestInput____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "MessageSendInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "connectionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The integration connection the message is sent through, such as the organization's Slack workspace."
+            },
+            "resourceId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The connected resource of that connection the message goes to, such as the Slack workspace resource."
+            },
+            "channel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The channel or conversation id the message is posted in, such as C024BE91L. MessageSendInput.channel must contain at least 1 characters. MessageSendInput.channel must contain at most 80 characters."
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 3000,
+              "description": "The message text, 1 to 3000 characters, sent as written. MessageSendInput.text must contain at least 1 characters. MessageSendInput.text must contain at most 3000 characters."
+            }
+          },
+          "required": [
+            "connectionId",
+            "resourceId",
+            "channel",
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the message.send workflow action: one message posted through an integration connection of the run's organization, as the person who started the run. The send is keyed by the step, so a retry never posts twice, and an offline run sends nothing."
+        },
+        "DocumentWriteInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The document title, 1 to 200 characters. DocumentWriteInput.title must contain at least 1 characters. DocumentWriteInput.title must contain at most 200 characters."
+            },
+            "content": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 262144,
+              "description": "The document body, at most 262144 bytes. DocumentWriteInput.content must contain at least 1 characters. DocumentWriteInput.content must contain at most 262144 characters."
+            },
+            "format": {
+              "description": "How the body is read: markdown, the default, or plain text.",
+              "type": "string",
+              "enum": [
+                "markdown",
+                "text"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "content"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the document.write workflow action: one document the run writes and keeps, readable by later steps and by people who can see the run. Writing again for the same step returns the document already written."
+        },
+        "WorkflowDecisionInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the switch step that chose the path. WorkflowDecisionInput.step must contain at least 1 characters. WorkflowDecisionInput.step must contain at most 64 characters."
+            },
+            "matched": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the case that matched, or default when none did. WorkflowDecisionInput.matched must contain at least 1 characters. WorkflowDecisionInput.matched must contain at most 64 characters."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Plain sentence saying why that path ran, built from the case condition. WorkflowDecisionInput.reason must contain at least 1 characters. WorkflowDecisionInput.reason must contain at most 500 characters."
+            }
+          },
+          "required": [
+            "step",
+            "matched",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the workflow.decision workflow action: the record a switch step writes on the path it took, naming the case that matched and why. The compiler adds it to each path of a switch; the engine completes it itself."
         },
         "applications": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -132724,6 +133768,8 @@
                 "automationVersions.create",
                 "automationVersions.list",
                 "automations.run",
+                "automationTriggers.callWebhook",
+                "automationTriggers.submitForm",
                 "automationFirings.list",
                 "skillSources.list",
                 "skillSources.get",
@@ -133521,6 +134567,8 @@
                 "automationVersions.create",
                 "automationVersions.list",
                 "automations.run",
+                "automationTriggers.callWebhook",
+                "automationTriggers.submitForm",
                 "automationFirings.list",
                 "skillSources.list",
                 "skillSources.get",
@@ -134318,6 +135366,8 @@
                 "automationVersions.create",
                 "automationVersions.list",
                 "automations.run",
+                "automationTriggers.callWebhook",
+                "automationTriggers.submitForm",
                 "automationFirings.list",
                 "skillSources.list",
                 "skillSources.get",
@@ -174041,6 +175091,23 @@
                     "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
                     "type": "string",
                     "maxLength": 65536
+                  },
+                  "workflowId": {
+                    "description": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "startPoint": {
+                    "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
+                    "type": "string",
+                    "enum": [
+                      "continues_branch",
+                      "start_fresh",
+                      "no_earlier_run",
+                      "earlier_run_pushed_no_branch",
+                      "earlier_branch_delivered"
+                    ]
                   }
                 },
                 "required": [
@@ -184734,6 +185801,8 @@
                       "automationVersions.create",
                       "automationVersions.list",
                       "automations.run",
+                      "automationTriggers.callWebhook",
+                      "automationTriggers.submitForm",
                       "automationFirings.list",
                       "skillSources.list",
                       "skillSources.get",
@@ -202366,6 +203435,23 @@
               "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
               "type": "string",
               "maxLength": 65536
+            },
+            "workflowId": {
+              "description": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "startPoint": {
+              "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
+              "type": "string",
+              "enum": [
+                "continues_branch",
+                "start_fresh",
+                "no_earlier_run",
+                "earlier_run_pushed_no_branch",
+                "earlier_branch_delivered"
+              ]
             }
           },
           "required": [
@@ -214033,7 +215119,11 @@
                 "evaluation.check",
                 "evaluation.score",
                 "task.brief",
-                "secret.identity.read"
+                "secret.identity.read",
+                "http.request",
+                "message.send",
+                "document.write",
+                "workflow.decision"
               ],
               "description": "Registered workflow action name."
             },
@@ -214203,7 +215293,11 @@
                       "evaluation.check",
                       "evaluation.score",
                       "task.brief",
-                      "secret.identity.read"
+                      "secret.identity.read",
+                      "http.request",
+                      "message.send",
+                      "document.write",
+                      "workflow.decision"
                     ],
                     "description": "Registered workflow action name."
                   },
@@ -214426,7 +215520,11 @@
                 "evaluation.check",
                 "evaluation.score",
                 "task.brief",
-                "secret.identity.read"
+                "secret.identity.read",
+                "http.request",
+                "message.send",
+                "document.write",
+                "workflow.decision"
               ],
               "description": "Registered workflow action the step runs."
             },
@@ -214708,7 +215806,11 @@
                       "evaluation.check",
                       "evaluation.score",
                       "task.brief",
-                      "secret.identity.read"
+                      "secret.identity.read",
+                      "http.request",
+                      "message.send",
+                      "document.write",
+                      "workflow.decision"
                     ],
                     "description": "Registered workflow action the step runs."
                   },
@@ -221111,6 +222213,236 @@
                         "additionalProperties": false,
                         "description": "One workflow this conversation may refine, as it stood when the turn started."
                       }
+                    },
+                    "taskState": {
+                      "description": "The task's real state; omitted when the conversation has no task.",
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "Task title a person sees."
+                        },
+                        "status": {
+                          "type": "string",
+                          "maxLength": 40,
+                          "description": "Task status, such as active or failed."
+                        },
+                        "brief": {
+                          "type": "string",
+                          "maxLength": 8000,
+                          "description": "Task brief (its description), cut at the limit."
+                        },
+                        "briefTruncated": {
+                          "type": "boolean",
+                          "description": "True when the brief was longer than the limit and was cut."
+                        },
+                        "approvedPlan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "run_approval",
+                                    "run_published",
+                                    "task_revision"
+                                  ],
+                                  "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                                },
+                                "approved": {
+                                  "type": "boolean",
+                                  "description": "True when a person approved this plan."
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "maxLength": 10000,
+                                  "description": "Plan text, cut at the limit."
+                                },
+                                "truncated": {
+                                  "type": "boolean",
+                                  "description": "True when the plan text was cut."
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "approved",
+                                "text",
+                                "truncated"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Latest plan of the task."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "Latest plan of the task, or null when it has none."
+                        },
+                        "latestRun": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "description": "Run identifier."
+                                },
+                                "workflowName": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 200,
+                                      "description": "Workflow name."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Workflow the run ran, or null when unknown."
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "maxLength": 40,
+                                  "description": "Run status."
+                                },
+                                "outcome": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 80,
+                                      "description": "Run outcome."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Run outcome, or null while it has none."
+                                },
+                                "outcomeReason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 400,
+                                      "description": "Why the run ended this way."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Why the run ended this way, or null."
+                                },
+                                "steps": {
+                                  "maxItems": 40,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "stepKey": {
+                                        "type": "string",
+                                        "maxLength": 200,
+                                        "description": "Step key in the workflow."
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "maxLength": 40,
+                                        "description": "Step status."
+                                      },
+                                      "failureReason": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 400,
+                                            "description": "Why the step failed."
+                                          },
+                                          {
+                                            "type": "null",
+                                            "description": "Explicit absent value."
+                                          }
+                                        ],
+                                        "description": "Why the step failed, or null when it did not."
+                                      }
+                                    },
+                                    "required": [
+                                      "stepKey",
+                                      "status",
+                                      "failureReason"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "Latest attempt of one run step."
+                                  },
+                                  "description": "Latest attempt of each step, in workflow order."
+                                },
+                                "stepsOmitted": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Steps left out because of the limit."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "workflowName",
+                                "status",
+                                "outcome",
+                                "outcomeReason",
+                                "steps",
+                                "stepsOmitted"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The task's newest run."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ],
+                          "description": "The task's newest run, or null when it never ran."
+                        },
+                        "openQuestions": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "maxLength": 40,
+                                "description": "Question or approval."
+                              },
+                              "prompt": {
+                                "type": "string",
+                                "maxLength": 1000,
+                                "description": "What the question asks, cut at the limit."
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "prompt"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One open question or approval on the task."
+                          },
+                          "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "status",
+                        "brief",
+                        "briefTruncated",
+                        "approvedPlan",
+                        "latestRun",
+                        "openQuestions"
+                      ],
+                      "additionalProperties": false
                     },
                     "sideChat": {
                       "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
@@ -343737,6 +345069,313 @@
           "additionalProperties": false,
           "description": "HumanAskOutput is the pinned worker action output contract."
         },
+        "HttpRequestOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599,
+              "description": "The HTTP status of the final answer, such as 200 or 404. HttpRequestOutput.status must be at least 100. HttpRequestOutput.status must be at most 599."
+            },
+            "ok": {
+              "type": "boolean",
+              "description": "True when the final status is from 200 to 299."
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The address that gave the final answer, after any redirects. HttpRequestOutput.url must contain at most 2048 characters."
+            },
+            "redirects": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5,
+              "description": "How many redirects the call followed to reach that answer. HttpRequestOutput.redirects must be at least 0. HttpRequestOutput.redirects must be at most 5."
+            },
+            "contentType": {
+              "description": "The media type the answer declared; absent when it declared none. HttpRequestOutput.contentType must contain at most 200 characters. HttpRequestOutput.contentType output may be omitted by adapters that do not expose it.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "body": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The answer text, cut at the size limit. HttpRequestOutput.body must contain at most 262144 characters."
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "True when the answer was longer than the size limit and was cut."
+            },
+            "json": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "The answer read as JSON when it declared a JSON media type and was not cut; absent otherwise. HttpRequestOutput.json output may be omitted by adapters that do not expose it."
+            }
+          },
+          "required": [
+            "status",
+            "ok",
+            "url",
+            "redirects",
+            "body",
+            "truncated"
+          ],
+          "additionalProperties": false,
+          "description": "HttpRequestOutput is the pinned worker action output contract."
+        },
+        "HttpRequestOutput____schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HttpRequestOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "MessageSendOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The channel the message was posted in. MessageSendOutput.channel must contain at least 1 characters. MessageSendOutput.channel must contain at most 80 characters."
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The integration action that posted it, such as slack.message.post. MessageSendOutput.operation must contain at least 1 characters. MessageSendOutput.operation must contain at most 200 characters."
+            },
+            "externalEffectId": {
+              "description": "The recorded effect of the send; absent when the connection reported none. MessageSendOutput.externalEffectId must contain at most 200 characters. MessageSendOutput.externalEffectId output may be omitted by adapters that do not expose it.",
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "channel",
+            "operation"
+          ],
+          "additionalProperties": false,
+          "description": "MessageSendOutput is the pinned worker action output contract."
+        },
+        "DocumentWriteOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "documentId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The document the step wrote."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Its title as written. DocumentWriteOutput.title must contain at least 1 characters. DocumentWriteOutput.title must contain at most 200 characters."
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "text"
+              ],
+              "description": "How its body is read: markdown or plain text."
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 262144,
+              "description": "Size of the body in bytes. DocumentWriteOutput.bytes must be at least 1. DocumentWriteOutput.bytes must be at most 262144."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the body, so a later step can tell it is the same document."
+            }
+          },
+          "required": [
+            "documentId",
+            "title",
+            "format",
+            "bytes",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "description": "DocumentWriteOutput is the pinned worker action output contract."
+        },
+        "WorkflowDecisionOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the switch step that chose the path. WorkflowDecisionOutput.step must contain at least 1 characters. WorkflowDecisionOutput.step must contain at most 64 characters."
+            },
+            "matched": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Id of the case that matched, or default when none did. WorkflowDecisionOutput.matched must contain at least 1 characters. WorkflowDecisionOutput.matched must contain at most 64 characters."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Plain sentence saying why that path ran. WorkflowDecisionOutput.reason must contain at least 1 characters. WorkflowDecisionOutput.reason must contain at most 500 characters."
+            }
+          },
+          "required": [
+            "step",
+            "matched",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "WorkflowDecisionOutput is the pinned worker action output contract."
+        },
         "PeopleTagOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -347094,6 +348733,334 @@
       "additionalProperties": false,
       "description": "Query over the append-only audit_events trail: filters by acting principal, operation, outcome and time window, and returns pages through a cursor bound to the current principal, scope, filters and ordering."
     },
+    "AutomationFormSubmit": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "values": {
+          "description": "Answers to the form's declared fields, as an object keyed by field name; each is checked against the declared type and required flag, and a field the form does not declare is refused; the checked answers are laid over the active automation version's stored inputs key by key and become the inputs of the run. AutomationFormSubmit.values must contain at most 64000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 64000
+        }
+      },
+      "required": [
+        "values"
+      ],
+      "additionalProperties": false,
+      "description": "Submits the form of an automation's active form trigger, authenticated by the form's secret as a bearer credential; valid answers start one run with them as its inputs, and every invalid field is named in the 422 response.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "AutomationWebhookCall": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "payload": {
+          "description": "JSON object the calling system sends; it is laid over the active automation version's stored inputs key by key and becomes the inputs of the run this call starts, so its keys must be inputs the pinned workflow declares. AutomationWebhookCall.payload must contain at most 64000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 64000
+        }
+      },
+      "required": [
+        "payload"
+      ],
+      "additionalProperties": false,
+      "description": "Calls the webhook of an automation's active webhook trigger, authenticated by the webhook's secret as a bearer credential; a call with the right secret starts one run with the payload as its input.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
     "AutomationUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -347131,7 +349098,7 @@
       "type": "object",
       "properties": {
         "trigger": {
-          "description": "Schedule or event definition for this automation version: a cron expression with its IANA timezone, or a registered event predicate; never an executable expression. AutomationVersionCreate.trigger must contain at most 16000 UTF-8 bytes.",
+          "description": "Trigger definition for this automation version: a cron expression with its IANA timezone, a registered event predicate, a webhook (the server issues its secret and returns it once in the created version), or a form with declared fields (also issued a secret); never an executable expression. AutomationVersionCreate.trigger must contain at most 16000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -351887,6 +353854,8 @@
             "automationVersions.create",
             "automationVersions.list",
             "automations.run",
+            "automationTriggers.callWebhook",
+            "automationTriggers.submitForm",
             "automationFirings.list",
             "skillSources.list",
             "skillSources.get",
@@ -352794,6 +354763,236 @@
             "additionalProperties": false,
             "description": "One workflow this conversation may refine, as it stood when the turn started."
           }
+        },
+        "taskState": {
+          "description": "The task's real state; omitted when the conversation has no task.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "Task title a person sees."
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 40,
+              "description": "Task status, such as active or failed."
+            },
+            "brief": {
+              "type": "string",
+              "maxLength": 8000,
+              "description": "Task brief (its description), cut at the limit."
+            },
+            "briefTruncated": {
+              "type": "boolean",
+              "description": "True when the brief was longer than the limit and was cut."
+            },
+            "approvedPlan": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "run_approval",
+                        "run_published",
+                        "task_revision"
+                      ],
+                      "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                    },
+                    "approved": {
+                      "type": "boolean",
+                      "description": "True when a person approved this plan."
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 10000,
+                      "description": "Plan text, cut at the limit."
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "True when the plan text was cut."
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "approved",
+                    "text",
+                    "truncated"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Latest plan of the task."
+                },
+                {
+                  "type": "null",
+                  "description": "Explicit absent value."
+                }
+              ],
+              "description": "Latest plan of the task, or null when it has none."
+            },
+            "latestRun": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Run identifier."
+                    },
+                    "workflowName": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "Workflow name."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Workflow the run ran, or null when unknown."
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "Run status."
+                    },
+                    "outcome": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80,
+                          "description": "Run outcome."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Run outcome, or null while it has none."
+                    },
+                    "outcomeReason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400,
+                          "description": "Why the run ended this way."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Why the run ended this way, or null."
+                    },
+                    "steps": {
+                      "maxItems": 40,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stepKey": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Step key in the workflow."
+                          },
+                          "status": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "description": "Step status."
+                          },
+                          "failureReason": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 400,
+                                "description": "Why the step failed."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Explicit absent value."
+                              }
+                            ],
+                            "description": "Why the step failed, or null when it did not."
+                          }
+                        },
+                        "required": [
+                          "stepKey",
+                          "status",
+                          "failureReason"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Latest attempt of one run step."
+                      },
+                      "description": "Latest attempt of each step, in workflow order."
+                    },
+                    "stepsOmitted": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Steps left out because of the limit."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workflowName",
+                    "status",
+                    "outcome",
+                    "outcomeReason",
+                    "steps",
+                    "stepsOmitted"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The task's newest run."
+                },
+                {
+                  "type": "null",
+                  "description": "Explicit absent value."
+                }
+              ],
+              "description": "The task's newest run, or null when it never ran."
+            },
+            "openQuestions": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "Question or approval."
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "What the question asks, cut at the limit."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "prompt"
+                ],
+                "additionalProperties": false,
+                "description": "One open question or approval on the task."
+              },
+              "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+            }
+          },
+          "required": [
+            "title",
+            "status",
+            "brief",
+            "briefTruncated",
+            "approvedPlan",
+            "latestRun",
+            "openQuestions"
+          ],
+          "additionalProperties": false
         },
         "sideChat": {
           "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
@@ -371986,7 +374185,11 @@
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -383752,6 +385955,300 @@
       ],
       "additionalProperties": false,
       "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
+    },
+    "HttpRequestInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "method": {
+          "description": "HTTP method; GET when left out.",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "The https address to call. It must point at a public address; private and local networks are refused, also after a redirect. HttpRequestInput.url must contain at least 1 characters. HttpRequestInput.url must contain at most 2048 characters."
+        },
+        "headers": {
+          "description": "Extra request headers as an object of header name to text value, at most 20; Host, Content-Length and the connection headers are set by Bakery. HttpRequestInput.headers must contain at most 16384 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 16384
+        },
+        "body": {
+          "description": "Request body sent as written, at most 65536 bytes; not sent with GET or HEAD. HttpRequestInput.body must contain at most 65536 characters.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "timeoutMs": {
+          "description": "Longest the whole call may take, redirects included, in milliseconds; 10000 when left out, at most 30000. HttpRequestInput.timeoutMs must be at least 1000. HttpRequestInput.timeoutMs must be at most 30000.",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the http.request workflow action: one HTTPS call the server makes for the run, with the answer kept as the step output. Every address, the first and each redirect, must resolve to a public address; the call follows at most five redirects, keeps at most 256 KiB of the answer and stops at its time limit. An offline run sends nothing.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "MessageSendInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "connectionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The integration connection the message is sent through, such as the organization's Slack workspace."
+        },
+        "resourceId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The connected resource of that connection the message goes to, such as the Slack workspace resource."
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The channel or conversation id the message is posted in, such as C024BE91L. MessageSendInput.channel must contain at least 1 characters. MessageSendInput.channel must contain at most 80 characters."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "The message text, 1 to 3000 characters, sent as written. MessageSendInput.text must contain at least 1 characters. MessageSendInput.text must contain at most 3000 characters."
+        }
+      },
+      "required": [
+        "connectionId",
+        "resourceId",
+        "channel",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the message.send workflow action: one message posted through an integration connection of the run's organization, as the person who started the run. The send is keyed by the step, so a retry never posts twice, and an offline run sends nothing."
+    },
+    "DocumentWriteInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The document title, 1 to 200 characters. DocumentWriteInput.title must contain at least 1 characters. DocumentWriteInput.title must contain at most 200 characters."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 262144,
+          "description": "The document body, at most 262144 bytes. DocumentWriteInput.content must contain at least 1 characters. DocumentWriteInput.content must contain at most 262144 characters."
+        },
+        "format": {
+          "description": "How the body is read: markdown, the default, or plain text.",
+          "type": "string",
+          "enum": [
+            "markdown",
+            "text"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "content"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the document.write workflow action: one document the run writes and keeps, readable by later steps and by people who can see the run. Writing again for the same step returns the document already written."
+    },
+    "WorkflowDecisionInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the switch step that chose the path. WorkflowDecisionInput.step must contain at least 1 characters. WorkflowDecisionInput.step must contain at most 64 characters."
+        },
+        "matched": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the case that matched, or default when none did. WorkflowDecisionInput.matched must contain at least 1 characters. WorkflowDecisionInput.matched must contain at most 64 characters."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Plain sentence saying why that path ran, built from the case condition. WorkflowDecisionInput.reason must contain at least 1 characters. WorkflowDecisionInput.reason must contain at most 500 characters."
+        }
+      },
+      "required": [
+        "step",
+        "matched",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the workflow.decision workflow action: the record a switch step writes on the path it took, naming the case that matched and why. The compiler adds it to each path of a switch; the engine completes it itself."
     },
     "applications": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -410650,6 +413147,8 @@
             "automationVersions.create",
             "automationVersions.list",
             "automations.run",
+            "automationTriggers.callWebhook",
+            "automationTriggers.submitForm",
             "automationFirings.list",
             "skillSources.list",
             "skillSources.get",
@@ -411447,6 +413946,8 @@
             "automationVersions.create",
             "automationVersions.list",
             "automations.run",
+            "automationTriggers.callWebhook",
+            "automationTriggers.submitForm",
             "automationFirings.list",
             "skillSources.list",
             "skillSources.get",
@@ -412244,6 +414745,8 @@
             "automationVersions.create",
             "automationVersions.list",
             "automations.run",
+            "automationTriggers.callWebhook",
+            "automationTriggers.submitForm",
             "automationFirings.list",
             "skillSources.list",
             "skillSources.get",
@@ -452091,6 +454594,23 @@
                 "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
                 "type": "string",
                 "maxLength": 65536
+              },
+              "workflowId": {
+                "description": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "startPoint": {
+                "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "continues_branch",
+                  "start_fresh",
+                  "no_earlier_run",
+                  "earlier_run_pushed_no_branch",
+                  "earlier_branch_delivered"
+                ]
               }
             },
             "required": [
@@ -462810,6 +465330,8 @@
                   "automationVersions.create",
                   "automationVersions.list",
                   "automations.run",
+                  "automationTriggers.callWebhook",
+                  "automationTriggers.submitForm",
                   "automationFirings.list",
                   "skillSources.list",
                   "skillSources.get",
@@ -480468,6 +482990,23 @@
           "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
           "type": "string",
           "maxLength": 65536
+        },
+        "workflowId": {
+          "description": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "startPoint": {
+          "description": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "continues_branch",
+            "start_fresh",
+            "no_earlier_run",
+            "earlier_run_pushed_no_branch",
+            "earlier_branch_delivered"
+          ]
         }
       },
       "required": [
@@ -492157,7 +494696,11 @@
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action name."
         },
@@ -492327,7 +494870,11 @@
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action name."
               },
@@ -492550,7 +495097,11 @@
             "evaluation.check",
             "evaluation.score",
             "task.brief",
-            "secret.identity.read"
+            "secret.identity.read",
+            "http.request",
+            "message.send",
+            "document.write",
+            "workflow.decision"
           ],
           "description": "Registered workflow action the step runs."
         },
@@ -492832,7 +495383,11 @@
                   "evaluation.check",
                   "evaluation.score",
                   "task.brief",
-                  "secret.identity.read"
+                  "secret.identity.read",
+                  "http.request",
+                  "message.send",
+                  "document.write",
+                  "workflow.decision"
                 ],
                 "description": "Registered workflow action the step runs."
               },
@@ -499259,6 +501814,236 @@
                     "additionalProperties": false,
                     "description": "One workflow this conversation may refine, as it stood when the turn started."
                   }
+                },
+                "taskState": {
+                  "description": "The task's real state; omitted when the conversation has no task.",
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "description": "Task title a person sees."
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "Task status, such as active or failed."
+                    },
+                    "brief": {
+                      "type": "string",
+                      "maxLength": 8000,
+                      "description": "Task brief (its description), cut at the limit."
+                    },
+                    "briefTruncated": {
+                      "type": "boolean",
+                      "description": "True when the brief was longer than the limit and was cut."
+                    },
+                    "approvedPlan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "run_approval",
+                                "run_published",
+                                "task_revision"
+                              ],
+                              "description": "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision."
+                            },
+                            "approved": {
+                              "type": "boolean",
+                              "description": "True when a person approved this plan."
+                            },
+                            "text": {
+                              "type": "string",
+                              "maxLength": 10000,
+                              "description": "Plan text, cut at the limit."
+                            },
+                            "truncated": {
+                              "type": "boolean",
+                              "description": "True when the plan text was cut."
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "approved",
+                            "text",
+                            "truncated"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Latest plan of the task."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "Latest plan of the task, or null when it has none."
+                    },
+                    "latestRun": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                              "description": "Run identifier."
+                            },
+                            "workflowName": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 200,
+                                  "description": "Workflow name."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Workflow the run ran, or null when unknown."
+                            },
+                            "status": {
+                              "type": "string",
+                              "maxLength": 40,
+                              "description": "Run status."
+                            },
+                            "outcome": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 80,
+                                  "description": "Run outcome."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Run outcome, or null while it has none."
+                            },
+                            "outcomeReason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 400,
+                                  "description": "Why the run ended this way."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Why the run ended this way, or null."
+                            },
+                            "steps": {
+                              "maxItems": 40,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "stepKey": {
+                                    "type": "string",
+                                    "maxLength": 200,
+                                    "description": "Step key in the workflow."
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "maxLength": 40,
+                                    "description": "Step status."
+                                  },
+                                  "failureReason": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 400,
+                                        "description": "Why the step failed."
+                                      },
+                                      {
+                                        "type": "null",
+                                        "description": "Explicit absent value."
+                                      }
+                                    ],
+                                    "description": "Why the step failed, or null when it did not."
+                                  }
+                                },
+                                "required": [
+                                  "stepKey",
+                                  "status",
+                                  "failureReason"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Latest attempt of one run step."
+                              },
+                              "description": "Latest attempt of each step, in workflow order."
+                            },
+                            "stepsOmitted": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Steps left out because of the limit."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "workflowName",
+                            "status",
+                            "outcome",
+                            "outcomeReason",
+                            "steps",
+                            "stepsOmitted"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The task's newest run."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ],
+                      "description": "The task's newest run, or null when it never ran."
+                    },
+                    "openQuestions": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "description": "Question or approval."
+                          },
+                          "prompt": {
+                            "type": "string",
+                            "maxLength": 1000,
+                            "description": "What the question asks, cut at the limit."
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "prompt"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One open question or approval on the task."
+                      },
+                      "description": "Questions and approvals on the task still awaiting an answer, oldest first."
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status",
+                    "brief",
+                    "briefTruncated",
+                    "approvedPlan",
+                    "latestRun",
+                    "openQuestions"
+                  ],
+                  "additionalProperties": false
                 },
                 "sideChat": {
                   "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
@@ -622014,6 +624799,315 @@
       ],
       "additionalProperties": false,
       "description": "HumanAskOutput is the pinned worker action output contract."
+    },
+    "HttpRequestOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599,
+          "description": "The HTTP status of the final answer, such as 200 or 404. HttpRequestOutput.status must be at least 100. HttpRequestOutput.status must be at most 599."
+        },
+        "ok": {
+          "type": "boolean",
+          "description": "True when the final status is from 200 to 299."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "The address that gave the final answer, after any redirects. HttpRequestOutput.url must contain at most 2048 characters."
+        },
+        "redirects": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "How many redirects the call followed to reach that answer. HttpRequestOutput.redirects must be at least 0. HttpRequestOutput.redirects must be at most 5."
+        },
+        "contentType": {
+          "description": "The media type the answer declared; absent when it declared none. HttpRequestOutput.contentType must contain at most 200 characters. HttpRequestOutput.contentType output may be omitted by adapters that do not expose it.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The answer text, cut at the size limit. HttpRequestOutput.body must contain at most 262144 characters."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "True when the answer was longer than the size limit and was cut."
+        },
+        "json": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "The answer read as JSON when it declared a JSON media type and was not cut; absent otherwise. HttpRequestOutput.json output may be omitted by adapters that do not expose it."
+        }
+      },
+      "required": [
+        "status",
+        "ok",
+        "url",
+        "redirects",
+        "body",
+        "truncated"
+      ],
+      "additionalProperties": false,
+      "description": "HttpRequestOutput is the pinned worker action output contract.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "MessageSendOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The channel the message was posted in. MessageSendOutput.channel must contain at least 1 characters. MessageSendOutput.channel must contain at most 80 characters."
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The integration action that posted it, such as slack.message.post. MessageSendOutput.operation must contain at least 1 characters. MessageSendOutput.operation must contain at most 200 characters."
+        },
+        "externalEffectId": {
+          "description": "The recorded effect of the send; absent when the connection reported none. MessageSendOutput.externalEffectId must contain at most 200 characters. MessageSendOutput.externalEffectId output may be omitted by adapters that do not expose it.",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "channel",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "description": "MessageSendOutput is the pinned worker action output contract."
+    },
+    "DocumentWriteOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The document the step wrote."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Its title as written. DocumentWriteOutput.title must contain at least 1 characters. DocumentWriteOutput.title must contain at most 200 characters."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "markdown",
+            "text"
+          ],
+          "description": "How its body is read: markdown or plain text."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 262144,
+          "description": "Size of the body in bytes. DocumentWriteOutput.bytes must be at least 1. DocumentWriteOutput.bytes must be at most 262144."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of the body, so a later step can tell it is the same document."
+        }
+      },
+      "required": [
+        "documentId",
+        "title",
+        "format",
+        "bytes",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "description": "DocumentWriteOutput is the pinned worker action output contract."
+    },
+    "WorkflowDecisionOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the switch step that chose the path. WorkflowDecisionOutput.step must contain at least 1 characters. WorkflowDecisionOutput.step must contain at most 64 characters."
+        },
+        "matched": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the case that matched, or default when none did. WorkflowDecisionOutput.matched must contain at least 1 characters. WorkflowDecisionOutput.matched must contain at most 64 characters."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Plain sentence saying why that path ran. WorkflowDecisionOutput.reason must contain at least 1 characters. WorkflowDecisionOutput.reason must contain at most 500 characters."
+        }
+      },
+      "required": [
+        "step",
+        "matched",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "WorkflowDecisionOutput is the pinned worker action output contract."
     },
     "PeopleTagOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

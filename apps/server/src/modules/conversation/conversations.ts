@@ -15,10 +15,9 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { toTurn, type TurnRow } from "./queries.ts";
 import { readTurnsWaitingOnAgent } from "../execution/worker-agents.ts";
 import {
-  admitQueuedTurn,
+  admitAnsweredTurn,
   hasQueuedTurnCapacity,
   lockConversationScope,
-  resolveCoordinatorAgentVersion,
 } from "./postgres.ts";
 
 type ConversationRow = {
@@ -592,15 +591,11 @@ export async function retryConversationTurn(context: ActionContext) {
       turn.conversation_id,
     )
   ) stateConflict("conversation_queue_full");
-  const turnId = await admitQueuedTurn(transaction, {
+  const turnId = await admitAnsweredTurn(transaction, {
     organizationId,
     scope,
     triggerMessageId: turn.trigger_message_id,
     contextThroughSequence: turn.trigger_sequence,
-    agentVersionId: await resolveCoordinatorAgentVersion(
-      transaction,
-      organizationId,
-    ),
     retryOfTurnId: turn.id,
     traceId: context.traceId,
   });

@@ -1401,6 +1401,52 @@ test("a run without an admission pin shows the workspace base it started from", 
   await expect(page.getByText("d".repeat(40))).toHaveCount(0);
 });
 
+async function gotoRunStartingAt(page: Page, startPoint?: string) {
+  await prepare(page);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...run,
+          status: "running",
+          finishedAt: null,
+          ...(startPoint === undefined ? {} : { startPoint }),
+        },
+      }),
+  );
+  await page.route("**/v1/output-streams?*", (route) =>
+    route.fulfill({
+      json: { items: [], nextCursor: null, encodedBytes: 32 },
+    }));
+  await page.routeWebSocket("**/v1/events?*", () => {});
+  await gotoRun(page);
+  return page.getByTestId("run-start-point");
+}
+
+test("a rerun says it continues from the last run's branch", async ({ page }) => {
+  const line = await gotoRunStartingAt(page, "continues_branch");
+  await expect(line).toHaveText("Continues from the last run's branch");
+  await still(page, "run-start-point-continues", undefined, {
+    scrollTo: line,
+  });
+});
+
+test("a run that starts from main says so, with the reason under it", async ({ page }) => {
+  const line = await gotoRunStartingAt(page, "earlier_run_pushed_no_branch");
+  await expect(line.locator("p")).toHaveText([
+    "Starts fresh from main",
+    "The last run did not push a branch.",
+  ]);
+  await still(page, "run-start-point-fresh", undefined, { scrollTo: line });
+});
+
+test("a run with no recorded start point shows no start line", async ({ page }) => {
+  const line = await gotoRunStartingAt(page);
+  await expect(page.getByTestId("run-id-row")).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
 const retriedProducers = [
   {
     writerGeneration: "1",

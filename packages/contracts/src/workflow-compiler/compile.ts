@@ -115,6 +115,15 @@ function isNodePath(path: readonly PointerSegment[]): boolean {
     } else if (a === "branch" && (b === "then" || b === "else")) {
       if (typeof path[i + 2] !== "number") return false;
       i += 3;
+    } else if (
+      a === "switch" && b === "cases" && typeof path[i + 2] === "number" &&
+      path[i + 3] === "steps"
+    ) {
+      if (typeof path[i + 4] !== "number") return false;
+      i += 5;
+    } else if (a === "switch" && b === "default") {
+      if (typeof path[i + 2] !== "number") return false;
+      i += 3;
     } else if ((a === "repeat" || a === "forEach") && b === "steps") {
       if (typeof path[i + 2] !== "number") return false;
       i += 3;

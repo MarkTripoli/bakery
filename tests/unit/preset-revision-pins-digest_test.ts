@@ -7,6 +7,22 @@ const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
     "4a63e08a69d0d7f2aefaea23a85646302f886d65c21f0fb8601d8275c9e6e1be",
   "fixed-coding-reviewed@2":
     "4d58f2ae7bf98aa4fa7a51b2e087266e0e4c6985baa785eb2bdb985e4908b4b2",
+  "deliver-oneshot@27":
+    "11a0e04f30116e01327f506e1ba929a4acb05b21adcb1d0af97a4802358afcf7",
+  "deliver-lean@27":
+    "1bebf83acdbe34bdd67bc784605d50c40fbde5af4ee569799862ee83110b4912",
+  "deliver-full@27":
+    "bd9dcf79fc11b42a17dfe2557898075300116b1618ca7ccba14594a7fb700925",
+  "deliver-prd@27":
+    "644a972fcd3ec7aa0e6ebe89e5e18ce17ba055d4178bff99d747288be2d411cc",
+  "deliver-oneshot@26":
+    "bbed9948908d48d400646956cee2f9095aa0897cbf7f8ed643b084050de95291",
+  "deliver-lean@26":
+    "a7197b7da0be7a671ddb9a17742f10696c204ddbdb1e5974412ba0ca3bc7e7e4",
+  "deliver-full@26":
+    "788e7fe18c1906eff718ce1bd2f15cc59d79d0ccb712078d8d36ca296d9efd18",
+  "deliver-prd@26":
+    "30661f445e2ed61b86ff0eda01aacf975ddb80fcce3c6ce2a75e3b83897e0442",
   "deliver-oneshot@25":
     "c54c84e1937dfb6aff6cbd1db289ffd72eb1a0814cef2cbd100c75b8400d6fdd",
   "deliver-lean@25":

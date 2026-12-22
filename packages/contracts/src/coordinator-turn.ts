@@ -286,6 +286,89 @@ export type CoordinatorWorkflowDraft = z.infer<
   typeof CoordinatorWorkflowDraftSchema
 >;
 
+export const COORDINATOR_TASK_BRIEF_MAX_CHARS = 8_000;
+export const COORDINATOR_TASK_PLAN_MAX_CHARS = 10_000;
+export const COORDINATOR_TASK_STEPS_MAX = 40;
+export const COORDINATOR_TASK_REASON_MAX_CHARS = 400;
+export const COORDINATOR_TASK_QUESTIONS_MAX = 20;
+export const COORDINATOR_TASK_QUESTION_MAX_CHARS = 1_000;
+
+export const CoordinatorTaskStateSchema = z.object({
+  title: z.string().max(500).describe("Task title a person sees."),
+  status: z.string().max(40).describe("Task status, such as active or failed."),
+  brief: z.string().max(COORDINATOR_TASK_BRIEF_MAX_CHARS).describe(
+    "Task brief (its description), cut at the limit.",
+  ),
+  briefTruncated: z.boolean().describe(
+    "True when the brief was longer than the limit and was cut.",
+  ),
+  approvedPlan: orNull(
+    z.object({
+      source: z.enum(["run_approval", "run_published", "task_revision"])
+        .describe(
+          "Where the plan came from: a run plan a person approved, a run plan still waiting, or the task's plan revision.",
+        ),
+      approved: z.boolean().describe("True when a person approved this plan."),
+      text: z.string().max(COORDINATOR_TASK_PLAN_MAX_CHARS).describe(
+        "Plan text, cut at the limit.",
+      ),
+      truncated: z.boolean().describe("True when the plan text was cut."),
+    }).strict().describe("Latest plan of the task."),
+    "Latest plan of the task, or null when it has none.",
+  ),
+  latestRun: orNull(
+    z.object({
+      id: z.uuid().describe("Run identifier."),
+      workflowName: orNull(
+        z.string().max(200).describe("Workflow name."),
+        "Workflow the run ran, or null when unknown.",
+      ),
+      status: z.string().max(40).describe("Run status."),
+      outcome: orNull(
+        z.string().max(80).describe("Run outcome."),
+        "Run outcome, or null while it has none.",
+      ),
+      outcomeReason: orNull(
+        z.string().max(COORDINATOR_TASK_REASON_MAX_CHARS).describe(
+          "Why the run ended this way.",
+        ),
+        "Why the run ended this way, or null.",
+      ),
+      steps: z.array(
+        z.object({
+          stepKey: z.string().max(200).describe("Step key in the workflow."),
+          status: z.string().max(40).describe("Step status."),
+          failureReason: orNull(
+            z.string().max(COORDINATOR_TASK_REASON_MAX_CHARS).describe(
+              "Why the step failed.",
+            ),
+            "Why the step failed, or null when it did not.",
+          ),
+        }).strict().describe("Latest attempt of one run step."),
+      ).max(COORDINATOR_TASK_STEPS_MAX).describe(
+        "Latest attempt of each step, in workflow order.",
+      ),
+      stepsOmitted: z.number().int().min(0).describe(
+        "Steps left out because of the limit.",
+      ),
+    }).strict().describe("The task's newest run."),
+    "The task's newest run, or null when it never ran.",
+  ),
+  openQuestions: z.array(
+    z.object({
+      kind: z.string().max(40).describe("Question or approval."),
+      prompt: z.string().max(COORDINATOR_TASK_QUESTION_MAX_CHARS).describe(
+        "What the question asks, cut at the limit.",
+      ),
+    }).strict().describe("One open question or approval on the task."),
+  ).max(COORDINATOR_TASK_QUESTIONS_MAX).describe(
+    "Questions and approvals on the task still awaiting an answer, oldest first.",
+  ),
+}).strict().describe(
+  "The task's real state as the turn started: brief, latest plan, newest run with its steps, and open questions.",
+);
+export type CoordinatorTaskState = z.infer<typeof CoordinatorTaskStateSchema>;
+
 export const CoordinatorTurnJobInputSchema = z.object({
   turnId: z.uuid().describe("Conversation turn this job answers."),
   conversationId: z.uuid().describe("Conversation the turn belongs to."),
@@ -323,6 +406,9 @@ export const CoordinatorTurnJobInputSchema = z.object({
     .describe(
       "Workflows this conversation may refine; omitted when it has none.",
     ),
+  taskState: CoordinatorTaskStateSchema.optional().describe(
+    "The task's real state; omitted when the conversation has no task.",
+  ),
   sideChat: z.object({
     taskMessages: z.array(CoordinatorTurnMessageSchema).max(1000).describe(
       "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`.",
@@ -378,6 +464,7 @@ export type CoordinatorTurnSource = Readonly<{
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
   workflowDrafts?: readonly CoordinatorWorkflowDraft[];
+  taskState?: CoordinatorTaskState | null;
   sideChat?: Readonly<{
     taskMessages: CoordinatorTurnSource["messages"];
   }>;
@@ -435,6 +522,7 @@ export function buildCoordinatorTurnJobInput(
           ),
         }
         : {}),
+      ...(source.taskState ? { taskState: source.taskState } : {}),
       ...(source.sideChat
         ? { sideChat: { taskMessages: keptTaskMessages } }
         : {}),

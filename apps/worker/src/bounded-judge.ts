@@ -346,6 +346,11 @@ export function createClaudeJudgeTransport(
             kind: "unavailable",
             reason: "Claude Code rejected the worker credentials",
           };
+        case "usage_limited":
+          return {
+            kind: "unavailable",
+            reason: "Claude Code reported no usage left or a rate limit",
+          };
         case "canceled":
         case "timeout":
           return { kind: run.kind };
