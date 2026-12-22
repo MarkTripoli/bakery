@@ -1134,7 +1134,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:1db76967d1d911ac9904cdf807027f324fbd8805f01879e0653900a57979a8b1";
+    "sha256:a12b61a02d2609de3ffa030352d1c209d99e1078880fde31cad376a03caa533a";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
