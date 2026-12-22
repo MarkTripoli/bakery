@@ -60,7 +60,10 @@ test("once the slot frees the waiting run reads running", () => {
     }),
     null,
   );
-  assertEquals(taskStatusOf({ ...runningTask, waitsForSlot: false }), "working");
+  assertEquals(
+    taskStatusOf({ ...runningTask, waitsForSlot: false }),
+    "working",
+  );
   assertEquals(taskStatusOf(runningTask), "working");
 });
 

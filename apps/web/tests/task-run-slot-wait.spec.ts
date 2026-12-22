@@ -53,8 +53,7 @@ const runOf = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const waitingRun = () =>
-  runOf({ slotWaitMachine: MACHINE, slotWaitPlace: 1 });
+const waitingRun = () => runOf({ slotWaitMachine: MACHINE, slotWaitPlace: 1 });
 
 const taskOf = () => ({
   id: RUN.taskId,
