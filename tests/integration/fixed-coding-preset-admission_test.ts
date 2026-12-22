@@ -1074,7 +1074,7 @@ test("an organization with a materialized revision 1 preset starts a revision 3 
     );
     assertEquals(versions.rows, [
       { revision: 1, digest: legacyDigest },
-      { revision: 3, digest: FIXED_CODING_PRESET.digest },
+      { revision: 4, digest: FIXED_CODING_PRESET.digest },
     ]);
   }));
 test("runs.create refuses a budget below the coding reservation", () =>

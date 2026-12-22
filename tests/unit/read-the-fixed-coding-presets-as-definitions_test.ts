@@ -162,11 +162,14 @@ for (
   });
 }
 
-test("fixed-coding runs the same actions in the same order as the flat preset it replaces", async () => {
-  // The list revision 2 published: the same two actions, unprefixed.
+test("fixed-coding runs the flat preset's actions, then checks, reviews, pushes and opens a pull request", async () => {
   const flat = [
     { key: "brief", action: "task.brief" },
     { key: "implement", action: "harness.implement" },
+    { key: "check", action: "quality.check" },
+    { key: "review", action: "review.independent" },
+    { key: "push", action: "delivery.push_run_branch" },
+    { key: "open_pull_request", action: "delivery.open_pull_request" },
   ];
   const { result, actionSites } = await compileWorkflowDocumentDetailed(
     FIXED_CODING,
