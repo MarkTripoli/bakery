@@ -186,6 +186,7 @@ import type {
   SyncResponse,
   TaskCursorQuery,
   TaskListResponse,
+  TaskModelListResponse,
   TaskResponse,
   TaskTarget,
   TelemetryDestinationDetail,
@@ -5261,6 +5262,25 @@ export function conversationParticipantsQueryOptions(
         await client.listConversationParticipants({
           organizationId: requireOrganization(scope),
           conversationId,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function taskModelsQueryOptions(
+  client: Pick<BakeryApiClient, "listTaskModels">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<TaskModelListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskModels.list", { taskId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listTaskModels({
+          organizationId: requireOrganization(scope),
+          taskId,
           signal,
         }),
       ),

@@ -370,6 +370,7 @@ function fakeApi(
     listApprovals: rejecting,
     decideApproval: rejecting,
     listConversationParticipants: rejecting,
+    listTaskModels: rejecting,
     listCoordinationPlans: rejecting,
     cancelCoordinationPlan: rejecting,
     listTaskRepositories: rejecting,
