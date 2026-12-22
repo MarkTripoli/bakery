@@ -22,6 +22,7 @@ import {
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
 import type { ReadAttemptContext } from "../../apps/worker/src/harness-context.ts";
+import { SPEND_LIMIT_FAULT_CODE } from "../../apps/worker/src/harness-freeform.ts";
 import {
   createPiHarnessExecutor,
   type PiHarnessControl,
@@ -1312,6 +1313,13 @@ function freeformResult(
   return outcome.result as { sessionId: string; status: string };
 }
 
+function spendLimitFaultCode(
+  outcome: Awaited<ReturnType<typeof freeformRun>>["outcome"],
+): string {
+  assertEquals(outcome.status, "failed");
+  return (outcome as unknown as { fault: { code: string } }).fault.code;
+}
+
 test("Pi gives the model the pinned skills on agent.freeform", async () => {
   const run = await freeformRun(
     [turn("done"), settled].join("\n"),
@@ -1469,14 +1477,14 @@ test("Pi freeform stops a session over its cost limit, priced or by tokens", asy
     { maxCostUsd: 1 },
     20_000,
   );
-  assertEquals(freeformResult(priced.outcome).status, "failed");
+  assertEquals(spendLimitFaultCode(priced.outcome), SPEND_LIMIT_FAULT_CODE);
   assertStringIncludes(priced.published[0], "limit of 1 USD");
   const unpriced = await freeformRun(
     [turn("tokens", '{"totalTokens":1000000}'), "sleep 60"].join("\n"),
     { maxCostUsd: 1 },
     20_000,
   );
-  assertEquals(freeformResult(unpriced.outcome).status, "failed");
+  assertEquals(spendLimitFaultCode(unpriced.outcome), SPEND_LIMIT_FAULT_CODE);
   assertStringIncludes(unpriced.published[0], "limit of 1 USD");
 });
 
