@@ -64,6 +64,7 @@ import {
   type RunAdmissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
+import { runOnCurrentProfile } from "./stale-profile-start.ts";
 
 const DEFAULT_PRESET_ID = "fixed-coding";
 const CHECK_RETRY_SECONDS = 15;
@@ -316,6 +317,23 @@ export function TaskStartRun(
       return;
     }
     checkRetries.current = 0;
+    const runOnCurrent = await runOnCurrentProfile(api, {
+      organizationId,
+      repositoryId: task.repositoryId,
+      run: current.submission.run,
+      failure: result.error,
+    });
+    if (!alive.current) return;
+    if (runOnCurrent !== null && key !== null) {
+      clearIntent(store, key);
+      const moved = {
+        intent: loadIntent<RunSubmission>(store, key).intent,
+        submission: { ...current.submission, run: runOnCurrent },
+      };
+      record.current = moved;
+      saveIntent(store, key, moved);
+      return void send(moved, replayed);
+    }
     const failure = classifyFailure(result.error);
     if (failure === "unknown") return setPhase("unknown");
     if (key !== null) clearIntent(store, key);
