@@ -282,7 +282,7 @@ test(
     await expect(retry).toHaveCount(1);
     await expect(retry).toBeVisible();
     const notice = form(page).locator('[data-ui-component="inlineNotice"]', {
-      has: reason,
+      has: page.locator('[data-ui-region="run-not-started"]'),
     });
     await expectReasonBesideRetry(
       notice,
