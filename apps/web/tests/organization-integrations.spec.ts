@@ -337,8 +337,7 @@ test("Connect GitHub creates an attempt and opens the App's install page with it
     call.path === "/v1/integration-auth-attempts"
   );
   expect(created.map((call) => call.body)).toEqual([{ provider: "github" }]);
-  // The attempt's two links wait in this tab's session storage only; nothing
-  // holding the state reaches local storage.
+  await page.waitForURL(INSTALL_URL);
   await page.goto(PAGE_PATH);
   expect(
     JSON.parse(

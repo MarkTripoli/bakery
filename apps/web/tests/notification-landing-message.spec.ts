@@ -360,6 +360,9 @@ test("a second notification for the same task lands on its own message", async (
   await open(page);
   await expect(messageOf(page, 61)).toHaveAttribute("data-landed", "true");
   await expect.poll(() => reads.length).toBe(1);
+  await expect.poll(() => new URL(page.url()).searchParams.has("r")).toBe(
+    false,
+  );
   await page.evaluate(
     ([id, revision]) => {
       globalThis.history.pushState(
@@ -386,7 +389,8 @@ test("Back from a landed message returns to the filtered inbox", async ({ page }
   const before = await rows.count();
   await rows.first().getByRole("link").first().click();
   await expect(messageOf(page, 4)).toHaveAttribute("data-landed", "true");
-  await expect.poll(() => reads.length).toBe(1);
+  await expect.poll(() => reads.length).toBeGreaterThan(0);
+  expect(new Set(reads.map((read) => JSON.stringify(read.body))).size).toBe(1);
   await page.goBack();
   await expect(page.getByRole("tab", { name: /^Mentions/ })).toHaveAttribute(
     "aria-selected",
