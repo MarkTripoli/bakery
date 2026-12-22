@@ -1434,8 +1434,10 @@ export function TaskConversation(
                                 {t("tasks.conversation.turn.failed", {
                                   detail: lastTurn.failure?.detail ??
                                     lastTurn.failure?.title ?? "",
-                                })}{" "}
-                                {t("tasks.conversation.turn.failedNextStep")}
+                                })}
+                                <span className="block">
+                                  {t("tasks.conversation.turn.failedNextStep")}
+                                </span>
                               </Notice>
                             )
                         )}

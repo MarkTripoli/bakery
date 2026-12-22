@@ -2276,6 +2276,7 @@ test("assistant replies render bold text, a list and a code fence", async ({ pag
   await expect(reply.locator("li")).toHaveText(["docs", "tests"]);
   await expect(reply.getByText("const left = 2;").first()).toBeVisible();
   await expect(reply.getByText("**Status:**")).toHaveCount(0);
+  await reply.getByText("const left = 2;").first().scrollIntoViewIfNeeded();
   await windowStill(page, "task-conversation-reply-markdown");
 });
 
