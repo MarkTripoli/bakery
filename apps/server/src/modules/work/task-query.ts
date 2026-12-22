@@ -15,6 +15,8 @@ import {
   toTask,
 } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import type { PgTransactionClient } from "../../platform/database.ts";
+import { resolveExecutableBinding } from "../projects/binding.ts";
 import { escapeIlikePattern } from "../../platform/like-pattern.ts";
 
 const TASK_ORDERING = "createdAt:desc,id:desc";
@@ -52,7 +54,10 @@ function taskBinding(
 
 const SHORT_TASK_ID = /^[0-9a-f]{8}$/i;
 
-export function createTaskQueryHandlers(secret: string) {
+export function createTaskQueryHandlers(
+  secret: string,
+  resolveBinding: typeof resolveExecutableBinding = resolveExecutableBinding,
+) {
   return {
     async list(context: ActionContext, input: unknown) {
       const { transaction, organizationId, principalId, accessScope } =
@@ -164,7 +169,53 @@ export function createTaskQueryHandlers(secret: string) {
       );
       const row = result.rows[0];
       if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-      return toTask(row);
+      return await withProfileForNextRun(
+        transaction,
+        organizationId,
+        toTask(row),
+        resolveBinding,
+      );
     },
   };
+}
+
+const STATUSES_WITH_LIVE_RUN: ReadonlySet<string> = new Set([
+  "queued",
+  "active",
+  "waiting_input",
+  "blocked",
+]);
+
+async function withProfileForNextRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: ReturnType<typeof toTask>,
+  resolveBinding: typeof resolveExecutableBinding,
+): Promise<ReturnType<typeof toTask>> {
+  if (
+    task.applicationId === null || task.repositoryId === null ||
+    task.archivedAt !== null || STATUSES_WITH_LIVE_RUN.has(task.status)
+  ) return task;
+  try {
+    const binding = await resolveBinding(
+      transaction,
+      organizationId,
+      task.applicationId,
+      task.repositoryId,
+    );
+    return {
+      ...task,
+      repositoryProfileId: binding.repositoryProfileId,
+      repositoryProfileRevision: binding.repositoryProfileRevision,
+      repositoryProfileDigest: binding.repositoryProfileDigest,
+      observationId: binding.observationId,
+      observationDigest: binding.observationDigest,
+      baseSha: binding.baseSha,
+    };
+  } catch (error) {
+    if (error instanceof StandardError && error.code === "STATE_CONFLICT") {
+      return task;
+    }
+    throw error;
+  }
 }
