@@ -30,6 +30,16 @@ worker_bwrap_profile=/etc/apparmor.d/bakery-worker-bwrap
 userns_restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 source "${script_directory}/worker-sandbox.sh"
 
+declare -a bwrap_flags=()
+unset BAKERY_WORKER_BWRAP
+if [[ -x "${worker_bwrap}" ]] && {
+  [[ "${worker_bwrap_chosen}" == 1 ]] ||
+    [[ -r "${userns_restriction}" && "$(<"${userns_restriction}")" == 1 ]]
+}; then
+  bwrap_flags=(--bwrap "${worker_bwrap}")
+  export BAKERY_WORKER_BWRAP="${worker_bwrap}"
+fi
+
 node_command=${BAKERY_NODE:-$(command -v node || true)}
 [[ "${node_command}" == /* && -x "${node_command}" ]] || {
   echo "WORKER_NODE_UNAVAILABLE" >&2
@@ -86,15 +96,6 @@ inside_a_granted_folder() {
   return 1
 }
 
-declare -a bwrap_flags=()
-unset BAKERY_WORKER_BWRAP
-if [[ -x "${worker_bwrap}" ]] && {
-  [[ "${worker_bwrap_chosen}" == 1 ]] ||
-    [[ -r "${userns_restriction}" && "$(<"${userns_restriction}")" == 1 ]]
-}; then
-  bwrap_flags=(--bwrap "${worker_bwrap}")
-  export BAKERY_WORKER_BWRAP="${worker_bwrap}"
-fi
 common=("${bwrap_flags[@]}" --ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
 for directory in "${hidden_directories[@]}"; do
   common+=(--hide "${directory}")
