@@ -164,7 +164,7 @@ test("a profile that is not the repository's active one is still refused", async
   );
   assertEquals(error.params?.reason, "repository_profile_mismatch");
   assertEquals(
-    JSON.stringify(error.params?.issues).includes(pinnedProfileId),
+    JSON.stringify(error.params?.issues).includes(activeProfileId),
     true,
   );
   assertEquals(taskUpdates.length, 0);
@@ -221,7 +221,7 @@ function repositoryRun(repositoryProfileId: string) {
   } as unknown as Parameters<typeof prepareRunBaseRefresh>[1];
 }
 
-test("a wrong profile is refused at once, names the pinned profile and never waits on the refresh", async () => {
+test("a wrong profile is refused at once, names the profile the next start accepts and never waits on the refresh", async () => {
   let refreshes = 0;
   const neverResolves: RunStartBase = () => {
     refreshes += 1;
@@ -240,7 +240,7 @@ test("a wrong profile is refused at once, names the pinned profile and never wai
   assertEquals(error.code, "STATE_CONFLICT");
   assertEquals(error.params?.reason, "repository_profile_mismatch");
   assertEquals(
-    JSON.stringify(error.params?.issues).includes(pinnedProfileId),
+    JSON.stringify(error.params?.issues).includes(activeProfileId),
     true,
   );
   assertEquals(refreshes, 0);

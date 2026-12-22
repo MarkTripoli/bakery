@@ -1018,24 +1018,21 @@ async function currentBinding(
 }
 
 function assertRequestedProfileMatches(
-  task: { repository_profile_id: string | null },
   resolved: RepositoryExecutionPins,
   requestedProfileId: string,
 ): void {
-  if (resolved.repositoryProfileId.toLowerCase() === requestedProfileId) return;
-  const pinned = task.repository_profile_id;
+  const accepted = resolved.repositoryProfileId.toLowerCase();
+  if (accepted === requestedProfileId) return;
   throw new StandardError({
     code: "STATE_CONFLICT",
     params: {
       reason: "repository_profile_mismatch",
-      ...(pinned === null ? {} : {
-        issues: [{
-          path: ["repositoryProfileId"],
-          code: "repository_profile_mismatch",
-          message:
-            `repositoryProfileId ${requestedProfileId} is not the profile this task is pinned to. Send repositoryProfileId ${pinned}, or omit the field to use the active profile.`,
-        }],
-      }),
+      issues: [{
+        path: ["repositoryProfileId"],
+        code: "repository_profile_mismatch",
+        message:
+          `repositoryProfileId ${requestedProfileId} is not the profile the next run starts on. Send repositoryProfileId ${accepted}, or omit the field to use the active profile.`,
+      }],
     },
   });
 }
@@ -1070,7 +1067,7 @@ async function assertRunProfileRequestable(
     task.application_id,
     task.repository_id,
   );
-  assertRequestedProfileMatches(task, resolved, requested);
+  assertRequestedProfileMatches(resolved, requested);
 }
 
 export async function loadRunProfile(
@@ -1100,7 +1097,7 @@ export async function loadRunProfile(
       task.repository_id,
     );
     const current = { ...resolved, repositoryProfileId: profileId };
-    assertRequestedProfileMatches(task, resolved, profileId);
+    assertRequestedProfileMatches(resolved, profileId);
     const repinned = await repinTaskToCurrentBase(
       transaction,
       organizationId,
@@ -1293,12 +1290,13 @@ const RESTARTABLE_ENDINGS: ReadonlySet<string> = new Set([
   "canceled",
 ]);
 
-async function currentRunEnded(
+export async function currentRunEnded(
   transaction: PgTransactionClient,
   organizationId: string,
   task: { status: string; current_run_id: string | null },
 ): Promise<boolean> {
-  if (task.status === "completed" || task.current_run_id === null) return false;
+  if (task.status === "completed") return true;
+  if (task.current_run_id === null) return false;
   const current = await transaction.query<
     { status: string; stopped: boolean }
   >(
