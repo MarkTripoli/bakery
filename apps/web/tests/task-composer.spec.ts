@@ -1903,8 +1903,10 @@ async function mockPlanPickers(page: Page) {
         nextCursor: null,
       },
     }));
-  await page.route("**/v1/workers?*", (route) =>
-    route.fulfill({ json: { items: [worker()], nextCursor: null } }));
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [worker()], nextCursor: null } }),
+  );
   await page.route(
     `**/v1/workers/${worker().id}/provider-bindings*`,
     (route) =>
