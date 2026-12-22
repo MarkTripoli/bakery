@@ -2232,6 +2232,53 @@ test("a failed turn newer than the run still shows its failure", async ({ page }
   await expect(page.getByText("claude_code harness")).toHaveCount(0);
 });
 
+test("a failed turn names the next step beside the error code", async ({ page }) => {
+  const failure = turn("failed", {
+    finishedAt: stamp(6),
+    updatedAt: stamp(6),
+    failure: {
+      type: "about:blank",
+      title: "Failed",
+      status: 502,
+      detail: "The coordinator worker failed (CLAUDE_COORDINATOR_EXIT_NONZERO)",
+      code: "coordinator_failed",
+      requestId: "00000000-0000-4000-8000-000000000112",
+      traceId: "00000000-0000-4000-8000-000000000113",
+      retryable: false,
+    },
+  });
+  await open(page, world({ turns: [failure] }));
+  const notice = page.getByText("The last agent turn failed");
+  await expect(notice).toContainText("CLAUDE_COORDINATOR_EXIT_NONZERO");
+  await expect(notice).toContainText(
+    "Bakery already retried it. Send your message again in a minute",
+  );
+  await windowStill(page, "task-conversation-turn-failed-next-step");
+});
+
+test("assistant replies render bold text, a list and a code fence", async ({ page }) => {
+  await open(
+    page,
+    world({
+      messages: [
+        message(1, "user", "Status?"),
+        message(
+          2,
+          "assistant",
+          "**Status:** almost done\n\n- docs\n- tests\n\n```ts\nconst left = 2;\n```",
+        ),
+      ],
+      turns: [turn("completed", { finishedAt: stamp(2) })],
+    }),
+  );
+  const reply = page.locator('article[data-variant="agent"]');
+  await expect(reply.locator("strong", { hasText: "Status:" })).toBeVisible();
+  await expect(reply.locator("li")).toHaveText(["docs", "tests"]);
+  await expect(reply.getByText("const left = 2;").first()).toBeVisible();
+  await expect(reply.getByText("**Status:**")).toHaveCount(0);
+  await windowStill(page, "task-conversation-reply-markdown");
+});
+
 test("a refused turn shows the no-agent guidance in the chat too", async ({ page }) => {
   await open(page, world({ turns: [staleFailure()] }));
   await expect(

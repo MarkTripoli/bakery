@@ -4587,6 +4587,7 @@
   "tasks.conversation.turn.active": "The agent is working on your message.",
   "tasks.conversation.turn.cancelRequested": "Cancel requested. The agent turn is stopping.",
   "tasks.conversation.turn.failed": "The last agent turn failed: {detail}",
+  "tasks.conversation.turn.failedNextStep": "Bakery already retried it. Send your message again in a minute, and if it fails again, ask an admin to check the agent.",
   "tasks.conversation.turn.canceled": "The last agent turn was canceled.",
   "tasks.conversation.turn.cancel": "Cancel turn",
   "tasks.conversation.turn.cancelFailed": "The turn could not be canceled. Its state changed; the current state is shown.",

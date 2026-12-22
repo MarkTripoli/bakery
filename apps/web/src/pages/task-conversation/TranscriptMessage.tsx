@@ -3,6 +3,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { MessageActions } from "@/components/ui/ai-elements-lazy";
 import { ENTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { MarkdownPreview } from "@/components/markdown-preview";
+import { useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export type TranscriptMessageProps = Readonly<{
@@ -34,6 +36,11 @@ function CopyAction(
       }}
     />
   );
+}
+
+function AgentReply({ text }: Readonly<{ text: string }>) {
+  const labels = useMarkdownLabels();
+  return <MarkdownPreview text={text} labels={labels} />;
 }
 
 export function TranscriptMessage(
@@ -114,12 +121,20 @@ export function TranscriptMessage(
         <span>{author}</span>
         <time dateTime={dateTime}>{time}</time>
       </header>
-      <div
-        title={time}
-        className="text-sm leading-relaxed break-words whitespace-pre-wrap"
-      >
-        {children}
-      </div>
+      {text
+        ? (
+          <div title={time} className="min-w-0">
+            <AgentReply text={text} />
+          </div>
+        )
+        : (
+          <div
+            title={time}
+            className="text-sm leading-relaxed break-words whitespace-pre-wrap"
+          >
+            {children}
+          </div>
+        )}
       {text ? <CopyAction text={text} /> : null}
     </article>
   );

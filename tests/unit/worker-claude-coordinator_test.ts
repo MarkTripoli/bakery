@@ -182,6 +182,45 @@ test("invalid coordinator answers fault OUTPUT_INVALID and never complete", asyn
   }
 });
 
+test("one nonzero coordinator exit is retried and the turn completes", async () => {
+  const f = await fixture();
+  const runsPath = `${f.aux}/runs`;
+  const fake = await fakeClaude(
+    f,
+    [initLine(), resultLine({ structured_output: { effects: [REPLY] } })],
+    `echo run >> '${runsPath}'
+if [ "$(wc -l < '${runsPath}')" -lt 2 ]; then exit 3; fi`,
+  );
+  const outcome = await executorFor(f, fake).execute(
+    coordinatorAssignment(),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  assertEquals(
+    CoordinatorTurnJobOutputSchema.parse(outcome.result).effects,
+    [REPLY],
+  );
+  assertEquals((await readFile(runsPath, "utf8")).trim().split("\n").length, 2);
+});
+
+test("a coordinator exit that repeats stops after the bounded retry", async () => {
+  const f = await fixture();
+  const runsPath = `${f.aux}/runs`;
+  const fake = await fakeClaude(
+    f,
+    [initLine(), resultLine({ structured_output: { effects: [REPLY] } })],
+    `echo run >> '${runsPath}'`,
+    3,
+  );
+  const outcome = await executorFor(f, fake).execute(
+    coordinatorAssignment(),
+    new AbortController().signal,
+  );
+  assertEquals(faultOf(outcome).code, "CLAUDE_COORDINATOR_EXIT_NONZERO");
+  assertEquals((await readFile(runsPath, "utf8")).trim().split("\n").length, 2);
+});
+
 test("nonzero exit and failure results are non-retryable faults", async () => {
   const f = await fixture();
   const nonzero = await run(

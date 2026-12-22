@@ -24,6 +24,13 @@ import { WORKFLOW_ACTION_NAMES } from "@bakery/contracts/workflow-action-registr
 export const CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS = 180_000;
 /** Default reasoning effort of coordinator turns. */
 export const CLAUDE_COORDINATOR_DEFAULT_EFFORT = "low";
+export const CLAUDE_COORDINATOR_MAX_RUNS = 2;
+
+const TRANSIENT_CALL_KINDS: ReadonlySet<string> = new Set([
+  "exit_nonzero",
+  "invalid_stream",
+  "failure_result",
+]);
 
 const COORDINATOR_TOOLS = "Read,Glob,Grep";
 const FAULT_TITLE = "The Claude Code coordinator could not complete the turn";
@@ -33,7 +40,6 @@ function fault(
   detail: string,
   status = 502,
 ): ExecutionOutcome {
-  // Every coordinator fault is final: one turn makes at most one model run.
   return harnessFault(code, detail, status, false, FAULT_TITLE);
 }
 
@@ -145,17 +151,27 @@ export async function executeClaudeCoordinatorTurn(
     );
   }
 
-  const call = await runClaudeStructuredCall(assignment, options, {
-    cwd: worktree,
-    prompt: coordinatorPrompt(parsedInput.data),
-    jsonSchema: coordinatorOutputJsonSchema(),
-    tools: COORDINATOR_TOOLS,
-    effort,
-    timeLimitMs: options.coordinatorTimeLimitMs ??
-      CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS,
-    signal,
-    output,
-  });
+  const runModel = () =>
+    runClaudeStructuredCall(assignment, options, {
+      cwd: worktree,
+      prompt: coordinatorPrompt(parsedInput.data),
+      jsonSchema: coordinatorOutputJsonSchema(),
+      tools: COORDINATOR_TOOLS,
+      effort,
+      timeLimitMs: options.coordinatorTimeLimitMs ??
+        CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS,
+      signal,
+      output,
+    });
+  let call = await runModel();
+  for (
+    let runs = 1;
+    runs < CLAUDE_COORDINATOR_MAX_RUNS && TRANSIENT_CALL_KINDS.has(call.kind) &&
+    !signal.aborted && await gitDirty(worktree) === false;
+    runs++
+  ) {
+    call = await runModel();
+  }
   if (call.kind === "credential_unavailable") {
     return fault(
       "CLAUDE_COORDINATOR_CREDENTIAL_UNAVAILABLE",
