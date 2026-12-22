@@ -254,6 +254,36 @@ export async function resolveDefaultAgent(
     : { reason };
 }
 
+function overridableBySite(
+  document: WorkflowSemanticDocument,
+  nodes: ReadonlyMap<string, ActionNode>,
+  site: WorkflowActionSite,
+): boolean {
+  const node = nodes.get(site.qualifiedId);
+  const { source } = selectStepAgentVersion({
+    action: site.action,
+    stepAgentVersionId: node?.agentVersionId,
+    workflowAgents: document.agents,
+    profileAgentBindings: undefined,
+  });
+  return workflowActionCapabilities(site.action, site.requires)
+    .includes("model") && node?.role !== "reviewer" && source === "none";
+}
+
+export function sitesTakingChosenAgent(
+  document: WorkflowSemanticDocument,
+  sites: readonly WorkflowActionSite[],
+): readonly string[] {
+  const nodes = new Map<string, ActionNode>();
+  mapActionNodes(document.steps, [], (node, qualifiedId) => {
+    nodes.set(qualifiedId, node);
+    return node;
+  });
+  return sites
+    .filter((site) => overridableBySite(document, nodes, site))
+    .map((site) => site.qualifiedId);
+}
+
 export async function bindChosenAgent(
   transaction: PgTransactionClient,
   options: {
@@ -292,10 +322,7 @@ export async function bindChosenAgent(
   const chosen = new Map<string, string>();
   for (const site of options.sites) {
     const required = workflowActionCapabilities(site.action, site.requires);
-    if (
-      !required.includes("model") ||
-      nodes.get(site.qualifiedId)?.role === "reviewer"
-    ) continue;
+    if (!overridableBySite(options.document, nodes, site)) continue;
     chosen.set(site.qualifiedId, await judgeFor(required));
   }
   if (chosen.size === 0) return options.document;
