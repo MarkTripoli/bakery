@@ -25857,7 +25857,7 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "workerHostId": {
-          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work.",
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable. An offline machine is refused with 409 machine_offline and a paused one with 409 machine_paused, each with an issue on workerHostId whose message names the machine. Omitted lets any free machine take the work.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -61697,10 +61697,11 @@ export const clientManifest = {
                 "enum": [
                   "online",
                   "offline",
+                  "paused",
                   "draining",
                   "revoked"
                 ],
-                "description": "Current lifecycle status of the record."
+                "description": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise."
               },
               "desiredMode": {
                 "description": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",
@@ -90009,10 +90010,11 @@ export const clientManifest = {
           "enum": [
             "online",
             "offline",
+            "paused",
             "draining",
             "revoked"
           ],
-          "description": "Current lifecycle status of the record."
+          "description": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise."
         },
         "desiredMode": {
           "description": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",
@@ -96672,10 +96674,11 @@ export const clientManifest = {
                   "enum": [
                     "online",
                     "offline",
+                    "paused",
                     "draining",
                     "revoked"
                   ],
-                  "description": "Current lifecycle status of the record."
+                  "description": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise."
                 },
                 "desiredMode": {
                   "description": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",

@@ -10,6 +10,7 @@ import {
   evaluateReadiness,
   isFreshCheck,
   loadHostAgentStates,
+  workerHostStatus,
 } from "@bakery/persistence/machine-readiness";
 import {
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
@@ -350,7 +351,11 @@ export async function safeWorkerProjection(
     capabilities: host.capabilities ?? [],
     toolchainVersions: host.toolchain_versions ?? {},
     slots: host.slots,
-    status: host.status,
+    status: workerHostStatus({
+      status: host.status,
+      desiredMode: host.desired_mode,
+      connectivity,
+    }),
     desiredMode: host.desired_mode,
     connectivity,
     readiness: readiness.state,
