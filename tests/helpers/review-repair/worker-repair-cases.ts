@@ -524,7 +524,7 @@ export function registerWorkerRepairCases(): void {
           assert(result.headSha !== repository.revision);
           assertEquals(
             await gitText(repository.dir, ["log", "-1", "--format=%s"]),
-            `fix: repair ${repository.revision}`,
+            "fix: the feature returns a constant instead of the computed value",
           );
           assertEquals(
             await gitText(repository.dir, ["rev-parse", "HEAD~1"]),
@@ -1082,8 +1082,8 @@ export function registerWorkerRepairCases(): void {
           ],
         );
         assertEquals(
-          repairCommitMessage(request.revision),
-          `fix: repair ${repository.revision}`,
+          repairCommitMessage(request),
+          "fix: the feature returns a constant instead of the computed value",
         );
         const prompt = buildRepairPrompt(request);
         assertStringIncludes(prompt, '"deno"');
