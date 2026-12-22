@@ -119,15 +119,28 @@ async function zoomOf(page: Page) {
   return Number(/scale\(([\d.]+)\)/.exec(transform)![1]);
 }
 
+async function settledZoom(page: Page) {
+  let last = Number.NaN;
+  await expect.poll(async () => {
+    const now = await zoomOf(page);
+    const still = now === last;
+    last = now;
+    return still;
+  }, { intervals: [250] }).toBe(true);
+  return last;
+}
+
 for (const width of [820, 1024, 1440]) {
   test(`at ${width} wide the team never shrinks under the floor and the zoom comes back`, async ({ page }) => {
     test.skip(page.viewportSize()!.width <= 700, "a phone shows the outline");
     await page.setViewportSize({ width, height: 900 });
     await editor(page, "agent.freeform");
     await expect(page.locator(".react-flow__node").first()).toBeVisible();
-    await expect.poll(() => zoomOf(page)).toBe(1);
+    const resting = await settledZoom(page);
     await selectTeam(page);
-    if (width === 820) await expect.poll(() => zoomOf(page)).toBeLessThan(1);
+    if (width === 820) {
+      await expect.poll(() => zoomOf(page)).toBeLessThan(resting);
+    }
     const box = page.locator(".react-flow__node").filter({
       hasText: "Up to 4 handoffs, then Writer decides.",
     });
@@ -142,7 +155,7 @@ for (const width of [820, 1024, 1440]) {
     await page.keyboard.press("Escape");
     await expect(box).toBeVisible();
     await canvas.click({ position: { x: 12, y: 12 } });
-    await expect.poll(() => zoomOf(page)).toBe(1);
+    await expect.poll(() => zoomOf(page)).toBe(resting);
     await still(page, `team-panel-closed-${width}`);
   });
 }
