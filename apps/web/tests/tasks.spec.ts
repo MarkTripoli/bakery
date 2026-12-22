@@ -190,11 +190,116 @@ async function quietRunControlsPage(page: Page) {
       }),
   );
 }
+const STAMP = "2026-01-01T00:00:00.000Z";
+const emptyPage = { items: [], nextCursor: null };
+const repositoryRead = {
+  id: task.repositoryId,
+  applicationId: task.applicationId,
+  slug: "api-service",
+  integrationConnectionId: "00000000-0000-4000-8000-000000000008",
+  providerRepoId: "5001",
+  owner: "acme",
+  name: "api-service",
+  defaultBranch: "main",
+  activeProfileId: null,
+  archivedAt: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  version: 1,
+};
+const applicationRead = {
+  id: task.applicationId,
+  slug: "checkout",
+  name: "Checkout",
+  description: "The checkout service",
+  archivedAt: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  version: 1,
+};
+const repositoryRulesRead = {
+  repositoryId: task.repositoryId,
+  profileId: "00000000-0000-4000-8000-000000000007",
+  profileRevision: 4,
+  organizationRevision: 1,
+  entries: [],
+  supersededOverrides: [],
+  digest: "a".repeat(64),
+  repositoryVersion: 1,
+  checkers: { state: "configured", unavailableRuleKeys: [] },
+  providerProtection: { state: "unknown", reason: "not_checked" },
+};
+async function stubReadAt(page: Page, pathname: string, body: unknown) {
+  await page.route(
+    (url) => url.pathname === pathname,
+    (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ json: body });
+    },
+  );
+}
 async function stubEveryTaskRead(page: Page) {
   await quietRunControlsPage(page);
   await page.route(
     `**/v1/runs/${runId}/requests`,
     (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    "**/v1/runs/*/activity*",
+    (route) => route.fulfill({ json: emptyPage }),
+  );
+  await page.route(
+    "**/v1/tasks/*/target",
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "RESOURCE_NOT_FOUND",
+          status: 404,
+          code: "RESOURCE_NOT_FOUND",
+          detail: "This task changes no file.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      }),
+  );
+  await page.route(
+    "**/v1/workflow-presets*",
+    (route) => route.fulfill({ json: emptyPage }),
+  );
+  await stubReadAt(
+    page,
+    `/v1/applications/${task.applicationId}`,
+    applicationRead,
+  );
+  await stubReadAt(
+    page,
+    `/v1/repositories/${task.repositoryId}`,
+    repositoryRead,
+  );
+  await stubReadAt(
+    page,
+    `/v1/repositories/${task.repositoryId}/rules`,
+    repositoryRulesRead,
+  );
+  await stubReadAt(page, "/v1/repositories", {
+    items: [repositoryRead],
+    nextCursor: null,
+  });
+  await stubReadAt(page, "/v1/workers", emptyPage);
+  await stubReadAt(page, "/v1/tasks", emptyPage);
+  await stubReadAt(page, "/v1/plugin-pages", emptyPage);
+  await stubReadAt(
+    page,
+    `/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    {
+      organizationId: MOCK_ORGANIZATION_ID,
+      role: "admin",
+      capabilities: [],
+    },
   );
 }
 const ERROR_BANNER_TEXTS = [
@@ -203,6 +308,7 @@ const ERROR_BANNER_TEXTS = [
   "This proposal could not be loaded",
   "The conversation could not be loaded",
   "Bakery couldn't check whether this run opened a pull request",
+  "Bakery couldn't refresh this run",
 ];
 async function expectNoErrorBanner(page: Page) {
   await expect(page.getByRole("alert")).toHaveCount(0);
