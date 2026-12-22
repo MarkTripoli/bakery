@@ -76484,6 +76484,37 @@
                       "additionalProperties": false,
                       "description": "Worktree boundary."
                     },
+                    "toolRequirements": {
+                      "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tool": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9._-]*$",
+                            "description": "Name of a tool a machine reports in its inventory, such as git."
+                          },
+                          "minimumVersion": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32,
+                            "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                            "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                          }
+                        },
+                        "required": [
+                          "tool",
+                          "minimumVersion"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One tool the repository's checks use and the lowest version they need."
+                      }
+                    },
                     "agentBindings": {
                       "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
                       "type": "object",
@@ -83814,6 +83845,37 @@
                                       ],
                                       "additionalProperties": false,
                                       "description": "Worktree boundary."
+                                    },
+                                    "toolRequirements": {
+                                      "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "tool": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "pattern": "^[a-z][a-z0-9._-]*$",
+                                            "description": "Name of a tool a machine reports in its inventory, such as git."
+                                          },
+                                          "minimumVersion": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 32,
+                                            "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                            "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                          }
+                                        },
+                                        "required": [
+                                          "tool",
+                                          "minimumVersion"
+                                        ],
+                                        "additionalProperties": false,
+                                        "description": "One tool the repository's checks use and the lowest version they need."
+                                      }
                                     },
                                     "agentBindings": {
                                       "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -202120,6 +202182,37 @@
                           "additionalProperties": false,
                           "description": "Worktree boundary."
                         },
+                        "toolRequirements": {
+                          "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                          "minItems": 1,
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "pattern": "^[a-z][a-z0-9._-]*$",
+                                "description": "Name of a tool a machine reports in its inventory, such as git."
+                              },
+                              "minimumVersion": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32,
+                                "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                              }
+                            },
+                            "required": [
+                              "tool",
+                              "minimumVersion"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One tool the repository's checks use and the lowest version they need."
+                          }
+                        },
                         "agentBindings": {
                           "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
                           "type": "object",
@@ -225534,6 +225627,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -226258,6 +226382,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -227927,6 +228082,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
                               "type": "object",
@@ -228996,6 +229182,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -229720,6 +229937,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -231330,6 +231578,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -232054,6 +232333,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -233663,6 +233973,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -234387,6 +234728,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -236053,6 +236425,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -236777,6 +237180,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -238548,6 +238982,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -239272,6 +239737,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -240910,6 +241406,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -241634,6 +242161,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -243293,6 +243851,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -244017,6 +244606,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -245772,6 +246392,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -246496,6 +247147,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -248109,6 +248791,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -248833,6 +249546,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -250442,6 +251186,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -251166,6 +251941,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -252913,6 +253719,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -253637,6 +254474,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -255240,6 +256108,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -255964,6 +256863,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -257608,6 +258538,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -258332,6 +259293,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -260007,6 +260999,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -260731,6 +261754,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -262399,6 +263453,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -263123,6 +264208,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -264746,6 +265862,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -265470,6 +266617,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -267137,6 +268315,37 @@
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
                                 },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
+                                },
                                 "schemaVersion": {
                                   "type": "number",
                                   "const": 1,
@@ -267861,6 +269070,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -361665,6 +362905,37 @@
                   "additionalProperties": false,
                   "description": "Worktree boundary."
                 },
+                "toolRequirements": {
+                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tool": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9._-]*$",
+                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                      },
+                      "minimumVersion": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32,
+                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                      }
+                    },
+                    "required": [
+                      "tool",
+                      "minimumVersion"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One tool the repository's checks use and the lowest version they need."
+                  }
+                },
                 "agentBindings": {
                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
                   "type": "object",
@@ -369019,6 +370290,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Worktree boundary."
+                                },
+                                "toolRequirements": {
+                                  "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                                  "minItems": 1,
+                                  "maxItems": 16,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tool": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "pattern": "^[a-z][a-z0-9._-]*$",
+                                        "description": "Name of a tool a machine reports in its inventory, such as git."
+                                      },
+                                      "minimumVersion": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 32,
+                                        "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                        "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                      }
+                                    },
+                                    "required": [
+                                      "tool",
+                                      "minimumVersion"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "One tool the repository's checks use and the lowest version they need."
+                                  }
                                 },
                                 "agentBindings": {
                                   "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -487675,6 +488977,37 @@
                       "additionalProperties": false,
                       "description": "Worktree boundary."
                     },
+                    "toolRequirements": {
+                      "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tool": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9._-]*$",
+                            "description": "Name of a tool a machine reports in its inventory, such as git."
+                          },
+                          "minimumVersion": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32,
+                            "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                            "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                          }
+                        },
+                        "required": [
+                          "tool",
+                          "minimumVersion"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One tool the repository's checks use and the lowest version they need."
+                      }
+                    },
                     "agentBindings": {
                       "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
                       "type": "object",
@@ -511139,6 +512472,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -511863,6 +513227,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -513532,6 +514927,37 @@
                           "additionalProperties": false,
                           "description": "Worktree boundary."
                         },
+                        "toolRequirements": {
+                          "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                          "minItems": 1,
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "pattern": "^[a-z][a-z0-9._-]*$",
+                                "description": "Name of a tool a machine reports in its inventory, such as git."
+                              },
+                              "minimumVersion": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32,
+                                "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                              }
+                            },
+                            "required": [
+                              "tool",
+                              "minimumVersion"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One tool the repository's checks use and the lowest version they need."
+                          }
+                        },
                         "agentBindings": {
                           "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
                           "type": "object",
@@ -514601,6 +516027,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -515325,6 +516782,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -516935,6 +518423,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -517659,6 +519178,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -519268,6 +520818,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -519992,6 +521573,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -521658,6 +523270,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -522382,6 +524025,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -524153,6 +525827,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -524877,6 +526582,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -526515,6 +528251,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -527239,6 +529006,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -528898,6 +530696,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -529622,6 +531451,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -531377,6 +533237,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -532101,6 +533992,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -533714,6 +535636,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -534438,6 +536391,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -536047,6 +538031,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -536771,6 +538786,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -538518,6 +540564,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -539242,6 +541319,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -540845,6 +542953,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -541569,6 +543708,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -543213,6 +545383,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -543937,6 +546138,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -545612,6 +547844,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -546336,6 +548599,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -548004,6 +550298,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -548728,6 +551053,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -550351,6 +552707,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -551075,6 +553462,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
@@ -552742,6 +555160,37 @@
                               "additionalProperties": false,
                               "description": "Worktree boundary."
                             },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
+                            },
                             "schemaVersion": {
                               "type": "number",
                               "const": 1,
@@ -553466,6 +555915,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Worktree boundary."
+                            },
+                            "toolRequirements": {
+                              "description": "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+                              "minItems": 1,
+                              "maxItems": 16,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9._-]*$",
+                                    "description": "Name of a tool a machine reports in its inventory, such as git."
+                                  },
+                                  "minimumVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32,
+                                    "pattern": "^\\d+(?:\\.\\d+){0,3}$",
+                                    "description": "Lowest dotted version the repository's checks work with, such as 2.40."
+                                  }
+                                },
+                                "required": [
+                                  "tool",
+                                  "minimumVersion"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One tool the repository's checks use and the lowest version they need."
+                              }
                             },
                             "agentBindings": {
                               "description": "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
