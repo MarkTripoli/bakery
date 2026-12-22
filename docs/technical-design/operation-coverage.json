@@ -1160,6 +1160,10 @@
         "module": "mcp",
         "migration": "apps/server/src/modules/mcp/migrations/bakery/0344_capability_binding_seats.sql"
       },
+      "turn_work_records": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0474_turn_work_records.sql"
+      },
       "twoFactor": {
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0004_two_factor_assurance.sql"
