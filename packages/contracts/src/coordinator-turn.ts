@@ -313,6 +313,8 @@ export const CoordinatorTaskStateSchema = z.object({
           ),
         }).strict().describe("The person's approval of this plan."),
         "The person's approval of this plan, or null when it is not approved.",
+      ).optional().describe(
+        "The person's approval of this plan; null when not approved, absent from older turns.",
       ),
     }).strict().describe("Latest plan of the task."),
     "Latest plan of the task, or null when it has none.",

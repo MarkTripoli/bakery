@@ -75630,6 +75630,7 @@
                           "description": "True when the plan text was cut."
                         },
                         "approval": {
+                          "description": "The person's approval of this plan; null when not approved, absent from older turns.",
                           "anyOf": [
                             {
                               "type": "object",
@@ -75674,16 +75675,14 @@
                               "type": "null",
                               "description": "Explicit absent value."
                             }
-                          ],
-                          "description": "The person's approval of this plan, or null when it is not approved."
+                          ]
                         }
                       },
                       "required": [
                         "source",
                         "approved",
                         "text",
-                        "truncated",
-                        "approval"
+                        "truncated"
                       ],
                       "additionalProperties": false,
                       "description": "Latest plan of the task."
@@ -222144,6 +222143,7 @@
                                   "description": "True when the plan text was cut."
                                 },
                                 "approval": {
+                                  "description": "The person's approval of this plan; null when not approved, absent from older turns.",
                                   "anyOf": [
                                     {
                                       "type": "object",
@@ -222188,16 +222188,14 @@
                                       "type": "null",
                                       "description": "Explicit absent value."
                                     }
-                                  ],
-                                  "description": "The person's approval of this plan, or null when it is not approved."
+                                  ]
                                 }
                               },
                               "required": [
                                 "source",
                                 "approved",
                                 "text",
-                                "truncated",
-                                "approval"
+                                "truncated"
                               ],
                               "additionalProperties": false,
                               "description": "Latest plan of the task."
@@ -354743,6 +354741,7 @@
                       "description": "True when the plan text was cut."
                     },
                     "approval": {
+                      "description": "The person's approval of this plan; null when not approved, absent from older turns.",
                       "anyOf": [
                         {
                           "type": "object",
@@ -354787,16 +354786,14 @@
                           "type": "null",
                           "description": "Explicit absent value."
                         }
-                      ],
-                      "description": "The person's approval of this plan, or null when it is not approved."
+                      ]
                     }
                   },
                   "required": [
                     "source",
                     "approved",
                     "text",
-                    "truncated",
-                    "approval"
+                    "truncated"
                   ],
                   "additionalProperties": false,
                   "description": "Latest plan of the task."
@@ -501673,6 +501670,7 @@
                               "description": "True when the plan text was cut."
                             },
                             "approval": {
+                              "description": "The person's approval of this plan; null when not approved, absent from older turns.",
                               "anyOf": [
                                 {
                                   "type": "object",
@@ -501717,16 +501715,14 @@
                                   "type": "null",
                                   "description": "Explicit absent value."
                                 }
-                              ],
-                              "description": "The person's approval of this plan, or null when it is not approved."
+                              ]
                             }
                           },
                           "required": [
                             "source",
                             "approved",
                             "text",
-                            "truncated",
-                            "approval"
+                            "truncated"
                           ],
                           "additionalProperties": false,
                           "description": "Latest plan of the task."
