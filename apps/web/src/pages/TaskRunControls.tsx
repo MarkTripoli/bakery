@@ -358,13 +358,11 @@ export function TaskRunControls(
         role="status"
         className="sr-only"
       >
-        {receipt === "idle"
-          ? null
-          : t(
-            receipt === "pending" || receiptKey === null
-              ? receiptLabels[receipt]
-              : receiptKey,
-          )}
+        {receipt === "idle" ? null : t(
+          receipt === "pending" || receiptKey === null
+            ? receiptLabels[receipt]
+            : receiptKey,
+        )}
       </span>
       {refreshFailed && (
         <p className="text-xs text-muted-foreground">
