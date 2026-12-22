@@ -56,6 +56,7 @@ import {
 } from "./task-conversation/model.ts";
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import { startRunIntro } from "./start-run-intro.ts";
+import { planGateChoice } from "./plan-gate-choice.ts";
 import { useSpendLimits } from "./use-spend-limits.ts";
 import { useNoMachine } from "./task-run-dock/no-machine.tsx";
 import {
@@ -212,9 +213,11 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
+  const planned = planGateChoice(task.approvalPolicy);
+  const firstPresetId = planned.presetId ?? DEFAULT_PRESET_ID;
   const fallbackPresetId = restart === undefined ? offered?.[0]?.id : undefined;
   const preselectWanted = preselectPresetId ??
-    (restart === undefined ? DEFAULT_PRESET_ID : undefined);
+    (restart === undefined ? firstPresetId : undefined);
   const preselectOffered =
     offered?.some((item) => item.id === preselectWanted) === true
       ? preselectWanted
@@ -387,7 +390,13 @@ export function TaskStartRun(
       ...(spendLimited || restart !== undefined
         ? { budgetLimitUsd: budget.trim() }
         : {}),
-      ...(approvalId === undefined ? {} : { approvalId }),
+      ...(approvalId === undefined ? {} : {
+        approvalId,
+        ...(planned.agentId === undefined ? {} : { agentId: planned.agentId }),
+        ...(planned.workerHostId === undefined
+          ? {}
+          : { workerHostId: planned.workerHostId }),
+      }),
       ...(request.trim() === "" ? {} : { request: request.trim() }),
       ...(startFresh === undefined || profileId === null
         ? {}

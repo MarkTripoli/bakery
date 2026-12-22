@@ -725,7 +725,7 @@ export function NewTaskForm(
   const failed = submitState === "unknown" || submitState === "conflict" ||
     submitState === "error" || submitState === "forbidden";
   const moreShown = moreChoice ?? moreOpen;
-  const workflowOffered = planFirst?.checked !== true && workflows.length > 0;
+  const workflowOffered = workflows.length > 0;
   const workflowName = workflows.find((item) => item.value === workflow)
     ?.label ?? workflow;
   return (
