@@ -1,6 +1,26 @@
 export const TASK_ACTION = "agent.freeform";
 export const TASK_PROMPT_MAX = 8000;
-export const TASK_TOOLS: readonly string[] = ["Read", "Glob", "Grep"];
+export const TASK_READ_TOOLS: readonly string[] = ["Read", "Glob", "Grep"];
+export const TASK_WEB_TOOLS: readonly string[] = ["WebSearch", "WebFetch"];
+export const TASK_TOOLS: readonly string[] = [
+  ...TASK_READ_TOOLS,
+  ...TASK_WEB_TOOLS,
+];
+export const TASK_HARNESSES = ["claude", "codex", "pi"] as const;
+export type TaskHarness = typeof TASK_HARNESSES[number];
+export const TASK_HARNESS_TOOLS: Readonly<
+  Record<TaskHarness, readonly string[]>
+> = {
+  claude: TASK_TOOLS,
+  codex: TASK_READ_TOOLS,
+  pi: TASK_READ_TOOLS,
+};
+
+export function harnessesWithout(tool: string): readonly TaskHarness[] {
+  return TASK_HARNESSES.filter((harness) =>
+    !TASK_HARNESS_TOOLS[harness].includes(tool)
+  );
+}
 export const TASK_MINUTES: readonly number[] = [5, 15, 30, 60, 120];
 export const TASK_TURNS_MAX = 50;
 export const TASK_COST_MAX = 100;
@@ -18,7 +38,7 @@ export const NEW_TASK = {
   turns: "20",
   minutes: 30,
   cost: "5",
-  tools: TASK_TOOLS,
+  tools: TASK_READ_TOOLS,
 } satisfies TaskFields;
 
 const INPUT_KEYS: ReadonlySet<string> = new Set([
