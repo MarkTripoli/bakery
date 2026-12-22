@@ -277,6 +277,8 @@ async function mockComposer(
           sequence: "1",
           intent: sent.intent,
           commentContext: null,
+          reasoning: null,
+          reasoningDurationMs: null,
         },
       });
     },

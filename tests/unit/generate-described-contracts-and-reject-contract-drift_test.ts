@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "03a085d208dbd0419c0a3030c2298d03ca641056",
+    "9677b7161ea65824fe216117934263746b47858b",
   ];
+  const answersChatOn03a0Base = "03a085d208dbd0419c0a3030c2298d03ca641056";
+  const answersChatOn03a0Digest =
+    "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e";
   const answersChatOn2b6aBase = "2b6a68902d1ed354777556d5fc9b090594b202da";
   const answersChatOn2b6aDigest =
     "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e";
@@ -1131,7 +1134,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e";
+    "sha256:1db76967d1d911ac9904cdf807027f324fbd8805f01879e0653900a57979a8b1";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1579,6 +1582,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    answersChatOn03a0,
     answersChatOn2b6a,
     secretRotationOn338d,
     restoreReadOn58be,
@@ -1665,6 +1669,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      answersChatOn03a0,
       answersChatOn2b6a,
       secretRotationOn338d,
       restoreReadOn58be,
@@ -1754,6 +1759,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[answersChatOn03a0Base], answersChatOn03a0Digest],
       [[answersChatOn2b6aBase], answersChatOn2b6aDigest],
       [[secretRotationOn338dBase], secretRotationOn338dDigest],
       [[restoreReadOn58beBase], restoreReadOn58beDigest],

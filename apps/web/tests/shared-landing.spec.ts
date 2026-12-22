@@ -62,6 +62,8 @@ async function conversationWorld(page: Page, delayMessagesMs = 0) {
             sequence: "1",
             intent: "discussion",
             commentContext: null,
+            reasoning: null,
+            reasoningDurationMs: null,
           }],
           nextCursor: null,
         },
@@ -304,6 +306,8 @@ for (
         sequence: String(n),
         intent: "discussion",
         commentContext: null,
+        reasoning: null,
+        reasoningDurationMs: null,
       });
       const newer = Array.from(
         { length: 25 },
@@ -479,6 +483,8 @@ for (
                   sequence: "2",
                   intent: "discussion",
                   commentContext: null,
+                  reasoning: null,
+                  reasoningDurationMs: null,
                 },
               })), 400)
           );
@@ -524,6 +530,8 @@ for (
         sequence: String(n),
         intent: "discussion",
         commentContext: null,
+        reasoning: null,
+        reasoningDurationMs: null,
       });
       const history = Array.from(
         { length: 30 },

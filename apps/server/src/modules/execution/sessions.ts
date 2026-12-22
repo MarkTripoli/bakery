@@ -255,11 +255,14 @@ type MessageRow = {
   sequence: string;
   intent: string;
   comment_context: unknown | null;
+  reasoning: string | null;
+  reasoning_duration_ms: number | null;
 };
 
 const MESSAGE_COLUMNS = `id, conversation_id, author_id, agent_session_id,
   message_type, body, client_message_id, reply_to_id, created_at, updated_at,
-  version, sequence::text, intent, comment_context`;
+  version, sequence::text, intent, comment_context, reasoning,
+  reasoning_duration_ms`;
 
 function toMessage(row: MessageRow) {
   return contractSchemas.Message.parse({
@@ -277,6 +280,8 @@ function toMessage(row: MessageRow) {
     sequence: row.sequence,
     intent: row.intent,
     commentContext: row.comment_context,
+    reasoning: row.reasoning,
+    reasoningDurationMs: row.reasoning_duration_ms,
   });
 }
 

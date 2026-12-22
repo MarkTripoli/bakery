@@ -19316,7 +19316,9 @@ const transportSchemas = {
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -19332,13 +19334,17 @@ const transportSchemas = {
         "version": "integer",
         "sequence": "decimalString",
         "intent": "enum(discussion|agent_request|agent_output)",
-        "commentContext": "CommentContext|null"
+        "commentContext": "CommentContext|null",
+        "reasoning": "string|null",
+        "reasoningDurationMs": "integer|null"
       },
       "nullableFields": [
         "authorId",
         "agentSessionId",
         "replyToId",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "sourceColumns": {
         "id": "id",
@@ -19354,7 +19360,9 @@ const transportSchemas = {
         "version": "version",
         "sequence": "sequence",
         "intent": "intent",
-        "commentContext": "comment_context"
+        "commentContext": "comment_context",
+        "reasoning": "reasoning",
+        "reasoningDurationMs": "reasoning_duration_ms"
       },
       "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema.",
       "fieldDescriptions": {
@@ -19371,7 +19379,9 @@ const transportSchemas = {
         "version": "Optimistic-concurrency version used when updating the message record.",
         "sequence": "Monotonic sequence number used to order message events.",
         "intent": "Requested conversational intent associated with the message.",
-        "commentContext": "Structured review-comment context associated with the message."
+        "commentContext": "Structured review-comment context associated with the message.",
+        "reasoning": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none.",
+        "reasoningDurationMs": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
       }
     },
     "channel_links": {
@@ -27573,7 +27583,9 @@ const transportSchemas = {
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -27589,15 +27601,19 @@ const transportSchemas = {
         "version": "integer",
         "sequence": "decimalString",
         "intent": "enum(discussion|agent_request|agent_output)",
-        "commentContext": "CommentContext|null"
+        "commentContext": "CommentContext|null",
+        "reasoning": "string|null",
+        "reasoningDurationMs": "integer|null"
       },
       "nullableFields": [
         "authorId",
         "agentSessionId",
         "replyToId",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
-      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback.",
+      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the message record.",
         "conversationId": "Stable UUID linking this record to the related conversation entity.",
@@ -27612,7 +27628,9 @@ const transportSchemas = {
         "version": "Optimistic-concurrency version used when updating the record.",
         "sequence": "Monotonic sequence number used to order events.",
         "intent": "Requested conversational intent associated with the message.",
-        "commentContext": "Structured review-comment context associated with the message."
+        "commentContext": "Structured review-comment context associated with the message.",
+        "reasoning": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none.",
+        "reasoningDurationMs": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
       }
     },
     "Question": {

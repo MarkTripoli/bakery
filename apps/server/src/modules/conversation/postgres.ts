@@ -101,6 +101,8 @@ export type MessageRow = {
   sequence: string;
   intent: string;
   comment_context: unknown | null;
+  reasoning: string | null;
+  reasoning_duration_ms: number | null;
 };
 
 type MessageCreateInput = z.infer<typeof contractSchemas.MessageCreate>;
@@ -135,6 +137,8 @@ export function toMessage(row: MessageRow) {
     sequence: row.sequence,
     intent: row.intent,
     commentContext: row.comment_context,
+    reasoning: row.reasoning,
+    reasoningDurationMs: row.reasoning_duration_ms,
   });
 }
 
@@ -467,7 +471,8 @@ export async function createMessage(
   const replay = await transaction.query<MessageRow>(
     `select id, conversation_id, author_id, agent_session_id, message_type,
             body, client_message_id, reply_to_id, created_at, updated_at,
-            version, sequence::text, intent, comment_context
+            version, sequence::text, intent, comment_context, reasoning,
+            reasoning_duration_ms
        from bakery.messages
       where organization_id = $1 and conversation_id = $2
         and author_id = $3 and client_message_id = $4`,
@@ -557,7 +562,7 @@ export async function createMessage(
      ) values ($1, $2, $3, 'user', $4, $5, $6, $7, $8, $9)
      returning id, conversation_id, author_id, agent_session_id, message_type,
        body, client_message_id, reply_to_id, created_at, updated_at, version,
-       sequence::text, intent, comment_context`,
+       sequence::text, intent, comment_context, reasoning, reasoning_duration_ms`,
     [
       organizationId,
       conversationId,
