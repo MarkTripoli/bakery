@@ -2117,6 +2117,29 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
   );
 });
 
+test("still: a step the agent machine refused names the stored reason (#2268)", async ({ page }) => {
+  const reason =
+    "The step's instructions are longer than the 65,536 characters an agent accepts.";
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("brief", "completed"),
+      stepOf("implement", "failed", {
+        error: { code: "CLAUDE_HARNESS_INPUT_INVALID", detail: reason },
+      }),
+    ],
+  });
+  await quietTaskReads(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByText(`Bakery couldn't start the agent for this step: ${reason}`)
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByText(/Bakery couldn't tell why/)).toHaveCount(0);
+  await still(page, "run-failed-agent-not-started");
+});
+
 test("still: a failed step of an unknown kind says Bakery couldn't tell why", async ({ page }) => {
   await mockSession(page, {
     runStatus: "failed",
