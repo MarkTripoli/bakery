@@ -2,11 +2,13 @@ import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
 import { isNotFound, type SpawnedChild } from "@bakery/config/process";
 import {
+  brokerSocketPath,
   fixedLauncherCommand,
   gitLauncherArgs,
   repositoryAncestorsCommand,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
+import { rootOwnerUids } from "../../platform/user-namespace.ts";
 import { createHash } from "node:crypto";
 import { REPOSITORY_INSPECTION_LIMITS as LIMITS } from "@bakery/config";
 import {
@@ -170,6 +172,7 @@ async function readObject(
 async function proveRepositoryAncestors(
   path: string,
   uid: number | null,
+  rootOwners: readonly number[],
   signal: AbortSignal,
 ): Promise<void> {
   const components = path.split("/");
@@ -208,9 +211,10 @@ async function proveRepositoryAncestors(
       if (!match) fail("source_authority");
       const mode = parseInt(match[1], 16);
       const owner = Number(match[2]);
-      const trustedStickyRoot = owner === 0 && (mode & 0o1000) !== 0;
+      const ownedByRoot = rootOwners.includes(owner);
+      const trustedStickyRoot = ownedByRoot && (mode & 0o1000) !== 0;
       if (
-        (mode & 0o170000) !== 0o040000 || (owner !== uid && owner !== 0) ||
+        (mode & 0o170000) !== 0o040000 || (owner !== uid && !ownedByRoot) ||
         ((mode & 0o022) !== 0 && !trustedStickyRoot)
       ) fail("source_authority");
     }
@@ -237,7 +241,10 @@ async function validateRepository(
   ) fail("source_authority");
   if (await realpath(path) !== path) fail("source_authority");
   const uid = process.getuid?.() ?? null;
-  await proveRepositoryAncestors(path, uid, signal);
+  const ancestorRootOwners = brokerSocketPath() === undefined
+    ? await rootOwnerUids()
+    : [0];
+  await proveRepositoryAncestors(path, uid, ancestorRootOwners, signal);
   let count = 0;
   const scan = async (candidate: string, depth: number): Promise<void> => {
     signal.throwIfAborted();
