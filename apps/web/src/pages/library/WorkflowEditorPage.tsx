@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { CanvasFrame } from "@/components/workflow/canvas-frame";
 import { CodeEditor } from "@/components/code-editor";
 import { useShellBottomInset } from "@/hooks/use-shell-bottom-inset";
@@ -523,6 +524,7 @@ export function WorkflowEditorPage(
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
+  const navigate = useNavigate();
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
   const queryClient = useQueryClient();
@@ -3019,6 +3021,21 @@ export function WorkflowEditorPage(
             variant="ghost"
           >
             {translate("library.editor.viewAsCode" as never)}
+          </Button>
+          <Button
+            className="justify-start pointer-coarse:h-11"
+            data-testid="editor-open-builder"
+            onClick={() => {
+              setMoreOpen(false);
+              void navigate({
+                to: "/library/workflows/$workflowId/edit",
+                params: { workflowId },
+                search: { build: true },
+              });
+            }}
+            variant="ghost"
+          >
+            {translate("library.builder.open")}
           </Button>
           {offersLibrary
             ? (

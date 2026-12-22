@@ -219,6 +219,8 @@ import type {
   WorkflowStartAddressResponse,
   WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
+  WorkflowTestRunInput,
+  WorkflowTestRunResponse,
   WorkflowValidationInput,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
@@ -4984,6 +4986,30 @@ export function workflowDefinitionCheckQueryOptions(
         await client.validateWorkflow({
           organizationId: requireOrganization(scope),
           input: { definition },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowStepOutputsQueryOptions(
+  client: Pick<BakeryApiClient, "testRunWorkflow">,
+  scope: ApiScope,
+  definitionKey: string,
+  definition: WorkflowTestRunInput["definition"],
+) {
+  return queryOptions<WorkflowTestRunResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowTestRuns.outputs", {
+      definitionKey,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.testRunWorkflow({
+          organizationId: requireOrganization(scope),
+          input: { definition },
+          idempotencyKey: crypto.randomUUID(),
           signal,
         }),
       ),
