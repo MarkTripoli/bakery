@@ -111,7 +111,10 @@ test("a job's frozen repository profile decides which machines fall short", () =
     jobToolShortfalls(input, [{ tool: "git", version: "2.34.1" }]).length,
     1,
   );
-  assertEquals(jobToolShortfalls(input, [{ tool: "git", version: "2.55" }]), []);
+  assertEquals(
+    jobToolShortfalls(input, [{ tool: "git", version: "2.55" }]),
+    [],
+  );
   assertEquals(
     jobToolShortfalls({ instructions: "No profile." }, [
       { tool: "git", version: "2.34.1" },
