@@ -13,6 +13,7 @@ import {
   type ConnectedTokenMint,
   findConnectedRepository,
 } from "./connected-source.ts";
+import type { RepositoryCheckRefusal } from "@bakery/contracts/source-reasons";
 import { startDefaultBranchCheck } from "./onboarding.ts";
 
 export const BRANCH_HEAD_TIMEOUT_MS = 3_000;
@@ -157,19 +158,70 @@ async function prepare(
   return { source, observed, running, mint };
 }
 
+const MACHINE_REFUSALS: ReadonlyMap<unknown, RepositoryCheckRefusal> = new Map<
+  unknown,
+  RepositoryCheckRefusal
+>([
+  ["no_machine_linked", "repository_check_no_machine"],
+  ["no_machine_ready", "repository_check_machine_offline"],
+]);
+
+const SOURCE_REFUSALS: ReadonlySet<string> = new Set([
+  "source_unreadable",
+  "source_too_large",
+  "source_limit",
+  "branch_not_found",
+]);
+
+const SOURCE_FAULTS: ReadonlySet<string> = new Set([
+  "DEPENDENCY_UNAVAILABLE",
+  "DEPENDENCY_TIMEOUT",
+]);
+
+export function repositoryCheckRefusal(
+  error: StandardError,
+): RepositoryCheckRefusal {
+  const reason = error.params?.reason;
+  const machine = MACHINE_REFUSALS.get(reason);
+  if (machine !== undefined) return machine;
+  if (
+    (typeof reason === "string" && SOURCE_REFUSALS.has(reason)) ||
+    SOURCE_FAULTS.has(error.code)
+  ) {
+    return "repository_check_source_unreadable";
+  }
+  return "repository_check_refused";
+}
+
+export type BaseRefreshResult = Readonly<{
+  outcome: BaseRefreshOutcome;
+  refusal: RepositoryCheckRefusal | null;
+}>;
+
 export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
+  const refresh = createExplainedBaseRefresh(dependencies);
+  return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> =>
+    (await refresh(scope)).outcome;
+}
+
+export function createExplainedBaseRefresh(
+  dependencies: BaseRefreshDependencies,
+) {
   const connected = dependencies.connected;
   const timeoutMs = dependencies.headTimeoutMs ?? BRANCH_HEAD_TIMEOUT_MS;
-  return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> => {
+  return async (scope: RepositoryScope): Promise<BaseRefreshResult> => {
     const signal = new AbortController().signal;
     const prepared = await dependencies.transact((transaction) =>
       prepare(transaction, connected, scope)
     );
     const listBranches = connected.listBranches;
     if (prepared === null || listBranches === undefined) {
-      return "not_connected";
+      return { outcome: "not_connected", refusal: null };
     }
-    return await refreshStaleBase({
+    const refused: { refusal: RepositoryCheckRefusal | null } = {
+      refusal: null,
+    };
+    const outcome = await refreshStaleBase({
       observedBase: () => Promise.resolve(prepared.observed),
       checkRunning: () => Promise.resolve(prepared.running),
       readHead: async () => {
@@ -197,12 +249,23 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
       },
       startCheck: async () => {
         const start = dependencies.startCheck ?? startDefaultBranchCheck;
-        await start(dependencies.transact, connected, {
-          ...scope,
-          signal,
-        });
+        try {
+          await start(dependencies.transact, connected, {
+            ...scope,
+            signal,
+          });
+        } catch (error) {
+          if (error instanceof StandardError) {
+            refused.refusal = repositoryCheckRefusal(error);
+          }
+          throw error;
+        }
       },
     });
+    return {
+      outcome,
+      refusal: outcome === "check_refused" ? refused.refusal : null,
+    };
   };
 }
 
@@ -250,6 +313,7 @@ export async function waitForBaseCheck(
 export type RunStartBaseResult = {
   outcome: BaseRefreshOutcome;
   check: BaseCheckWait | null;
+  refusal?: RepositoryCheckRefusal;
 };
 
 export type RunStartBase = (
@@ -317,7 +381,7 @@ export function createRunStartBase(
     reserveMs?: number;
   },
 ): RunStartBase {
-  const refresh = createBaseRefresh(dependencies);
+  const refresh = createExplainedBaseRefresh(dependencies);
   return async (scope, signal) => {
     const startedAt = Date.now();
     const refreshMs = runStartWaitMs({
@@ -330,7 +394,7 @@ export function createRunStartBase(
     if (refreshed === "timed_out") {
       return { outcome: "check_running", check: "timed_out" };
     }
-    const outcome = refreshed;
+    const { outcome, refusal } = refreshed;
     const awaited = AWAITED_CHECK.has(outcome) ||
       (outcome === "check_refused" && await dependencies.transact(
         (transaction) =>
@@ -340,7 +404,11 @@ export function createRunStartBase(
             scope.repositoryId,
           ),
       ));
-    if (!awaited) return { outcome, check: null };
+    if (!awaited) {
+      return refusal === null
+        ? { outcome, check: null }
+        : { outcome, check: null, refusal };
+    }
     const waitMs = runStartWaitMs({
       capMs: dependencies.waitMs,
       budgetMs: dependencies.budgetMs,

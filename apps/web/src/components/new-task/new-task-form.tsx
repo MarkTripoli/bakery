@@ -5,6 +5,7 @@ import {
   type Ref,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import { ProviderMark } from "@/components/provider-mark";
@@ -17,6 +18,7 @@ import type {
   TaskComposerIssues,
   TaskComposerLabels,
   TaskComposerLinkedIssue,
+  TaskComposerNotStarted,
   TaskComposerPlanFirst,
   TaskComposerPrompt,
   TaskComposerSetupReason,
@@ -113,6 +115,7 @@ export type NewTaskFormProps = Readonly<{
   onDiscard: () => void;
   submitBlock?: Readonly<{ describedBy?: string }>;
   submitState?: TaskComposerSubmitState;
+  notStarted?: TaskComposerNotStarted;
   view?: TaskComposerView;
   waitingLine?: ReactNode;
 }>;
@@ -649,6 +652,7 @@ export function NewTaskForm(
     mediaConnection,
     moreOpen = false,
     note,
+    notStarted,
     onChange,
     onDiscard,
     onRetry,
@@ -682,7 +686,15 @@ export function NewTaskForm(
   }, [descriptionId, descriptionError, descriptionRefusals]);
   const [moreChoice, setMoreChoice] = useState<boolean>();
   const setup = setupReasons.length > 0 && planFirst?.checked !== true;
-  const locked = submitState === "submitting" || submitState === "unknown";
+  const saved = submitState === "notStarted" ? notStarted : undefined;
+  const savedShown = saved !== undefined;
+  const savedId = `${id}-saved`;
+  const savedRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (savedShown) savedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [savedShown]);
+  const locked = submitState === "submitting" || submitState === "unknown" ||
+    submitState === "notStarted";
   const inert = locked || view !== "ready";
   const state = view !== "ready"
     ? view
@@ -722,8 +734,9 @@ export function NewTaskForm(
     ? { tone: "error", text: labels.error } as const
     : null;
   const choosing = source?.value === "issue" && issues !== undefined;
-  const failed = submitState === "unknown" || submitState === "conflict" ||
-    submitState === "error" || submitState === "forbidden";
+  const failed = submitState === "unknown" || submitState === "notStarted" ||
+    submitState === "conflict" || submitState === "error" ||
+    submitState === "forbidden";
   const moreShown = moreChoice ?? moreOpen;
   const workflowOffered = planFirst?.checked !== true && workflows.length > 0;
   const workflowName = workflows.find((item) => item.value === workflow)
@@ -983,7 +996,26 @@ export function NewTaskForm(
                 id={`${id}-machine`}
               />
             )}
-            <span className="ms-auto flex flex-wrap items-center gap-2 max-md:col-span-2 max-md:w-full max-md:[&>button]:flex-1">
+            <span
+              ref={savedRef}
+              className={cn(
+                "ms-auto flex flex-wrap items-center gap-2 max-md:col-span-2 max-md:w-full max-md:[&>button]:flex-1",
+                saved !== undefined &&
+                  "scroll-my-4 basis-full justify-end [body:has([data-ui-component=bottomNav])_&]:scroll-mb-[calc(4.75rem+env(safe-area-inset-bottom))]",
+              )}
+            >
+              {saved === undefined ? null : (
+                <span
+                  aria-atomic="true"
+                  aria-live="polite"
+                  data-ui-component="inlineNotice"
+                  id={savedId}
+                  role="status"
+                  className="block basis-full"
+                >
+                  <Notice role="none" tone="warning">{saved.reason}</Notice>
+                </span>
+              )}
               {blockedReason !== undefined && !failed
                 ? (
                   <span
@@ -1011,21 +1043,24 @@ export function NewTaskForm(
                     {submitState !== "conflict" && submitState !== "forbidden"
                       ? (
                         <Button
+                          aria-describedby={saved === undefined
+                            ? undefined
+                            : savedId}
                           onClick={onRetry}
                           type="button"
                           className="pointer-coarse:h-11"
                         >
-                          {labels.retry}
+                          {saved?.retryLabel ?? labels.retry}
                         </Button>
                       )
                       : null}
                     <Button
-                      onClick={onDiscard}
+                      onClick={saved?.onOpen ?? onDiscard}
                       type="button"
                       variant="outline"
                       className="pointer-coarse:h-11"
                     >
-                      {labels.discard}
+                      {saved?.openLabel ?? labels.discard}
                     </Button>
                   </>
                 )

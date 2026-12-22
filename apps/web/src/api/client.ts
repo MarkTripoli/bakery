@@ -1,6 +1,7 @@
 import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
 import {
   REPOSITORY_CHECK_IN_PROGRESS,
+  REPOSITORY_CHECK_REFUSAL_REASONS,
   SOURCE_UNAVAILABLE_REASONS,
 } from "@bakery/contracts/source-reasons";
 import {
@@ -3832,6 +3833,7 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
           typeof problem.reason === "string" &&
           (SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
             problem.reason === REPOSITORY_CHECK_IN_PROGRESS ||
+            REPOSITORY_CHECK_REFUSAL_REASONS.has(problem.reason) ||
             problem.reason === SKILL_FILE_STORAGE_UNCONFIGURED) ||
         problem.code === "AUTH_FORBIDDEN" &&
           FORBIDDEN_REASONS.has(problem.reason)
