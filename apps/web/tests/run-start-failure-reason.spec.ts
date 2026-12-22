@@ -257,52 +257,55 @@ test.beforeEach(async ({ page }) => {
   await mockAuthenticatedSession(page);
 });
 
-test("a run start refused with 503 says the task is saved, names the machine it needs, and Retry starts only the run", async ({ page }, testInfo) => {
-  const seen = await mockRunStart(page, [
-    unavailable("repository_check_machine_offline"),
-  ]);
-  await startTask(page);
+test(
+  "a run start refused with 503 says the task is saved, names the machine it needs, and Retry starts only the run",
+  async ({ page }, testInfo) => {
+    const seen = await mockRunStart(page, [
+      unavailable("repository_check_machine_offline"),
+    ]);
+    await startTask(page);
 
-  const reason = form(page).locator('[data-ui-region="run-not-started"]');
-  await expect(reason).toHaveText(
-    "Your task is saved, but the run didn't start. Checking the repository needs a machine with Git online, and none is. Start Bakery on a machine, then retry. Open Machines",
-  );
-  await expect(form(page)).toHaveAttribute("data-state", "notStarted");
-  await expect(reason.getByRole("link", { name: "Open Machines" }))
-    .toHaveAttribute("href", "/machines");
-  await expect(
-    form(page).getByText("The server did not confirm the submission"),
-  ).toHaveCount(0);
-  const retry = form(page).getByRole("button", {
-    name: "Retry run start",
-    exact: true,
-  });
-  await expect(retry).toHaveCount(1);
-  await expect(retry).toBeVisible();
-  const notice = form(page).locator('[data-ui-component="inlineNotice"]', {
-    has: reason,
-  });
-  await expectReasonBesideRetry(
-    notice,
-    retry,
-    testInfo.project.name === "mobile",
-  );
-  await expect(form(page).getByRole("button", { name: "Retry submission" }))
-    .toHaveCount(0);
-  await expect(form(page).getByRole("button", { name: "Open task" }))
-    .toBeVisible();
-  expect(seen.tasks).toHaveLength(1);
-  expect(seen.runs).toHaveLength(1);
+    const reason = form(page).locator('[data-ui-region="run-not-started"]');
+    await expect(reason).toHaveText(
+      "Your task is saved, but the run didn't start. Checking the repository needs a machine with Git online, and none is. Start Bakery on a machine, then retry. Open Machines",
+    );
+    await expect(form(page)).toHaveAttribute("data-state", "notStarted");
+    await expect(reason.getByRole("link", { name: "Open Machines" }))
+      .toHaveAttribute("href", "/machines");
+    await expect(
+      form(page).getByText("The server did not confirm the submission"),
+    ).toHaveCount(0);
+    const retry = form(page).getByRole("button", {
+      name: "Retry run start",
+      exact: true,
+    });
+    await expect(retry).toHaveCount(1);
+    await expect(retry).toBeVisible();
+    const notice = form(page).locator('[data-ui-component="inlineNotice"]', {
+      has: reason,
+    });
+    await expectReasonBesideRetry(
+      notice,
+      retry,
+      testInfo.project.name === "mobile",
+    );
+    await expect(form(page).getByRole("button", { name: "Retry submission" }))
+      .toHaveCount(0);
+    await expect(form(page).getByRole("button", { name: "Open task" }))
+      .toBeVisible();
+    expect(seen.tasks).toHaveLength(1);
+    expect(seen.runs).toHaveLength(1);
 
-  await retry.click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
-  await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
-    "Current run: Queued",
-  );
-  expect(seen.tasks).toHaveLength(1);
-  expect(seen.runs).toHaveLength(2);
-  expect(seen.runs[1]).toEqual(seen.runs[0]);
-});
+    await retry.click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
+      "Current run: Queued",
+    );
+    expect(seen.tasks).toHaveLength(1);
+    expect(seen.runs).toHaveLength(2);
+    expect(seen.runs[1]).toEqual(seen.runs[0]);
+  },
+);
 
 test("a run start refused with an unnamed 503 still says the task is saved and retries only the run", async ({ page }) => {
   const seen = await mockRunStart(page, [unavailable("not_a_listed_reason")]);
@@ -317,58 +320,64 @@ test("a run start refused with an unnamed 503 still says the task is saved and r
   expect(seen.runs).toHaveLength(2);
 });
 
-test("a refused repository check stops the spinner on the task page and says what to do", async ({ page }, testInfo) => {
-  const seen = await mockRunStart(page, [
-    unavailable("repository_check_in_progress", 1),
-    unavailable("repository_check_no_machine"),
-  ]);
-  await page.goto(`/tasks/${taskId}`);
-  await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
-  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
-    label: "Fixed coding",
-  });
-  const startRun = page.getByRole("button", {
-    name: "Start agent",
-    exact: true,
-  });
-  await expect(startRun).toBeEnabled();
-  await startRun.click();
+test(
+  "a refused repository check stops the spinner on the task page and says what to do",
+  async ({ page }, testInfo) => {
+    const seen = await mockRunStart(page, [
+      unavailable("repository_check_in_progress", 1),
+      unavailable("repository_check_no_machine"),
+    ]);
+    await page.goto(`/tasks/${taskId}`);
+    await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
+    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Fixed coding",
+    });
+    const startRun = page.getByRole("button", {
+      name: "Start agent",
+      exact: true,
+    });
+    await expect(startRun).toBeEnabled();
+    await startRun.click();
 
-  const checking = page.getByRole("button", {
-    name: "Checking the repository…",
-  });
-  await expect(checking).toBeVisible();
-  const region = page.locator('[data-ui-region="start-run"]');
-  const reason = region.locator('[data-ui-region="run-not-started"]');
-  await expect(reason).toHaveText(
-    "The run didn't start. Checking the repository needs a linked machine, and there is none. Add a machine, then retry. Open Machines",
-  );
-  await expect(checking).toHaveCount(0);
-  await expect(region.locator(".animate-spin")).toHaveCount(0);
-  await expect(reason.getByRole("link", { name: "Open Machines" }))
-    .toHaveAttribute("href", "/machines");
-  const retry = region.getByRole("button", { name: "Retry run", exact: true });
-  await expect(retry).toHaveCount(1);
-  await expect(retry).toBeVisible();
-  const mobile = testInfo.project.name === "mobile";
-  const notice = region.locator('[data-slot="start-run-notice"]');
-  await expectReasonBesideRetry(notice, retry, mobile);
-  if (mobile) {
-    const footer = region.locator('[data-slot="start-run-actions"]');
-    await expect.poll(async () => {
-      const shown = await notice.boundingBox();
-      const sticky = await footer.boundingBox();
-      return shown !== null && sticky !== null &&
-        shown.y + shown.height <= sticky.y;
-    }).toBe(true);
-  }
-  expect(seen.runs).toHaveLength(2);
+    const checking = page.getByRole("button", {
+      name: "Checking the repository…",
+    });
+    await expect(checking).toBeVisible();
+    const region = page.locator('[data-ui-region="start-run"]');
+    const reason = region.locator('[data-ui-region="run-not-started"]');
+    await expect(reason).toHaveText(
+      "The run didn't start. Checking the repository needs a linked machine, and there is none. Add a machine, then retry. Open Machines",
+    );
+    await expect(checking).toHaveCount(0);
+    await expect(region.locator(".animate-spin")).toHaveCount(0);
+    await expect(reason.getByRole("link", { name: "Open Machines" }))
+      .toHaveAttribute("href", "/machines");
+    const retry = region.getByRole("button", {
+      name: "Retry run",
+      exact: true,
+    });
+    await expect(retry).toHaveCount(1);
+    await expect(retry).toBeVisible();
+    const mobile = testInfo.project.name === "mobile";
+    const notice = region.locator('[data-slot="start-run-notice"]');
+    await expectReasonBesideRetry(notice, retry, mobile);
+    if (mobile) {
+      const footer = region.locator('[data-slot="start-run-actions"]');
+      await expect.poll(async () => {
+        const shown = await notice.boundingBox();
+        const sticky = await footer.boundingBox();
+        return shown !== null && sticky !== null &&
+          shown.y + shown.height <= sticky.y;
+      }).toBe(true);
+    }
+    expect(seen.runs).toHaveLength(2);
 
-  await retry.click();
-  await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
-    "Current run: Queued",
-  );
-  expect(seen.runs).toHaveLength(3);
-  expect(seen.runs[2]).toEqual(seen.runs[0]);
-  expect(seen.tasks).toHaveLength(0);
-});
+    await retry.click();
+    await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
+      "Current run: Queued",
+    );
+    expect(seen.runs).toHaveLength(3);
+    expect(seen.runs[2]).toEqual(seen.runs[0]);
+    expect(seen.tasks).toHaveLength(0);
+  },
+);
