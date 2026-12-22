@@ -128,6 +128,10 @@ test("a second step chains to the first version and an unchanged tree publishes 
 test("a patch holding a secret is never published and stops later checkpoints", async () => {
   const repo = await prepareScratchRepository("harness-checkpoints-secret-");
   const { published, publish } = recordingPublisher();
+  let patchCaptured!: () => void;
+  const firstPatchCaptured = new Promise<void>((resolve) => {
+    patchCaptured = resolve;
+  });
   try {
     const checkpoints = harnessCheckpoints({
       assignment: localAssignment(),
@@ -135,12 +139,15 @@ test("a patch holding a secret is never published and stops later checkpoints", 
       baseSha: repo.baseSha,
       publish,
       source: "claude-harness",
-      secrets: () => Promise.resolve(["lease-token-value"]),
+      secrets: () => {
+        patchCaptured();
+        return Promise.resolve(["lease-token-value"]);
+      },
       signal: new AbortController().signal,
     });
     await writeFile(repo.notesPath, "token lease-token-value\n");
     checkpoints.request();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await firstPatchCaptured;
     await writeFile(repo.notesPath, "clean now\n");
     checkpoints.request();
     await checkpoints.settle();

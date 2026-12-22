@@ -100,6 +100,29 @@ async function ownerOnlyWritable(path: string): Promise<void> {
   }
 }
 const ROOT_OWNED_STICKY_TEMP = "/tmp";
+async function unprovableAncestor(parent: string): Promise<string | false> {
+  const uid = process.getuid?.() ?? null;
+  const parts = parent.split("/");
+  for (let depth = 1; depth <= parts.length; depth++) {
+    const ancestor = parts.slice(0, depth).join("/") || "/";
+    const info = await lstat(ancestor);
+    const writableByOthers = (info.mode & 0o022) !== 0;
+    const rootSticky = info.uid === 0 && (info.mode & 0o1000) !== 0;
+    if (
+      !info.isDirectory() || (info.uid !== 0 && info.uid !== uid) ||
+      (writableByOthers && !rootSticky)
+    ) {
+      return `this host shows ${ancestor} as uid ${info.uid} mode ${
+        (info.mode & 0o7777).toString(8)
+      }, so no fixture under it has provable ancestors`;
+    }
+  }
+  return false;
+}
+const FIXTURE_ANCESTORS_UNPROVABLE = await unprovableAncestor(
+  await realpath(ROOT_OWNED_STICKY_TEMP),
+);
+const needsProvableAncestors = { skip: FIXTURE_ANCESTORS_UNPROVABLE };
 async function bareRepositoryDirectory(prefix: string): Promise<string> {
   return await makeTempDir({
     prefix,
@@ -154,7 +177,7 @@ const joinEntries = (entries: Uint8Array[]): Uint8Array => {
   return bytes;
 };
 
-test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
+test("inspection rejects an oversized commit and a snapshot that is not a commit", needsProvableAncestors, async () => {
   const directory = await bareRepositoryDirectory("inspection-object-limits-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -191,7 +214,7 @@ test("inspection rejects an oversized commit and a snapshot that is not a commit
   }
 });
 
-test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
+test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", needsProvableAncestors, async () => {
   const directory = await bareRepositoryDirectory("inspection-selective-read-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -722,7 +745,7 @@ test("owned neutral scope preserves repository root and nearest nested package t
   }
 });
 
-test("registry files past the read limit are passed on unread", async () => {
+test("registry files past the read limit are passed on unread", needsProvableAncestors, async () => {
   const directory = await bareRepositoryDirectory(
     "inspection-registry-overflow-",
   );
@@ -767,7 +790,7 @@ test("registry files past the read limit are passed on unread", async () => {
   }
 });
 
-test("the root lock file picks the tool of the default preview command", async () => {
+test("the root lock file picks the tool of the default preview command", needsProvableAncestors, async () => {
   const directory = await bareRepositoryDirectory(
     "inspection-preview-command-",
   );
@@ -815,7 +838,7 @@ test("the root lock file picks the tool of the default preview command", async (
   }
 });
 
-test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
+test("an oversized package file is named and blocks even after eight other skipped entries", needsProvableAncestors, async () => {
   const directory = await bareRepositoryDirectory(
     "inspection-skipped-manifest-",
   );
@@ -862,7 +885,7 @@ test("an oversized package file is named and blocks even after eight other skipp
   }
 });
 
-test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
+test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", needsProvableAncestors, async () => {
   const directory = await bareRepositoryDirectory(
     "inspection-snapshot-left-out-",
   );
