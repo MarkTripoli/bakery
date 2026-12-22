@@ -5,23 +5,10 @@ import {
   readInspectionAssignment,
   receiveInspectionSource,
 } from "./repository-inspection.ts";
-
-export type ObservedRepositoryProfile = Readonly<{
-  id: string;
-  revision: number;
-  digest: string;
-  config: Record<string, unknown>;
-  observationId: string;
-  observationDigest: string;
-  baseSha: string;
-}>;
-
-export type ObservedRepository = Readonly<{
-  applicationId: string;
-  repositoryId: string;
-  bareRepositoryPath: string;
-  profile: ObservedRepositoryProfile;
-}>;
+import type {
+  ObservedRepository,
+  ObservedRepositoryProfile,
+} from "./funded-model-job.ts";
 
 export async function openObservedRepositoryFixture(
   fixture: Readonly<{

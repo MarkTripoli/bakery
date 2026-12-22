@@ -17,7 +17,23 @@ import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import type { JobSeed } from "./worker-execution.ts";
 import { enforceSpendLimits } from "./spend-limits.ts";
-import type { ObservedRepository } from "./observed-repository.ts";
+
+export type ObservedRepositoryProfile = Readonly<{
+  id: string;
+  revision: number;
+  digest: string;
+  config: Record<string, unknown>;
+  observationId: string;
+  observationDigest: string;
+  baseSha: string;
+}>;
+
+export type ObservedRepository = Readonly<{
+  applicationId: string;
+  repositoryId: string;
+  bareRepositoryPath: string;
+  profile: ObservedRepositoryProfile;
+}>;
 
 export const fundedModelPolicy = {
   installationMonthlyLimitUsd: "1.000000",
