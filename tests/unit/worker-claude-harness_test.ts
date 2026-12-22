@@ -1445,6 +1445,20 @@ test("Claude freeform answers the prompt with read tools only and publishes the 
   ]);
 });
 
+test("Claude freeform gives a step that asks for them web search and web fetch", async () => {
+  const run = await freeformRun(
+    [INIT, assistant("compared"), resultLine()].join("\n"),
+    { allowedTools: ["Read", "WebSearch", "WebFetch"] },
+  );
+  assertEquals(freeformResult(run.outcome).status, "completed");
+  assert(run.args.includes("--tools\nRead,WebSearch,WebFetch\n"), run.args);
+  assert(
+    run.args.includes("--allowedTools\nRead,WebSearch,WebFetch\n"),
+    run.args,
+  );
+  assertFalse(run.args.includes("Bash"));
+});
+
 test("Claude freeform stops a session that starts one turn too many", async () => {
   const run = await freeformRun(
     [
@@ -1505,7 +1519,7 @@ test("Claude freeform counts a second message id as a second turn and stops ther
   assert(run.published[0].includes("limit of 1 turn after 2 turns"));
 });
 
-test("Claude freeform reports a session over its cost limit", async () => {
+test("Claude freeform fails a session over its cost limit and says it stopped at the spend limit", async () => {
   const run = await freeformRun(
     [
       INIT,
@@ -1514,9 +1528,19 @@ test("Claude freeform reports a session over its cost limit", async () => {
     ]
       .join("\n"),
   );
-  const result = freeformResult(run.outcome);
-  assertEquals(result.status, "failed");
+  assertEquals(run.outcome.status, "failed");
+  const fault = (run.outcome as unknown as {
+    fault: { code: string; detail: string; retryable: boolean };
+  }).fault;
+  assertEquals(
+    [fault.code, fault.retryable],
+    ["FREEFORM_STOPPED_AT_SPEND_LIMIT", false],
+  );
+  assert(fault.detail.includes("stopped this step at the spend limit"));
+  assert(fault.detail.includes("limit of 1 USD"));
+  assertEquals(run.published.length, 1);
   assert(run.published[0].includes("limit of 1 USD"));
+  assert(run.published[0].includes("costly"), "the partial answer is kept");
 });
 
 test("Claude freeform reports a session that runs out of time as timed out", async () => {

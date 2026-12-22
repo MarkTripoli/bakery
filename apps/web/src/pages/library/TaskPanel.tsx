@@ -20,11 +20,13 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { Notice } from "../task-conversation/Notice.tsx";
 import {
+  harnessesWithout,
   TASK_ACTION,
   TASK_MINUTES,
   TASK_PROMPT_MAX,
   TASK_TOOLS,
   type TaskFields,
+  type TaskHarness,
   type TaskProblem,
   typedCost,
   typedTurns,
@@ -44,7 +46,30 @@ const TOOL_NAMES: Readonly<Record<string, MessageKey>> = {
   Read: "library.editor.task.tool.read",
   Glob: "library.editor.task.tool.glob",
   Grep: "library.editor.task.tool.grep",
+  WebSearch: "library.editor.task.tool.webSearch",
+  WebFetch: "library.editor.task.tool.webFetch",
 };
+
+const HARNESS_NAMES: Readonly<Record<TaskHarness, MessageKey>> = {
+  claude: "machines.agent.claude",
+  codex: "machines.agent.codex",
+  pi: "machines.agent.pi",
+};
+
+function useHarnessLimit() {
+  const { translate, locale } = useI18n();
+  return (tool: string): string | null => {
+    const missing = harnessesWithout(tool);
+    return missing.length === 0 ? null : translate(
+      "library.editor.task.toolHarnesses",
+      {
+        harnesses: new Intl.ListFormat(locale).format(
+          missing.map((harness) => translate(HARNESS_NAMES[harness])),
+        ),
+      },
+    );
+  };
+}
 
 function useTimeName() {
   const { translate } = useI18n();
@@ -117,6 +142,7 @@ function EditableTask(
   const { fields, onChange, problems, focus } = props;
   const { translate } = useI18n();
   const timeName = useTimeName();
+  const harnessLimit = useHarnessLimit();
   const base = useId();
   const ids = {
     prompt: `${base}-prompt`,
@@ -291,26 +317,43 @@ function EditableTask(
             {problems.tools === undefined
               ? null
               : <Notice tone="error">{problems.tools}</Notice>}
-            {TASK_TOOLS.map((tool) => (
-              <div className="flex items-center gap-2" key={tool}>
-                <Checkbox
-                  checked={chosenTools.includes(tool)}
-                  id={`${ids.tools}-${tool}`}
-                  onCheckedChange={(checked) => {
-                    const on = checked === true;
-                    onChange({
-                      ...fields,
-                      tools: TASK_TOOLS.filter((one) =>
-                        one === tool ? on : chosenTools.includes(one)
-                      ),
-                    });
-                  }}
-                />
-                <Label htmlFor={`${ids.tools}-${tool}`}>
-                  {translate(TOOL_NAMES[tool])}
-                </Label>
-              </div>
-            ))}
+            {TASK_TOOLS.map((tool) => {
+              const toolId = `${ids.tools}-${tool}`;
+              const limit = harnessLimit(tool);
+              return (
+                <div className="flex flex-col gap-1" key={tool}>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      aria-describedby={limit === null
+                        ? undefined
+                        : `${toolId}-harnesses`}
+                      checked={chosenTools.includes(tool)}
+                      id={toolId}
+                      onCheckedChange={(checked) => {
+                        const on = checked === true;
+                        onChange({
+                          ...fields,
+                          tools: TASK_TOOLS.filter((one) =>
+                            one === tool ? on : chosenTools.includes(one)
+                          ),
+                        });
+                      }}
+                    />
+                    <Label htmlFor={toolId}>
+                      {translate(TOOL_NAMES[tool])}
+                    </Label>
+                  </div>
+                  {limit === null ? null : (
+                    <p
+                      className="ps-6 text-xs text-foreground/70"
+                      id={`${toolId}-harnesses`}
+                    >
+                      {limit}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
             {fields.tools === null
               ? null
               : (
