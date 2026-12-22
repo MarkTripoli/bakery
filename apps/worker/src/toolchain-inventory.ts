@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { reportedToolVersion } from "@bakery/contracts/repository-profile-config";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import { defaultGitSpawn, type GitSpawn, runGit } from "./git-process.ts";
@@ -6,6 +7,7 @@ import type { WorkerInventoryComponent } from "./types.ts";
 export const TOOLCHAIN_ADAPTER_VERSION = "toolchain-versions-1";
 export const TOOL_VERSION_TIMEOUT_MS = 5_000;
 export const TOOL_VERSION_REFRESH_MS = 600_000;
+const GIT_TOOL_NAME = basename(GIT_EXECUTABLE);
 const TOOL_VERSION_WORKING_DIRECTORY = "/";
 
 export type ToolchainInventory = {
@@ -65,7 +67,7 @@ export function createToolchainInventory(options: {
       }
       return cached.version === null
         ? []
-        : [toolchainComponent("git", cached.version, observedAt)];
+        : [toolchainComponent(GIT_TOOL_NAME, cached.version, observedAt)];
     },
   };
 }
