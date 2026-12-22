@@ -48,13 +48,13 @@ export function runPlanVersionSql(
             from jsonb_array_elements(
                    case when jsonb_typeof(plan_definition.normalized_spec -> 'steps') = 'array'
                         then plan_definition.normalized_spec -> 'steps'
-                        else '[]'::jsonb end) declared
+                        else '[]'::jsonb end) as declared(spec)
            cross join jsonb_array_elements(
-                   case when jsonb_typeof(declared -> 'outputs') = 'array'
-                        then declared -> 'outputs'
-                        else '[]'::jsonb end) output
-           where declared ->> 'id' = step.step_key
-             and output ->> 'kind' = ${kind}))
+                   case when jsonb_typeof(declared.spec -> 'outputs') = 'array'
+                        then declared.spec -> 'outputs'
+                        else '[]'::jsonb end) as declared_output(item)
+           where declared.spec ->> 'id' = step.step_key
+             and declared_output.item ->> 'kind' = ${kind}))
       order by step.position desc, step.iteration desc
       limit 1)`;
 }
