@@ -51,8 +51,6 @@ import process from "node:process";
 import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { makeTempDir } from "../helpers/temp.ts";
-import { realpathSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -100,33 +98,6 @@ async function ownerOnlyWritable(path: string): Promise<void> {
     }
   }
 }
-function ancestorsOf(path: string): string[] {
-  const parts = path.split("/").filter(Boolean);
-  return [
-    "/",
-    ...parts.map((_, index) => `/${parts.slice(0, index + 1).join("/")}`),
-  ];
-}
-function isTrustedAncestor(directory: string): boolean {
-  const info = statSync(directory);
-  const owner = process.getuid?.() ?? null;
-  const rootSticky = info.uid === 0 && (info.mode & 0o1000) !== 0;
-  return info.isDirectory() &&
-    (info.uid === owner || info.uid === 0) &&
-    ((info.mode & 0o022) === 0 || rootSticky);
-}
-function trustedRepositoryTempBase(): string | undefined {
-  return [realpathSync(tmpdir()), realpathSync("/tmp")].find((base) =>
-    ancestorsOf(base).every(isTrustedAncestor)
-  );
-}
-const repositoryTempBase = trustedRepositoryTempBase();
-const withoutTrustedRepositoryBase = repositoryTempBase === undefined &&
-  "no temp directory has ancestors owned by this user or root, as in a user namespace that shows root as an unmapped owner";
-const repositoryTest = (name: string, fn: () => Promise<void>) =>
-  test(name, { skip: withoutTrustedRepositoryBase }, fn);
-const makeRepositoryDir = (prefix: string) =>
-  makeTempDir({ prefix, dir: repositoryTempBase });
 const object = (cwd: string, type: string, bytes: Uint8Array) =>
   git(cwd, ["hash-object", "-w", "-t", type, "--stdin"], bytes);
 const treeEntry = (name: string, id: string): Uint8Array => {
@@ -175,8 +146,10 @@ const joinEntries = (entries: Uint8Array[]): Uint8Array => {
   return bytes;
 };
 
-repositoryTest("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
-  const directory = await makeRepositoryDir("inspection-object-limits-");
+test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
+  const directory = await makeTempDir({
+    prefix: "inspection-object-limits-",
+  });
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
     const blob = await object(
@@ -212,8 +185,10 @@ repositoryTest("inspection rejects an oversized commit and a snapshot that is no
   }
 });
 
-repositoryTest("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
-  const directory = await makeRepositoryDir("inspection-selective-read-");
+test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
+  const directory = await makeTempDir({
+    prefix: "inspection-selective-read-",
+  });
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
     const filler = await object(directory, "blob", new Uint8Array(4096));
@@ -743,8 +718,10 @@ test("owned neutral scope preserves repository root and nearest nested package t
   }
 });
 
-repositoryTest("registry files past the read limit are passed on unread", async () => {
-  const directory = await makeRepositoryDir("inspection-registry-overflow-");
+test("registry files past the read limit are passed on unread", async () => {
+  const directory = await makeTempDir({
+    prefix: "inspection-registry-overflow-",
+  });
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
     const npmrc = await object(
@@ -786,8 +763,10 @@ repositoryTest("registry files past the read limit are passed on unread", async 
   }
 });
 
-repositoryTest("the root lock file picks the tool of the default preview command", async () => {
-  const directory = await makeRepositoryDir("inspection-preview-command-");
+test("the root lock file picks the tool of the default preview command", async () => {
+  const directory = await makeTempDir({
+    prefix: "inspection-preview-command-",
+  });
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
     const manifest = await object(
@@ -832,8 +811,10 @@ repositoryTest("the root lock file picks the tool of the default preview command
   }
 });
 
-repositoryTest("an oversized package file is named and blocks even after eight other skipped entries", async () => {
-  const directory = await makeRepositoryDir("inspection-skipped-manifest-");
+test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
+  const directory = await makeTempDir({
+    prefix: "inspection-skipped-manifest-",
+  });
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
     const target = await object(directory, "blob", encoder.encode("main.js"));
@@ -877,8 +858,10 @@ repositoryTest("an oversized package file is named and blocks even after eight o
   }
 });
 
-repositoryTest("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
-  const directory = await makeRepositoryDir("inspection-snapshot-left-out-");
+test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
+  const directory = await makeTempDir({
+    prefix: "inspection-snapshot-left-out-",
+  });
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
     const leftOut = await git(

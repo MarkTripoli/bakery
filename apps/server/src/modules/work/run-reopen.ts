@@ -5,30 +5,44 @@ import { requestRunStart } from "./run-start.ts";
 import { appendTaskProjectionEvent } from "./postgres.ts";
 import { changeTaskStatus } from "./task-status-change.ts";
 
-/**
- * Puts a run that ended failed back in the queue, so the engine asks its plan
- * what to do next (chapter 25, one engine: the interpreter answers from the
- * pinned document and the recorded state, so a reopened run is just a run that
- * is asked again). It is a state change of a finished run, so it is narrow:
- * only a run whose own status and whose task are both `failed` reopens, only
- * through a caller that has already decided why, and a task that is a lane of a
- * coordination plan never does, because the plan's lane projection was settled
- * when the task ended and is not re-derived here.
- *
- * Reopening is idempotent by status: once the run is queued, a second call
- * finds it is no longer failed and refuses, so a replay never starts a second
- * engine pass. The caller serializes callers by locking the run row first.
- */
+export type ReopenableRunEnding = "failed" | "canceled";
+
+type ReopenRunInput = {
+  readonly organizationId: string;
+  readonly runId: string;
+  readonly principalId: string;
+  readonly requestId: string;
+  readonly traceId: string;
+  readonly reason: string;
+};
+
+function runNotReopenable(): never {
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "run_not_failed" },
+  });
+}
+
+export function reopenableEnding(
+  endings: readonly ReopenableRunEnding[],
+  row: { readonly run_status: string; readonly task_status: string },
+): ReopenableRunEnding | null {
+  return endings.find((ending) =>
+    row.run_status === ending && row.task_status === ending
+  ) ?? null;
+}
+
 export async function reopenFailedRun(
   transaction: PgTransactionClient,
-  input: {
-    readonly organizationId: string;
-    readonly runId: string;
-    readonly principalId: string;
-    readonly requestId: string;
-    readonly traceId: string;
-    /** Stable code of why the run is reopened; goes to the audit log. */
-    readonly reason: string;
+  input: ReopenRunInput,
+): Promise<void> {
+  await reopenEndedRun(transaction, { ...input, endings: ["failed"] });
+}
+
+export async function reopenEndedRun(
+  transaction: PgTransactionClient,
+  input: ReopenRunInput & {
+    readonly endings: readonly ReopenableRunEnding[];
   },
 ): Promise<void> {
   const { organizationId, runId } = input;
@@ -60,12 +74,8 @@ export async function reopenFailedRun(
   );
   const row = found.rows[0];
   if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  if (row.run_status !== "failed" || row.task_status !== "failed") {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "run_not_failed" },
-    });
-  }
+  const ending = reopenableEnding(input.endings, row);
+  if (ending === null) runNotReopenable();
   if (row.coordinated) {
     throw new StandardError({
       code: "STATE_CONFLICT",
@@ -76,31 +86,21 @@ export async function reopenFailedRun(
     `update bakery.workflow_runs
         set status = 'queued', finished_at = null, updated_at = now(),
             version = version + 1
-      where organization_id = $1 and id = $2 and status = 'failed'
+      where organization_id = $1 and id = $2 and status = $3
       returning version`,
-    [organizationId, runId],
+    [organizationId, runId, ending],
   );
   const runVersion = run.rows[0]?.version;
-  if (runVersion === undefined) {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "run_not_failed" },
-    });
-  }
+  if (runVersion === undefined) runNotReopenable();
   const task = await changeTaskStatus(transaction, {
     organizationId,
     taskId: row.task_id,
     toStatus: "queued",
-    fromStatus: "failed",
+    fromStatus: ending,
     guardRunId: runId,
   });
   const taskVersion = task?.version;
-  if (taskVersion === undefined) {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "run_not_failed" },
-    });
-  }
+  if (taskVersion === undefined) runNotReopenable();
   const traceId = input.traceId;
   await appendAudit(transaction, {
     organizationId,
@@ -111,7 +111,7 @@ export async function reopenFailedRun(
     requestId: input.requestId,
     traceId,
     details: {
-      fromStatus: "failed",
+      fromStatus: ending,
       status: "queued",
       reason: input.reason,
     },

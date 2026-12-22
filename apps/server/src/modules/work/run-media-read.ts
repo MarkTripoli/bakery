@@ -362,14 +362,24 @@ export async function readRunMedia(
     `select distinct on (step.step_key)
             step.id, step.step_key, step.status, step.input, step.output,
             step.error, step.started_at,
-            (select sum(coalesce(r.settled_usd, r.reserved_usd))::text
-               from bakery.budget_reservations r
-               join bakery.budget_accounts account
-                 on account.id = r.budget_account_id
-                and account.scope = 'run'
-              where r.organization_id = step.organization_id
-                and r.run_step_id = step.id
-                and (r.settled_usd is not null or r.status = 'held'))
+            (select sum(step_cost.amount)::text
+               from (
+                 select coalesce(r.settled_usd, r.reserved_usd) as amount
+                   from bakery.budget_reservations r
+                   join bakery.budget_accounts account
+                     on account.id = r.budget_account_id
+                    and account.scope = 'run'
+                  where r.organization_id = step.organization_id
+                    and r.run_step_id = step.id
+                    and (r.settled_usd is not null or r.status = 'held')
+                 union all
+                 select usage.cost_usd as amount
+                   from bakery.usage_records usage
+                  where usage.organization_id = step.organization_id
+                    and usage.run_step_id = step.id
+                    and usage.budget_reservation_id is null
+                    and usage.cost_usd is not null
+               ) step_cost)
               as cost_usd,
             (select probe.duration_ms::text
                from bakery.artifact_versions version
