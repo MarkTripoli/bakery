@@ -1625,7 +1625,7 @@ test("a running run leaves the plan closed, and a plan the reader opened stays o
       `**/v1/runs/${runId}/route-continuations`,
     ]
   ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
-  await page.reload();
+  await page.goto(`/tasks/${taskId}`);
   await expect(conversation(page)).toBeVisible();
   await expect(planButton(page)).toBeVisible();
   await expect(planCard(page)).toHaveCount(0);
@@ -5086,7 +5086,7 @@ test(
 test("the thread view reaches the Run tool and its raw output", async ({ page }) => {
   await openRun(page, "running", { revisions: world().revisions });
   await quietRun(page);
-  await page.reload();
+  await page.goto(`/tasks/${taskId}`);
   await expect(page.getByRole("textbox", { name: "Message this task" }))
     .toBeVisible();
   await expect(runTool(page)).toHaveCount(0);

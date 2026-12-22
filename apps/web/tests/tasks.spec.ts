@@ -2183,8 +2183,7 @@ test(
     });
     await quietTaskReads(page);
     await page.goto(`/tasks/${id}`);
-    await expect(page.getByRole("heading", { name: "Current run" }))
-      .toBeVisible();
+    await expect(runActionsTrigger(page)).toBeVisible();
     // Nothing recorded yet means nothing drawn: no empty box, no empty sentence,
     // no empty pane section.
     for (
@@ -2220,12 +2219,15 @@ test(
       await expect(page.getByText("Implementing", { exact: true })).toHaveCount(
         0,
       );
-      // Run actions sits at the end of the run line, level with the step list's end.
       const trigger = (await runActionsTrigger(page).boundingBox())!;
-      const list = (await timeline(page).boundingBox())!;
+      const line = (await composer.boundingBox())!;
       expect(trigger.x + trigger.width).toBeGreaterThan(
-        list.x + list.width - 8,
+        line.x + line.width - 8,
       );
+      await openRunTool(page);
+      await expect(page.getByRole("heading", { name: "Current run" }))
+        .toBeVisible();
+      await expect(timeline(page)).toBeVisible();
     } else {
       const trigger = (await runActionsTrigger(page).boundingBox())!;
       const state = (await runState(page).boundingBox())!;
@@ -2621,11 +2623,7 @@ function storedEntry(
 }
 
 async function openTool(page: Page, name: string) {
-  const phone = test.info().project.name === "mobile";
-  if (phone) {
-    await page.getByRole("button", { name: "Tools", exact: true }).click();
-  }
-  await page.getByRole(phone ? "tab" : "button", { name }).first().click();
+  await openPanelTab(page, name);
 }
 
 async function fileActions(page: Page) {
@@ -2676,7 +2674,7 @@ test("a task artifact opens in the viewer and pages through the file list", asyn
   await showFile(page, "Codex patch 1");
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+  expect(new URL(page.url()).pathname).toBe(`/tasks/${id}`);
 });
 
 test("a download in flight is dropped when you page to another file", async ({ page }) => {
@@ -3834,11 +3832,14 @@ test(
       (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
     );
     await page.goto(`/tasks/${id}`);
+    await openPanelTab(page, "Artifacts");
     const section = page.getByLabel("Task artifacts", { exact: true });
     await attachedFiles(section, testInfo.project.name === "mobile")
       .expectRead("notes.txt", "40 B", 1);
-    await expect(section.getByText("Plan · Version 1")).toBeVisible();
+    const files = page.getByRole("list", { name: "Files from this task" });
+    await expect(files.getByText(/^Plan · Version 1/)).toBeVisible();
     await expect(section.getByText(/attachment|plan ·/)).toHaveCount(0);
+    await expect(files.getByText(/attachment|plan ·/)).toHaveCount(0);
     await section.scrollIntoViewIfNeeded();
     await still(page, "task-attached-files-no-run");
   },
@@ -3863,6 +3864,7 @@ test("a task with no run still says so when attached files can't be read (#446)"
     (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
   );
   await page.goto(`/tasks/${id}`);
+  await openPanelTab(page, "Artifacts");
   await expect(
     page.getByLabel("Task artifacts", { exact: true }).getByRole("button", {
       name: "Try again",
@@ -3916,7 +3918,7 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
   await mockAuthenticatedSession(page);
   await page.goto("/__fixtures__/work/conversation/complete");
   await openTool(page, "Changes");
-  await page.getByRole("tab", { name: "Artifacts" }).click();
+  await openTool(page, "Artifacts");
   const list = page.getByRole("list", { name: "Files from this task" });
   await expect(list.getByRole("listitem").first()).toContainText(
     "rollout-notes.md",
@@ -4742,6 +4744,8 @@ function sideChatWorld() {
         sequence: String(sequence),
         intent: "agent_output",
         commentContext: null,
+        reasoning: null,
+        reasoningDurationMs: null,
       });
     },
     fail(detail: string) {
@@ -5029,7 +5033,7 @@ async function openChatTab(
     await page.getByRole("textbox", { name: "Message this task", exact: true })
       .fill(options.mainDraft);
   }
-  await openTool(page, "Chat");
+  await openTool(page, "Side chat");
   await page.mouse.move(5, 5);
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   return {
@@ -5442,7 +5446,7 @@ test("a side chat that cannot open says so and keeps its box off", async ({ page
         : route.fallback(),
   );
   await page.goto(`/tasks/${id}`);
-  await openTool(page, "Chat");
+  await openTool(page, "Side chat");
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   await expect(panel.getByText("Can't load this chat")).toBeVisible({
     timeout: 20_000,
@@ -5473,7 +5477,7 @@ test("Send to task is off while the task's own message box refuses messages", as
       "You are not allowed to send messages in this conversation.",
     ),
   ).toBeVisible();
-  await openTool(page, "Chat");
+  await openTool(page, "Side chat");
   const send = panel.getByRole("button", { name: "Send to task" });
   await expect(send).toHaveAttribute("aria-disabled", "true");
   await expect(panel.getByText("You can't send messages to this task."))

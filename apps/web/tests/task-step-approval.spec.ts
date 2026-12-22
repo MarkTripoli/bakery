@@ -10,7 +10,6 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
-import { expectOpensInTaskPanel } from "./helpers/panel-item.ts";
 import { closeTools, openRunTool } from "./helpers/run-view.ts";
 
 registerPageHealth(test);
@@ -537,8 +536,12 @@ test("a Deliver plan sign-off is named for the plan, never for its step key (#42
   await expect(
     page.getByText("The plan needs your approval before Bakery builds."),
   ).toBeVisible();
-  await expect(page.getByText("Approve the plan", { exact: true }).first())
-    .toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Run steps" }).getByText(
+      "Approve the plan",
+      { exact: true },
+    ),
+  ).toBeVisible();
   const offer = page.getByRole("button", { name: "Review the plan" });
   await expect(offer).toBeVisible();
   await expect(page.getByText(/signoff/i)).toHaveCount(0);
@@ -599,6 +602,7 @@ test("Request changes at a plan sign-off says the plan will be redone, and the r
 test("a long note keeps Ask for changes on screen and scrolls the note instead (#1985)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 });
   const state = await open(page, {
+    path: `/tasks/${id}`,
     teamRows: (waitingStatus) => [
       stepRow(doneStepId, "plan", "completed"),
       stepRow(waitingStepId, "plan_signoff.approve", waitingStatus),
@@ -948,8 +952,12 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
   ).toBeVisible();
   await expect(page.getByText("The approval window closed with no decision."))
     .toHaveCount(0);
-  await expect(page.getByText("Approve the plan", { exact: true }).first())
-    .toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Run steps" }).getByText(
+      "Approve the plan",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
     "Plan · Stopped",
   );
@@ -1175,7 +1183,7 @@ test("the pane has no accessibility violations", async ({ page }) => {
 
 test("the review as a phone shows it inline, Approve there, then the run line", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const state = await open(page);
+  const state = await open(page, { path: `/tasks/${id}` });
   decideAs(state, "approve");
   await review(page);
   await expect(page.locator('[data-ui-region="step-approval-inline"]'))
@@ -2206,9 +2214,17 @@ test("the plan step's plan shows in Plan with its phases and the decision", asyn
     "The plan needs your approval before Bakery builds.",
   );
   await expect(page.getByText("No plan yet")).toHaveCount(0);
-  await expectOpensInTaskPanel(
-    page,
-    section.getByRole("link", { name: "Open plan.md" }),
+  await section.getByRole("link", { name: "Open plan.md" }).click();
+  await expect(
+    page.locator('[data-ui-region="tool-panel"]').getByRole("tab", {
+      name: "Artifacts",
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-selected", "true");
+  const opened = new URL(page.url());
+  expect(opened.pathname).toBe(`/tasks/${id}`);
+  expect(opened.searchParams.get("item")).toBe(
+    `artifact:${planArtifactId}@${planVersionId}`,
   );
 });
 

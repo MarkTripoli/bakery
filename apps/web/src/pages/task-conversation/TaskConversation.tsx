@@ -601,8 +601,7 @@ export function TaskConversation(
   const showPanel = useCallback(
     (next: TaskTool | null, nextItem: PanelItem | null, push: boolean) => {
       void navigate({
-        to: "/tasks/$taskId",
-        params: { taskId: task.id },
+        to: ".",
         search: (previous) => ({
           ...previous,
           tool: next ?? undefined,
@@ -614,7 +613,7 @@ export function TaskConversation(
         resetScroll: false,
       });
     },
-    [navigate, task.id],
+    [navigate],
   );
   const setTool = useCallback(
     (next: TaskTool | null) =>
@@ -1185,7 +1184,10 @@ export function TaskConversation(
       ? <NodeHost node={planNode} />
       : id === "artifacts"
       ? (
-        <div data-ui-region="artifacts-tool" className="flex flex-col gap-5">
+        <div
+          data-ui-region="artifacts-tool"
+          className="flex min-h-0 flex-1 flex-col gap-5"
+        >
           <div
             hidden={artifactAt !== null}
             className={artifactAt === null ? "contents" : "hidden"}
