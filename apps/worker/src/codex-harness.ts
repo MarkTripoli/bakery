@@ -1,4 +1,5 @@
 import { withFailedCheckOutput } from "./repair-check-output.ts";
+import { briefInstructions, implementCommitMessage } from "./commit-message.ts";
 import {
   chmod,
   copyFile,
@@ -421,7 +422,7 @@ async function executeCodexHarness(
     publish: options.publishFor(assignment),
     commitMessage: repair === undefined
       ? ""
-      : repairCommitMessage(repair.revision),
+      : repairCommitMessage(repair, briefInstructions(input)),
     commitUserEmail: "bakery-harness@bakery.local",
     commitUserName: "Bakery Codex Harness",
     artifactName: `codex-patch-${assignment.jobId}-${assignment.fence}.diff`,
@@ -455,8 +456,8 @@ async function executeCodexHarness(
     baseMerge.skipped(),
   );
   const commitMessage = repair !== undefined
-    ? repairCommitMessage(repair.revision)
-    : `chore: apply bakery plan ${planArtifact}`;
+    ? repairCommitMessage(repair, briefInstructions(input))
+    : implementCommitMessage(planArtifact, briefInstructions(input));
 
   const codexExecutable = options.codexExecutable ?? "codex";
   const dirs = await codexAttemptDirectory(options, assignment);

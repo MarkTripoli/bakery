@@ -3908,9 +3908,7 @@ export function failureOutsideChangeLead(
   return `${subject} in ${joinWithAnd(files)}, which this change did not touch`;
 }
 
-export function repairCommitMessage(revision: string): string {
-  return `fix: repair ${revision}`;
-}
+export { repairCommitMessage } from "./commit-message.ts";
 
 export const REPLACED_REFS_KEPT = 20;
 
