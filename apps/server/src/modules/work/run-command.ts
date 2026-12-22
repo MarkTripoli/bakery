@@ -22,6 +22,11 @@ import {
 } from "@bakery/persistence/repository-admission";
 import { WORKFLOW_ACTION_METADATA } from "@bakery/contracts/workflow-action-registry";
 import {
+  connectivityState,
+  pinnedMachineRefusal,
+  workerHostStatus,
+} from "@bakery/persistence/machine-readiness";
+import {
   EXECUTION_JOB_INPUT_BYTES_MAX,
   type PinnedRepositoryRules,
   STEP_OUTPUT_ALLOWANCE_BYTES,
@@ -1384,16 +1389,46 @@ async function resolveRunPlacement(
   if (workerHostId === undefined) {
     return placement === undefined ? {} : RunPlacementSchema.parse(placement);
   }
-  const machine = await transaction.query<{ id: string }>(
-    `select id from bakery.worker_hosts
+  const machine = await transaction.query<{
+    name: string;
+    status: string;
+    desired_mode: string;
+    last_heartbeat_at: Date | null;
+    now: Date;
+  }>(
+    `select name, status, desired_mode, last_heartbeat_at,
+            clock_timestamp() as now
+       from bakery.worker_hosts
       where organization_id = $1 and id = $2
         and archived_at is null and status <> 'revoked'`,
     [organizationId, workerHostId],
   );
-  if (machine.rows.length === 0) {
+  const host = machine.rows[0];
+  if (host === undefined) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "machine_unavailable" },
+    });
+  }
+  const refusal = pinnedMachineRefusal(
+    host.name,
+    workerHostStatus({
+      status: host.status,
+      desiredMode: host.desired_mode,
+      connectivity: connectivityState(host.last_heartbeat_at, host.now),
+    }),
+  );
+  if (refusal !== null) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: {
+        reason: refusal.reason,
+        issues: [{
+          path: ["workerHostId"],
+          message: refusal.message,
+          code: refusal.reason,
+        }],
+      },
     });
   }
   const base = RunPlacementSchema.parse(placement ?? {});

@@ -4267,7 +4267,7 @@ const transportSchemas = {
           "name": "workerHostId",
           "type": "uuid",
           "required": false,
-          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work."
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable. An offline machine is refused with 409 machine_offline and a paused one with 409 machine_paused, each with an issue on workerHostId whose message names the machine. Omitted lets any free machine take the work."
         },
         {
           "name": "agentId",
@@ -29680,7 +29680,7 @@ const transportSchemas = {
         "capabilities": "json",
         "toolchainVersions": "json",
         "slots": "integer",
-        "status": "enum(online|offline|draining|revoked)",
+        "status": "enum(online|offline|paused|draining|revoked)",
         "desiredMode": "enum(accepting|paused|draining|revoked)",
         "connectivity": "enum(online|stale|offline)",
         "readiness": "enum(checking|ready|needs_attention)",
@@ -29721,7 +29721,7 @@ const transportSchemas = {
         "capabilities": "Capabilities advertised by the worker host.",
         "toolchainVersions": "Tool versions available on the worker host.",
         "slots": "Concurrent execution capacity available on the worker host.",
-        "status": "Current lifecycle status of the record.",
+        "status": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise.",
         "desiredMode": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",
         "connectivity": "Derived from the server's own authenticated receipt time, never worker clocks or Admin writes.",
         "readiness": "Server-derived from current-generation checks and scheduling policy; losing connectivity makes readiness unusable even if the last check passed.",
