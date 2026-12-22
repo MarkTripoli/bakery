@@ -62,7 +62,10 @@ function transactionOver(world: World) {
       return Promise.reject(new Error(`unexpected query: ${text}`));
     },
   };
-  return { transaction: transaction as unknown as PgTransactionClient, recorded };
+  return {
+    transaction: transaction as unknown as PgTransactionClient,
+    recorded,
+  };
 }
 
 function world(overrides: Partial<World> = {}): World {
@@ -136,7 +139,7 @@ test("a conversation without a task reuses its latest turn model and does not st
   assertEquals(await choose(stale, undefined).chosen, null);
 });
 
-test("a model on a message that is not an agent request is refused", async () => {
+test("a model on a message that is not an agent request is refused", () => {
   assertModelNeedsAgentRequest(undefined, "discussion");
   assertModelNeedsAgentRequest(HAIKU, "agent_request");
   try {
