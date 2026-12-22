@@ -1,4 +1,8 @@
-import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
+import {
+  hostAllowedCapabilities,
+  isHarnessCapability,
+} from "@bakery/contracts/workflow-action-registry";
+import { blockedHarnessAgentKeys } from "@bakery/persistence/machine-readiness";
 import { z } from "zod";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { sha256Hex } from "../../platform/canonical-json.ts";
@@ -384,9 +388,15 @@ export async function executeClaim(
       const gate = await persistence.readinessGate();
       const keyCoversModel = gate.blockedCapabilities.includes("model") &&
         meteredModelWorkOnly(gate, await persistence.holdsModelKey());
+      const blockedHarnesses = blockedHarnessAgentKeys(gate);
+      const claimableCapabilities = requestedCapabilities.filter(
+        (capability) =>
+          !(isHarnessCapability(capability) &&
+            gate.blockedCapabilities.includes(capability)),
+      );
       if (
         gate.allBlocked ||
-        requestedCapabilities.some((capability) =>
+        claimableCapabilities.some((capability) =>
           gate.blockedCapabilities.includes(capability) &&
           !(capability === "model" && keyCoversModel)
         )
@@ -396,12 +406,13 @@ export async function executeClaim(
       const job = await persistence.findClaimableJob({
         organizationId: identity.host.organizationId,
         requestedCapabilities: keyCoversModel
-          ? [...new Set([...requestedCapabilities, "model"])]
-          : requestedCapabilities,
+          ? [...new Set([...claimableCapabilities, "model"])]
+          : claimableCapabilities,
         supportedActions,
         metadata,
         principalId: identity.host.principalId,
         meteredModelOnly: keyCoversModel,
+        blockedHarnesses,
       });
       if (!job) {
         return await saveNoAssignmentReplay();

@@ -3,17 +3,20 @@ import { agentOfKey } from "../machine-agents.ts";
 
 export type AgentWaitMachine = Readonly<{ workerHostId: string; name: string }>;
 
+type WaitFields = Pick<
+  RunResponse,
+  "agentWaitReason" | "agentWaitAgentKey" | "agentWaitMachines"
+>;
+
+export type AgentWaitReason = NonNullable<WaitFields["agentWaitReason"]>;
+
 export type AgentWait = Readonly<{
+  reason: AgentWaitReason;
   agentKey: string | null;
   machines: readonly AgentWaitMachine[];
 }>;
 
 export const SHOWN_MACHINES = 3;
-
-type WaitFields = Pick<
-  RunResponse,
-  "agentWaitReason" | "agentWaitAgentKey" | "agentWaitMachines"
->;
 
 type WaitStep = Pick<
   RunStepListResponse["items"][number],
@@ -25,11 +28,17 @@ const OPEN_STEP_STATUSES: readonly string[] = ["pending", "running", "waiting"];
 export function agentWaitOf(
   run: Partial<WaitFields> | undefined,
 ): AgentWait | null {
-  if (run === undefined || (run.agentWaitReason ?? null) === null) return null;
+  const reason = run?.agentWaitReason ?? null;
+  if (reason === null) return null;
   return {
-    agentKey: run.agentWaitAgentKey ?? null,
-    machines: run.agentWaitMachines ?? [],
+    reason,
+    agentKey: run?.agentWaitAgentKey ?? null,
+    machines: run?.agentWaitMachines ?? [],
   };
+}
+
+export function waitsOnSignIn(wait: AgentWait | null): boolean {
+  return wait?.reason === "agent_signed_out";
 }
 
 export function waitingStepOf<Step extends WaitStep>(

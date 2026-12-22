@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import {
   type AgentWaitMachine,
   SHOWN_MACHINES,
   turnOnFailureOf,
+  waitsOnSignIn,
 } from "./agent-wait.ts";
 
 type Notice = Readonly<
@@ -221,6 +222,17 @@ export function AgentWaiting(
         : null}
     </>
   );
+  if (waitsOnSignIn(wait)) {
+    return (
+      <SignInWaitCard
+        agent={agent}
+        subject={subject}
+        machines={wait.machines}
+        names={names}
+        openMachines={openMachines(t("tasks.agentWait.openMachines"))}
+      />
+    );
+  }
   const only = wait.machines.length === 1 ? wait.machines[0] : null;
   const action = !isAdmin || wait.machines.length === 0 || agentKey === null
     ? undefined
@@ -336,6 +348,73 @@ export function AgentWaiting(
         {action === undefined
           ? null
           : <div className="ml-auto shrink-0">{action}</div>}
+      </div>
+    </div>
+  );
+}
+
+function SignInWaitCard(
+  { agent, subject, machines, names, openMachines }: Readonly<{
+    agent: string;
+    subject: string;
+    machines: readonly AgentWaitMachine[];
+    names: ReactNode;
+    openMachines: ReactNode;
+  }>,
+) {
+  const { translate: t } = useI18n();
+  return (
+    <div data-slot="agent-wait" data-testid="agent-wait">
+      <div
+        data-testid="agent-wait-card"
+        data-reason="agent_signed_out"
+        role="status"
+        className="flex flex-col gap-1 rounded-xl border border-border/60 bg-card/60 px-3 py-2.5 text-sm text-foreground"
+      >
+        <h3 className="text-sm font-medium">
+          {t("tasks.agentWait.signedOut.title", { agent })}
+        </h3>
+        <p className="text-sm">
+          {machines.length === 0
+            ? (
+              <>
+                {t("tasks.agentWait.signedOut.text.none", { agent })}{" "}
+                {openMachines}
+              </>
+            )
+            : machines.length === 1
+            ? t("tasks.agentWait.signedOut.text.one", {
+              subject,
+              agent,
+              machine: machines[0].name,
+            })
+            : (
+              <>
+                {t("tasks.agentWait.signedOut.text.many", {
+                  subject,
+                  agent,
+                  count: machines.length,
+                })} {names}
+              </>
+            )}
+        </p>
+        <p className="text-xs text-foreground/70">
+          {t("tasks.agentWait.signedOut.fix", { agent })}
+        </p>
+        {machines.length === 1
+          ? (
+            <p className="text-xs">
+              <InlineLink
+                data-testid="agent-wait-machine"
+                href={`/machines/${machines[0].workerHostId}`}
+                {...IN_NEW_TAB}
+              >
+                {machines[0].name}
+                <OpensInNewTab />
+              </InlineLink>
+            </p>
+          )
+          : null}
       </div>
     </div>
   );

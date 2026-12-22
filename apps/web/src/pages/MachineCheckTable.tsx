@@ -12,7 +12,7 @@ import {
   type CheckRow,
   groupCheckRows,
 } from "./machine-checks.ts";
-import { checkInfo } from "./machine-page-state.ts";
+import { checkInfo, HARNESS_CHECK_NAME_KEY } from "./machine-page-state.ts";
 
 function message(
   translate: Translator,
@@ -47,6 +47,11 @@ export function MachineCheckTable(
   const name = (row: CheckRow) => {
     const info = checkInfo(row.checkId);
     if (info.nameKey === null) return row.checkId;
+    if (info.nameKey === HARNESS_CHECK_NAME_KEY && info.agent !== null) {
+      return message(translate, info.nameKey, {
+        agent: message(translate, `machines.agent.${info.agent}`),
+      });
+    }
     return row.agent && info.nameKey.endsWith(".model")
       ? message(translate, "machines.check.name.capability.modelAgent", {
         agent: message(translate, `machines.agent.${row.agent}`),

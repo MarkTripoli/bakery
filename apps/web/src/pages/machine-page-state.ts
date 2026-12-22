@@ -1,5 +1,6 @@
 import type { WorkerUpdate } from "../api/client.ts";
-import type { MachineReason } from "./machine-state.ts";
+import type { CodingAgent, MachineReason } from "./machine-state.ts";
+import { agentOfKey } from "./machine-agents.ts";
 
 /**
  * What the machine page says and offers about one machine (#70 part C1): the
@@ -114,7 +115,66 @@ export function checkInfo(id: string): CheckInfo {
       agent,
     };
   }
+  const harnessAgent = parts[0] === "capability" && parts[1] === "harness"
+    ? agentOfKey(parts[2] ?? "")
+    : null;
+  if (harnessAgent !== null) {
+    return {
+      group: "capability",
+      nameKey: HARNESS_CHECK_NAME_KEY,
+      fixKey: "machines.check.fix.capability.harness",
+      agent: harnessAgent,
+    };
+  }
   return { group: "other", nameKey: null, fixKey: null, agent: null };
+}
+
+export const HARNESS_CHECK_NAME_KEY = "machines.check.name.capability.harness";
+
+const HARNESS_PREFIX = "harness:";
+
+export type PausedNeed = Readonly<
+  | { kind: "agent"; agent: CodingAgent }
+  | { kind: "capability"; id: string }
+>;
+
+export type PausedWork = Readonly<{
+  messageKey: "machines.banner.agentOnly" | "machines.banner.capabilityOnly";
+  needs: readonly PausedNeed[];
+}>;
+
+function harnessAgentOf(capability: string): CodingAgent | null {
+  return capability.startsWith(HARNESS_PREFIX)
+    ? agentOfKey(capability.slice(HARNESS_PREFIX.length))
+    : null;
+}
+
+export function pausedWork(blocked: readonly string[]): PausedWork {
+  const agents: CodingAgent[] = [];
+  const capabilities: string[] = [];
+  for (const capability of blocked) {
+    const agent = harnessAgentOf(capability);
+    if (agent === null) {
+      if (!capabilities.includes(capability)) capabilities.push(capability);
+    } else if (!agents.includes(agent)) {
+      agents.push(agent);
+    }
+  }
+  const agentNeeds: PausedNeed[] = agents.map((agent) => ({
+    kind: "agent",
+    agent,
+  }));
+  const capabilityNeeds: PausedNeed[] = capabilities.map((id) => ({
+    kind: "capability",
+    id,
+  }));
+  const needs = [...agentNeeds, ...capabilityNeeds];
+  return {
+    messageKey: agents.length > 0 && capabilities.length === 0
+      ? "machines.banner.agentOnly"
+      : "machines.banner.capabilityOnly",
+    needs,
+  };
 }
 
 /** Whether a failed check stops the whole machine (true) or only the work that needs it. */

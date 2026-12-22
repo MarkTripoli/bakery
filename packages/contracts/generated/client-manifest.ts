@@ -49029,10 +49029,11 @@ export const clientManifest = {
               "agentWaitReason": {
                 "anyOf": [
                   {
-                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off; agent_signed_out when every machine that has the step's agent turned on, or the machine the step is pinned to, is signed out of it, and agentWaitMachines then lists those machines. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
                     "type": "string",
                     "enum": [
-                      "agent_not_enabled"
+                      "agent_not_enabled",
+                      "agent_signed_out"
                     ]
                   },
                   {
@@ -74302,10 +74303,11 @@ export const clientManifest = {
         "agentWaitReason": {
           "anyOf": [
             {
-              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off; agent_signed_out when every machine that has the step's agent turned on, or the machine the step is pinned to, is signed out of it, and agentWaitMachines then lists those machines. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
               "type": "string",
               "enum": [
-                "agent_not_enabled"
+                "agent_not_enabled",
+                "agent_signed_out"
               ]
             },
             {
