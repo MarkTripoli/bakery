@@ -115,6 +115,22 @@ export function toQuestion(row: QuestionRow) {
   });
 }
 
+export type QuestionView = ReturnType<typeof toQuestion>;
+
+export async function readQuestionsById(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  ids: readonly string[],
+): Promise<Map<string, QuestionView>> {
+  if (ids.length === 0) return new Map();
+  const result = await transaction.query<QuestionRow>(
+    `select ${COLUMNS} from bakery.questions q
+      where q.organization_id = $1 and q.id = any($2::uuid[])`,
+    [organizationId, ids],
+  );
+  return new Map(result.rows.map((row) => [row.id, toQuestion(row)]));
+}
+
 export type ScopeFacts = {
   application_id: string | null;
   repository_id: string | null;
@@ -215,12 +231,17 @@ export async function createQuestionsForTurn(
   );
   for (const question of questions) {
     const options = question.options ?? null;
+    const feedSequence = await allocateConversationFeedSequence(
+      transaction,
+      facts.organizationId,
+      facts.conversationId,
+    );
     const inserted = await transaction.query<{ id: string; version: number }>(
       `insert into bakery.questions (
          organization_id, kind, conversation_id, task_id, turn_id, generation,
-         prompt, options, allow_free_text, audience, expires_at
+         prompt, options, allow_free_text, audience, expires_at, feed_sequence
        ) values ($1, 'question', $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb,
-         now() + ($10 || ' seconds')::interval)
+         now() + ($10 || ' seconds')::interval, $11)
        returning id, version`,
       [
         facts.organizationId,
@@ -233,6 +254,7 @@ export async function createQuestionsForTurn(
         question.allowFreeText ?? options === null,
         JSON.stringify(question.audience ?? { type: "task_participants" }),
         String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
+        feedSequence,
       ],
     );
     const row = inserted.rows[0];
