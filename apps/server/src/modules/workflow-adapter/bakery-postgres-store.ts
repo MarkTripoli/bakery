@@ -75,6 +75,7 @@ import {
   endTaskWithRun,
 } from "../work/run-end.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
+import { readUndeliveredReason } from "../work/undelivered-reason.ts";
 import {
   REPAIR_FINDINGS_MISSING_CODE,
   repairStepWithoutFindings,
@@ -1616,7 +1617,12 @@ async function findNextPlanKeys(
     return undefined;
   }
   if (answer.kind === "finished") {
-    await finishPlanRunIn(transaction, context, "completed", activeOwner);
+    const undelivered = await readUndeliveredReason(transaction, context);
+    if (undelivered === null) {
+      await finishPlanRunIn(transaction, context, "completed", activeOwner);
+    } else {
+      await endPlanRunFailed(transaction, context, activeOwner, undelivered);
+    }
     return undefined;
   }
   if (answer.kind === "paused") {
