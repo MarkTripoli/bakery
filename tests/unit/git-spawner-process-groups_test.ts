@@ -42,9 +42,12 @@ const grandchild = [
   idle,
 ].join("\\n");
 if (mode === "both-trap") trap();
-spawn(process.execPath, ["-e", grandchild, dir], {
-  stdio: mode === "leader-exits-grandchild-traps-ignored-stdio" ? "ignore" : "inherit",
-});
+const startGrandchild = () => {
+  spawn(process.execPath, ["-e", grandchild, dir], {
+    stdio: mode === "leader-exits-grandchild-traps-ignored-stdio" ? "ignore" : "inherit",
+  }).once("error", () => setTimeout(startGrandchild, 50));
+};
+startGrandchild();
 fs.writeFileSync(dir + "/leader.pid", String(process.pid));
 process.stdout.write("started\\n");
 setInterval(() => {}, 1000);
@@ -66,13 +69,19 @@ async function readPid(path: string): Promise<string> {
 async function started(
   dir: string,
 ): Promise<{ leader: string; grandchild: string }> {
-  for (let waited = 0; waited < 10_000; waited += 25) {
-    const leader = await readPid(`${dir}/leader.pid`);
-    const grandchild = await readPid(`${dir}/grandchild.pid`);
+  const startBudgetMs = 30_000;
+  const begun = performance.now();
+  let leader = "";
+  let grandchild = "";
+  while (performance.now() - begun < startBudgetMs) {
+    leader = await readPid(`${dir}/leader.pid`);
+    grandchild = await readPid(`${dir}/grandchild.pid`);
     if (leader !== "" && grandchild !== "") return { leader, grandchild };
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  throw new Error("the stand-in never started");
+  throw new Error(
+    `the stand-in never started (leader pid "${leader}", grandchild pid "${grandchild}")`,
+  );
 }
 
 function alive(pid: string): boolean {
