@@ -296,6 +296,27 @@ test("only a seat stopped by its limit is told to raise it", () => {
   );
 });
 
+test("a step stopped at its spend limit says so on its row and in the run result", () => {
+  const stopped = step("research", {
+    stepKey: "research",
+    status: "failed",
+    error: { code: "FREEFORM_STOPPED_AT_SPEND_LIMIT" },
+  });
+  assertEquals(
+    stepTimelineEvents([stopped], t)[0]!.reason,
+    "tasks.run.stepReason.spendLimit",
+  );
+  assertEquals(
+    endedRunLine(
+      t,
+      { status: "failed", seatLimitStop: false },
+      [stopped],
+      true,
+    ),
+    { kind: "reason", text: "tasks.run.stepReason.spendLimit" },
+  );
+});
+
 test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
   const fileName = "freeform-0b9f3f3e-6c3e-4c8e-9d7f-1a2b3c4d5e6f-1.md";
   assertEquals(

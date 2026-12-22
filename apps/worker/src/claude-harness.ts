@@ -158,6 +158,10 @@ import {
   redactionSourceDir,
 } from "./model-key.ts";
 import { workerActionCapabilities } from "../../../packages/contracts/src/contracts.ts";
+import {
+  FREEFORM_READ_ONLY_TOOLS,
+  FREEFORM_WEB_TOOLS,
+} from "../../../packages/contracts/src/freeform-tools.ts";
 
 const CLAUDE_ACTION = "harness.implement";
 const CLAUDE_MODEL_CHECK_ID = "capability:model";
@@ -2095,8 +2099,10 @@ async function executeClaudeHarness(
   }
 }
 
-/** Read-only file tools a freeform session may be given; nothing that edits or runs. */
-export const CLAUDE_FREEFORM_TOOLS = ["Read", "Glob", "Grep"] as const;
+export const CLAUDE_FREEFORM_TOOLS = [
+  ...FREEFORM_READ_ONLY_TOOLS,
+  ...FREEFORM_WEB_TOOLS,
+] as const;
 const CLAUDE_FREEFORM_NAMING = Object.freeze({
   prefix: "CLAUDE_HARNESS",
   title: "The Claude Code harness could not complete the bounded task",
@@ -2661,6 +2667,7 @@ export function createClaudeHarnessExecutor(
             await executeRpiResearch(assignment, {
               worktree: await options.repositoryFor(assignment),
               failurePrefix: "CLAUDE_HARNESS",
+              webTools: FREEFORM_WEB_TOOLS,
               runFreeform: (derived, workspace) =>
                 executeClaudeFreeform(
                   derived,
@@ -2682,7 +2689,10 @@ export function createClaudeHarnessExecutor(
             assignment,
             (derived) =>
               executeClaudeFreeform(derived, signal, output, attempt),
-            { designToolAvailable: options.designToolAvailable },
+            {
+              designToolAvailable: options.designToolAvailable,
+              webTools: FREEFORM_WEB_TOOLS,
+            },
           );
         }
         const openGateway = options.toolGateway;
@@ -2702,7 +2712,10 @@ export function createClaudeHarnessExecutor(
                   undefined,
                   gateway,
                 ),
-              { designToolAvailable: (gateway?.tools.length ?? 0) > 0 },
+              {
+                designToolAvailable: (gateway?.tools.length ?? 0) > 0,
+                webTools: FREEFORM_WEB_TOOLS,
+              },
             );
           } finally {
             await gateway?.close();
