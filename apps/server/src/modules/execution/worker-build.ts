@@ -11,6 +11,10 @@ import { open, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { type Context } from "hono";
 import { type SecretsKeyConfig, SecretsKeyConfigSchema } from "@bakery/config";
+import {
+  WORKER_BUILD_VERSION,
+  workerBuildVersionOf,
+} from "@bakery/config/worker-build";
 import { RELEASE_CONFIG } from "../../../../../packages/worker-bootstrap/src/release-config.ts";
 import { ROOT_SETUP_LEVEL } from "../../../../../packages/worker-bootstrap/src/service-bwrap.ts";
 
@@ -27,7 +31,6 @@ const PKCS8_ED25519_PREFIX = Buffer.from(
   "hex",
 );
 const SPKI_ED25519_PREFIX_BYTES = 12;
-const BUILD_VERSION = /^0\.0\.0-build\.[0-9a-f]{12}$/;
 const RELEASE_SHA = /^[0-9a-f]{12}/;
 
 export type WorkerBuildKey = Readonly<{
@@ -188,10 +191,9 @@ async function buildVersion(
   sha256: string,
 ): Promise<string> {
   const declared = await readText(join(directory, WORKER_BUILD_VERSION_FILE));
-  if (declared !== null && BUILD_VERSION.test(declared)) return declared;
+  if (declared !== null && WORKER_BUILD_VERSION.test(declared)) return declared;
   const releaseSha = (await readText(releaseShaFile))?.toLowerCase() ?? "";
-  const prefix = RELEASE_SHA.exec(releaseSha)?.[0] ?? sha256.slice(0, 12);
-  return `0.0.0-build.${prefix}`;
+  return workerBuildVersionOf(RELEASE_SHA.exec(releaseSha)?.[0] ?? sha256);
 }
 
 export function createWorkerBuilds(options: WorkerBuildOptions): WorkerBuilds {
