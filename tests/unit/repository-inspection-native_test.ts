@@ -115,14 +115,18 @@ function isTrustedAncestor(directory: string): boolean {
     (info.uid === owner || info.uid === 0) &&
     ((info.mode & 0o022) === 0 || rootSticky);
 }
-function repositoryTempBase(): string {
-  const preferred = realpathSync(tmpdir());
-  return ancestorsOf(preferred).every(isTrustedAncestor)
-    ? preferred
-    : realpathSync("/tmp");
+function trustedRepositoryTempBase(): string | undefined {
+  return [realpathSync(tmpdir()), realpathSync("/tmp")].find((base) =>
+    ancestorsOf(base).every(isTrustedAncestor)
+  );
 }
+const repositoryTempBase = trustedRepositoryTempBase();
+const withoutTrustedRepositoryBase = repositoryTempBase === undefined &&
+  "no temp directory has ancestors owned by this user or root, as in a user namespace that shows root as an unmapped owner";
+const repositoryTest = (name: string, fn: () => Promise<void>) =>
+  test(name, { skip: withoutTrustedRepositoryBase }, fn);
 const makeRepositoryDir = (prefix: string) =>
-  makeTempDir({ prefix, dir: repositoryTempBase() });
+  makeTempDir({ prefix, dir: repositoryTempBase });
 const object = (cwd: string, type: string, bytes: Uint8Array) =>
   git(cwd, ["hash-object", "-w", "-t", type, "--stdin"], bytes);
 const treeEntry = (name: string, id: string): Uint8Array => {
@@ -171,7 +175,7 @@ const joinEntries = (entries: Uint8Array[]): Uint8Array => {
   return bytes;
 };
 
-test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
+repositoryTest("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
   const directory = await makeRepositoryDir("inspection-object-limits-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -208,7 +212,7 @@ test("inspection rejects an oversized commit and a snapshot that is not a commit
   }
 });
 
-test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
+repositoryTest("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
   const directory = await makeRepositoryDir("inspection-selective-read-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -739,7 +743,7 @@ test("owned neutral scope preserves repository root and nearest nested package t
   }
 });
 
-test("registry files past the read limit are passed on unread", async () => {
+repositoryTest("registry files past the read limit are passed on unread", async () => {
   const directory = await makeRepositoryDir("inspection-registry-overflow-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -782,7 +786,7 @@ test("registry files past the read limit are passed on unread", async () => {
   }
 });
 
-test("the root lock file picks the tool of the default preview command", async () => {
+repositoryTest("the root lock file picks the tool of the default preview command", async () => {
   const directory = await makeRepositoryDir("inspection-preview-command-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -828,7 +832,7 @@ test("the root lock file picks the tool of the default preview command", async (
   }
 });
 
-test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
+repositoryTest("an oversized package file is named and blocks even after eight other skipped entries", async () => {
   const directory = await makeRepositoryDir("inspection-skipped-manifest-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
@@ -873,7 +877,7 @@ test("an oversized package file is named and blocks even after eight other skipp
   }
 });
 
-test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
+repositoryTest("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
   const directory = await makeRepositoryDir("inspection-snapshot-left-out-");
   try {
     await git(directory, ["init", "--bare", "--object-format=sha1"]);
