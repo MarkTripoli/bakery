@@ -151,6 +151,7 @@ export async function executeClaudeCoordinatorTurn(
     jsonSchema: coordinatorOutputJsonSchema(),
     tools: COORDINATOR_TOOLS,
     effort,
+    model: parsedInput.data.model,
     timeLimitMs: options.coordinatorTimeLimitMs ??
       CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS,
     signal,

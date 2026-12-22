@@ -551,9 +551,10 @@ export async function retryConversationTurn(context: ActionContext) {
     principalId,
   );
   const locked = await transaction.query<
-    TurnRow & { trigger_sequence: string }
+    TurnRow & { trigger_sequence: string; model: string | null }
   >(
-    `select ${TURN_COLUMNS}, message.sequence::text as trigger_sequence
+    `select ${TURN_COLUMNS}, message.sequence::text as trigger_sequence,
+            turn.model
        from bakery.conversation_turns turn
        join bakery.messages message
          on message.organization_id = turn.organization_id
@@ -596,6 +597,7 @@ export async function retryConversationTurn(context: ActionContext) {
     scope,
     triggerMessageId: turn.trigger_message_id,
     contextThroughSequence: turn.trigger_sequence,
+    model: turn.model,
     retryOfTurnId: turn.id,
     traceId: context.traceId,
   });

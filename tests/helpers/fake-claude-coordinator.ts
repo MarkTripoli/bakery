@@ -90,7 +90,7 @@ export function executorFor(
     claudeExecutable: executable,
     stateDir: `${f.aux}/worker-state`,
     authSourceDir: options.authSourceDir ?? `${f.aux}/auth-source`,
-    coordinatorTimeLimitMs: options.timeLimitMs ?? 5_000,
+    coordinatorTimeLimitMs: options.timeLimitMs ?? 30_000,
     model: "claude-opus-5-5",
   });
 }

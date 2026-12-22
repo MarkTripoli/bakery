@@ -412,6 +412,11 @@ export const CoordinatorTurnJobInputSchema = z.object({
   taskState: CoordinatorTaskStateSchema.optional().describe(
     "The task's real state; omitted when the conversation has no task.",
   ),
+  model: z.string().min(1).max(200).describe(
+    "Model name the turn runs on, chosen in the task's chat.",
+  ).optional().describe(
+    "Model the worker runs the turn on instead of the agent's own model; omitted when the task has no chat model and the agent's model applies.",
+  ),
   sideChat: z.object({
     taskMessages: z.array(CoordinatorTurnMessageSchema).max(1000).describe(
       "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`.",
@@ -468,6 +473,7 @@ export type CoordinatorTurnSource = Readonly<{
   currentPlanRevision: unknown | null;
   workflowDrafts?: readonly CoordinatorWorkflowDraft[];
   taskState?: CoordinatorTaskState | null;
+  model?: string | null;
   sideChat?: Readonly<{
     taskMessages: CoordinatorTurnSource["messages"];
   }>;
@@ -526,6 +532,7 @@ export function buildCoordinatorTurnJobInput(
         }
         : {}),
       ...(source.taskState ? { taskState: source.taskState } : {}),
+      ...(source.model ? { model: source.model } : {}),
       ...(source.sideChat
         ? { sideChat: { taskMessages: keptTaskMessages } }
         : {}),

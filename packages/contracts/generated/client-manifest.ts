@@ -909,6 +909,28 @@ export const clientManifest = {
     },
     {
       "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/models",
+      "action": "taskModels.list",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "IdPath",
+      "output": "TaskModelList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "POST",
       "path": "/v1/tasks",
       "action": "tasks.create",
@@ -23519,6 +23541,12 @@ export const clientManifest = {
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "Principal ids of the people this message @-mentions, in the order they appear. Each distinct non-self person is notified once; a person without access to the conversation is given read and reply access to it in the same transaction when the writer may share. If any one cannot be mentioned the whole send is refused with UNPROCESSABLE naming the mention by index and nothing is written. Text that merely looks like @name never mentions anyone. Each array item follows this format."
           }
+        },
+        "model": {
+          "description": "Model name, as GET /v1/tasks/{id}/models lists it, the agent turn this message starts runs on; only with intent agent_request. It becomes the task's chat model, so later agent requests without a model run on it too; omitted, the turn uses the task's chat model or else the answering agent's own model. Workflow steps keep the model their agent names. A model the organization has no Claude Code route for is refused with UNPROCESSABLE. MessageCreate.model must contain at least 1 characters. MessageCreate.model must contain at most 200 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         }
       },
       "required": [
@@ -23710,6 +23738,7 @@ export const clientManifest = {
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
+            "taskModels.list",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -58882,6 +58911,7 @@ export const clientManifest = {
                   "taskReferences.list",
                   "taskTargets.get",
                   "taskTargets.save",
+                  "taskModels.list",
                   "tasks.create",
                   "tasks.update",
                   "taskDependencies.create",
@@ -87461,6 +87491,7 @@ export const clientManifest = {
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
+            "taskModels.list",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -149618,6 +149649,134 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Everything a task refers to."
+    },
+    "TaskModelList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string",
+                "enum": [
+                  "pi",
+                  "claude_code",
+                  "codex",
+                  "mastra"
+                ],
+                "description": "Coding agent that runs the model; the list is grouped by it."
+              },
+              "provider": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model provider the model is reached through, such as anthropic or openai."
+              },
+              "model": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model name; send it as MessageCreate.model to run chat turns on it."
+              },
+              "availability": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "unavailable"
+                ],
+                "description": "available when at least one online machine can run a chat turn on the model now; otherwise unavailable."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "signed_out",
+                      "quota_exceeded",
+                      "no_machine_online",
+                      "not_billed",
+                      "chat_unsupported"
+                    ],
+                    "description": "Why the model is unavailable: signed_out (the coding agent or its account is signed out), quota_exceeded (the provider's quota or rate limit is used up), no_machine_online (no machine with the model is online), not_billed (it is paid per use and spend limits allow chat only on a subscription) or chat_unsupported (chat turns run only on Claude Code); null when available."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskModel.reason may be null in this transport value."
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Plain sentence saying why the model is unavailable and what to do next; null when available."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskModel.detail may be null in this transport value."
+              },
+              "nextAction": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "sign_in",
+                      "wait_for_quota",
+                      "start_machine",
+                      "set_up_billing",
+                      "choose_another_model"
+                    ],
+                    "description": "What makes the model usable: sign_in, wait_for_quota, start_machine, set_up_billing or choose_another_model; null when available."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskModel.nextAction may be null in this transport value."
+              }
+            },
+            "required": [
+              "harness",
+              "provider",
+              "model",
+              "availability",
+              "reason",
+              "detail",
+              "nextAction"
+            ],
+            "additionalProperties": false,
+            "description": "Models ordered by harness, then model, then provider, at most 200. Each array item follows this format."
+          },
+          "description": "Models ordered by harness, then model, then provider, at most 200."
+        },
+        "selectedModel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The task's chat model, set by the last agent request that named one; null when chat turns use the answering agent's own model."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskModelList.selectedModel may be null in this transport value."
+        }
+      },
+      "required": [
+        "items",
+        "selectedModel"
+      ],
+      "additionalProperties": false,
+      "description": "Every model the organization can use for a task's chat turns, from the machines' model routes, sign-ins, provider health and spend settings, with the task's chosen chat model."
     },
     "PreviewStart": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -51,6 +51,7 @@ export type ClaudeStructuredCallRequest = Readonly<{
   /** Comma-separated tool names, or "" for no tools at all. */
   tools: string;
   effort: string;
+  model?: string;
   timeLimitMs: number;
   /** Extra fixed child environment entries (for example an output-token cap). */
   environment?: Readonly<Record<string, string>>;
@@ -136,7 +137,7 @@ export async function runClaudeStructuredCall(
     } catch {
       return { kind: "credential_unavailable" };
     }
-    const model = claudeModelFor(assignment, options.model);
+    const model = request.model ?? claudeModelFor(assignment, options.model);
     const parser = new ClaudeStreamParser(options.eventRecorder);
     const args = [
       "-p",
