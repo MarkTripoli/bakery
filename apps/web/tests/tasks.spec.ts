@@ -2133,8 +2133,9 @@ test("still: a step the agent machine refused names the stored reason (#2268)", 
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
   await expect(
-    page.getByText(`Bakery couldn't start the agent for this step: ${reason}`)
-      .first(),
+    page.locator('[data-placement="line"]', {
+      hasText: `Bakery couldn't start the agent for this step: ${reason}`,
+    }),
   ).toBeVisible();
   await expect(page.getByText(/Bakery couldn't tell why/)).toHaveCount(0);
   await still(page, "run-failed-agent-not-started");

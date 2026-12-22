@@ -489,7 +489,10 @@ export function endedRunLine(
     run.formatTime,
   );
   if (words === undefined) return { kind: "unexplained" };
-  return content ? { kind: "reason", text: words } : { kind: "none" };
+  const refusedRequest = agentRequestRefusalWords(t, failedStep) === words;
+  return content || refusedRequest
+    ? { kind: "reason", text: words }
+    : { kind: "none" };
 }
 
 export function lapsedSignOff<

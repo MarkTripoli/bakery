@@ -1172,18 +1172,20 @@ test("a step the agent machine refused names the stored reason instead of couldn
       knownFailureWords(english, step),
       `Bakery couldn't start the agent for this step: ${reason}`,
     );
-    assertEquals(
-      endedRunLine(
-        english,
-        { status: "failed", seatLimitStop: false },
-        [step] as never,
-        true,
-      ),
-      {
-        kind: "reason",
-        text: `Bakery couldn't start the agent for this step: ${reason}`,
-      },
-    );
+    for (const content of [true, false]) {
+      assertEquals(
+        endedRunLine(
+          english,
+          { status: "failed", seatLimitStop: false },
+          [step] as never,
+          content,
+        ),
+        {
+          kind: "reason",
+          text: `Bakery couldn't start the agent for this step: ${reason}`,
+        },
+      );
+    }
   }
   assertEquals(
     knownFailureWords(english, {
