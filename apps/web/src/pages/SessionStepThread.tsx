@@ -68,11 +68,11 @@ export function SessionStepThread(
     enabled: keptNothing && scope.organizationId !== null,
   });
   const archivedOutput = useMemo(
-    () => archivedOutputSteps(archived.data ?? []),
+    () => archivedOutputSteps(archived.data?.reads ?? []),
     [archived.data],
   );
   const archivedDurationMs = useMemo(
-    () => archivedDuration(archived.data ?? []),
+    () => archivedDuration(archived.data?.reads ?? []),
     [archived.data],
   );
   useEffect(() => {

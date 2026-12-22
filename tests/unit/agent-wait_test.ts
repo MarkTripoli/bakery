@@ -5,6 +5,7 @@ import {
   agentWaitOf,
   turnOnFailureOf,
   waitingStepOf,
+  waitsOnSignIn,
 } from "../../apps/web/src/pages/task-waiting/agent-wait.ts";
 
 const machine = { workerHostId: "host-1", name: "Mac mini" };
@@ -28,15 +29,38 @@ test("a run that waits carries its agent and machines", () => {
       agentWaitAgentKey: "claude_code",
       agentWaitMachines: [machine],
     }),
-    { agentKey: "claude_code", machines: [machine] },
+    {
+      reason: "agent_not_enabled",
+      agentKey: "claude_code",
+      machines: [machine],
+    },
   );
 });
 
 test("a wait without an agent or machines still reads as a wait", () => {
   assertEquals(
     agentWaitOf({ agentWaitReason: "agent_not_enabled" }),
-    { agentKey: null, machines: [] },
+    { reason: "agent_not_enabled", agentKey: null, machines: [] },
   );
+});
+
+test("a run waiting on an expired sign-in reads as a sign-in wait", () => {
+  const wait = agentWaitOf({
+    agentWaitReason: "agent_signed_out",
+    agentWaitAgentKey: "claude_code",
+    agentWaitMachines: [machine],
+  });
+  assertEquals(wait, {
+    reason: "agent_signed_out",
+    agentKey: "claude_code",
+    machines: [machine],
+  });
+  assertEquals(waitsOnSignIn(wait), true);
+  assertEquals(
+    waitsOnSignIn(agentWaitOf({ agentWaitReason: "agent_not_enabled" })),
+    false,
+  );
+  assertEquals(waitsOnSignIn(null), false);
 });
 
 test("the waiting step is the last one still open", () => {

@@ -91,6 +91,8 @@ import {
   MACHINE_MODES,
   type MachineMode,
   modeStatus,
+  pausedWork,
+  type PausedWork,
 } from "./machine-page-state.ts";
 import {
   checkCounts,
@@ -115,6 +117,22 @@ function message(
   arguments_?: MessageArguments,
 ): string {
   return translate(key as MessageKey, arguments_);
+}
+
+function pausedWorkText(
+  translate: Translator,
+  locale: string,
+  paused: PausedWork,
+): string {
+  const names = paused.needs.map((need) =>
+    need.kind === "agent"
+      ? message(translate, `machines.agent.${need.agent}`)
+      : need.id
+  );
+  const list = new Intl.ListFormat(locale, { type: "disjunction" }).format(
+    names,
+  );
+  return message(translate, paused.messageKey, { what: list, agents: list });
 }
 
 /** The banner kinds whose body says something the title does not. */
@@ -945,16 +963,10 @@ export function MachineDetailPage(
                                   translate,
                                   "machines.banner.wholeMachine",
                                 )
-                                : message(
+                                : pausedWorkText(
                                   translate,
-                                  "machines.banner.capabilityOnly",
-                                  {
-                                    what: new Intl.ListFormat(locale, {
-                                      type: "disjunction",
-                                    }).format(
-                                      blockers.data.blockedCapabilities,
-                                    ),
-                                  },
+                                  locale,
+                                  pausedWork(blockers.data.blockedCapabilities),
                                 )}
                             </p>
                           )
