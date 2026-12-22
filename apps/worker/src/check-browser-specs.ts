@@ -125,14 +125,30 @@ export type BrowserSpecSelection = {
   readonly skipped: number;
 };
 
+export type BrowserSpecStatus = "passed" | "failed" | "not run";
+
+export type BrowserSpecVerdict = {
+  readonly spec: string;
+  readonly status: BrowserSpecStatus;
+};
+
+const SPEC_STATUS_LINE =
+  /^\[bakery\] changed browser spec (passed|failed|not run): (\S+)$/gm;
+
+export function isBrowserSpecPath(path: string): boolean {
+  return BROWSER_SPEC.test(path) && !path.split("/").includes("..");
+}
+
+export function changedBrowserSpecs(
+  paths: readonly string[],
+): readonly string[] {
+  return [...new Set(paths)].filter(isBrowserSpecPath).sort();
+}
+
 export function selectChangedBrowserSpecs(
   paths: readonly string[],
 ): BrowserSpecSelection {
-  const specs = [...new Set(paths)]
-    .filter((path) =>
-      BROWSER_SPEC.test(path) && !path.split("/").includes("..")
-    )
-    .sort();
+  const specs = changedBrowserSpecs(paths);
   return {
     run: specs.slice(0, BROWSER_SPEC_FILE_LIMIT),
     skipped: Math.max(0, specs.length - BROWSER_SPEC_FILE_LIMIT),
@@ -159,6 +175,49 @@ export function failingBrowserSpecs(output: string): readonly string[] {
     found.add(`${WEB_DIRECTORY}${match[1]}`);
   }
   return [...found].sort();
+}
+
+function statusOfRanSpec(
+  spec: string,
+  run: BrowserSpecRun | null,
+): BrowserSpecStatus {
+  if (run === null) return "not run";
+  if (run.outcome === "passed") return "passed";
+  if (run.outcome !== "failed") return "not run";
+  if (run.failing.includes(spec)) return "failed";
+  return run.failing.length > 0 && !run.timedOut ? "passed" : "failed";
+}
+
+export function browserSpecVerdicts(
+  changedPaths: readonly string[],
+  run: BrowserSpecRun | null,
+): readonly BrowserSpecVerdict[] {
+  const ran = new Set(selectChangedBrowserSpecs(changedPaths).run);
+  return changedBrowserSpecs(changedPaths).map((spec) => ({
+    spec,
+    status: ran.has(spec) ? statusOfRanSpec(spec, run) : "not run",
+  }));
+}
+
+export function browserSpecStatusReport(
+  verdicts: readonly BrowserSpecVerdict[],
+): string {
+  return verdicts.map(({ spec, status }) =>
+    `[bakery] changed browser spec ${status}: ${spec}\n`
+  ).join("");
+}
+
+export function reportedBrowserSpecVerdicts(
+  output: string,
+): readonly BrowserSpecVerdict[] {
+  const latest = new Map<string, BrowserSpecStatus>();
+  for (const match of output.matchAll(SPEC_STATUS_LINE)) {
+    const spec = match[2]!;
+    if (!isBrowserSpecPath(spec)) continue;
+    latest.delete(spec);
+    latest.set(spec, match[1] as BrowserSpecStatus);
+  }
+  return [...latest].map(([spec, status]) => ({ spec, status }));
 }
 
 export function parseStackEnvironment(text: string): Record<string, string> {

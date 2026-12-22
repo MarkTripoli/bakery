@@ -164,11 +164,11 @@ export function checkOutputTail(
   return `${head}${tailOf(joined, maxChars - head.length)}`.toWellFormed();
 }
 
-type CheckEvidence = Readonly<
+export type CheckEvidence = Readonly<
   { checkId: string; stdout: string; stderr: string }
 >;
 
-function readCheckEvidence(bytes: Uint8Array): CheckEvidence | null {
+export function readCheckEvidence(bytes: Uint8Array): CheckEvidence | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder().decode(bytes));

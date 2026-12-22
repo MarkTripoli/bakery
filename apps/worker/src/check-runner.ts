@@ -101,6 +101,8 @@ import {
   browserSpecsNotRunNotice,
   browserSpecsOverLimitNotice,
   type BrowserSpecRunner,
+  browserSpecStatusReport,
+  browserSpecVerdicts,
   selectChangedBrowserSpecs,
 } from "./check-browser-specs.ts";
 import {
@@ -1561,6 +1563,13 @@ async function executeCheck(
                   browserSelection!.skipped > 0
                     ? browserSpecsOverLimitNotice(browserSelection!.skipped)
                     : ""
+                }${
+                  browserSpecStatusReport(
+                    browserSpecVerdicts(
+                      Array.isArray(changed) ? changed : [],
+                      browser,
+                    ),
+                  )
                 }`,
               );
               await output?.write("stdout", report);
