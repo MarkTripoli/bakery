@@ -1438,10 +1438,14 @@ async function resolveRunPlacement(
   };
 }
 
-export type RunBaseNote = "head_unreadable" | "check_pending";
+export type RunBaseNote =
+  | "head_unreadable"
+  | "head_not_ready"
+  | "check_pending";
 
 export function runBaseNote(result: RunStartBaseResult): RunBaseNote | null {
   if (result.outcome === "head_unknown") return "head_unreadable";
+  if (result.outcome === "head_not_ready") return "head_not_ready";
   if (result.check === "timed_out") return "check_pending";
   return null;
 }
