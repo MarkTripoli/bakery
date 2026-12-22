@@ -15,6 +15,7 @@ export type TaskStatusWord =
   | "rejected"
   | "draft"
   | "queued"
+  | "waitingForSlot"
   | "open";
 
 export type TaskStatusTone =
@@ -38,6 +39,7 @@ const TONE = {
   rejected: "failed",
   draft: "quiet",
   queued: "quiet",
+  waitingForSlot: "quiet",
   open: "quiet",
 } as const satisfies Record<TaskStatusWord, TaskStatusTone>;
 
@@ -47,6 +49,7 @@ const WITH_STAGE: ReadonlySet<TaskStatusWord> = new Set([
   "paused",
   "blocked",
   "queued",
+  "waitingForSlot",
 ]);
 
 export type TaskStatusInput = Readonly<{
@@ -59,6 +62,7 @@ export type TaskStatusInput = Readonly<{
   runActive: boolean;
   runPaused: boolean;
   runBlocked: boolean;
+  waitsForSlot?: boolean;
   decision?: "request_changes" | "reject";
 }>;
 
@@ -77,6 +81,7 @@ export function taskStatusOf(input: TaskStatusInput): TaskStatusWord {
   if (input.runBlocked) return "blocked";
   if (input.runPaused) return "paused";
   if (input.runStatus === "queued") return "queued";
+  if (input.runActive && input.waitsForSlot === true) return "waitingForSlot";
   if (input.runActive) return "working";
   if (input.status === "waiting_input") return "needsYou";
   if (input.status === "completed" || input.runStatus === "completed") {
