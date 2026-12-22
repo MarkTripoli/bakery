@@ -105,6 +105,8 @@ async function openRun(page: Page, run: ReturnType<typeof runOf>) {
   for (
     const pattern of [
       "**/v1/artifacts?*",
+      "**/v1/repositories?*",
+      "**/v1/workflow-presets*",
       "**/v1/conversations/*/workflow-definition-proposals*",
       "**/v1/conversations/*/messages*",
       "**/v1/conversations/*/turns*",
@@ -185,6 +187,8 @@ async function openRun(page: Page, run: ReturnType<typeof runOf>) {
       },
     }));
   await page.goto(`/tasks/${RUN.taskId}`);
+  await expect(page.getByRole("status", { name: "Run updates" }))
+    .toContainText("Current run");
 }
 
 const baseLine = (page: Page) => page.getByTestId("run-base-commit");
