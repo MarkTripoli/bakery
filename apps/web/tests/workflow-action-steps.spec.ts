@@ -141,7 +141,7 @@ test.describe("workflow editor: new action steps", () => {
       .selectOption({ label: "#releases in Acme" });
     await page.getByRole("textbox", { name: "Message" }).fill("Build is ready");
     await expect(lastCard(page)).toContainText(
-      'Posts "Build is ready" in C024BE91L.',
+      'Posts "Build is ready" in #releases.',
     );
     await expect.poll(() => savedInput(server.saves.at(-1), "message.send"))
       .toEqual({
