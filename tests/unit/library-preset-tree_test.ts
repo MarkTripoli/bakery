@@ -70,8 +70,15 @@ test("a Deliver template draws its phase loop by name, and its repair block as r
 
 test("a flat preset is the same straight line it always was", () => {
   const tree = treeOf(preset("fixed-coding"));
-  assertEquals(tree.nodes.map((node) => node.kind), ["step", "step"]);
-  assertEquals(tree.stepCount, 2);
+  assertEquals(tree.nodes.map((node) => node.kind), [
+    "step",
+    "step",
+    "step",
+    "step",
+    "step",
+    "step",
+  ]);
+  assertEquals(tree.stepCount, 6);
 });
 
 test("every built-in draws every step it runs: none dropped, none unreadable (#429)", () => {

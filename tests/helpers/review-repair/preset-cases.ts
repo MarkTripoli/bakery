@@ -386,20 +386,30 @@ function registerPresetShapeCases(): void {
     assertEquals(WORKFLOW_PRESETS.map((preset) => preset.id), ids);
     assertEquals(workflowPresetById("fixed-coding-reviewed"), PRESET);
     assertEquals(workflowPresetById("fixed-coding"), FIXED_CODING_PRESET);
-    // fixed-coding keeps its exact digest, revision, budget and steps.
-    // Revision 3 republished it as a compiled definition (#399); the digest
-    // pins that document, and its one top-level node is the sequence.
     assertEquals(
       FIXED_CODING_PRESET.digest,
       await sha256Hex(
         canonicalJson(FIXED_CODING_PRESET.spec),
       ),
     );
-    assertEquals(FIXED_CODING_PRESET.revision, 3);
-    assertEquals(FIXED_CODING_PRESET.defaultBudgetLimitUsd, "5.00");
+    assertEquals(FIXED_CODING_PRESET.revision, 4);
+    assertEquals(FIXED_CODING_PRESET.defaultBudgetLimitUsd, "12.00");
     assertEquals(FIXED_CODING_PRESET.spec.steps.map((step) => step.id), [
       "flow",
     ]);
+    assertEquals(
+      (await presetActionSteps(FIXED_CODING_PRESET.spec)).map((step) =>
+        step.key
+      ),
+      [
+        "flow.brief",
+        "flow.implement",
+        "flow.check",
+        "flow.review",
+        "flow.push",
+        "flow.open_pull_request",
+      ],
+    );
 
     assertEquals(PRESET.revision, 2);
     assertEquals(PRESET.slug, "preset:fixed-coding-reviewed");
@@ -746,13 +756,11 @@ function registerOnDemandStepCases(): void {
         ["repair.repair_review", 6],
       ],
     );
-    // Plain fixed-coding has no loop and no on-demand step: its plan is the
-    // two actions in one sequence.
     assertEquals(
       await presetActionSteps(FIXED_CODING_PRESET.spec).then((steps) =>
         steps.map((step) => step.onDemand)
       ),
-      [undefined, undefined],
+      [undefined, undefined, undefined, undefined, undefined, undefined],
     );
   });
 
@@ -886,6 +894,10 @@ function registerOnDemandStepCases(): void {
     assertEquals(plain.map((step) => [step.key, step.position]), [
       ["flow.brief", 0],
       ["flow.implement", 1],
+      ["flow.check", 2],
+      ["flow.review", 3],
+      ["flow.push", 4],
+      ["flow.open_pull_request", 5],
     ]);
   });
 }
@@ -1085,25 +1097,35 @@ function registerProfileAndCopyCases(): void {
     }
   });
 
-  test("fixed-coding availability by effects is exactly what it always was", async () => {
+  test("fixed-coding now checks and reviews, so it needs an observed fixed policy that allows its effects", async () => {
     const steps = await plainSteps();
     const denies = (profile: unknown) =>
       fixedPolicyDeniesSteps(config(profile), steps);
-    // No policy permits the plain coding steps.
-    assertFalse(denies({ schemaVersion: 1 }));
-    assertFalse(denies({ schemaVersion: 2 }));
-    assertFalse(
+    assertFalse(denies({ schemaVersion: 2, fixedPolicy: policy(ALL) }));
+    assert(denies({ schemaVersion: 1 }));
+    assert(denies({ schemaVersion: 2 }));
+    assert(denies({ schemaVersion: 1, fixedPolicy: policy(ALL) }));
+    assert(denies({ schemaVersion: 2, fixedPolicy: policy(ALL, 0) }));
+    assert(
       denies({
-        schemaVersion: 1,
+        schemaVersion: 2,
         fixedPolicy: policy(["artifact_only", "workspace_revision"]),
       }),
     );
-    assert(
-      denies({ schemaVersion: 1, fixedPolicy: policy(["evidence_only"]) }),
-    );
-    assert(
-      denies({ schemaVersion: 1, fixedPolicy: policy(["artifact_only"]) }),
-    );
+    const requiredEffects = [
+      "workspace_revision",
+      "evidence_only",
+      "review_evidence",
+    ];
+    for (const effect of requiredEffects) {
+      assert(
+        denies({
+          schemaVersion: 2,
+          fixedPolicy: policy(ALL.filter((entry) => entry !== effect)),
+        }),
+        effect,
+      );
+    }
   });
 
   test("observed v2 derivation carries the baseline agent bindings, and none stays none", async () => {

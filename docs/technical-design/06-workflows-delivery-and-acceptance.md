@@ -2089,8 +2089,8 @@ head of the last harness step that reported one. It may merge only when the
 latest decision is `proceed`, judged this head, the required checks of the
 policy that decision was taken under are a fresh pass for this head right now
 (the rows are read again), and an approved cycle exists for this head. Blocked
-reasons: `no_decision`, `decision_stop:<reason>`, `decision_repair_pending`,
-`candidate_moved`, `checks_blocked`, `review_missing`.
+reasons: `no_decision`, `run_step_failed:<step>`, `decision_stop:<reason>`,
+`decision_repair_pending`, `candidate_moved`, `checks_blocked`, `review_missing`.
 `assertDeliveryCandidateMergeable` throws `STATE_CONFLICT` with reason
 `delivery_candidate_blocked`. A review never approves by itself, and nothing in
 the loop approves a candidate that has a blocking check or finding. The gate does

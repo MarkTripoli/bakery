@@ -118,19 +118,21 @@ export async function openPullRequestToContinue(
     head_sha: string;
   }>(
     `select pr.provider_number as number, pr.repository_id, pr.head_sha,
-            (select step.output ->> 'branch'
-               from bakery.run_steps step
-              where step.organization_id = pr.organization_id
-                and step.run_id = pr.run_id
-                and step.status = 'completed'
-                and step.output ->> 'repositoryId' = pr.repository_id::text
-                and step.output ? 'branch'
-              order by step.position desc, step.iteration desc, step.id desc
-              limit 1) as branch
+            coalesce(
+              pr.head_branch,
+              (select step.output ->> 'branch'
+                 from bakery.run_steps step
+                where step.organization_id = pr.organization_id
+                  and step.run_id = pr.run_id
+                  and step.status = 'completed'
+                  and step.output ->> 'repositoryId' = pr.repository_id::text
+                  and step.output ? 'branch'
+                order by step.position desc, step.iteration desc, step.id desc
+                limit 1)
+            ) as branch
        from bakery.pull_requests pr
       where pr.organization_id = $1 and pr.task_id = $2
         and pr.repository_id = $3 and pr.status = 'open'
-        and pr.run_id is not null
       order by pr.provider_number desc
       limit 1`,
     [organizationId, task.id, task.repository_id],
@@ -145,13 +147,20 @@ export async function openPullRequestToContinue(
   });
 }
 
+const STATUSES_WITHOUT_LIVE_RUN: ReadonlySet<string> = new Set([
+  "draft",
+  "completed",
+]);
+
 export async function pullRequestForNewRun(
   transaction: PgTransactionClient,
   organizationId: string,
   task: { id: string; repository_id: string | null; status: string },
   currentRunEnded: boolean,
 ): Promise<ContinuedPullRequest | null> {
-  if (task.status !== "completed" && !currentRunEnded) return null;
+  if (!currentRunEnded && !STATUSES_WITHOUT_LIVE_RUN.has(task.status)) {
+    return null;
+  }
   return await openPullRequestToContinue(transaction, organizationId, task);
 }
 

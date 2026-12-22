@@ -467,6 +467,7 @@ test("issue 71 provider reads: a pull request read maps its SHAs and keeps a tes
     state: "open",
     merged: false,
     headSha: SHA,
+    headRef: "feature",
     baseSha: OTHER_SHA,
     baseRef: "main",
     mergedSha: null,

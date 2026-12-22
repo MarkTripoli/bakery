@@ -986,6 +986,71 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assert(args.includes("--effort\nultracode\n"));
 });
 
+function withAssignedModel(value: JobAssignment, model: string): JobAssignment {
+  return {
+    ...value,
+    billing: {
+      provider: "anthropic",
+      billingAccountId: "subscription",
+      model,
+      billingRoute: "subscription",
+      pricingMetadataSnapshot: "unpriced",
+    },
+  } as JobAssignment;
+}
+
+async function launchedModelArgs(
+  prefix: string,
+  workerDefault: string | undefined,
+  assignedModel: string | undefined,
+): Promise<string> {
+  const scratch = await prepareScratchRepository(prefix);
+  const argsPath = `${scratch.dir}/args.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' "$@" > '${argsPath}'
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.296","capabilities":[]}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const base = await assignment(scratch.dir);
+  const value = assignedModel === undefined
+    ? base
+    : withAssignedModel(base, assignedModel);
+  const outcome = await executorFor(scratch.dir, fake, 5_000, {
+    ...(workerDefault === undefined ? {} : { model: workerDefault }),
+  }).execute(value, new AbortController().signal);
+  assertEquals(outcome.status, "completed");
+  return await readFile(argsPath, "utf8");
+}
+
+test("Claude launches the model its assignment names over the worker default", async () => {
+  const args = await launchedModelArgs(
+    "bakery-claude-assigned-model-",
+    "claude-sonnet-5-5",
+    "claude-fable-5-2",
+  );
+  assert(args.includes("--model\nclaude-fable-5-2\n"));
+  assert(!args.includes("claude-sonnet-5-5"));
+});
+
+test("Claude keeps the worker default model when the assignment names none", async () => {
+  const args = await launchedModelArgs(
+    "bakery-claude-default-model-",
+    "claude-sonnet-5-5",
+    undefined,
+  );
+  assert(args.includes("--model\nclaude-sonnet-5-5\n"));
+});
+
+test("Claude passes no model flag when neither the assignment nor the worker names one", async () => {
+  const args = await launchedModelArgs(
+    "bakery-claude-no-model-",
+    undefined,
+    undefined,
+  );
+  assert(!args.includes("--model"));
+});
+
 test("Claude denies tool access to its config dir (#430)", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-deny-");
   const argsPath = `${scratch.dir}/args.txt`;
