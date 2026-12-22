@@ -271,6 +271,7 @@ export type CoordinatorWorkflowDraft = z.infer<
 
 export const COORDINATOR_TASK_BRIEF_MAX_CHARS = 8_000;
 export const COORDINATOR_TASK_PLAN_MAX_CHARS = 10_000;
+export const COORDINATOR_TASK_APPROVAL_NOTE_MAX_CHARS = 2_000;
 export const COORDINATOR_TASK_STEPS_MAX = 40;
 export const COORDINATOR_TASK_REASON_MAX_CHARS = 400;
 export const COORDINATOR_TASK_QUESTIONS_MAX = 20;
@@ -296,6 +297,25 @@ export const CoordinatorTaskStateSchema = z.object({
         "Plan text, cut at the limit.",
       ),
       truncated: z.boolean().describe("True when the plan text was cut."),
+      approval: orNull(
+        z.object({
+          decidedAt: orNull(
+            z.string().max(40).describe(
+              "When the person approved the plan, as an ISO 8601 time.",
+            ),
+            "When the person approved the plan, or null when not recorded.",
+          ),
+          note: orNull(
+            z.string().max(COORDINATOR_TASK_APPROVAL_NOTE_MAX_CHARS).describe(
+              "Conditions or comments the person gave with the approval, cut at the limit.",
+            ),
+            "Conditions or comments given with the approval, or null when none.",
+          ),
+        }).strict().describe("The person's approval of this plan."),
+        "The person's approval of this plan, or null when it is not approved.",
+      ).optional().describe(
+        "The person's approval of this plan; null when not approved, absent from older turns.",
+      ),
     }).strict().describe("Latest plan of the task."),
     "Latest plan of the task, or null when it has none.",
   ),

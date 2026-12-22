@@ -21,6 +21,7 @@ import {
   type PinnedBaseSupplier,
   supplyMissingCommit,
 } from "./harness-common.ts";
+import { FREEFORM_PROMPT_MAX_CHARACTERS } from "./harness-freeform.ts";
 import { provenCanceledOutcome } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
@@ -71,9 +72,26 @@ export function baseDiffSection(
   revision: string,
   diff: string,
   boundary: string,
+  room: number = Number.POSITIVE_INFINITY,
 ): string {
-  const truncated = diff.length > BASE_DIFF_LIMIT_CHARACTERS;
-  const shown = truncated ? diff.slice(0, BASE_DIFF_LIMIT_CHARACTERS) : diff;
+  const whole = framedBaseDiff(base, revision, diff, boundary, false);
+  if (diff.length <= BASE_DIFF_LIMIT_CHARACTERS && whole.length <= room) {
+    return whole;
+  }
+  const frame = framedBaseDiff(base, revision, "", boundary, true).length;
+  const kept = Math.min(BASE_DIFF_LIMIT_CHARACTERS, room - frame);
+  return kept <= 0
+    ? ""
+    : framedBaseDiff(base, revision, diff.slice(0, kept), boundary, true);
+}
+
+function framedBaseDiff(
+  base: string,
+  revision: string,
+  shown: string,
+  boundary: string,
+  truncated: boolean,
+): string {
   const open = `untrusted_base_diff_${boundary}`;
   return [
     "",
@@ -222,6 +240,7 @@ async function inCheckout(
               revision,
               diff.stdout,
               randomUUID().replaceAll("-", ""),
+              FREEFORM_PROMPT_MAX_CHARACTERS - prompt.length,
             ),
           },
         };

@@ -31,6 +31,24 @@ import type { PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
 export const FREEFORM_ACTION = "agent.freeform";
+export const FREEFORM_PROMPT_MAX_CHARACTERS = 65_536;
+
+function freeformInputProblem(
+  issues: readonly { path: readonly PropertyKey[]; code: string }[],
+): string {
+  const fields = [...new Set(issues.map((issue) => String(issue.path[0])))];
+  const promptTooLong = issues.some((issue) =>
+    issue.path[0] === "prompt" && issue.code === "too_big"
+  );
+  if (promptTooLong) {
+    return `The step's instructions are longer than the ${
+      FREEFORM_PROMPT_MAX_CHARACTERS.toLocaleString("en-US")
+    } characters an agent accepts.`;
+  }
+  return `The step's settings for ${
+    fields.join(", ")
+  } are not ones an agent accepts.`;
+}
 
 /** The registered `FreeformInput`, with its timeout read as milliseconds. */
 export type FreeformRequest = Readonly<{
@@ -220,7 +238,7 @@ export function readFreeformRequest(
   const parsed = registeredWorkerActionInputSchema(FREEFORM_ACTION)
     .safeParse(registered);
   if (!parsed.success) {
-    return invalid("The freeform input did not match the freeform contract.");
+    return invalid(freeformInputProblem(parsed.error.issues));
   }
   const input = parsed.data as {
     prompt: string;

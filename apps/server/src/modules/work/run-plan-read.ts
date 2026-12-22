@@ -23,24 +23,49 @@ type PlanRow = {
   purged_at: Date | string | null;
 };
 
-export async function publishedPlanVersionId(
-  transaction: PgTransactionClient,
-  organizationId: string,
-  runId: string,
-): Promise<string | null> {
-  const found = await transaction.query<{ id: string }>(
-    `select version.id
+export function runPlanVersionSql(
+  organization: string,
+  run: string,
+  kind: string,
+): string {
+  return `(select version.id
        from bakery.run_steps step
+       join bakery.workflow_runs plan_run
+         on plan_run.organization_id = step.organization_id
+        and plan_run.id = step.run_id
+       left join bakery.workflow_versions plan_definition
+         on plan_definition.organization_id = plan_run.organization_id
+        and plan_definition.id = plan_run.workflow_version_id
        join bakery.artifact_versions version
          on version.organization_id = step.organization_id
         and version.id::text = step.output #>> '{artifacts,0,versionId}'
        join bakery.artifacts artifact
          on artifact.organization_id = version.organization_id
         and artifact.id = version.artifact_id
-      where step.organization_id = $1 and step.run_id = $2
-        and artifact.artifact_type = $3
+      where step.organization_id = ${organization} and step.run_id = ${run}
+        and (artifact.artifact_type = ${kind} or exists (
+          select 1
+            from jsonb_array_elements(
+                   case when jsonb_typeof(plan_definition.normalized_spec -> 'steps') = 'array'
+                        then plan_definition.normalized_spec -> 'steps'
+                        else '[]'::jsonb end) as declared(spec)
+           cross join jsonb_array_elements(
+                   case when jsonb_typeof(declared.spec -> 'outputs') = 'array'
+                        then declared.spec -> 'outputs'
+                        else '[]'::jsonb end) as declared_output(item)
+           where declared.spec ->> 'id' = step.step_key
+             and declared_output.item ->> 'kind' = ${kind}))
       order by step.position desc, step.iteration desc
-      limit 1`,
+      limit 1)`;
+}
+
+export async function publishedPlanVersionId(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<string | null> {
+  const found = await transaction.query<{ id: string | null }>(
+    `select ${runPlanVersionSql("$1", "$2", "$3")} as id`,
     [organizationId, runId, RUN_PLAN_ARTIFACT_TYPE],
   );
   return found.rows[0]?.id ?? null;

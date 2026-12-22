@@ -75628,6 +75628,54 @@
                         "truncated": {
                           "type": "boolean",
                           "description": "True when the plan text was cut."
+                        },
+                        "approval": {
+                          "description": "The person's approval of this plan; null when not approved, absent from older turns.",
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "decidedAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 40,
+                                      "description": "When the person approved the plan, as an ISO 8601 time."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "When the person approved the plan, or null when not recorded."
+                                },
+                                "note": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 2000,
+                                      "description": "Conditions or comments the person gave with the approval, cut at the limit."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ],
+                                  "description": "Conditions or comments given with the approval, or null when none."
+                                }
+                              },
+                              "required": [
+                                "decidedAt",
+                                "note"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The person's approval of this plan."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Explicit absent value."
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -222105,6 +222153,54 @@
                                 "truncated": {
                                   "type": "boolean",
                                   "description": "True when the plan text was cut."
+                                },
+                                "approval": {
+                                  "description": "The person's approval of this plan; null when not approved, absent from older turns.",
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "decidedAt": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 40,
+                                              "description": "When the person approved the plan, as an ISO 8601 time."
+                                            },
+                                            {
+                                              "type": "null",
+                                              "description": "Explicit absent value."
+                                            }
+                                          ],
+                                          "description": "When the person approved the plan, or null when not recorded."
+                                        },
+                                        "note": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 2000,
+                                              "description": "Conditions or comments the person gave with the approval, cut at the limit."
+                                            },
+                                            {
+                                              "type": "null",
+                                              "description": "Explicit absent value."
+                                            }
+                                          ],
+                                          "description": "Conditions or comments given with the approval, or null when none."
+                                        }
+                                      },
+                                      "required": [
+                                        "decidedAt",
+                                        "note"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "The person's approval of this plan."
+                                    },
+                                    {
+                                      "type": "null",
+                                      "description": "Explicit absent value."
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -354655,6 +354751,54 @@
                     "truncated": {
                       "type": "boolean",
                       "description": "True when the plan text was cut."
+                    },
+                    "approval": {
+                      "description": "The person's approval of this plan; null when not approved, absent from older turns.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "decidedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 40,
+                                  "description": "When the person approved the plan, as an ISO 8601 time."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "When the person approved the plan, or null when not recorded."
+                            },
+                            "note": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2000,
+                                  "description": "Conditions or comments the person gave with the approval, cut at the limit."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ],
+                              "description": "Conditions or comments given with the approval, or null when none."
+                            }
+                          },
+                          "required": [
+                            "decidedAt",
+                            "note"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The person's approval of this plan."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Explicit absent value."
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -501548,6 +501692,54 @@
                             "truncated": {
                               "type": "boolean",
                               "description": "True when the plan text was cut."
+                            },
+                            "approval": {
+                              "description": "The person's approval of this plan; null when not approved, absent from older turns.",
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "decidedAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "maxLength": 40,
+                                          "description": "When the person approved the plan, as an ISO 8601 time."
+                                        },
+                                        {
+                                          "type": "null",
+                                          "description": "Explicit absent value."
+                                        }
+                                      ],
+                                      "description": "When the person approved the plan, or null when not recorded."
+                                    },
+                                    "note": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "maxLength": 2000,
+                                          "description": "Conditions or comments the person gave with the approval, cut at the limit."
+                                        },
+                                        {
+                                          "type": "null",
+                                          "description": "Explicit absent value."
+                                        }
+                                      ],
+                                      "description": "Conditions or comments given with the approval, or null when none."
+                                    }
+                                  },
+                                  "required": [
+                                    "decidedAt",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The person's approval of this plan."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Explicit absent value."
+                                }
+                              ]
                             }
                           },
                           "required": [

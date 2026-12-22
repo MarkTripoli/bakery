@@ -1136,6 +1136,7 @@
   "tasks.run.finished.pullRequestsUnread": "Bakery couldn't check whether this run opened a pull request.",
   "tasks.run.line.stepFailedAskOwner": "This step failed. Bakery couldn't tell why. Ask the task's owner to look at it.",
   "tasks.run.line.stepFailedReadOutput": "This step failed. Bakery couldn't tell why. Open the failed step below to see its last output.",
+  "tasks.run.stepReason.agentNotStarted": "Bakery couldn't start the agent for this step: {reason}",
   "tasks.run.stepReason.targetUnavailable": "This repository or environment has no deployment target set up.",
   "tasks.run.stepReason.repositoryMismatch": "The step names a different repository from the run's.",
   "tasks.run.stepReason.environmentUnknown": "Bakery doesn't deploy to this environment.",
