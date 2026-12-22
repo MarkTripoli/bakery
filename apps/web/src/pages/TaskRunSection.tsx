@@ -148,6 +148,7 @@ import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { RetryStepButton } from "./task-run-retry/RetryStepButton.tsx";
+import { offersStepRetry } from "./task-run-retry/retry-offer.ts";
 import { useRetryStep } from "./task-run-retry/use-retry-step.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
@@ -571,7 +572,7 @@ export function TaskRunSection(
     },
   });
   const signInRetry = signInStep !== undefined && mayRetrySteps &&
-      run.data?.status === "failed"
+      offersStepRetry(run.data?.status, signInStep)
     ? {
       busy: signInRetryMutation.isPending,
       refused: signInRetryMutation.isError,
@@ -1395,12 +1396,12 @@ export function TaskRunSection(
   const withRetry = (row: RunStepRow): RunStepRow => {
     const step = stepOf(row.id);
     if (
-      !mayRetrySteps || run.data?.status !== "failed" ||
-      step?.status !== "failed"
+      !mayRetrySteps || step === undefined ||
+      !offersStepRetry(run.data?.status, step)
     ) return row;
     const name = labels.get(row.id)!;
     return withMore(
-      row,
+      { ...row, offersAction: true },
       "retry",
       <RetryStepButton
         onRetried={() => setRetriedStep({ stepKey: step.stepKey, name })}
