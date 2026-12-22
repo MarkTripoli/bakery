@@ -1053,6 +1053,7 @@
   "tasks.run.id": "Run ID",
   "tasks.run.loadFailed": "This run could not be loaded.",
   "tasks.run.startedFrom": "Started from commit {sha}",
+  "tasks.run.baseCommit": "Base commit {sha}",
   "tasks.run.startPoint.continues": "Continues from the last run's branch",
   "tasks.run.startPoint.fresh": "Starts fresh from main",
   "tasks.run.startPoint.reason.start_fresh": "You chose to start fresh.",
