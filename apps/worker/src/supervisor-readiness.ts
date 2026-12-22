@@ -225,11 +225,11 @@ export async function refreshReadiness(
   let checks: WorkerInventoryCheck[];
   let components: WorkerInventoryComponent[];
   try {
+    const observedAt = new Date().toISOString();
     components = [
-      ...await state.maintenance?.inventoryComponents?.(
-        new Date().toISOString(),
-      ) ?? [],
+      ...await state.maintenance?.inventoryComponents?.(observedAt) ?? [],
       ...state.agentDetection?.inventoryComponents() ?? [],
+      ...await state.toolchain?.inventoryComponents(observedAt) ?? [],
     ];
     capabilityChecks = configuredCapabilityChecks(
       state,
