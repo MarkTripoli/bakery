@@ -2571,10 +2571,145 @@ export type HarnessPatchPublication =
   | { readonly headSha: string; readonly artifacts: ArtifactRef[] }
   | ExecutionOutcome;
 
+export type FilesMainGained =
+  | { readonly kind: "kept"; readonly paths: readonly string[] }
+  | { readonly kind: "conflict"; readonly paths: readonly string[] }
+  | { readonly kind: "not_kept"; readonly paths: readonly string[] };
+
+const NOTHING_MAIN_GAINED: FilesMainGained = { kind: "kept", paths: [] };
+
+async function nulSeparatedPaths(
+  repository: string,
+  args: readonly string[],
+): Promise<string[] | null> {
+  const listed = await runHarnessGit(repository, args);
+  if (listed.code !== 0) return null;
+  return new TextDecoder().decode(listed.stdout).split("\0")
+    .filter((path) => path.length > 0);
+}
+
+async function objectAt(
+  repository: string,
+  spec: string,
+): Promise<string | null> {
+  const found = await runHarnessGit(repository, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    spec,
+  ]);
+  return found.code === 0 ? gitLine(found) : null;
+}
+
+export async function filesMainGainedOutsideCheckout(
+  repository: string,
+  runBase: string,
+): Promise<{ readonly mainHead: string; readonly paths: string[] } | null> {
+  const mainHead = await objectAt(repository, "HEAD^{commit}");
+  if (mainHead === null || mainHead === runBase) return null;
+  const gained = await nulSeparatedPaths(repository, [
+    "diff",
+    "--name-only",
+    "-z",
+    "--no-renames",
+    "--diff-filter=A",
+    runBase,
+    mainHead,
+  ]);
+  const missingFromCheckout = await nulSeparatedPaths(repository, [
+    "diff",
+    "--cached",
+    "--name-only",
+    "-z",
+    "--no-renames",
+    "--diff-filter=D",
+    mainHead,
+  ]);
+  if (gained === null || missingFromCheckout === null) return null;
+  const missing = new Set(missingFromCheckout);
+  const paths = gained.filter((path) => missing.has(path));
+  return paths.length === 0 ? null : { mainHead, paths };
+}
+
+export async function keepFilesMainGained(
+  repository: string,
+  mainGained: { readonly mainHead: string; readonly paths: readonly string[] },
+): Promise<FilesMainGained> {
+  const absent: string[] = [];
+  const conflicting: string[] = [];
+  for (const path of mainGained.paths) {
+    const mainBlob = await objectAt(
+      repository,
+      `${mainGained.mainHead}:${path}`,
+    );
+    const runBlob = await objectAt(repository, `:0:${path}`);
+    if (runBlob === null) absent.push(path);
+    else if (runBlob !== mainBlob) conflicting.push(path);
+  }
+  if (conflicting.length > 0) {
+    return { kind: "conflict", paths: conflicting };
+  }
+  if (absent.length === 0) return NOTHING_MAIN_GAINED;
+  const restored = await runHarnessGit(repository, [
+    "checkout",
+    mainGained.mainHead,
+    "--",
+    ...absent.map((path) => `:(literal)${path}`),
+  ]);
+  return restored.code === 0
+    ? { kind: "kept", paths: absent }
+    : { kind: "not_kept", paths: absent };
+}
+
+function listedPaths(paths: readonly string[]): string {
+  const shown = paths.slice(0, MAX_LISTED_OMITTED_PATHS);
+  const more = paths.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} and ${more} more` : joinWithAnd(shown);
+}
+
+function mainGainedFault(
+  options: HarnessPatchPublicationOptions,
+  outcome: FilesMainGained,
+): ExecutionOutcome | null {
+  if (outcome.kind === "kept") return null;
+  const prefix = options.gitFailurePrefix ?? "HARNESS";
+  const files = listedPaths(outcome.paths);
+  return outcome.kind === "conflict"
+    ? harnessFault(
+      `${prefix}_MAIN_FILES_CONFLICT`,
+      `Main gained ${files} after the run started, and the run wrote a different version, so nothing was published. Choose which version to keep, then retry the run.`,
+      409,
+      false,
+      options.faultTitle,
+    )
+    : harnessFault(
+      `${prefix}_MAIN_FILES_NOT_KEPT`,
+      `Main gained ${files} after the run started, and the run could not keep them, so nothing was published. Bring them into the run's change, then retry the run.`,
+      409,
+      false,
+      options.faultTitle,
+    );
+}
+
+async function keepMainGainedFiles(
+  options: HarnessPatchPublicationOptions,
+  mainGained: Awaited<ReturnType<typeof filesMainGainedOutsideCheckout>>,
+): Promise<ExecutionOutcome | null> {
+  if (mainGained === null) return null;
+  return mainGainedFault(
+    options,
+    await keepFilesMainGained(options.repository, mainGained),
+  );
+}
+
 /** Stages, commits, renders, publishes, and re-verifies one harness patch. */
 export async function publishHarnessPatch(
   options: HarnessPatchPublicationOptions,
 ): Promise<HarnessPatchPublication> {
+  const mainGained = await filesMainGainedOutsideCheckout(
+    options.repository,
+    options.baseSha,
+  );
   const staged = await runHarnessGit(options.repository, ["add", "-A"]);
   if (staged.code !== 0) {
     return harnessFault(
@@ -2585,6 +2720,8 @@ export async function publishHarnessPatch(
       options.faultTitle,
     );
   }
+  const notKept = await keepMainGainedFiles(options, mainGained);
+  if (notKept !== null) return notKept;
   const committed = await runHarnessGit(options.repository, [
     "-c",
     `user.email=${options.commitUserEmail}`,
