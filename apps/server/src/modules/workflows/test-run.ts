@@ -45,8 +45,9 @@ export type WorkflowTestRunOutcome =
 export const WorkflowTestRunOutputSource = Object.freeze(
   { Sample: "sample", Generated: "generated", Projected: "projected" } as const,
 );
-export type WorkflowTestRunOutputSource =
-  (typeof WorkflowTestRunOutputSource)[keyof typeof WorkflowTestRunOutputSource];
+export type WorkflowTestRunOutputSource = (typeof WorkflowTestRunOutputSource)[
+  keyof typeof WorkflowTestRunOutputSource
+];
 
 export const MAX_TEST_RUN_STEPS = 1000;
 export const MAX_DECLARED_STEP_OUTPUTS = 1000;
@@ -124,7 +125,10 @@ const SAMPLE_ISSUE_MESSAGES = Object.freeze(
 );
 type SampleIssueCode = keyof typeof SAMPLE_ISSUE_MESSAGES;
 
-function sampleIssue(path: string, code: SampleIssueCode): WorkflowTestRunIssue {
+function sampleIssue(
+  path: string,
+  code: SampleIssueCode,
+): WorkflowTestRunIssue {
   return { path, code, message: SAMPLE_ISSUE_MESSAGES[code] };
 }
 
@@ -296,7 +300,9 @@ function completeStep(
 ): CompletedStep {
   const stepId = stepIdOfKey(dispatch.key);
   const action = dispatch.kind === "action" ? dispatch.action : null;
-  const input = dispatch.kind === "action" ? contractJson(dispatch.input) : null;
+  const input = dispatch.kind === "action"
+    ? contractJson(dispatch.input)
+    : null;
   let output: JsonValue;
   let outputSource: WorkflowTestRunOutputSource;
   if (hasSuppliedOutput(outputs, dispatch.key)) {
