@@ -104,7 +104,7 @@ test.describe("workflow editor: new action steps", () => {
     await wideWindow(page);
     const server = await stepEditor(page);
     await addStep(page, "http.request");
-    await expect(lastCard(page)).toContainText("Not set up yet");
+    await expect(lastCard(page)).toContainText("Needs setup");
     await expect(
       page.getByText("The HTTP request step is missing the address.").first(),
     )

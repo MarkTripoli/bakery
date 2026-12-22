@@ -1616,13 +1616,8 @@ export function WorkflowEditorPage(
   const cardLines = useMemo<ReadonlyMap<string, string>>(() => {
     const lines = new Map<string, string>();
     for (const step of steps) {
-      if (step.action !== undefined) {
-        lines.set(
-          step.id,
-          actionIssues.has(step.id)
-            ? translate("library.editor.action.card.unset")
-            : actionSummary(step.uses, step.action),
-        );
+      if (step.action !== undefined && !actionIssues.has(step.id)) {
+        lines.set(step.id, actionSummary(step.uses, step.action));
       }
       if (step.startWorkflow !== undefined) {
         const target = step.startWorkflow.workflow;
