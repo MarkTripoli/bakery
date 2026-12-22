@@ -41,9 +41,11 @@ import {
 import {
   briefChips,
   briefText,
+  chipRowText,
   hasMarkers,
   sourceBrief,
   storedText,
+  unmarkedReferences,
 } from "./brief-chips.ts";
 
 const TITLE_LIMIT = 500;
@@ -69,9 +71,13 @@ export function TaskBrief(props: TaskBriefProps) {
   const tagged = hasMarkers(task.description);
   const read = useQuery({
     ...taskReferencesQueryOptions(api, scope, task.id),
-    enabled: tagged && Boolean(scope.organizationId),
+    enabled: Boolean(scope.organizationId),
   });
   const references = tagged ? read.data?.items : [];
+  const unmarked = useMemo(
+    () => unmarkedReferences(task.description, read.data?.items ?? []),
+    [task.description, read.data],
+  );
   const waiting = references === undefined;
   const runStarted = task.status !== "draft" && task.currentRunId !== null &&
     !editable;
@@ -85,7 +91,7 @@ export function TaskBrief(props: TaskBriefProps) {
       />
     );
   }
-  if (!editable && !task.description) return null;
+  if (!editable && !task.description && unmarked.length === 0) return null;
   return (
     <div
       data-slot="task-brief-read"
@@ -113,7 +119,7 @@ export function TaskBrief(props: TaskBriefProps) {
           )}
         </div>
       )}
-      {editable && read.isError && (
+      {editable && tagged && read.isError && (
         <Notice
           action={
             <Button
@@ -151,6 +157,9 @@ export function TaskBrief(props: TaskBriefProps) {
               : task.description}
           </p>
         ))}
+      {unmarked.length > 0 && (
+        <SentReferences items={unmarked} readAt={read.dataUpdatedAt} />
+      )}
     </div>
   );
 }
@@ -197,6 +206,37 @@ function BriefReferences(
       surface="text"
       value={briefText(description, items, "")}
     />
+  );
+}
+
+function SentReferences(
+  { items, readAt }: {
+    readonly items: readonly TaskReferenceItem[];
+    readonly readAt: number;
+  },
+) {
+  const { translate: t } = useI18n();
+  const id = useId();
+  const { chips, card } = useBriefChips(items, readAt);
+  const label = t("tasks.conversation.brief.sentWith");
+  return (
+    <div
+      data-slot="task-brief-sent"
+      className="flex min-w-0 flex-col gap-1"
+    >
+      <span aria-hidden="true" className="text-xs text-muted-foreground">
+        {label}
+      </span>
+      <BriefEditor
+        card={card}
+        chips={chips}
+        id={id}
+        label={label}
+        readOnly
+        surface="text"
+        value={chipRowText(chips.length)}
+      />
+    </div>
   );
 }
 

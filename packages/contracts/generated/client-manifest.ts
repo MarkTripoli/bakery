@@ -931,6 +931,29 @@ export const clientManifest = {
     },
     {
       "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/transcript",
+      "action": "tasks.transcript",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "CursorQuery",
+      "output": "Page<TaskTranscriptItem>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "POST",
       "path": "/v1/tasks",
       "action": "tasks.create",
@@ -23765,6 +23788,7 @@ export const clientManifest = {
             "taskTargets.get",
             "taskTargets.save",
             "taskModels.list",
+            "tasks.transcript",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -59458,6 +59482,7 @@ export const clientManifest = {
                   "taskTargets.get",
                   "taskTargets.save",
                   "taskModels.list",
+                  "tasks.transcript",
                   "tasks.create",
                   "tasks.update",
                   "taskDependencies.create",
@@ -88072,6 +88097,7 @@ export const clientManifest = {
             "taskTargets.get",
             "taskTargets.save",
             "taskModels.list",
+            "tasks.transcript",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -151450,6 +151476,1562 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Every model the organization can use for a task's chat turns, from the machines' model routes, sign-ins, provider health and spend settings, with the task's chosen chat model."
+    },
+    "Page<TaskTranscriptItem>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sequence": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]*)$",
+                "description": "Position in the task conversation, shared by every kind of entry, so entries sort into the order they happened."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "message",
+                  "question",
+                  "work_record"
+                ],
+                "description": "Which entry this is: message, question or work_record."
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID identifying the message record."
+                      },
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID linking this record to the related conversation entity."
+                      },
+                      "authorId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this record to the related author entity."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.authorId may be null in this transport value."
+                      },
+                      "agentSessionId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this record to the related agent session entity."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.agentSessionId may be null in this transport value."
+                      },
+                      "messageType": {
+                        "type": "string",
+                        "enum": [
+                          "user",
+                          "assistant",
+                          "system",
+                          "tool_summary"
+                        ],
+                        "description": "Message classification used to select conversation behavior."
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "User-visible body content carried by the record."
+                      },
+                      "clientMessageId": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Stable UUID linking this record to the related client message entity."
+                      },
+                      "replyToId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this record to the related reply to entity."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.replyToId may be null in this transport value."
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was created."
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was last updated."
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "sequence": {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]*)$",
+                        "description": "Monotonic sequence number used to order events."
+                      },
+                      "intent": {
+                        "type": "string",
+                        "enum": [
+                          "discussion",
+                          "agent_request",
+                          "agent_output"
+                        ],
+                        "description": "Requested conversational intent associated with the message."
+                      },
+                      "commentContext": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "comments": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "commentId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Stable UUID linking this record to the related comment entity."
+                                    },
+                                    "version": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "Optimistic-concurrency version used when updating the record."
+                                    },
+                                    "artifactVersionId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Stable UUID linking this record to the related artifact version entity."
+                                    },
+                                    "rootId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                          "description": "Stable UUID linking this record to the related root entity."
+                                        },
+                                        {
+                                          "type": "null",
+                                          "description": "Null indicates that the value is unavailable."
+                                        }
+                                      ],
+                                      "description": "CommentSnapshot.rootId may be null in this transport value."
+                                    },
+                                    "authorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Stable UUID linking this record to the related author entity."
+                                    },
+                                    "body": {
+                                      "type": "string",
+                                      "maxLength": 65536,
+                                      "description": "User-visible body content carried by the record."
+                                    },
+                                    "anchor": {
+                                      "anyOf": [
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "markdown",
+                                                  "description": "CommentAnchor.markdown discriminator."
+                                                },
+                                                "blockIndex": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "Zero-based index of the fenced or paragraph block the comment is anchored to, from the shared block tokenizer that keeps code fences whole."
+                                                },
+                                                "selectedText": {
+                                                  "type": "string",
+                                                  "maxLength": 65536,
+                                                  "description": "Exact quoted text the comment refers to within the anchored block; the start/end offsets are validated against this text. CommentAnchor.markdown.selectedText must contain at most 8192 UTF-8 bytes.",
+                                                  "x-utf8-max-bytes": 8192
+                                                },
+                                                "start": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "UTF-16 code-unit offset where the selected text begins within the anchored block."
+                                                },
+                                                "end": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "UTF-16 code-unit offset where the selected text ends within the anchored block; must match selectedText's length measured from start."
+                                                },
+                                                "blockText": {
+                                                  "type": "string",
+                                                  "maxLength": 65536,
+                                                  "description": "Snapshot of the anchored block's text at comment time, used to re-locate the anchor by exact content match if the document changes. CommentAnchor.markdown.blockText must contain at most 16384 UTF-8 bytes.",
+                                                  "x-utf8-max-bytes": 16384
+                                                },
+                                                "previousBlock": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "maxLength": 65536,
+                                                      "description": "Snapshot of the block immediately preceding the anchored one, used as disambiguating context when relocating this anchor in a changed document. CommentAnchor.markdown.previousBlock must contain at most 4096 UTF-8 bytes.",
+                                                      "x-utf8-max-bytes": 4096
+                                                    },
+                                                    {
+                                                      "type": "null",
+                                                      "description": "Null indicates that the value is unavailable."
+                                                    }
+                                                  ],
+                                                  "description": "CommentAnchor.markdown.previousBlock may be null in this transport value."
+                                                },
+                                                "nextBlock": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "maxLength": 65536,
+                                                      "description": "Snapshot of the block immediately following the anchored one, used as disambiguating context when relocating this anchor in a changed document. CommentAnchor.markdown.nextBlock must contain at most 4096 UTF-8 bytes.",
+                                                      "x-utf8-max-bytes": 4096
+                                                    },
+                                                    {
+                                                      "type": "null",
+                                                      "description": "Null indicates that the value is unavailable."
+                                                    }
+                                                  ],
+                                                  "description": "CommentAnchor.markdown.nextBlock may be null in this transport value."
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "blockIndex",
+                                                "selectedText",
+                                                "start",
+                                                "end",
+                                                "blockText",
+                                                "previousBlock",
+                                                "nextBlock"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor markdown variant."
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "text",
+                                                  "description": "CommentAnchor.text discriminator."
+                                                },
+                                                "startLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "First line number of the anchored range in the artifact's immutable text bytes."
+                                                },
+                                                "endLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "Last line number, inclusive, of the anchored range in the artifact's immutable text bytes."
+                                                },
+                                                "quote": {
+                                                  "type": "string",
+                                                  "maxLength": 65536,
+                                                  "description": "Exact quoted text expected at the anchored line range; validated against the artifact's immutable bytes so a changed quote marks the anchor outdated. CommentAnchor.text.quote must contain at most 8192 UTF-8 bytes.",
+                                                  "x-utf8-max-bytes": 8192
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "startLine",
+                                                "endLine",
+                                                "quote"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor text variant."
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "image",
+                                                  "description": "CommentAnchor.image discriminator."
+                                                },
+                                                "x": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "Left edge of the anchor rectangle as a fraction of image width, in [0, 1]; {x:0,y:0,width:1,height:1} selects the whole image. CommentAnchor.image.x must be at least 0. CommentAnchor.image.x must be at most 1."
+                                                },
+                                                "y": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "Top edge of the anchor rectangle as a fraction of image height, in [0, 1], measured from the top of the image. CommentAnchor.image.y must be at least 0. CommentAnchor.image.y must be at most 1."
+                                                },
+                                                "width": {
+                                                  "type": "number",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "CommentAnchor.image.width must be greater than 0."
+                                                },
+                                                "height": {
+                                                  "type": "number",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "CommentAnchor.image.height must be greater than 0."
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "x",
+                                                "y",
+                                                "width",
+                                                "height"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor image variant."
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "patch",
+                                                  "description": "CommentAnchor.patch discriminator."
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 65536,
+                                                  "description": "Repository-relative file path the anchor applies to; must appear in the artifact's stored patch content."
+                                                },
+                                                "side": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "left",
+                                                    "right"
+                                                  ],
+                                                  "description": "Which side of the diff the anchor is on: \"left\" for the base revision, \"right\" for the head revision."
+                                                },
+                                                "startLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "First line number of the anchored range on the selected diff side."
+                                                },
+                                                "endLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "Last line number, inclusive, of the anchored range on the selected diff side."
+                                                },
+                                                "headSha": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                                                  "description": "Head commit SHA of the diff side this comment is anchored to; must match a revision present in the artifact's stored patch."
+                                                },
+                                                "baseSha": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                                                  "description": "Base commit SHA of the diff side this comment is anchored to; must match a revision present in the artifact's stored patch."
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "path",
+                                                "side",
+                                                "startLine",
+                                                "endLine",
+                                                "headSha",
+                                                "baseSha"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor patch variant."
+                                            }
+                                          ],
+                                          "description": "Source location anchored by the comment."
+                                        },
+                                        {
+                                          "type": "null",
+                                          "description": "Null indicates that the value is unavailable."
+                                        }
+                                      ],
+                                      "description": "CommentSnapshot.anchor may be null in this transport value."
+                                    }
+                                  },
+                                  "required": [
+                                    "commentId",
+                                    "version",
+                                    "artifactVersionId",
+                                    "rootId",
+                                    "authorId",
+                                    "body",
+                                    "anchor"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Contract-defined comments associated with the comment context record. Each array item follows this format."
+                                },
+                                "description": "Contract-defined comments associated with the comment context record."
+                              }
+                            },
+                            "required": [
+                              "comments"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Structured review-comment context associated with the message.",
+                            "x-utf8-max-bytes": 32768
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.commentContext may be null in this transport value."
+                      },
+                      "reasoning": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.reasoning may be null in this transport value."
+                      },
+                      "reasoningDurationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.reasoningDurationMs may be null in this transport value."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "conversationId",
+                      "authorId",
+                      "agentSessionId",
+                      "messageType",
+                      "body",
+                      "clientMessageId",
+                      "replyToId",
+                      "createdAt",
+                      "updatedAt",
+                      "version",
+                      "sequence",
+                      "intent",
+                      "commentContext",
+                      "reasoning",
+                      "reasoningDurationMs"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The message, with any reasoning the agent streamed before it, when kind is message; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskTranscriptItem.message may be null in this transport value."
+              },
+              "question": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID identifying the question record."
+                      },
+                      "taskId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID linking this question record to the related task entity."
+                      },
+                      "runId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this question record to the related run entity, when a run waits on it."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.runId may be null in this transport value."
+                      },
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID linking this question record to the conversation it was raised in."
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Question text presented to the requester."
+                      },
+                      "responseSchema": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "JSON string value."
+                              },
+                              {
+                                "type": "number",
+                                "description": "JSON number value."
+                              },
+                              {
+                                "type": "boolean",
+                                "description": "JSON boolean value."
+                              },
+                              {
+                                "type": "null",
+                                "description": "JSON null value."
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/__schema0"
+                                },
+                                "description": "JSON array value."
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "JSON object key."
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/$defs/__schema0"
+                                },
+                                "description": "JSON object value."
+                              }
+                            ],
+                            "description": "Reserved schema for structured answers; null for option and free-text questions."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.responseSchema may be null in this transport value."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "answered",
+                          "withdrawn",
+                          "expired",
+                          "superseded"
+                        ],
+                        "description": "Current lifecycle status of the question."
+                      },
+                      "answer": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "JSON string value."
+                              },
+                              {
+                                "type": "number",
+                                "description": "JSON number value."
+                              },
+                              {
+                                "type": "boolean",
+                                "description": "JSON boolean value."
+                              },
+                              {
+                                "type": "null",
+                                "description": "JSON null value."
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/__schema1"
+                                },
+                                "description": "JSON array value."
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "JSON object key."
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/$defs/__schema1"
+                                },
+                                "description": "JSON object value."
+                              }
+                            ],
+                            "description": "Requester answer recorded for the question."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.answer may be null in this transport value."
+                      },
+                      "answeredBy": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Principal who answered the question."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.answeredBy may be null in this transport value."
+                      },
+                      "answeredAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp when the question received an answer."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.answeredAt may be null in this transport value."
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was created."
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was last updated."
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "kind": {
+                        "description": "Whether this record is a plain question or a typed approval request.",
+                        "type": "string",
+                        "enum": [
+                          "question",
+                          "approval"
+                        ]
+                      },
+                      "turnId": {
+                        "description": "Question.turnId may be null in this transport value.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID of the coordinator turn that asked the question."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ]
+                      },
+                      "generation": {
+                        "description": "Turn generation the question belongs to; an answer resumes work only while this generation is still the conversation's latest.",
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "options": {
+                        "description": "Question.options may be null in this transport value.",
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "JSON string value."
+                              },
+                              {
+                                "type": "number",
+                                "description": "JSON number value."
+                              },
+                              {
+                                "type": "boolean",
+                                "description": "JSON boolean value."
+                              },
+                              {
+                                "type": "null",
+                                "description": "JSON null value."
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/__schema2"
+                                },
+                                "description": "JSON array value."
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "JSON object key."
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/$defs/__schema2"
+                                },
+                                "description": "JSON object value."
+                              }
+                            ],
+                            "description": "Closed set of allowed answers as option id and label pairs, or null when any answer is allowed."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ]
+                      },
+                      "allowFreeText": {
+                        "description": "Whether a free-text answer is accepted in addition to the listed options.",
+                        "type": "boolean"
+                      },
+                      "audience": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "JSON string value."
+                          },
+                          {
+                            "type": "number",
+                            "description": "JSON number value."
+                          },
+                          {
+                            "type": "boolean",
+                            "description": "JSON boolean value."
+                          },
+                          {
+                            "type": "null",
+                            "description": "JSON null value."
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/__schema3"
+                            },
+                            "description": "JSON array value."
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "description": "JSON object key."
+                            },
+                            "additionalProperties": {
+                              "$ref": "#/$defs/__schema3"
+                            },
+                            "description": "JSON object value."
+                          }
+                        ],
+                        "description": "Actor scope allowed to answer: task participants or an explicit list of principal ids."
+                      },
+                      "expiresAt": {
+                        "description": "Question.expiresAt may be null in this transport value.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp after which the question can no longer be answered, or null when it never expires."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "taskId",
+                      "runId",
+                      "conversationId",
+                      "prompt",
+                      "responseSchema",
+                      "status",
+                      "answer",
+                      "answeredBy",
+                      "answeredAt",
+                      "createdAt",
+                      "updatedAt",
+                      "version"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The question when kind is question; null otherwise. Questions addressed to other people are left out."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskTranscriptItem.question may be null in this transport value."
+              },
+              "workRecord": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID identifying the work record."
+                      },
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Conversation the turn ran in."
+                      },
+                      "turnId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "The agent turn this record describes; each turn has at most one record."
+                      },
+                      "triggerMessageId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "The message that asked for the turn."
+                      },
+                      "outputMessageId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The first reply the turn posted, which carries the turn's reasoning; null when it posted none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.outputMessageId may be null in this transport value."
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "completed",
+                          "failed",
+                          "canceled"
+                        ],
+                        "description": "How the turn ended: completed, failed or canceled."
+                      },
+                      "failureCode": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Stable failure code when the turn failed; null otherwise."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.failureCode may be null in this transport value."
+                      },
+                      "summary": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "One plain sentence saying what the turn did, such as Replied, asked 1 question."
+                      },
+                      "toolsUsed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Distinct tools the agent called, in first-use order; empty when it called none or the agent did not report them. Each array item follows this format."
+                        },
+                        "description": "Distinct tools the agent called, in first-use order; empty when it called none or the agent did not report them."
+                      },
+                      "filesChanged": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Distinct repository-relative paths the turn changed, in first-change order; empty when it changed none. Each array item follows this format."
+                        },
+                        "description": "Distinct repository-relative paths the turn changed, in first-change order; empty when it changed none."
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Model the turn ran on when the task's chat picked one; null when the answering agent's own model applied."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.model may be null in this transport value."
+                      },
+                      "startedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp when the turn started running; null when it ended before it started."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.startedAt may be null in this transport value."
+                      },
+                      "finishedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the turn ended."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How long the turn ran, in milliseconds; null when it never started."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.durationMs may be null in this transport value."
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was written."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "conversationId",
+                      "turnId",
+                      "triggerMessageId",
+                      "outputMessageId",
+                      "outcome",
+                      "failureCode",
+                      "summary",
+                      "toolsUsed",
+                      "filesChanged",
+                      "model",
+                      "startedAt",
+                      "finishedAt",
+                      "durationMs",
+                      "createdAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The turn's work record when kind is work_record; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskTranscriptItem.workRecord may be null in this transport value."
+              }
+            },
+            "required": [
+              "sequence",
+              "kind",
+              "message",
+              "question",
+              "workRecord"
+            ],
+            "additionalProperties": false,
+            "description": "One entry of a task's transcript in the order it happened: a message, a question the agent asked or the work record of an agent turn. Agent replies carry the agent's reasoning on the message. Exactly the field named by kind is set; the others are null."
+          },
+          "description": "TaskTranscriptItem items in this cursor page. Page<TaskTranscriptItem>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<TaskTranscriptItem>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<TaskTranscriptItem>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<TaskTranscriptItem>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<TaskTranscriptItem>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of TaskTranscriptItem.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema3": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
     },
     "PreviewStart": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

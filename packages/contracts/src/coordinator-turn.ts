@@ -202,13 +202,39 @@ export const CoordinatorReasoningSchema = z.object({
 );
 export type CoordinatorReasoning = z.infer<typeof CoordinatorReasoningSchema>;
 
-/** Worker result for one coordinator turn. */
+export const COORDINATOR_WORK_TOOLS_MAX = 100;
+export const COORDINATOR_WORK_FILES_MAX = 200;
+export const COORDINATOR_WORK_PATH_MAX_CHARS = 1_000;
+
+export const CoordinatorTurnWorkSchema = z.object({
+  toolsUsed: z.array(
+    z.string().min(1).max(200).describe(
+      "Name of one tool the agent called during the turn.",
+    ),
+  ).max(COORDINATOR_WORK_TOOLS_MAX).describe(
+    "Distinct tools the agent called during the turn, in first-use order.",
+  ),
+  filesChanged: z.array(
+    z.string().min(1).max(COORDINATOR_WORK_PATH_MAX_CHARS).describe(
+      "Repository-relative path of one file the turn changed.",
+    ),
+  ).max(COORDINATOR_WORK_FILES_MAX).describe(
+    "Distinct files the turn changed, in first-change order.",
+  ),
+}).strict().describe(
+  "What the agent did while answering one turn: the tools it called and the files it changed.",
+);
+export type CoordinatorTurnWork = z.infer<typeof CoordinatorTurnWorkSchema>;
+
 export const CoordinatorTurnJobOutputSchema = z.object({
   effects: z.array(CoordinatorAgentEffectSchema).max(20).describe(
     "Ordered effects Bakery applies for this turn; at most twenty.",
   ),
   reasoning: CoordinatorReasoningSchema.optional().describe(
     "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
+  ),
+  work: CoordinatorTurnWorkSchema.optional().describe(
+    "Tools called and files changed during the turn; omitted when the harness does not report them.",
   ),
   model: z.string().min(1).max(200).describe(
     "Model identifier that produced the answer.",

@@ -29,6 +29,8 @@ import {
   type CoordinatorReasoning,
   CoordinatorReasoningSchema,
   type CoordinatorTaskState,
+  type CoordinatorTurnWork,
+  CoordinatorTurnWorkSchema,
   type CoordinatorWorkflowDraft,
 } from "@bakery/contracts/coordinator-turn";
 
@@ -48,6 +50,9 @@ export const CoordinatorScriptSchema = z.object({
   ),
   failure: CoordinatorFailureSchema.optional().describe(
     "When present the scripted turn fails with this failure instead.",
+  ),
+  work: CoordinatorTurnWorkSchema.optional().describe(
+    "Tools and changed files the scripted turn reports doing.",
   ),
 }).strict().describe("Test-only scripted coordinator turn outcome.");
 
@@ -95,6 +100,7 @@ export type CoordinatorTurnResult =
     status: "completed";
     effects: readonly CoordinatorEffect[];
     reasoning?: CoordinatorReasoning;
+    work?: CoordinatorTurnWork;
   }>
   | Readonly<{ status: "failed"; code: string; detail: string }>;
 
@@ -194,6 +200,7 @@ export function createScriptedCoordinatorExecutor(
             ...(parsed.data.reasoning
               ? { reasoning: parsed.data.reasoning }
               : {}),
+            ...(parsed.data.work ? { work: parsed.data.work } : {}),
           };
       }
       return {

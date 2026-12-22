@@ -409,6 +409,7 @@ test("production task action registry selects repeatable read for sync", async (
       targetGet: () => null as never,
       targetSave: () => null as never,
       modelsList: () => null as never,
+      transcriptList: () => null as never,
       previewGet: () => null as never,
       previewStart: () => null as never,
       previewStop: () => null as never,

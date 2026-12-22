@@ -28,6 +28,7 @@ import type { TrackerReaders } from "./reference-reader.ts";
 import type { RunStartBase } from "../projects/base-refresh.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 import { listTaskModels } from "./task-models.ts";
+import { createTaskTranscriptHandler } from "../conversation/transcript.ts";
 import {
   readTaskPreview,
   startTaskPreview,
@@ -97,6 +98,7 @@ export function createWorkTaskHandlers(
       input: Parameters<typeof saveTaskTarget>[1],
     ) => saveTaskTarget(context, input, options.blobStore),
     modelsList: listTaskModels,
+    transcriptList: createTaskTranscriptHandler(secret),
     sync: createSyncQueryHandler(secret),
   };
 }
