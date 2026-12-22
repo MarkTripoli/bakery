@@ -190,6 +190,26 @@ async function quietRunControlsPage(page: Page) {
       }),
   );
 }
+async function stubEveryTaskRead(page: Page) {
+  await quietRunControlsPage(page);
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+}
+const ERROR_BANNER_TEXTS = [
+  "What you were asked did not load",
+  "The plan, approvals or questions could not be loaded",
+  "This proposal could not be loaded",
+  "The conversation could not be loaded",
+  "Bakery couldn't check whether this run opened a pull request",
+];
+async function expectNoErrorBanner(page: Page) {
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  for (const text of ERROR_BANNER_TEXTS) {
+    await expect(page.getByText(text)).toHaveCount(0);
+  }
+}
 const controlSnapshot = (terminal = false) => ({
   runId,
   actions: ["pause", "resume", "cancel", "interrupt"].map((action) => ({
@@ -1154,6 +1174,7 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   let status = "running";
   const posts: unknown[] = [];
   await mockControlReads(page, () => status);
+  await stubEveryTaskRead(page);
   await page.route(`**/v1/runs/${runId}/controls`, (route) => {
     if (route.request().method() !== "GET") {
       posts.push(route.request().postDataJSON());
@@ -1207,6 +1228,42 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
     "Current run: Canceled",
   );
   await expect(runActionsTrigger(page)).toHaveCount(0);
+  await expectNoErrorBanner(page);
+  await still(page, "cancel-done");
+});
+
+test("a refused cancel on a running run says it kept going", async ({ page }) => {
+  let posts = 0;
+  await mockControlReads(page, () => "running");
+  await stubEveryTaskRead(page);
+  await page.route(`**/v1/runs/${runId}/controls`, (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: controlSnapshot() });
+    }
+    posts++;
+    return route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      json: controlProblem(409),
+    });
+  });
+  await page.goto(`/tasks/${id}`);
+  await cancelRun(page);
+  await expect(page.getByTestId("run-control-receipt")).toContainText(
+    "Bakery couldn't cancel this run, so it kept going.",
+  );
+  await expect(page.getByTestId("run-control-receipt")).not.toContainText(
+    "already finished",
+  );
+  await expect(page.getByTestId("run-control-receipt")).not.toContainText(
+    "how it really ended",
+  );
+  await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
+    "Current run: Running",
+  );
+  expect(posts).toBe(1);
+  await expectNoErrorBanner(page);
+  await still(page, "cancel-refused-running");
 });
 
 test("controls preserve uncertain receipt through a failed parent task refresh", async ({ page }) => {
@@ -2336,6 +2393,7 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
   let winner = "running";
   let posts = 0;
   await mockControlReads(page, () => winner);
+  await stubEveryTaskRead(page);
   await page.route(
     `**/v1/runs/${runId}`,
     (route) =>
@@ -2369,16 +2427,19 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
   const receipt = timeline(page).locator('[data-scope="control"]');
   await expect(receipt).toHaveCount(1);
   await expect(receipt).toContainText("Cancellation requested");
-  await expect(receipt).toContainText("Bakery could not cancel this run.");
-  await expect(receipt).toContainText("The run was not canceled");
+  await expect(receipt).toContainText(
+    "Bakery couldn't cancel this run because it had already finished.",
+  );
   await expect(receipt).not.toContainText("Bakery sent your request");
   await expect(page.getByTestId("run-control-receipt")).toContainText(
-    "Bakery could not cancel this run.",
+    "Bakery couldn't cancel this run because it had already finished.",
   );
   await expect(receipt).not.toHaveAttribute("data-state");
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);
   await expect(runActionsTrigger(page)).toHaveCount(0);
   expect(posts).toBe(1);
+  await expectNoErrorBanner(page);
+  await still(page, "cancel-refused-finished");
 });
 
 test("offline and reconnecting are announced in the timeline banner, never as rows", async ({ page, context }) => {
