@@ -545,6 +545,7 @@ function fakeApi(
     setSkillActiveVersion: rejecting,
     deleteSkillUseGrant: rejecting,
     validateWorkflow: rejecting,
+    testRunWorkflow: rejecting,
     listWorkflowEditProposals: rejecting,
     getWorkflowEditProposal: rejecting,
     decideWorkflowEditProposal: rejecting,
