@@ -1199,7 +1199,9 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   expect(posts).toEqual([]);
   await cancelRun(page);
   await expect(page.getByTestId("run-control-receipt"))
-    .toContainText("Bakery sent your request.");
+    .toContainText("Bakery canceled this run.");
+  await expect(page.getByTestId("run-control-receipt")).not
+    .toContainText("Bakery sent your request");
   expect(posts).toEqual([{ action: "cancel" }]);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Canceled",
@@ -2367,7 +2369,12 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
   const receipt = timeline(page).locator('[data-scope="control"]');
   await expect(receipt).toHaveCount(1);
   await expect(receipt).toContainText("Cancellation requested");
-  await expect(receipt).toContainText("conflicted with current server state");
+  await expect(receipt).toContainText("Bakery could not cancel this run.");
+  await expect(receipt).toContainText("The run was not canceled");
+  await expect(receipt).not.toContainText("Bakery sent your request");
+  await expect(page.getByTestId("run-control-receipt")).toContainText(
+    "Bakery could not cancel this run.",
+  );
   await expect(receipt).not.toHaveAttribute("data-state");
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);
   await expect(runActionsTrigger(page)).toHaveCount(0);

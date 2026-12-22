@@ -1021,6 +1021,8 @@
   "tasks.controls.requested.interrupt": "Interrupt requested {time}",
   "tasks.controls.requestPending": "Request pending. Waiting for a response and server refresh.",
   "tasks.controls.accepted": "Bakery sent your request. This run updates here once the machine acts on it.",
+  "tasks.controls.cancelDone": "Bakery canceled this run.",
+  "tasks.controls.cancelRefused": "Bakery could not cancel this run. The run was not canceled; what it shows here is how it really ended.",
   "tasks.controls.unknown": "Request outcome unknown. Retry the same request to recover its receipt; no new intent will be created.",
   "tasks.controls.requestConflict": "Request conflicted with current server state. The refreshed server state wins.",
   "tasks.controls.rejected": "The server rejected this request. No successful effect is claimed.",

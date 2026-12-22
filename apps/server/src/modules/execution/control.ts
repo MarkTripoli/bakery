@@ -410,7 +410,47 @@ async function runControlCapabilitiesAction(
   return await readRunControlCapabilities(transaction, organizationId, runId);
 }
 
+const CANCEL_REFUSED_MESSAGE =
+  "Bakery did not cancel this run. Nothing was changed; the run keeps its real state.";
+
+function cancelRefusal(error: unknown): unknown {
+  if (
+    !(error instanceof StandardError) ||
+    (error.code !== "STATE_CONFLICT" && error.code !== "ALREADY_TERMINAL")
+  ) return error;
+  const issues = [
+    ...(Array.isArray(error.params?.issues) ? error.params.issues : []),
+    {
+      path: ["action"],
+      code: "cancel_refused",
+      message: CANCEL_REFUSED_MESSAGE,
+    },
+  ];
+  return new StandardError({
+    code: error.code,
+    cause: error,
+    params: {
+      ...error.params,
+      issues,
+      ...(error.code === "STATE_CONFLICT"
+        ? { reason: error.params?.reason ?? "cancel_refused" }
+        : {}),
+    },
+  });
+}
+
 export async function runControlAction(
+  context: ActionContext,
+  input: RunControlInput,
+): Promise<RunOutput> {
+  try {
+    return await applyRunControl(context, input);
+  } catch (error) {
+    throw input.action === "cancel" ? cancelRefusal(error) : error;
+  }
+}
+
+async function applyRunControl(
   context: ActionContext,
   input: RunControlInput,
 ): Promise<RunOutput> {

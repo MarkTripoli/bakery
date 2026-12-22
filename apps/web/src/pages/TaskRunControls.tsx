@@ -46,6 +46,24 @@ const receiptLabels = {
   rejected: "tasks.controls.rejected",
 } as const;
 const HEADING_ID = "task-run-heading";
+const REFUSED_OUTCOMES: readonly Receipt[] = [
+  "conflict",
+  "forbidden",
+  "rejected",
+];
+
+function receiptLabel(
+  action: RunControl["action"],
+  outcome: Exclude<Receipt, "idle">,
+  runStatus: string | null,
+) {
+  if (action !== "cancel") return receiptLabels[outcome];
+  if (outcome === "accepted" && runStatus === "canceled") {
+    return "tasks.controls.cancelDone";
+  }
+  if (REFUSED_OUTCOMES.includes(outcome)) return "tasks.controls.cancelRefused";
+  return receiptLabels[outcome];
+}
 
 /**
  * The run's actions (#57, run section redesign): a primary Resume button while
@@ -74,6 +92,9 @@ export function TaskRunControls(
     enabled: enabled && scope.organizationId !== null,
   });
   const [receipt, setReceipt] = useState<Receipt>("idle");
+  const [receiptKey, setReceiptKey] = useState<
+    ReturnType<typeof receiptLabel> | null
+  >(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState<
@@ -152,6 +173,7 @@ export function TaskRunControls(
     pending.current = controller;
     setReceipt("pending");
     let outcome: Receipt = "unknown";
+    let runStatus: string | null = null;
     try {
       const result = await api.controlRun({
         organizationId: scope.organizationId,
@@ -163,6 +185,7 @@ export function TaskRunControls(
       if (result.ok) {
         if (result.data.id === runId && result.data.taskId === taskId) {
           outcome = "accepted";
+          runStatus = result.data.status;
         }
       } else if (result.error.kind === "problem") {
         const problem = result.error.problem;
@@ -183,6 +206,7 @@ export function TaskRunControls(
     if (controller.signal.aborted || currentAuthority.current !== authority) {
       return;
     }
+    const label = receiptLabel(action, outcome, runStatus);
     onReceipt({
       id: `receipt:${next.key}:${++receiptSequence.current}`,
       scope: "control",
@@ -192,7 +216,7 @@ export function TaskRunControls(
           timeStyle: "short",
         }),
       }),
-      description: t(receiptLabels[outcome]),
+      description: t(label),
     });
     await refreshWinner();
     if (controller.signal.aborted || currentAuthority.current !== authority) {
@@ -206,6 +230,7 @@ export function TaskRunControls(
       intentRef.current = null;
       setIntent(null);
     }
+    setReceiptKey(label);
     setReceipt(outcome);
     return outcome;
   };
@@ -333,7 +358,13 @@ export function TaskRunControls(
         role="status"
         className="sr-only"
       >
-        {receipt !== "idle" ? t(receiptLabels[receipt]) : null}
+        {receipt === "idle"
+          ? null
+          : t(
+            receipt === "pending" || receiptKey === null
+              ? receiptLabels[receipt]
+              : receiptKey,
+          )}
       </span>
       {refreshFailed && (
         <p className="text-xs text-muted-foreground">
