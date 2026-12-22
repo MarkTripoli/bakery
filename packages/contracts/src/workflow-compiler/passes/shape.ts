@@ -21,6 +21,7 @@ import {
   registeredActionMetadata,
 } from "../registry.ts";
 import { WORKFLOW_ACTION_REGISTRY_VERSION } from "../../workflow-action-registry.ts";
+import { freeformToolsRenderMocks } from "../../freeform-tools.ts";
 import {
   SWITCH_DECISION_STEP,
   SWITCH_DEFAULT_ARM,
@@ -933,6 +934,14 @@ function readRetry(
   return failed ? undefined : { maxAttempts, backoffMs, on };
 }
 
+function rendersMocksNeed(
+  action: string,
+  withValue: unknown,
+): readonly string[] {
+  if (action !== "agent.freeform" || !isPlainObject(withValue)) return [];
+  return freeformToolsRenderMocks(withValue["allowedTools"]) ? ["browser"] : [];
+}
+
 function shapeAction(
   context: Context,
   raw: Raw,
@@ -1015,7 +1024,11 @@ function shapeAction(
     else failed = true;
   }
   const requires = [
-    ...new Set([...declared, ...(registry?.capabilities ?? [])]),
+    ...new Set([
+      ...declared,
+      ...(registry?.capabilities ?? []),
+      ...rendersMocksNeed(action, raw["with"]),
+    ]),
   ].sort();
 
   let checks: string[] | undefined;

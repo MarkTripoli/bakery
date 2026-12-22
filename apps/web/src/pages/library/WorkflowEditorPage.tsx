@@ -106,6 +106,8 @@ import {
 } from "./EditorToast.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useSeatCatalog } from "./seat-catalog.ts";
+import { useAgentHarnesses } from "./agent-harnesses.ts";
+import { harnessOfVersion } from "./agent-state.ts";
 import {
   isSeatCode,
   type PlacedSeatProblem,
@@ -229,6 +231,7 @@ import {
   isTaskField,
   NEW_TASK,
   TASK_ACTION,
+  TASK_TOOL_NAMES,
   taskOfNode,
   type TaskProblem,
   taskProblems,
@@ -1009,6 +1012,21 @@ export function WorkflowEditorPage(
   });
 
   const steps = editor.steps;
+  const agentHarnesses = useAgentHarnesses(
+    steps.some((step) => step.task !== undefined),
+  );
+  const taskAgentBinding = useMemo(() => {
+    const bound = record(record(draft?.normalizedSpec).agents)[TASK_ACTION];
+    return typeof bound === "string" && bound !== "" ? bound : null;
+  }, [draft]);
+  const taskHarnessOf = useCallback(
+    (step: Pick<EditorStep, "agentVersionId">) =>
+      harnessOfVersion(
+        agentHarnesses,
+        step.agentVersionId ?? taskAgentBinding,
+      ),
+    [agentHarnesses, taskAgentBinding],
+  );
   const unlisted = workflow.data?.visibility === "unlisted";
   const comparedWith = useMemo(
     () => unlisted ? newestPublished(versions.data?.items ?? []) : inUse,
@@ -1533,14 +1551,22 @@ export function WorkflowEditorPage(
     >();
     for (const step of steps) {
       if (step.task === undefined) continue;
-      const issues = taskProblems(step.task).map((problem) => ({
+      const issues = taskProblems(step.task, taskHarnessOf(step)).map((
+        problem,
+      ) => ({
         ...problem,
-        sentence: translate(`library.editor.task.problem.${problem.field}`),
+        sentence: problem.refused === undefined
+          ? translate(`library.editor.task.problem.${problem.field}`)
+          : translate("library.editor.task.problem.claudeOnly", {
+            tools: new Intl.ListFormat(locale).format(
+              problem.refused.map((tool) => translate(TASK_TOOL_NAMES[tool])),
+            ),
+          }),
       }));
       if (issues.length > 0) found.set(step.id, issues);
     }
     return found;
-  }, [steps, translate]);
+  }, [steps, translate, locale, taskHarnessOf]);
   const startWorkflowIssues = useMemo(() => {
     const found = new Map<
       string,
@@ -2287,6 +2313,7 @@ export function WorkflowEditorPage(
       task: live?.task === undefined ? undefined : {
         stepId: live.id,
         fields: live.task,
+        harness: taskHarnessOf(live),
         onChange: canChange(live)
           ? (fields: NonNullable<EditorStep["task"]>, typing?: string) =>
             dispatch({
@@ -2389,6 +2416,7 @@ export function WorkflowEditorPage(
     notifyIssues,
     notifyNotes,
     taskIssues,
+    taskHarnessOf,
     startWorkflowIssues,
     startChoices,
     choices,

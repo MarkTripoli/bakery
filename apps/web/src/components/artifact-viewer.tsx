@@ -76,6 +76,11 @@ export type ArtifactViewerContent =
     readonly unavailableLabel: string;
   }
   | {
+    readonly kind: "mock";
+    readonly html: string;
+    readonly label: string;
+  }
+  | {
     readonly kind: "video" | "audio";
     readonly src: string;
     readonly label: string;
@@ -87,6 +92,15 @@ export type ArtifactViewerContent =
 const PLAYABLE_SOURCE = /^(\/(?!\/)|https?:\/\/|blob:)/;
 
 const FILLS_BODY = "min-h-0 flex-[1_1_0]!";
+
+const MOCK_NETWORK_POLICY =
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">";
+const LEADING_DOCTYPE = /^\s*<!doctype[^>]*>/i;
+
+function withoutNetwork(html: string): string {
+  const doctype = LEADING_DOCTYPE.exec(html)?.[0] ?? "";
+  return `${doctype}${MOCK_NETWORK_POLICY}${html.slice(doctype.length)}`;
+}
 
 const BODY =
   "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>[data-ui-component=codeEditor]]:box-border [&>[data-ui-component=codeEditor]]:flex [&>[data-ui-component=codeEditor]]:min-h-0 [&>[data-ui-component=codeEditor]]:flex-[1_1_0] [&>[data-ui-component=codeEditor]]:flex-col [&>[data-ui-component=codeEditor]_.cm-editor]:min-h-0 [&>[data-ui-component=codeEditor]_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
@@ -265,6 +279,21 @@ function preview(
           />
         )
         : <Unavailable>{content.unavailableLabel}</Unavailable>;
+    case "mock":
+      return (
+        <iframe
+          data-slot="artifact-mock"
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={withoutNetwork(content.html)}
+          title={content.label}
+          className={cn(
+            "w-full rounded-md border-0 bg-white",
+            size === "panel" ? "h-80" : "h-[70vh]",
+            fill && FILLS_BODY,
+          )}
+        />
+      );
     case "video":
     case "audio": {
       if (!PLAYABLE_SOURCE.test(content.src)) {

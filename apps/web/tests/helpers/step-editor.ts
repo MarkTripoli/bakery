@@ -67,6 +67,7 @@ type Setup = {
   readonly membersStatus?: number;
   readonly saveDelayMs?: number;
   readonly others?: Pick<Options, "workflows" | "versions">;
+  readonly agents?: Pick<Options, "agents" | "agentVersions">;
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -92,6 +93,7 @@ export async function stepEditor(page: Page, setup: Setup = {}) {
       status: "draft",
       steps: [{ id: "brief", uses: "task.brief" }],
     }, ...(setup.others?.versions ?? [])],
+    ...setup.agents,
   };
   await libraryFixture(page, options);
   const server = {

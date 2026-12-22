@@ -79,7 +79,7 @@ export type WorkerArtifactPublishRequest = {
   workerSessionId: string;
   workerSessionGeneration: string;
   idempotencyKey: string;
-  artifactType: "plan" | "patch" | "check" | "other";
+  artifactType: "plan" | "patch" | "check" | "design" | "image" | "other";
   mediaType: string;
   name: string;
   bytes: Uint8Array;

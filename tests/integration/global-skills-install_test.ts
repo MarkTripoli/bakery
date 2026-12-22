@@ -32,6 +32,7 @@ const BUNDLED = [
   ["bakery-write-the-plan", "Write the plan"],
   ["bakery-review-the-plan", "Review the plan"],
   ["bakery-verify-the-build", "Verify the build"],
+  ["frontend-design", "Design the front end"],
   ["bakery-authoring", "Writing a Bakery skill"],
 ];
 

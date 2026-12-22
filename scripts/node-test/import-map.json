@@ -27,6 +27,7 @@
     "@bakery/contracts/provider-incidents": "./packages/contracts/src/provider-incidents.ts",
     "@bakery/contracts/preview-tunnel": "./packages/contracts/src/preview-tunnel.ts",
     "@bakery/contracts/freeform-tools": "./packages/contracts/src/freeform-tools.ts",
+    "@bakery/contracts/design-files": "./packages/contracts/src/design-files.ts",
     "@bakery/contracts/source-reasons": "./packages/contracts/src/source-reasons.ts",
     "@bakery/contracts/organization-invitations": "./packages/contracts/src/organization-invitations.ts",
     "@bakery/integration-sdk/testing": "./packages/integration-sdk/testing.ts",
