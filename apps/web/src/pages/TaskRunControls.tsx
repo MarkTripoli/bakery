@@ -6,7 +6,10 @@ import type { RunControl } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { focusAfterPaint } from "../app/focus.ts";
-import { runControlCapabilitiesQueryOptions } from "../api/query.ts";
+import {
+  runControlCapabilitiesQueryOptions,
+  runQueryOptions,
+} from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChevronDownIcon } from "lucide-react";
@@ -46,6 +49,35 @@ const receiptLabels = {
   rejected: "tasks.controls.rejected",
 } as const;
 const HEADING_ID = "task-run-heading";
+const REFUSED_OUTCOMES: readonly Receipt[] = [
+  "conflict",
+  "forbidden",
+  "rejected",
+];
+const FINISHED_STATUSES: readonly string[] = [
+  "completed",
+  "failed",
+  "canceled",
+];
+
+function receiptLabel(
+  action: RunControl["action"],
+  outcome: Exclude<Receipt, "idle">,
+  runStatus: string | null,
+  alreadyFinished: boolean,
+) {
+  if (action !== "cancel") return receiptLabels[outcome];
+  if (outcome === "accepted" && runStatus === "canceled") {
+    return "tasks.controls.cancelDone";
+  }
+  if (REFUSED_OUTCOMES.includes(outcome)) {
+    return alreadyFinished ||
+        (runStatus !== null && FINISHED_STATUSES.includes(runStatus))
+      ? "tasks.controls.cancelRefusedFinished"
+      : "tasks.controls.cancelRefusedRunning";
+  }
+  return receiptLabels[outcome];
+}
 
 /**
  * The run's actions (#57, run section redesign): a primary Resume button while
@@ -74,6 +106,9 @@ export function TaskRunControls(
     enabled: enabled && scope.organizationId !== null,
   });
   const [receipt, setReceipt] = useState<Receipt>("idle");
+  const [receiptKey, setReceiptKey] = useState<
+    ReturnType<typeof receiptLabel> | null
+  >(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState<
@@ -152,6 +187,8 @@ export function TaskRunControls(
     pending.current = controller;
     setReceipt("pending");
     let outcome: Receipt = "unknown";
+    let alreadyFinished = false;
+    let acceptedStatus: string | null = null;
     try {
       const result = await api.controlRun({
         organizationId: scope.organizationId,
@@ -163,9 +200,11 @@ export function TaskRunControls(
       if (result.ok) {
         if (result.data.id === runId && result.data.taskId === taskId) {
           outcome = "accepted";
+          acceptedStatus = result.data.status;
         }
       } else if (result.error.kind === "problem") {
         const problem = result.error.problem;
+        alreadyFinished = problem.code === "ALREADY_TERMINAL";
         if (
           !problem.retryable && problem.status >= 400 && problem.status < 500 &&
           problem.status !== 408 && problem.status !== 429
@@ -183,6 +222,19 @@ export function TaskRunControls(
     if (controller.signal.aborted || currentAuthority.current !== authority) {
       return;
     }
+    await refreshWinner();
+    if (controller.signal.aborted || currentAuthority.current !== authority) {
+      return;
+    }
+    const refreshedStatus =
+      cache.getQueryData(runQueryOptions(api, scope, runId).queryKey)?.status ??
+        acceptedStatus;
+    const label = receiptLabel(
+      action,
+      outcome,
+      refreshedStatus,
+      alreadyFinished,
+    );
     onReceipt({
       id: `receipt:${next.key}:${++receiptSequence.current}`,
       scope: "control",
@@ -192,12 +244,8 @@ export function TaskRunControls(
           timeStyle: "short",
         }),
       }),
-      description: t(receiptLabels[outcome]),
+      description: t(label),
     });
-    await refreshWinner();
-    if (controller.signal.aborted || currentAuthority.current !== authority) {
-      return;
-    }
     pending.current = null;
     // Only an outcome that is not confirmed keeps its request: the refreshed
     // capabilities decide what is offered next, so the menu is never stuck on
@@ -206,6 +254,7 @@ export function TaskRunControls(
       intentRef.current = null;
       setIntent(null);
     }
+    setReceiptKey(label);
     setReceipt(outcome);
     return outcome;
   };
@@ -333,7 +382,11 @@ export function TaskRunControls(
         role="status"
         className="sr-only"
       >
-        {receipt !== "idle" ? t(receiptLabels[receipt]) : null}
+        {receipt === "idle" ? null : t(
+          receipt === "pending" || receiptKey === null
+            ? receiptLabels[receipt]
+            : receiptKey,
+        )}
       </span>
       {refreshFailed && (
         <p className="text-xs text-muted-foreground">

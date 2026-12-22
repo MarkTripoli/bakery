@@ -190,6 +190,132 @@ async function quietRunControlsPage(page: Page) {
       }),
   );
 }
+const STAMP = "2026-01-01T00:00:00.000Z";
+const emptyPage = { items: [], nextCursor: null };
+const repositoryRead = {
+  id: task.repositoryId,
+  applicationId: task.applicationId,
+  slug: "api-service",
+  integrationConnectionId: "00000000-0000-4000-8000-000000000008",
+  providerRepoId: "5001",
+  owner: "acme",
+  name: "api-service",
+  defaultBranch: "main",
+  activeProfileId: null,
+  archivedAt: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  version: 1,
+};
+const applicationRead = {
+  id: task.applicationId,
+  slug: "checkout",
+  name: "Checkout",
+  description: "The checkout service",
+  archivedAt: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  version: 1,
+};
+const repositoryRulesRead = {
+  repositoryId: task.repositoryId,
+  profileId: "00000000-0000-4000-8000-000000000007",
+  profileRevision: 4,
+  organizationRevision: 1,
+  entries: [],
+  supersededOverrides: [],
+  digest: "a".repeat(64),
+  repositoryVersion: 1,
+  checkers: { state: "configured", unavailableRuleKeys: [] },
+  providerProtection: { state: "unknown", reason: "not_checked" },
+};
+async function stubReadAt(page: Page, pathname: string, body: unknown) {
+  await page.route(
+    (url) => url.pathname === pathname,
+    (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({ json: body });
+    },
+  );
+}
+async function stubEveryTaskRead(page: Page) {
+  await quietRunControlsPage(page);
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    "**/v1/runs/*/activity*",
+    (route) => route.fulfill({ json: emptyPage }),
+  );
+  await page.route(
+    "**/v1/tasks/*/target",
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "RESOURCE_NOT_FOUND",
+          status: 404,
+          code: "RESOURCE_NOT_FOUND",
+          detail: "This task changes no file.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      }),
+  );
+  await page.route(
+    "**/v1/workflow-presets*",
+    (route) => route.fulfill({ json: emptyPage }),
+  );
+  await stubReadAt(
+    page,
+    `/v1/applications/${task.applicationId}`,
+    applicationRead,
+  );
+  await stubReadAt(
+    page,
+    `/v1/repositories/${task.repositoryId}`,
+    repositoryRead,
+  );
+  await stubReadAt(
+    page,
+    `/v1/repositories/${task.repositoryId}/rules`,
+    repositoryRulesRead,
+  );
+  await stubReadAt(page, "/v1/repositories", {
+    items: [repositoryRead],
+    nextCursor: null,
+  });
+  await stubReadAt(page, "/v1/workers", emptyPage);
+  await stubReadAt(page, "/v1/tasks", emptyPage);
+  await stubReadAt(page, "/v1/plugin-pages", emptyPage);
+  await stubReadAt(
+    page,
+    `/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    {
+      organizationId: MOCK_ORGANIZATION_ID,
+      role: "admin",
+      capabilities: [],
+    },
+  );
+}
+const ERROR_BANNER_TEXTS = [
+  "What you were asked did not load",
+  "The plan, approvals or questions could not be loaded",
+  "This proposal could not be loaded",
+  "The conversation could not be loaded",
+  "Bakery couldn't check whether this run opened a pull request",
+  "Bakery couldn't refresh this run",
+];
+async function expectNoErrorBanner(page: Page) {
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  for (const text of ERROR_BANNER_TEXTS) {
+    await expect(page.getByText(text)).toHaveCount(0);
+  }
+}
 const controlSnapshot = (terminal = false) => ({
   runId,
   actions: ["pause", "resume", "cancel", "interrupt"].map((action) => ({
@@ -1154,6 +1280,7 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   let status = "running";
   const posts: unknown[] = [];
   await mockControlReads(page, () => status);
+  await stubEveryTaskRead(page);
   await page.route(`**/v1/runs/${runId}/controls`, (route) => {
     if (route.request().method() !== "GET") {
       posts.push(route.request().postDataJSON());
@@ -1199,12 +1326,50 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   expect(posts).toEqual([]);
   await cancelRun(page);
   await expect(page.getByTestId("run-control-receipt"))
-    .toContainText("Bakery sent your request.");
+    .toContainText("Bakery canceled this run.");
+  await expect(page.getByTestId("run-control-receipt")).not
+    .toContainText("Bakery sent your request");
   expect(posts).toEqual([{ action: "cancel" }]);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Canceled",
   );
   await expect(runActionsTrigger(page)).toHaveCount(0);
+  await expectNoErrorBanner(page);
+  await still(page, "cancel-done");
+});
+
+test("a refused cancel on a running run says it kept going", async ({ page }) => {
+  let posts = 0;
+  await mockControlReads(page, () => "running");
+  await stubEveryTaskRead(page);
+  await page.route(`**/v1/runs/${runId}/controls`, (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: controlSnapshot() });
+    }
+    posts++;
+    return route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      json: controlProblem(409),
+    });
+  });
+  await page.goto(`/tasks/${id}`);
+  await cancelRun(page);
+  await expect(page.getByTestId("run-control-receipt")).toContainText(
+    "Bakery couldn't cancel this run, so it kept going.",
+  );
+  await expect(page.getByTestId("run-control-receipt")).not.toContainText(
+    "already finished",
+  );
+  await expect(page.getByTestId("run-control-receipt")).not.toContainText(
+    "how it really ended",
+  );
+  await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
+    "Current run: Running",
+  );
+  expect(posts).toBe(1);
+  await expectNoErrorBanner(page);
+  await still(page, "cancel-refused-running");
 });
 
 test("controls preserve uncertain receipt through a failed parent task refresh", async ({ page }) => {
@@ -2334,6 +2499,7 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
   let winner = "running";
   let posts = 0;
   await mockControlReads(page, () => winner);
+  await stubEveryTaskRead(page);
   await page.route(
     `**/v1/runs/${runId}`,
     (route) =>
@@ -2367,11 +2533,19 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
   const receipt = timeline(page).locator('[data-scope="control"]');
   await expect(receipt).toHaveCount(1);
   await expect(receipt).toContainText("Cancellation requested");
-  await expect(receipt).toContainText("conflicted with current server state");
+  await expect(receipt).toContainText(
+    "Bakery couldn't cancel this run because it had already finished.",
+  );
+  await expect(receipt).not.toContainText("Bakery sent your request");
+  await expect(page.getByTestId("run-control-receipt")).toContainText(
+    "Bakery couldn't cancel this run because it had already finished.",
+  );
   await expect(receipt).not.toHaveAttribute("data-state");
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);
   await expect(runActionsTrigger(page)).toHaveCount(0);
   expect(posts).toBe(1);
+  await expectNoErrorBanner(page);
+  await still(page, "cancel-refused-finished");
 });
 
 test("offline and reconnecting are announced in the timeline banner, never as rows", async ({ page, context }) => {

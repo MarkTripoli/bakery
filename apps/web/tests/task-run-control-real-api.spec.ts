@@ -284,7 +284,7 @@ test("cancel ends an admitted run that no worker has claimed", async ({ browser 
     reason: "allowed",
   });
   await cancelRun(page);
-  await expect(receipt(page)).toContainText("Bakery sent your request");
+  await expect(receipt(page)).toContainText("Bakery canceled this run.");
   await expect.poll(
     async () =>
       (await api<{ status: string }>(page, `/v1/runs/${runId}`)).status,
@@ -374,7 +374,11 @@ test("a paused run offers Resume, resumes to running, and cancels from paused", 
   const request = async (action: "pause" | "cancel") => {
     if (action === "pause") await chooseRunAction(page, "Pause run");
     else await cancelRun(page);
-    await expect(receipt(page)).toContainText("Bakery sent your request");
+    await expect(receipt(page)).toContainText(
+      action === "cancel"
+        ? "Bakery canceled this run."
+        : "Bakery sent your request",
+    );
     // Each admitted request is its own run revision.
     await expect.poll(runVersion).toBeGreaterThan(seen);
     seen = await runVersion();
