@@ -1566,7 +1566,8 @@ export async function createRunCommand(
     task,
     endedRunRestarts,
   );
-  const restartsEndedRun = continuation !== null || endedRunRestarts;
+  const restartsEndedRun = endedRunRestarts ||
+    (continuation !== null && task.status === "completed");
   if (
     !restartsEndedRun &&
     (task.status !== "draft" || task.current_run_id !== null)

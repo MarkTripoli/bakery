@@ -818,6 +818,9 @@ const GitHubPullRequestSchema = z.object({
   ),
   head: z.object({
     sha: GitHubCommitShaSchema.describe("Commit at the head of the branch."),
+    ref: z.string().min(1).max(255).optional().describe(
+      "Name of the branch the pull request is opened from.",
+    ),
   }).describe("Head branch of the pull request; other fields are dropped."),
   base: z.object({
     sha: GitHubCommitShaSchema.describe("Commit at the base of the branch."),
@@ -832,6 +835,7 @@ const GitHubPullRequestSchema = z.object({
   state: wire.state,
   merged: wire.merged,
   headSha: wire.head.sha,
+  ...(wire.head.ref === undefined ? {} : { headRef: wire.head.ref }),
   baseSha: wire.base.sha,
   baseRef: wire.base.ref,
   // Only a merged pull request has a merge commit worth recording.

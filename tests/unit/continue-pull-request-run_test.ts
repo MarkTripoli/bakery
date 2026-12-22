@@ -110,6 +110,41 @@ test("a run after a canceled run still continues the pull request the task opene
   assertEquals(stillRunning.asked.length, 0);
 });
 
+test("a draft task with a hand-linked open pull request checks out that pull request's branch", async () => {
+  const linked = answering([{
+    number: 2286,
+    repository_id: REPOSITORY,
+    branch: "feature/linked-by-hand",
+    head_sha: HEAD,
+  }]);
+  assertEquals(
+    await pullRequestForNewRun(linked.transaction, "org", {
+      id: "task",
+      repository_id: REPOSITORY,
+      status: "draft",
+    }, false),
+    {
+      number: 2286,
+      repositoryId: REPOSITORY,
+      branch: "feature/linked-by-hand",
+      headSha: HEAD,
+    },
+  );
+  const text = linked.asked[0]!.text;
+  assertEquals(text.includes("pr.head_branch"), true);
+  assertEquals(text.includes("pr.run_id is not null"), false);
+});
+
+test("a pull request registered with its head branch stores it for later runs", async () => {
+  const { transaction, asked } = answering([]);
+  await registerPullRequest(transaction, {
+    ...continuing(RUNS[0]!, HEAD),
+    headBranch: "feature/linked-by-hand",
+  }).catch(() => undefined);
+  assertEquals(asked[0]!.text.includes("head_branch"), true);
+  assertEquals(asked[0]!.values.includes("feature/linked-by-hand"), true);
+});
+
 test("a continuation without a pushed branch or a full head is not continued", () => {
   const base = {
     number: 7,
@@ -259,6 +294,20 @@ test("each continuing run takes over the open pull request it updates", async ()
     }];
     assertEquals(openPullRequestOfRun("completed", listed, runId), 1973);
   }
+});
+
+test("a run continuing a hand-linked pull request updates its row and opens no second one", async () => {
+  const { transaction, row } = storedPullRequests();
+  row.runId = null as unknown as string;
+  const { created, pullRequest } = await registerPullRequest(
+    transaction,
+    continuing(RUNS[1]!, "1".repeat(40)),
+    { continuesEarlierRun: true },
+  );
+  assertEquals(created, false);
+  assertEquals(pullRequest.id, PR_ROW);
+  assertEquals(pullRequest.providerNumber, 1973);
+  assertEquals(pullRequest.runId, RUNS[1]);
 });
 
 test("a run that does not continue the pull request may not take it over", async () => {

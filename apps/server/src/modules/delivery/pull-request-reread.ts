@@ -48,7 +48,11 @@ export function pullRequestChanges(
 ): PullRequestChange[] {
   return FIELDS.filter((field) => initial[field] !== confirmed[field]).map((
     field,
-  ) => ({ field, before: initial[field], after: confirmed[field] }));
+  ) => ({
+    field,
+    before: initial[field] ?? null,
+    after: confirmed[field] ?? null,
+  }));
 }
 
 export function describeChanges(changes: readonly PullRequestChange[]): string {
