@@ -693,6 +693,11 @@ test("run cursors bind the task path and reject reuse for another task", async (
         // Runs without a budget account read as the empty run budget summary.
         return Promise.resolve({ rows: [] });
       }
+      if (sql.includes("from bakery.usage_records")) {
+        return Promise.resolve({
+          rows: [{ costUsd: "0", unknownCount: "0", recordCount: "0" }],
+        });
+      }
       throw new Error("UNEXPECTED_RUN_QUERY");
     },
   } as unknown as PgTransactionClient;

@@ -233,11 +233,24 @@ const RUN_STEP_WAITING_REASON_COLUMN =
   "then left(run_steps.dispatch ->> 'stepWaitingReason', 120) end " +
   "as waiting_reason";
 
+const RUN_STEP_AWAITS_MACHINE_COLUMN = "(run_steps.status = 'running' " +
+  "and exists (select 1 from bakery.jobs queued " +
+  "where queued.organization_id = run_steps.organization_id " +
+  "and queued.run_step_id = run_steps.id and queued.status = 'queued') " +
+  "and not exists (select 1 from bakery.jobs claimed " +
+  "where claimed.organization_id = run_steps.organization_id " +
+  "and claimed.run_step_id = run_steps.id " +
+  "and claimed.status in ('leased', 'running', 'awaiting_reconciliation'))) " +
+  "as awaits_machine";
+
 export const RUN_STEP_COLUMNS =
   "id, run_id, step_key, position, iteration, status, input, output, error, " +
   "started_at, finished_at, created_at, updated_at, version, " +
   RUN_STEP_HANDOFF_MANIFEST_COLUMN + ", " + RUN_STEP_SEAT_MEMORY_COLUMN +
-  ", " + RUN_STEP_CHILD_RUN_COLUMN + ", " + RUN_STEP_WAITING_REASON_COLUMN;
+  ", " + RUN_STEP_CHILD_RUN_COLUMN + ", " + RUN_STEP_WAITING_REASON_COLUMN +
+  ", " + RUN_STEP_AWAITS_MACHINE_COLUMN;
+
+const STEP_WAITING_FOR_MACHINE_REASON = "waiting_for_machine";
 
 type CursorQuery = z.output<typeof contractSchemas.CursorQuery>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
@@ -305,6 +318,7 @@ export type RunStepRow = {
   } | null;
   child_run?: ChildRunRow | null;
   waiting_reason?: string | null;
+  awaits_machine?: boolean | null;
 };
 
 export type ChildRunRow = {
@@ -474,12 +488,13 @@ export function toRunStep(row: RunStepRow): RunStepOutput {
   ) {
     throw new Error("WORK_READ_RUN_STEP_INVALID");
   }
+  const waiting = stepWaiting(row);
   return {
     id: row.id,
     runId: row.run_id,
     stepKey: row.step_key,
     iteration: Number(row.iteration),
-    status: row.status as RunStepOutput["status"],
+    status: waiting.status,
     input: cloneJson(row.input, "WORK_READ_RUN_STEP_INPUT_INVALID"),
     output: row.output === null
       ? null
@@ -495,8 +510,20 @@ export function toRunStep(row: RunStepRow): RunStepOutput {
     handoffManifest: toStepHandoffManifest(row.handoff_manifest),
     seatMemory: toStepSeatMemory(row.seat_memory),
     childRun: toStepChildRun(row.child_run),
+    ...(waiting.reason === undefined ? {} : { waitingReason: waiting.reason }),
+  };
+}
+
+function stepWaiting(
+  row: Pick<RunStepRow, "status" | "waiting_reason" | "awaits_machine">,
+): { status: RunStepOutput["status"]; reason?: string } {
+  if (row.awaits_machine === true) {
+    return { status: "waiting", reason: STEP_WAITING_FOR_MACHINE_REASON };
+  }
+  return {
+    status: row.status as RunStepOutput["status"],
     ...(typeof row.waiting_reason === "string"
-      ? { waitingReason: row.waiting_reason }
+      ? { reason: row.waiting_reason }
       : {}),
   };
 }

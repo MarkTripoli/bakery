@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 export type RunStepRow = Omit<RunTimelineEvent, "description"> & {
   summary?: ReactNode;
   more?: readonly ReactNode[];
+  offersAction?: boolean;
 };
 
 type RowStatus = NonNullable<RunTimelineEvent["status"]>;
@@ -70,6 +71,7 @@ function Row(
   );
   const expandable = more.length > 0 || Boolean(row.reason);
   const Idle = status === undefined ? CornerDownRightIcon : IDLE_ICON[status];
+  const offersAction = row.offersAction === true;
   return (
     <li
       data-scope={scope}
@@ -79,6 +81,7 @@ function Row(
       className={cn("min-w-0", entering && ENTER)}
     >
       <ToolCallCard
+        key={offersAction ? "offers-action" : "plain"}
         name={row.title}
         summary={row.summary}
         icon={null}
@@ -92,7 +95,7 @@ function Row(
         wrap
         tone={row.tone}
         collapsible={expandable}
-        defaultOpen={Boolean(row.reason) ||
+        defaultOpen={Boolean(row.reason) || offersAction ||
           (status !== undefined && OPEN_STATUSES.has(status))}
       >
         <div

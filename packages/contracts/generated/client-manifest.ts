@@ -50318,7 +50318,7 @@ export const clientManifest = {
                 ]
               },
               "waitingReason": {
-                "description": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
+                "description": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
                 "type": "string",
                 "maxLength": 120
               }
@@ -62186,7 +62186,7 @@ export const clientManifest = {
                     "description": "JSON object value."
                   }
                 ],
-                "description": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+                "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
               },
               "createdAt": {
                 "type": "string",
@@ -70549,7 +70549,7 @@ export const clientManifest = {
           ]
         },
         "waitingReason": {
-          "description": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
+          "description": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
           "type": "string",
           "maxLength": 120
         }
@@ -90501,7 +90501,7 @@ export const clientManifest = {
               "description": "JSON object value."
             }
           ],
-          "description": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+          "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
         },
         "createdAt": {
           "type": "string",
@@ -97165,7 +97165,7 @@ export const clientManifest = {
                       "description": "JSON object value."
                     }
                   ],
-                  "description": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+                  "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
                 },
                 "createdAt": {
                   "type": "string",
