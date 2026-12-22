@@ -2541,6 +2541,75 @@ test("Start run right after approving still carries the approval id", async ({ p
   expect(runs[0]).toMatchObject({ approvalId: approval(3).id });
 });
 
+test("the run started after the plan is approved keeps the workflow, agent and machine chosen with Plan first (#2271)", async ({ page }) => {
+  const agentId = "00000000-0000-4000-8000-000000000431";
+  const workerHostId = "00000000-0000-4000-8000-000000000432";
+  const state = world();
+  state.task = {
+    ...state.task,
+    approvalPolicy: {
+      plan: "human_approval",
+      presetId: "fixed-coding-reviewed",
+      agentId,
+      workerHostId,
+    },
+  };
+  await mockWorld(page, state);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_(
+        [
+          { id: "fixed-coding", nameKey: "workflowPresets.fixedCoding.name" },
+          {
+            id: "fixed-coding-reviewed",
+            nameKey: "workflowPresets.fixedCodingReviewed.name",
+          },
+        ].map(({ id, nameKey }) =>
+          presetRead({
+            id,
+            revision: 1,
+            digest: "a".repeat(64),
+            nameKey,
+            steps: [{ id: "implement", uses: "harness.implement" }],
+            acceptsTarget: false,
+            defaultBudgetLimitUsd: "5.00",
+            availability: {
+              minimumBudgetLimitUsd: null,
+              status: "ready",
+              reasons: [],
+            },
+          })
+        ),
+      ),
+    }));
+  const runs: Record<string, unknown>[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: problem(409, "STATE_CONFLICT") });
+  });
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await showPlan(page);
+  await approve(page, 3).click();
+  await expect(page.getByText("You approved plan, version 3")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "fixed-coding-reviewed",
+  );
+  const start = page.getByRole("button", { name: "Start agent", exact: true });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0]).toMatchObject({
+    presetId: "fixed-coding-reviewed",
+    approvalId: approval(3).id,
+    agentId,
+    workerHostId,
+  });
+});
+
 test("request changes needs a comment and sends it with the decision", async ({ page }) => {
   const state = await open(page);
   await showPlan(page);
@@ -3798,9 +3867,8 @@ test("Plan first creates the task with a human-approved plan stage and starts no
   );
   await page.getByText("More options").click();
   await page.getByRole("switch", { name: "Ask for a plan first" }).check();
-  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("combobox", { name: /^Workflow/ }))
+    .toBeVisible();
   await page.getByRole("button", { name: "Start task", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(created).toHaveLength(1);
@@ -3808,6 +3876,7 @@ test("Plan first creates the task with a human-approved plan stage and starts no
     title: "Plan this",
     approvalPolicy: { plan: "human_approval" },
   });
+  expect(created[0].body.approvalPolicy).not.toHaveProperty("presetId");
   expect(runCalls).toBe(0);
   await expect(conversation(page)).toBeVisible();
 });

@@ -1887,6 +1887,131 @@ test("Plan first whose message could not be sent opens the task with the run-sta
   ).toContainText("The agent is not available.");
 });
 
+const PLAN_WRITER = "00000000-0000-4000-8000-000000000421";
+
+async function mockPlanPickers(page: Page) {
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          agentId: PLAN_WRITER,
+          name: "Writer",
+          state: "ready",
+          model: "claude-sonnet-4-5",
+          answersChat: false,
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.route("**/v1/workers?*", (route) =>
+    route.fulfill({ json: { items: [worker()], nextCursor: null } }));
+  await page.route(
+    `**/v1/workers/${worker().id}/provider-bindings*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{
+            id: "00000000-0000-4000-8000-000000000422",
+            workerHostId: worker().id,
+            componentKey: "claude-code",
+            provider: "anthropic",
+            billingRoute: "subscription",
+            paymentMethodSupported: true,
+            enabled: true,
+            authMode: "host_native",
+            credentialLocation: "harness_host",
+            modelProviderAccountId: null,
+            authGeneration: 1,
+            lastCheckedAt: "2025-12-24T09:30:00.000Z",
+            safeProblem: null,
+          }],
+          nextCursor: null,
+        },
+      }),
+  );
+}
+
+const agentPicker = (page: Page) =>
+  form(page).getByRole("combobox", { name: "Agent" });
+const machinePicker = (page: Page) =>
+  form(page).getByRole("combobox", { name: "Machine" });
+
+test("Workflow, Agent and Machine stay on the form whether Plan first is off or on (#2271)", async ({ page }) => {
+  await mockComposer(page, { presets: WITH_DELIVER });
+  await mockPlanPickers(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await openMore(page);
+  for (const planned of [false, true]) {
+    await planFirst(page).setChecked(planned);
+    await expect(planFirst(page)).toBeChecked({ checked: planned });
+    await expect(field.preset(page)).toBeVisible();
+    await expect(field.preset(page)).toBeEnabled();
+    await expect(form(page).locator("[data-detail='workflow']"))
+      .toBeVisible();
+    await expect(agentPicker(page)).toBeVisible();
+    await expect(agentPicker(page)).toBeEnabled();
+    await expect(machinePicker(page)).toBeVisible();
+    await expect(machinePicker(page)).toBeEnabled();
+    await page.mouse.move(5, 5);
+    await still(
+      page,
+      planned
+        ? "task-composer-plan-first-pickers"
+        : "task-composer-pickers-without-plan-first",
+    );
+  }
+});
+
+test("a workflow, agent and machine chosen with Plan first go with the task and no run starts before the plan is approved (#2271)", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await mockPlanPickers(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "deliver-lean");
+  await planFirst(page).check();
+  await expect(field.preset(page)).toHaveValue("deliver-lean");
+  await expect(approval(page)).toHaveCount(0);
+  await agentPicker(page).selectOption(PLAN_WRITER);
+  await machinePicker(page).selectOption(worker().id);
+  await expect(
+    form(page).getByText(
+      "No code changes until you approve the plan on the task page.",
+    ),
+  ).toBeVisible();
+  await field.description(page).fill(task.title);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(seen.tasks[0].body).toMatchObject({
+    approvalPolicy: {
+      plan: "human_approval",
+      presetId: "deliver-lean",
+      agentId: PLAN_WRITER,
+      workerHostId: worker().id,
+    },
+  });
+  expect(seen.runs).toHaveLength(0);
+  expect(seen.messages).toHaveLength(1);
+  expect(seen.messages[0].body).toMatchObject({ intent: "agent_request" });
+});
+
+test("Plan first with no workflow keeps no workflow on the task (#2271)", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "none");
+  await planFirst(page).check();
+  await expect(field.preset(page)).toHaveValue("none");
+  await field.description(page).fill(task.title);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toHaveProperty("approvalPolicy", {
+    plan: "human_approval",
+  });
+  expect(seen.runs).toHaveLength(0);
+});
+
 test("an unknown outcome locks the approval box showing what was sent; a reload restores it", async ({ page }) => {
   const seen = await mockComposer(page, {
     presets: WITH_DELIVER,
