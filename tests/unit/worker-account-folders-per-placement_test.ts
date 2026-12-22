@@ -412,7 +412,7 @@ test("an agent's default home is never read, written or logged out by a job, the
     const homeSecret = "default-home-secret-0123456789abcdef";
     await writeFile(
       join(claudeHome, ".credentials.json"),
-      JSON.stringify({ token: homeSecret }),
+      JSON.stringify({ claudeAiOauth: { accessToken: homeSecret } }),
     );
     let chosen: string | null = CLAUDE_A;
     const claudeFolders = new AccountFolders({
@@ -425,7 +425,7 @@ test("an agent's default home is never read, written or logged out by a job, the
     const folderSecret = "placement-folder-secret-0123456789abcdef";
     await writeFile(
       join(stateDir, "accounts", "claude_code", CLAUDE_A, ".credentials.json"),
-      JSON.stringify({ token: folderSecret }),
+      JSON.stringify({ claudeAiOauth: { accessToken: folderSecret } }),
     );
     const accountHomeFor = (assignment: JobAssignment) =>
       claudeFolders.accountHomeFor("claude_code", assignment);

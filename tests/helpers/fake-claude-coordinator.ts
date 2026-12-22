@@ -1,6 +1,7 @@
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { prepareScratchRepository } from "./harness.ts";
 import { makeTempDir } from "./temp.ts";
+import { SYNTHETIC_CLAUDE_CREDENTIALS } from "./harness-auth.ts";
 import { mkdir, writeFile, chmod } from "node:fs/promises";
 
 export const SESSION_ID = "00000000-0000-4000-8000-000000000003";
@@ -17,7 +18,10 @@ export async function fixture(): Promise<Fixture> {
   const scratch = await prepareScratchRepository("bakery-coordinator-repo-");
   const aux = await makeTempDir({ prefix: "bakery-coordinator-aux-" });
   await mkdir(`${aux}/auth-source`, { recursive: true, mode: 0o700 });
-  await writeFile(`${aux}/auth-source/.credentials.json`, "synthetic-oauth");
+  await writeFile(
+    `${aux}/auth-source/.credentials.json`,
+    SYNTHETIC_CLAUDE_CREDENTIALS,
+  );
   return {
     repo: scratch.dir,
     aux,
