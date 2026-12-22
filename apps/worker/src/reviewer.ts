@@ -49,7 +49,6 @@ import {
   baseSupplierFor,
   claudeReadDenials,
   harnessCanceledOutcome,
-  harnessCredentialSecrets,
   harnessFault,
   harnessTeardownFault,
   missingWorkspaceReason,
@@ -93,6 +92,7 @@ import {
   redactionSourceDir,
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
+import { claudeCredentialSecrets } from "./claude-credentials.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {
@@ -630,7 +630,7 @@ async function executeReview(
   }
   let credentialSecrets: readonly string[];
   try {
-    credentialSecrets = metered?.secrets ?? await harnessCredentialSecrets(
+    credentialSecrets = metered?.secrets ?? await claudeCredentialSecrets(
       join(authDir, CLAUDE_CREDENTIALS_FILE),
     );
   } catch {
@@ -1105,7 +1105,7 @@ export function createReviewerExecutor(
         assignment,
         options.claude.authSourceDir,
       );
-      return await harnessCredentialSecrets(
+      return await claudeCredentialSecrets(
         join(source, CLAUDE_CREDENTIALS_FILE),
       );
     },
