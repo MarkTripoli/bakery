@@ -3590,30 +3590,34 @@ async function tabStops(page: Page): Promise<Stop[]> {
   return stops;
 }
 
-/**
- * The plan's own focus sequence: from the first question option through
- * Reject. Anything between that exists only in one layout (sheet chrome) is
- * dropped by name.
- */
-async function planTabOrder(page: Page): Promise<string[]> {
-  const stops = await tabStops(page);
-  // The sheet traps focus, so its stops cycle; unique stops in first-seen
-  // order, rotated to start at the first question option, give one lap.
-  const unique: Stop[] = [];
-  for (const stop of stops) {
-    if (!unique.some((seen) => seen.name === stop.name)) unique.push(stop);
-  }
-  const first = unique.findIndex((stop) =>
-    stop.radio && stop.name === "Bakery only"
-  );
-  expect(first, JSON.stringify(stops)).toBeGreaterThanOrEqual(0);
-  const lap = [...unique.slice(first), ...unique.slice(0, first)];
-  const last = lap.findIndex((stop) => stop.name === "Reject");
-  expect(last, JSON.stringify(stops)).toBeGreaterThan(0);
-  const sheetOnly = ["Close plan", "Planning only"];
-  return lap.slice(0, last + 1).map((stop) => stop.name).filter((name) =>
-    !sheetOnly.includes(name)
-  );
+const PLAN_DECISIONS = ["Approve plan, version 3", "Request changes", "Reject"];
+
+async function planDecisionOrder(page: Page): Promise<string[]> {
+  const names = (await tabStops(page)).map((stop) => stop.name);
+  return [...new Set(names.filter((name) => PLAN_DECISIONS.includes(name)))];
+}
+
+async function expectReachable(page: Page, control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  await expect(control).toBeVisible();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const box = await control.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+  expect(
+    await control.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+      );
+      return !!hit &&
+        (element.contains(hit) || hit.contains(element) ||
+          !!element.closest("label")?.contains(hit));
+    }),
+  ).toBe(true);
 }
 
 test(
@@ -3629,8 +3633,8 @@ test(
     await page.emulateMedia({ colorScheme: "dark" });
     await open(page);
     await showPlan(page);
-    await page.getByLabel("Bakery only").check({ force: true });
-    const baseline = await planTabOrder(page);
+    const baseline = await planDecisionOrder(page);
+    expect(baseline).toEqual(PLAN_DECISIONS);
     const lightAxe = await (async () => {
       await page.emulateMedia({ colorScheme: "light" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -3641,7 +3645,6 @@ test(
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    // 1280x800 at 100% is a 640x400 CSS-pixel viewport at 200% zoom.
     await page.setViewportSize({ width: 640, height: 400 });
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -3649,40 +3652,11 @@ test(
     await showPlan(page);
     await expect(plan(page)).toBeVisible();
     await expect(approve(page, 3)).toBeEnabled();
-    const send = page.getByRole("button", { name: "Send answer" });
-    await expect(send).toBeDisabled();
-    // Operate the question: choosing an option enables Send answer.
-    await page.getByLabel("Bakery only").check({ force: true });
-    await expect(send).toBeEnabled();
-    const controls = [
-      approve(page, 3),
-      page.getByRole("button", { name: "Request changes", exact: true }),
-      page.getByRole("button", { name: "Reject", exact: true }),
-      send,
-      page.getByRole("radio", { name: "Bakery only" }),
-    ];
-    for (const control of controls) {
-      await control.scrollIntoViewIfNeeded();
-      await expect(control).toBeVisible();
-      await expect(control).toBeInViewport({ ratio: 1 });
-      const box = await control.boundingBox();
-      const viewport = page.viewportSize()!;
-      expect(box).not.toBeNull();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-      // No ancestor clips or covers the control: the hit target is the control.
-      expect(
-        await control.evaluate((element) => {
-          const rect = element.getBoundingClientRect();
-          const hit = document.elementFromPoint(
-            rect.x + rect.width / 2,
-            rect.y + rect.height / 2,
-          );
-          return !!hit &&
-            (element.contains(hit) || hit.contains(element) ||
-              !!element.closest("label")?.contains(hit));
-        }),
-      ).toBe(true);
+    for (const name of PLAN_DECISIONS) {
+      await expectReachable(
+        page,
+        page.getByRole("button", { name, exact: true }),
+      );
     }
     expect(
       await page.evaluate(() =>
@@ -3690,27 +3664,31 @@ test(
           document.documentElement.clientWidth
       ),
     ).toBe(true);
-    const zoomed = await planTabOrder(page);
-    expect(zoomed).toEqual(baseline);
-    expect(zoomed.slice(-3)).toEqual([
-      "Approve plan, version 3",
-      "Request changes",
-      "Reject",
-    ]);
-    expect(zoomed.length).toBeGreaterThanOrEqual(5);
-    await controls[0].scrollIntoViewIfNeeded();
+    const stops = (await tabStops(page)).map((stop) => stop.name);
+    expect(stops).not.toContain("Send answer");
+    expect(stops).not.toContain("Bakery only");
+    expect(await planDecisionOrder(page)).toEqual(baseline);
+    await approve(page, 3).scrollIntoViewIfNeeded();
     await windowStill(page, "plan-zoom-200-decisions");
-    // Axe at 200% zoom in System dark finds nothing the 100% light case lacks.
     const zoomAxe = (await new AxeBuilder({ page }).analyze()).violations
       .map((v) => v.id);
     expect(zoomAxe.filter((id) => !lightAxe.includes(id))).toEqual([]);
-    // Operable: the approval decision opens its form.
     await page.getByRole("button", { name: "Request changes", exact: true })
       .click();
     await expect(page.getByRole("textbox", { name: "What should change?" }))
       .toBeVisible();
-    // The composer stays reachable at 200%: dismiss the sheet, then type.
-    await hidePlan(page);
+    await page.keyboard.press("Escape");
+    await expect(planCard(page)).toHaveCount(0);
+    await expect(page.locator('[data-ui-region="tool-buttons"]')).toBeFocused();
+    const send = page.getByRole("button", { name: "Send answer" });
+    await expect(send).toBeDisabled();
+    await page.getByLabel("Bakery only").check();
+    await expect(send).toBeEnabled();
+    await expectReachable(page, send);
+    await expectReachable(
+      page,
+      page.getByRole("radio", { name: "Bakery only" }),
+    );
     const composer = page.getByRole("textbox", { name: "Message this task" });
     await composer.scrollIntoViewIfNeeded();
     await expect(composer).toBeInViewport({ ratio: 1 });

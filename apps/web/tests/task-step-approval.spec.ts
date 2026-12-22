@@ -11,6 +11,7 @@ import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { expectOpensInTaskPanel } from "./helpers/panel-item.ts";
+import { closeTools, openRunTool } from "./helpers/run-view.ts";
 
 registerPageHealth(test);
 
@@ -398,7 +399,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       },
     }));
   await options.prepare?.(page, state);
-  await page.goto(options.path ?? `/tasks/${id}`);
+  await page.goto(options.path ?? `/tasks/${id}?tool=run`);
   return state;
 }
 
@@ -2106,6 +2107,7 @@ async function workflowPlan(
   options: { signoff?: "none" | "stuck"; chatPlan?: boolean } = {},
 ) {
   return await open(page, {
+    path: `/tasks/${id}?tool=plan`,
     teamRows: planRows,
     prepare: async (p, state) => {
       if (options.signoff === "none") state.approvals = [];
@@ -2255,7 +2257,7 @@ test("a plan that fails to load still offers the review", async ({ page }) => {
 test("the task status opens a closed Plan and lands on the decision", async ({ page }) => {
   await workflowPlan(page);
   await expect(planSection(page)).toBeVisible();
-  await page.locator('[data-ui-region="plan-card"] summary').first().click();
+  await closeTools(page);
   await expect(planSection(page)).toBeHidden();
   await page.locator('a[data-ui-region="task-status"][href="#workflow-plan"]')
     .click();
@@ -2288,6 +2290,7 @@ test("the run card names the plan decision once and leaves the buttons to Plan",
   await expect(planSection(page)).toContainText(
     "The plan needs your approval before Bakery builds.",
   );
+  await openRunTool(page);
   await expect(page.locator('[data-ui-region="run-plan-decision"]'))
     .toHaveText("Waiting for your plan decision");
   await expect(page.getByRole("button", { name: "Review the signoff" }))
@@ -2324,8 +2327,12 @@ test("with a chat plan too, the workflow plan leads and the chat plan stays coll
   const section = planSection(page);
   await expect(section).toBeVisible();
   await expect(section.getByRole("heading")).toHaveCount(0);
-  await expect(page.locator('[data-ui-region="plan-card"] summary').first())
-    .toHaveText("Plan");
+  await expect(
+    page.locator('[data-ui-region="tool-panel"]').getByRole("tab", {
+      name: "Plan",
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-selected", "true");
   const chat = page.locator('[data-ui-region="chat-plan"]');
   await expect(chat).toContainText("Chat plan");
   await expect(chat).not.toHaveAttribute("open");

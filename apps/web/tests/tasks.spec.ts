@@ -401,7 +401,7 @@ test.describe("tasks organization restore", () => {
       `**/v1/tasks/${id}`,
       (route) => route.fulfill({ json: task }),
     );
-    await page.goto(`/tasks/${id}`);
+    await page.goto(`/tasks/${id}?tool=run`);
     const gate = page.getByTestId("startup-error");
     await expect(gate).toContainText("Bakery could not load your organization");
     failing = false;
@@ -483,7 +483,7 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
     }));
   await quietTaskReads(page);
   await page.clock.install({ time: new Date("2026-01-01T00:00:30.000Z") });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
 
   await expect(
     page.getByText(
@@ -497,7 +497,7 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
   await expect(signIn).toHaveAttribute("target", "_blank");
 
   placementReason = "no_machine_online";
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(
     page.getByText("No machine that can run this task's agent is online."),
   ).toBeVisible();
@@ -682,7 +682,7 @@ async function openStalledRun(
     }
   });
   await page.clock.install({ time: new Date("2026-01-01T00:03:00.000Z") });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
   return { controlPosts, runPosts, failedReads };
 }
@@ -763,7 +763,7 @@ test("Cancel and start again says so when the cancel outcome is unknown", async 
   );
   await quietTaskReads(page);
   await page.clock.install({ time: new Date("2026-01-01T00:03:00.000Z") });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await page.getByRole("button", { name: "Cancel and start again" }).click();
   await page.getByRole("alertdialog").getByRole("button", {
     name: "Cancel and start again",
@@ -868,7 +868,7 @@ test("background run and step transitions announce politely without moving focus
   });
   const summary = page.getByRole("status", { name: "Run updates" });
   await firstRender(
-    () => page.goto(`/tasks/${id}`),
+    () => page.goto(`/tasks/${id}?tool=run`),
     (timeout) =>
       expect(summary).toHaveAttribute("aria-live", "polite", { timeout }),
   );
@@ -934,6 +934,7 @@ test("intercepted wrong-run response suppresses child reads and controls", async
   await page.goto("/tasks");
   await page.getByTestId("task-list").getByRole("link", { name: task.title })
     .click();
+  await openRunTool(page);
   await expect(
     page.getByRole("heading", {
       name: "This run could not be loaded.",
@@ -965,7 +966,7 @@ test("controls recover one uncertain intent and render completion over a replaye
     // An idempotent replay may return an old admission snapshot. GET must win.
     return route.fulfill({ json: { ...run, status: "running" } });
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await cancelRun(page);
   const receipt = page.getByTestId("run-control-receipt");
   await expect(receipt).toContainText("Request outcome unknown.");
@@ -1031,7 +1032,7 @@ test("controls reject duplicate pending clicks and keep same intent through retr
     }
     return route.fulfill({ json: { ...run, status: "running" } });
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await openRunActions(page);
   const pause = runAction(page, "Pause run");
   await expect(pause).toBeEnabled();
@@ -1073,7 +1074,7 @@ for (const status of [403, 409, 422]) {
         json: controlProblem(status),
       });
     });
-    await page.goto(`/tasks/${id}`);
+    await page.goto(`/tasks/${id}?tool=run`);
     await chooseRunAction(page, "Interrupt the agent");
     const receipt = page.getByTestId("run-control-receipt");
     await expect(receipt).toContainText(
@@ -1125,7 +1126,7 @@ test("controls are capability gated, keyboard operable, and offline safe", async
       },
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   // A paused run shows Resume run as the one primary button; the server
   // allows nothing else, so there is no menu to open.
   const resume = page.getByRole("button", { name: "Resume run", exact: true });
@@ -1176,7 +1177,7 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
       },
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   // Only what the server allows is listed: no faded Pause, Resume or Interrupt.
   await openRunActions(page);
   await expect(runAction(page, "Cancel run")).toBeEnabled();
@@ -1229,7 +1230,7 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
     }
     return route.fulfill({ json: { ...run, status: "running" } });
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await cancelRun(page);
   await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request outcome unknown.");
@@ -1323,7 +1324,7 @@ const timeline = (page: Page) =>
 test("timeline shows a queued run from the server record only", async ({ page }) => {
   await mockSession(page, { runStatus: "queued", steps: [] });
   await page.clock.setFixedTime(new Date("2026-01-01T00:00:30.000Z"));
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   // The run line says it once; a run with no steps draws no empty step list.
   await expect(timeline(page)).toHaveCount(0);
   await expect(page.getByText("Waiting for a machine to pick it up."))
@@ -1336,7 +1337,7 @@ test("timeline shows a queued run from the server record only", async ({ page })
 
 test("a blocked run says why, stays blocked and offers no controls", async ({ page }) => {
   await mockSession(page, { runStatus: "blocked", steps: [] });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(timeline(page)).toHaveCount(0);
   await expect(
     page.getByText("This run is waiting for another task to finish."),
@@ -1379,7 +1380,7 @@ test("a built-in preset run names its steps plainly, repair round included", asy
       )
     ),
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const names = [
     "Write task brief",
     "Implement",
@@ -1405,7 +1406,7 @@ test("a running run shows step progress without a terminal row", async ({ page }
       stepOf("implement", "running", { finishedAt: null }),
     ],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   // Newest first: the step being worked on is the top row. The run itself is
   // not a row: the badge says it once.
   const items = timeline(page).getByRole("listitem");
@@ -1426,7 +1427,7 @@ test("a completed run lists its steps only and says how it went on the run line"
     finishedAt: "2026-01-01T00:01:00.000Z",
     steps: [stepOf("brief", "completed"), stepOf("implement", "completed")],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await showRunSteps(page);
   const items = timeline(page).getByRole("listitem");
   await expect(items).toHaveCount(2);
@@ -1445,7 +1446,7 @@ test("a failed implement step shows the honest no-harness copy", async ({ page }
       stepOf("implement", "failed", { error: harnessFault }),
     ],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const items = timeline(page).getByRole("listitem");
   // Newest first: the failed step with the reason, then the step before it.
   await expect(items).toHaveCount(2);
@@ -1467,7 +1468,7 @@ test("a failed step with another fault does not claim the harness is missing", a
       stepOf("implement", "failed", { error: { code: "WORKER_LOST" } }),
     ],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(timeline(page).getByRole("listitem").first()).toContainText(
     "Failed",
   );
@@ -1488,7 +1489,7 @@ test("a run failed by the budget cap names the reason", async ({ page }) => {
       }),
     ],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(timeline(page).getByRole("listitem").first()).toContainText(
     "The run budget cannot cover this step's model reservation. Start a new run with a higher budget limit.",
   );
@@ -1502,7 +1503,7 @@ test("a canceled run says when on the run line and adds no row of its own", asyn
     finishedAt: "2026-01-01T00:01:00.000Z",
     steps: [stepOf("brief", "completed")],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(timeline(page).getByRole("listitem")).toHaveCount(1);
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toBeVisible();
@@ -1525,7 +1526,7 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
     workflowStop: { stepId: stopping.id, reason },
     stage: "plan",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const status = page.locator('[data-ui-region="task-status"]');
   await expect(status).toHaveText("Plan · Stopped");
   await expect(status).toHaveAttribute("data-status", "stopped");
@@ -1570,7 +1571,7 @@ test("a failed run names the step that failed and stopped it (#2054)", async ({ 
       stepOutcome: "failed",
     },
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
     "Why it failed: Implement failed and stopped the run",
   );
@@ -1588,7 +1589,7 @@ test("a run failed because its check could not run says so and that it can be re
       stepOutcome: "failed",
     },
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
     "Why it failed: Implement could not run, so the run failed and can be retried from that step",
   );
@@ -1605,7 +1606,7 @@ test("a run whose fix step got no findings after a blocking review says so (#217
       stepKey: "verification_fix@3.fix_the_verification_findings",
     },
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
     "Why it failed: a fix step was given no findings although the last review asked for changes, so it would have changed nothing",
   );
@@ -1623,7 +1624,7 @@ test("a canceled run names the step whose cancel stopped it (#2054)", async ({ p
       stepOutcome: "canceled",
     },
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-placement="end-reason"]')).toHaveText(
     "Why it was canceled: Write task brief was canceled, so the run stopped",
   );
@@ -1649,7 +1650,7 @@ for (const subject of ["plan", "outline"] as const) {
       workflowStop: { stepId: stopping.id, reason },
       stage: "plan",
     });
-    await page.goto(`/tasks/${id}`);
+    await page.goto(`/tasks/${id}?tool=run`);
     await expect(page.locator('[data-ui-region="run-stopped"]'))
       .toHaveText(reason);
     await expect(
@@ -1686,7 +1687,7 @@ test("a run stopped because a phase did not finish building says so and names th
     workflowStop: { stepId: stopping.id, reason },
     stage: "implement",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-ui-region="run-stopped"]')).toHaveText(
     reason,
   );
@@ -1722,7 +1723,7 @@ test("a run that ran out of working time says so in a title and names the limit 
     workflowStop: { stepId: stopping.id, reason },
     stage: "implement",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const notice = page.locator('[data-ui-region="run-stopped"]');
   await expect(notice.getByText("The run ran out of working time", {
     exact: true,
@@ -1754,7 +1755,7 @@ test("a step that ran past its time limit says so, and its row keeps only its ba
     workflowStop: { stepId: stopping.id, reason },
     stage: "implement",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const notice = page.locator('[data-ui-region="run-stopped"]');
   await expect(notice.getByText("A step ran past its time limit", {
     exact: true,
@@ -1786,7 +1787,7 @@ for (
       steps: [stepOf("brief", "completed")],
       stage,
     });
-    await page.goto(`/tasks/${id}`);
+    await page.goto(`/tasks/${id}?tool=run`);
     const line = page.locator('[data-ui-region="task-status"]');
     await expect(line).toHaveText(words);
     await expect(line).toHaveAttribute("data-status", word);
@@ -1807,7 +1808,7 @@ test("a run that failed after Review passed names the failed step in the status 
     ],
     stage: "review",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const line = page.locator('[data-ui-region="task-status"]');
   await expect(line).toHaveText("Build · Failed");
   await expect(line).toHaveAttribute("data-status", "failed");
@@ -1827,7 +1828,7 @@ test("a run whose PR description step failed after Review passed names PR descri
     ],
     stage: "review",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   const line = page.locator('[data-ui-region="task-status"]');
   await expect(line).toHaveText("PR description · Failed");
   await expect(line).toHaveAttribute("data-status", "failed");
@@ -1850,7 +1851,7 @@ test("a run whose early failure was retried names the latest failed step in the 
     ],
     stage: "review",
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
     "PR description · Failed",
   );
@@ -1890,7 +1891,7 @@ test("a failed step past the first page of steps still names the status (#1989)"
         })
         : route.fulfill({ json: { items: firstPage, nextCursor: "page-2" } }),
   );
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
     "PR description · Failed",
   );
@@ -1910,7 +1911,7 @@ test("a stopped task's failed run reads Stopped in the status (#429)", async ({ 
         json: { ...task, currentRunId: runId, status: "failed", stopped: true },
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
     "Plan · Stopped",
   );
@@ -1968,7 +1969,7 @@ test("a phase review's row says its round and time, and every reviewer's row say
       reviewOf(4, "implement", "completed", {}),
     ],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await showRunStepDetails(page);
   const rows = timeline(page).getByRole("listitem");
   const reviewing = rows.filter({ hasText: "Reviewing" });
@@ -2022,7 +2023,7 @@ test("two review rounds of one phase stay apart in the Step list while each row 
     finishedAt: null,
     steps: [round(1, "completed"), round(2, "completed")],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await openRunTool(page);
   await expect(
     page.getByRole("combobox", { name: "Step" }).locator("option"),
@@ -2059,7 +2060,7 @@ test("still: the run line while it works, with the Run actions menu open", async
     capabilities: allowing("pause", "interrupt", "cancel"),
   });
   await quietTaskReads(page);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.getByText(/^Started /)).toBeVisible();
   await openRunActions(page);
   // Only what the server allows is listed, and Resume is not a menu entry.
@@ -2090,7 +2091,7 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
     ],
   });
   await quietTaskReads(page);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(
     page.getByText("This step failed while preparing skills."),
   ).toBeVisible();
@@ -2129,7 +2130,7 @@ test("still: a failed step of an unknown kind says Bakery couldn't tell why", as
     ],
   });
   await quietTaskReads(page);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.getByText(/Bakery couldn't tell why/).first())
     .toBeVisible();
   await expect(page.getByText(/This step failed while/)).toHaveCount(0);
@@ -2146,7 +2147,7 @@ test("still: the run line when it is paused, with Resume run as the one button",
     capabilities: allowing("resume", "cancel"),
   });
   await quietTaskReads(page);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.getByText("Nothing runs until it is resumed."))
     .toBeVisible();
   await expect(page.getByRole("button", { name: "Resume run", exact: true }))
@@ -2245,7 +2246,7 @@ test("still: the run line once it finished, with its steps folded", async ({ pag
     steps: [stepOf("brief", "completed"), stepOf("implement", "completed")],
   });
   await quietTaskReads(page);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.getByText("2 steps in 59 s", { exact: true }))
     .toBeVisible();
   await expect(runActionsTrigger(page)).toHaveCount(0);
@@ -2262,7 +2263,7 @@ test("still: the run line after a failure, with the reason on the failed step", 
     ],
   });
   await quietTaskReads(page);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
   await expect(runActionsTrigger(page)).toHaveCount(0);
@@ -2292,7 +2293,7 @@ for (
       steps: [...steps],
     });
     await quietTaskReads(page);
-    await page.goto(`/tasks/${id}`);
+    await page.goto(`/tasks/${id}?tool=run`);
     await showRunSteps(page);
     await expect(timeline(page)).toBeVisible();
     const section = (await page.locator('[data-ui-region="task-run"]')
@@ -2333,7 +2334,7 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
       json: { ...controlProblem(409), code: "ALREADY_TERMINAL" },
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   await cancelRun(page);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Completed",
@@ -2355,7 +2356,7 @@ test("offline and reconnecting are announced in the timeline banner, never as ro
     runStatus: "running",
     steps: [stepOf("brief", "completed")],
   });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   // The banner is a persistent status region beside the list, not a row of it.
   const banner = page.locator('[data-ui-region="run-steps"] > [role="status"]');
   await expect(banner).toHaveAttribute("aria-live", "polite");
@@ -2505,7 +2506,7 @@ async function mockArtifact(
 
 test("a task with no artifact draws no artifact pane", async ({ page }) => {
   await mockSession(page, { runStatus: "queued", steps: [] });
-  await page.goto(`/tasks/${id}`);
+  await page.goto(`/tasks/${id}?tool=run`);
   // The section appears with the run's first artifact, so an empty one is not
   // drawn: no heading, no "published no artifact yet" sentence.
   await expect(page.getByRole("heading", { name: "Current run" }))
