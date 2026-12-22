@@ -66,6 +66,15 @@ export function agentsByName(
   );
 }
 
+export function answeringPreselection(
+  agents: readonly AgentDefaultChoice[],
+  defaults: Pick<AgentDefaults, "answerer" | "answering"> | undefined,
+): AgentDefaultChoice | undefined {
+  const answers = defaults?.answerer ?? defaults?.answering ?? null;
+  return agents.find((agent) => agent.agentId === answers?.agentId) ??
+    agents.find((agent) => agent.state === "ready");
+}
+
 export function chatAnswerers(
   agents: readonly AgentDefaultChoice[],
 ): readonly AgentDefaultChoice[] {

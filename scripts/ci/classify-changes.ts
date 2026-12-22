@@ -437,19 +437,13 @@ export function routeForEvent(
   return event === "pull_request" ? "gate" : "full";
 }
 
-/**
- * An `edited` pull request carries no new commit: only its metadata changed.
- * It routes to `metadata`, where the semantic-metadata lane re-reads the live
- * title and every other lane skips. Without this the only way to clear a
- * retitle was close+reopen, because ci.yml never ran on `edited` and a rerun
- * replays the stored payload (learnings/ci-retitle-never-reruns.xml).
- */
 export function routeForEventAction(
   route: Route,
   event: string | undefined,
   action: string | undefined,
 ): Route {
-  if (event === "pull_request" && action === "edited") return "metadata";
+  const metadataOnly = event === "pull_request" && action === "edited";
+  if (metadataOnly && route !== "docs") return "metadata";
   return route;
 }
 

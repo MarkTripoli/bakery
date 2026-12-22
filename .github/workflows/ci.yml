@@ -9,10 +9,7 @@ on:
     # `edited` is here for one reason: a metadata-only fix (retitle, body edit)
     # must clear without close+reopen. A rerun replays the stored event payload
     # and so cannot re-read a new title; an edit is the only event that carries
-    # the current metadata (learnings/ci-retitle-never-reruns.xml). The
-    # classifier routes an `edited` event to the `metadata` route, so only the
-    # semantic-metadata lane and the aggregate run: a body fix never pays for a
-    # full CI run.
+    # the current metadata (learnings/ci-retitle-never-reruns.xml).
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
@@ -75,11 +72,17 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/classify-changes.ts
+      - name: Mark a metadata run
+        if: ${{ steps.classify.outputs.route == 'metadata' }}
+        run: echo "This edit run carries each lane verdict from the checked run at this head"
   rails:
     name: fast / backend rails
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -91,25 +94,53 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / backend rails"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm test:rails
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       # The ledgers prove their comparison in `test:rails`, but only these
       # commands turn a regression into a red job. Without them a stale ledger
       # row - the direction that re-admits coupling a slice removed - would sit
       # in the tree while every check stayed green.
       - run: pnpm rails:integration-boundaries
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm rails:provider-literals
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write rails evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -117,7 +148,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts rails "pnpm test:rails && pnpm rails:integration-boundaries && pnpm rails:provider-literals" "backend rails"
       - name: Emit rails evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -262,9 +293,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log semantic_metadata
   format:
     name: fast / format
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -276,16 +310,42 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / format"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm lint
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write format evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -293,7 +353,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts format "pnpm lint" "formatter, linter, and suppression guard"
       - name: Emit format evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -301,9 +361,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log format
   typecheck:
     name: fast / typecheck
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -315,16 +378,42 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / typecheck"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm typecheck
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write typecheck evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -332,7 +421,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts typecheck "pnpm typecheck" "all backend packages"
       - name: Emit typecheck evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -340,12 +429,15 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log typecheck
   contract:
     name: fast / contract descriptions
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     services:
       postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        image: ${{ needs.changes.outputs.route != 'metadata' && 'postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71' || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -368,19 +460,45 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / contract descriptions"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Ensure psql client
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Ensure psql client
         shell: bash
         run: bash scripts/ci/ensure-postgres-client.sh
-      - name: Configure PostgreSQL connection
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
@@ -389,7 +507,8 @@ jobs:
             echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
             echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
           } >> "$GITHUB_ENV"
-      - name: Provision contract test roles and database
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Provision contract test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
         run: |
@@ -398,7 +517,9 @@ jobs:
           psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
           psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - name: Select this shard of the contract suite
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Select this shard of the contract suite
         id: shard
         run: |
           set -euo pipefail
@@ -406,8 +527,9 @@ jobs:
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:contract -- ${{ steps.shard.outputs.files }}
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: "TypeSafe advisory: contract descriptions"
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.route != 'metadata' }}
         continue-on-error: true
         env:
           NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
@@ -419,13 +541,16 @@ jobs:
           node --permission --allow-fs-read=* --allow-fs-write="$GITHUB_STEP_SUMMARY" --allow-child-process
           --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
           scripts/ci/annotate-contract-descriptions.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
-      - run: >-
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        run: >-
           pnpm contracts:generate -- --base-ref "${{ github.event.pull_request.base.sha || github.sha }}"
           ${{ github.event_name == 'pull_request' && '--compatibility-migration docs/technical-design/contract-migrations/v1-unreleased-principal-organization-contracts.json' || '' }}
       - run: git diff --exit-code -- packages/contracts/generated/
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm catalog:literals:check
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write contract_description_gate evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -433,7 +558,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts contract_description_gate "pnpm test:contract -- shard 0 of 3" "contract schemas, generated client manifest and catalog literals for the first shard of the contract suite, plus generation and catalog literal checks"
       - name: Emit contract description gate evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -441,12 +566,15 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log contract_description_gate
   contract_shard_b:
     name: fast / contract descriptions b
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     services:
       postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        image: ${{ needs.changes.outputs.route != 'metadata' && 'postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71' || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -469,19 +597,45 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / contract descriptions b"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Ensure psql client
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Ensure psql client
         shell: bash
         run: bash scripts/ci/ensure-postgres-client.sh
-      - name: Configure PostgreSQL connection
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
@@ -490,7 +644,8 @@ jobs:
             echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
             echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
           } >> "$GITHUB_ENV"
-      - name: Provision contract test roles and database
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Provision contract test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
         run: |
@@ -499,7 +654,9 @@ jobs:
           psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
           psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - name: Select this shard of the contract suite
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Select this shard of the contract suite
         id: shard
         run: |
           set -euo pipefail
@@ -507,8 +664,9 @@ jobs:
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:contract -- ${{ steps.shard.outputs.files }}
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write contract_description_gate_b evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -516,7 +674,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts contract_description_gate_b "pnpm test:contract -- shard 1 of 3" "contract schemas and generated client manifest for the second shard of the contract suite"
       - name: Emit contract description shard b evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -524,12 +682,15 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log contract_description_gate_b
   contract_shard_c:
     name: fast / contract descriptions c
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     services:
       postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        image: ${{ needs.changes.outputs.route != 'metadata' && 'postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71' || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -552,19 +713,45 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / contract descriptions c"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Ensure psql client
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Ensure psql client
         shell: bash
         run: bash scripts/ci/ensure-postgres-client.sh
-      - name: Configure PostgreSQL connection
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
@@ -573,7 +760,8 @@ jobs:
             echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
             echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
           } >> "$GITHUB_ENV"
-      - name: Provision contract test roles and database
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Provision contract test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
         run: |
@@ -582,7 +770,9 @@ jobs:
           psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
           psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - name: Select this shard of the contract suite
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Select this shard of the contract suite
         id: shard
         run: |
           set -euo pipefail
@@ -590,8 +780,9 @@ jobs:
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:contract -- ${{ steps.shard.outputs.files }}
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write contract_description_gate_c evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -599,7 +790,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts contract_description_gate_c "pnpm test:contract -- shard 2 of 3" "contract schemas and generated client manifest for the third shard of the contract suite"
       - name: Emit contract description shard c evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -607,9 +798,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log contract_description_gate_c
   unit:
     name: fast / focused unit
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -621,14 +815,40 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / focused unit"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - name: Select this shard of the unit lane
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Select this shard of the unit lane
         id: shard
         run: |
           set -euo pipefail
@@ -636,8 +856,9 @@ jobs:
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:unit -- ${{ steps.shard.outputs.files }}
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write focused_unit_tests evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -645,7 +866,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts focused_unit_tests "pnpm test:unit -- shard 0 of 2" "unit lane, first shard of a size-balanced split"
       - name: Emit focused unit tests evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -653,9 +874,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log focused_unit_tests
   provider:
     name: fast / provider conformance
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 5
     steps:
       - name: Select per-runner handoff directories
@@ -668,16 +892,42 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / provider conformance"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm test:provider
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write provider_tests evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -685,7 +935,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts provider_tests "pnpm test:provider" "provider conformance corpus across codex, claude and pi with fixtures"
       - name: Emit provider tests evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -693,9 +943,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log provider_tests
   unit_shard_b:
     name: fast / focused unit b
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -707,14 +960,40 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "fast / focused unit b"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - name: Select this shard of the unit lane
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ needs.changes.outputs.route != 'metadata' }}
+        name: Select this shard of the unit lane
         id: shard
         run: |
           set -euo pipefail
@@ -722,8 +1001,9 @@ jobs:
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
       - run: pnpm test:unit -- ${{ steps.shard.outputs.files }}
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write focused_unit_tests_b evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -731,7 +1011,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts focused_unit_tests_b "pnpm test:unit -- shard 1 of 2" "unit lane, second shard of a size-balanced split"
       - name: Emit focused unit shard b evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -1147,9 +1427,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log e2e_tests
   ui_quality:
     name: ui / theme and build
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -1161,20 +1444,47 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "ui / theme and build"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
           filter: blob:none
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm --dir apps/web check:theme-bootstrap
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - run: pnpm build
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write ui_quality evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -1182,7 +1492,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_quality "pnpm --dir apps/web check:theme-bootstrap && pnpm build" "theme bootstrap and web build"
       - name: Emit UI quality evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -1190,9 +1500,12 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_quality
   ui_reachability:
     name: ui / reachability sweep
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected' || needs.changes.outputs.route == 'metadata') }}
     needs: [changes]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 30
     env:
       BAKERY_ENV: test
@@ -1208,27 +1521,51 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the lane verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/prior-gate-verdict.ts
+            scripts/deploy/net-fence.mjs
+            .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { node-version-file: .tool-versions }
+      - name: Carry this lane's verdict from the checked run at this head
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: api.github.com
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANE_JOB: "ui / reachability sweep"
+        run: node --permission --allow-fs-read=scripts/ci/prior-gate-verdict.ts --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/prior-gate-verdict.ts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
-      - if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' }}
+        if: ${{ needs.changes.outputs.route != 'metadata' }}
+      - if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' && needs.changes.outputs.route != 'metadata' }}
         run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' }}
+      - if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' && needs.changes.outputs.route != 'metadata' }}
         run: pnpm exec playwright install --with-deps chromium
       - name: Sweep every routed page for unreachable controls
-        if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' }}
+        if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' && needs.changes.outputs.route != 'metadata' }}
         env:
           CI: "1"
         run: node scripts/ci/run-browser-checks.mjs reachability
       - name: Print browser failure diagnostics to the job log
-        if: ${{ failure() && env.BAKERY_BROWSER_NEEDED == 'true' }}
+        if: ${{ failure() && env.BAKERY_BROWSER_NEEDED == 'true' && needs.changes.outputs.route != 'metadata' }}
         run: node scripts/ci/print-playwright-failures.mjs artifacts/ui-baseline/test-results
       - name: Write ui_reachability evidence
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           JOB_STATUS: ${{ job.status }}
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
@@ -1236,7 +1573,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_reachability "node scripts/ci/run-browser-checks.mjs reachability" "fixture-only sweep of every routed page at 1280x720 and 390x844 for controls that cannot be reached by scrolling, covered controls, panels taller than the viewport and content under the top bar; a diff outside the browser surface runs nothing"
       - name: Emit changed-path browser evidence handoff to job log
-        if: always()
+        if: ${{ always() && needs.changes.outputs.route != 'metadata' }}
         env:
           EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
@@ -2139,10 +2476,6 @@ jobs:
             exit 0
           fi
           if [[ "$ROUTE" == metadata ]]; then
-            # An edited pull request carries no new commit: only the title or
-            # body changed. The semantic-metadata lane re-read the live title and
-            # every other lane skipped, so the same required check reports a
-            # fresh verdict on the same head SHA. Nothing else may have run.
             [[ "$LANE_SEMANTIC_METADATA" == success ]] || {
               echo "semantic metadata lane did not succeed: $LANE_SEMANTIC_METADATA" >&2
               exit 1

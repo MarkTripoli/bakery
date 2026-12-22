@@ -38,6 +38,7 @@ import {
   proposeWorkflowDefinitions,
 } from "../workflows/definition-proposals.ts";
 import { pushCoordinatorCancelToWorker } from "./coordinator-worker.ts";
+import { readTaskState } from "./task-state.ts";
 import {
   proposePlanRevisions,
   readCurrentPlanContext,
@@ -681,6 +682,11 @@ async function loadInput(
       conversationId,
     ),
     currentPlanRevision: await readCurrentPlanContext(
+      database,
+      organizationId,
+      task.rows[0]?.id ?? null,
+    ),
+    taskState: await readTaskState(
       database,
       organizationId,
       task.rows[0]?.id ?? null,

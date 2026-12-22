@@ -26,6 +26,7 @@ export type { CoordinatorEffect } from "@bakery/contracts/coordinator-turn";
 import {
   type CoordinatorEffect,
   CoordinatorEffectSchema,
+  type CoordinatorTaskState,
   type CoordinatorWorkflowDraft,
 } from "@bakery/contracts/coordinator-turn";
 
@@ -77,6 +78,7 @@ export type CoordinatorTurnInput = Readonly<{
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
   workflowDrafts: readonly CoordinatorWorkflowDraft[];
+  taskState?: CoordinatorTaskState | null;
   sideChat?: Readonly<{
     taskMessages: CoordinatorTurnInput["messages"];
   }>;

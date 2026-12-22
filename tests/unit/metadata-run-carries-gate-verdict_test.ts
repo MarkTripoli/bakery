@@ -3,6 +3,7 @@ import { assertEquals } from "../helpers/assert.ts";
 import {
   AGGREGATE_JOB,
   awaitPriorGateVerdict,
+  METADATA_MARK_STEP,
   priorGateVerdict,
   type PriorRun,
 } from "../../scripts/ci/prior-gate-verdict.ts";
@@ -240,4 +241,101 @@ test("an edit made as the pull request opens stays red when that gate run fails"
     false,
     "run 10 for this head ended failure",
   ]);
+});
+
+function carriedMetadataRun(id: number, createdAt: string): PriorRun {
+  return {
+    id,
+    createdAt,
+    conclusion: "success",
+    jobs: [
+      {
+        ...done("route / changed files", "success"),
+        steps: [{ name: METADATA_MARK_STEP, conclusion: "success" }],
+      },
+      done("fast / semantic metadata", "success"),
+      done("fast / format", "success"),
+      done(AGGREGATE_JOB, "success"),
+    ],
+  };
+}
+
+test("after the #2205 push then body edit, the edit carries the passing format lane", () => {
+  const runs = [
+    gateRun(50675656680, "2026-12-20T10:00:00Z", "success"),
+    metadataRun(50675687579, "2026-12-20T10:01:00Z"),
+  ];
+  assertEquals(priorGateVerdict(runs, 50675687579, "fast / format"), {
+    ok: true,
+    pending: false,
+    reason: "run 50675656680 for this head passed",
+  });
+});
+
+test("a body edit on a head with no gate run reports no lane as passing", () => {
+  const verdict = priorGateVerdict(
+    [metadataRun(2, "2026-12-20T10:01:00Z")],
+    2,
+    "fast / format",
+  );
+  assertEquals([verdict.ok, verdict.pending], [false, false]);
+});
+
+test("a lane the gate run did not pass is not carried as passing", () => {
+  const runs = [
+    gateRun(1, "2026-12-20T10:00:00Z", "failure"),
+    metadataRun(2, "2026-12-20T10:01:00Z"),
+  ];
+  assertEquals(priorGateVerdict(runs, 2, "fast / backend rails"), {
+    ok: false,
+    pending: false,
+    reason: "run 1 for this head ended failure",
+  });
+  assertEquals(priorGateVerdict(runs, 2, "fast / typecheck"), {
+    ok: false,
+    pending: false,
+    reason: "run 1 for this head has no fast / typecheck job",
+  });
+});
+
+test("an earlier edit run whose lanes carried a verdict is never read as the gate run", () => {
+  const runs = [
+    gateRun(1, "2026-12-20T10:00:00Z", "failure"),
+    carriedMetadataRun(2, "2026-12-20T10:01:00Z"),
+    carriedMetadataRun(3, "2026-12-20T10:02:00Z"),
+  ];
+  assertEquals(
+    priorGateVerdict(runs, 3, "fast / format").reason,
+    "run 1 for this head passed",
+  );
+  assertEquals(
+    priorGateVerdict(runs, 3).reason,
+    "run 1 for this head ended failure",
+  );
+});
+
+test("a lane fails closed when the run lookup itself fails", async () => {
+  const lookup = awaitPriorGateVerdict(
+    () => Promise.reject(new Error("GitHub answered 403")),
+    2,
+    { attempts: 3, pause: () => Promise.resolve(), jobName: "fast / format" },
+  );
+  const outcome = await lookup.then(
+    (verdict) => verdict.ok,
+    (error: Error) => error.message,
+  );
+  assertEquals(outcome, "GitHub answered 403");
+});
+
+test("a lane whose gate run never finishes is not carried as passing", async () => {
+  const unfinished: PriorRun = {
+    ...gateRun(1, "2026-12-20T10:00:00Z", "success"),
+    jobs: [{ name: "fast / format", status: "in_progress", conclusion: null }],
+  };
+  const verdict = await awaitPriorGateVerdict(
+    () => Promise.resolve([unfinished, metadataRun(2, "2026-12-20T10:01:00Z")]),
+    2,
+    { attempts: 2, pause: () => Promise.resolve(), jobName: "fast / format" },
+  );
+  assertEquals([verdict.ok, verdict.pending], [false, true]);
 });

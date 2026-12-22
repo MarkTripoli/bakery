@@ -882,12 +882,11 @@ test("TypeSafe advisory steps can never gate and always run for pull requests", 
   for (const step of advisory) {
     // Must run even when the deterministic gate before it failed, and must
     // never fail the job: the regex/rail stays the gate.
-    assert(
-      step.includes(
-        "if: ${{ !cancelled() && github.event_name == 'pull_request' }}",
-      ),
-      step,
-    );
+    const advisoryGuards = [
+      "if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n",
+      "if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.route != 'metadata' }}\n",
+    ];
+    assert(advisoryGuards.some((guard) => step.includes(guard)), step);
     assert(step.includes("continue-on-error: true"), step);
     assert(step.includes("--permission"), step);
     assert(/^ +BAKERY_NET_ALLOW: api\.typesafe\.ai$/m.test(step), step);
@@ -2178,6 +2177,8 @@ test("every script step holding a credential or untrusted text reaches only its 
     'ci.yml: "TypeSafe advisory: commit subjects"': "api.typesafe.ai",
     'ci.yml: "TypeSafe advisory: migration boundary"': "api.typesafe.ai",
     'ci.yml: "TypeSafe advisory: contract descriptions"': "api.typesafe.ai",
+    "ci.yml: Carry this lane's verdict from the checked run at this head":
+      "api.github.com",
     "ci.yml: Carry the checked run's verdict to a metadata run":
       "api.github.com",
     "ci.yml: Record the nightly outcome as a tracking issue": '""',
