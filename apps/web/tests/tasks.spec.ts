@@ -984,17 +984,12 @@ test("controls recover one uncertain intent and render completion over a replaye
   await openRunActions(page);
   await expect(runAction(page, "Cancel run")).toHaveCount(0);
   await runAction(page, "Check again").click();
-  await expect(receipt).toContainText("Bakery sent your request.");
-  await expect(receipt).toContainText("once the machine acts on it");
-  await expect(observedReceipts).toHaveCount(2);
-  // The list is newest first.
-  await expect(observedReceipts.first()).toContainText(
-    "Bakery sent your request.",
-  );
-  await expect(observedReceipts.first()).toContainText(
-    "once the machine acts on it",
-  );
-  await expect(observedReceipts.first()).not.toHaveAttribute("data-state");
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(runActionsTrigger(page)).toHaveCount(0);
+  await expect(receipt).toBeEmpty();
+  await expect(observedReceipts).toHaveCount(1);
+  await expect(timeline(page).getByText(/Bakery sent your request/))
+    .toHaveCount(0);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Completed",
   );
@@ -1198,13 +1193,13 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   }).click();
   expect(posts).toEqual([]);
   await cancelRun(page);
-  await expect(page.getByTestId("run-control-receipt"))
-    .toContainText("Bakery sent your request.");
   expect(posts).toEqual([{ action: "cancel" }]);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Canceled",
   );
   await expect(runActionsTrigger(page)).toHaveCount(0);
+  await expect(page.getByTestId("run-control-receipt")).toBeEmpty();
+  await expect(page.getByText(/Bakery sent your request/)).toHaveCount(0);
 });
 
 test("controls preserve uncertain receipt through a failed parent task refresh", async ({ page }) => {

@@ -474,7 +474,7 @@ export function TaskRunSection(
     `${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`;
   const [receipts, setReceipts] = useState<{
     authority: string;
-    events: RunTimelineEvent[];
+    events: { event: RunTimelineEvent; accepted: boolean }[];
   }>({ authority, events: [] });
   const run = useQuery({
     ...runQueryOptions(api, scope, runId),
@@ -487,6 +487,8 @@ export function TaskRunSection(
   });
   const validRun = !run.isError && run.data?.taskId === taskId;
   const activeRun = enabled && validRun;
+  const runEnded = run.data !== undefined &&
+    ["completed", "failed", "canceled"].includes(run.data.status);
   const capabilities = useQuery({
     ...runControlCapabilitiesQueryOptions(api, scope, runId),
     enabled: activeRun && scope.organizationId !== null,
@@ -1523,9 +1525,9 @@ export function TaskRunSection(
             ),
           [...handoverEvents, ...activityEvents].map(rowOf),
         ),
-        ...(receipts.authority === authority ? receipts.events : []).map(
-          rowOf,
-        ),
+        ...(receipts.authority === authority ? receipts.events : [])
+          .filter((receipt) => !(runEnded && receipt.accepted))
+          .map((receipt) => rowOf(receipt.event)),
       ].reverse()
       : null;
   const folds = stepEvents !== null && run.data !== undefined &&
@@ -1620,12 +1622,13 @@ export function TaskRunSection(
             runId={runId}
             enabled={activeRun}
             paused={run.data.status === "paused"}
-            onReceipt={(event) =>
+            ended={runEnded}
+            onReceipt={(event, receiptOutcome) =>
               setReceipts((current) => ({
                 authority,
                 events: [
                   ...(current.authority === authority ? current.events : []),
-                  event,
+                  { event, accepted: receiptOutcome === "accepted" },
                 ],
               }))}
           />

@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { InRunDock } from "./task-run-dock/run-dock.tsx";
 
-type Receipt =
+export type Receipt =
   | "idle"
   | "pending"
   | "accepted"
@@ -54,13 +54,23 @@ const HEADING_ID = "task-run-heading";
  * are not worker effects; rendered run state comes from GET.
  */
 export function TaskRunControls(
-  { taskId, runId, enabled, paused, onReceipt, onStartAgain, restartAsk = 0 }: {
+  {
+    taskId,
+    runId,
+    enabled,
+    paused,
+    ended = false,
+    onReceipt,
+    onStartAgain,
+    restartAsk = 0,
+  }: {
     taskId: string;
     runId: string;
     enabled: boolean;
     /** The run is paused: Resume run is the primary button. */
     paused: boolean;
-    onReceipt: (event: RunTimelineEvent) => void;
+    ended?: boolean;
+    onReceipt: (event: RunTimelineEvent, outcome: Receipt) => void;
     onStartAgain?: () => void;
     restartAsk?: number;
   },
@@ -193,7 +203,7 @@ export function TaskRunControls(
         }),
       }),
       description: t(receiptLabels[outcome]),
-    });
+    }, outcome);
     await refreshWinner();
     if (controller.signal.aborted || currentAuthority.current !== authority) {
       return;
@@ -333,7 +343,9 @@ export function TaskRunControls(
         role="status"
         className="sr-only"
       >
-        {receipt !== "idle" ? t(receiptLabels[receipt]) : null}
+        {receipt === "idle" || (ended && receipt === "accepted")
+          ? null
+          : t(receiptLabels[receipt])}
       </span>
       {refreshFailed && (
         <p className="text-xs text-muted-foreground">
