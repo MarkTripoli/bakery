@@ -3,11 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { goOffline } from "./helpers/go-offline.ts";
-import {
-  closeTools,
-  openRunTool,
-  showRunStepDetails,
-} from "./helpers/run-view.ts";
+import { openRunTool, showRunStepDetails } from "./helpers/run-view.ts";
 
 registerPageHealth(test);
 
@@ -1496,7 +1492,6 @@ test.describe("what a step was given", () => {
       await expect(page.getByRole("option", { name, exact: true }))
         .toHaveCount(1);
     }
-    await closeTools(page);
     await expect.poll(() => new Set(w.asked)).toEqual(
       new Set([stepId, earlierStepId]),
     );

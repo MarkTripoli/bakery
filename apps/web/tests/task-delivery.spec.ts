@@ -1083,9 +1083,11 @@ test("a failed run with no delivery card still says what to do next (#429)", asy
   await mockDelivery(page, { checks: [] });
   await openTaskChecks(page, id);
   await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+  await expect(page.getByTestId("delivery-section")).toHaveCount(0);
+  await openRunTool(page);
+  await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
-  await expect(page.getByTestId("delivery-section")).toHaveCount(0);
 });
 
 test("a disputed finding says the fix and the review disagree and links both documents (#429)", async ({ page }) => {
@@ -1165,17 +1167,23 @@ for (
     await expect(page.getByTestId("delivery-settled-checks"))
       .toContainText("2 checks passed");
     await expect(page.getByTestId("delivery-settled-review")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Start a new run" }))
-      .toBeVisible();
     await expect(page.getByRole("button", { name: "Merge", exact: true }))
       .toHaveCount(0);
     if (verdictArtifactId === null) {
       await expect(now.getByRole("link")).toHaveCount(0);
-      return;
+    } else {
+      await expect(now.getByRole("link", { name: "Open the review" }))
+        .toHaveAttribute(
+          "href",
+          `/tasks/${id}/artifacts/${verdictArtifactId}`,
+        );
+      await still(page, "verdict-stop");
     }
-    await expect(now.getByRole("link", { name: "Open the review" }))
-      .toHaveAttribute("href", `/tasks/${id}/artifacts/${verdictArtifactId}`);
-    await still(page, "verdict-stop");
+    await openRunTool(page);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Merge", exact: true }))
+      .toHaveCount(0);
   });
 }
 
@@ -1457,6 +1465,9 @@ test("a new run is hidden while more tries are offered and back once the offer e
   const startNew = page.getByRole("button", { name: "Start a new run" });
   await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
   await expect(startNew).toHaveCount(0);
+  await expect(await openRunTool(page)).toBeVisible();
+  await expect(startNew).toHaveCount(0);
+  await openPanelTab(page, "Checks");
   await button(nowCard(page), "Give Bakery more tries").click();
   const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
   await dialog.getByRole("button", { name: "Give more tries" }).click();
@@ -1466,6 +1477,7 @@ test("a new run is hidden while more tries are offered and back once the offer e
   await dialog.getByRole("button", { name: "Close", exact: true }).first()
     .click();
   await expect(dialog).toBeHidden();
+  await openRunTool(page);
   await expect(startNew).toBeVisible();
 });
 
@@ -1475,6 +1487,7 @@ test("a new run stays offered when this person cannot give more tries", async ({
   await expect(nowCard(page)).toContainText(
     "An organization administrator can give Bakery more tries.",
   );
+  await openRunTool(page);
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
 });
@@ -1719,7 +1732,8 @@ test("a run with no changes yet draws no delivery section", async ({ page }) => 
   await mockRun(page);
   await mockDelivery(page, { checks: [] });
   await openTaskChecks(page, id);
-  // The run section is drawn (its heading), and it has no Delivery part.
+  await expect(page.getByTestId("delivery-section")).toHaveCount(0);
+  await openRunTool(page);
   await expect(page.getByRole("heading", { name: "Current run" }))
     .toBeVisible();
   await expect(page.getByTestId("delivery-section")).toHaveCount(0);
@@ -4050,6 +4064,7 @@ async function openStartRunAfterDeliverRun(
       name: "Start a new run",
     })
     : page.locator('[data-start="new"]');
+  if (scenario.pullRequests !== undefined) await openRunTool(page);
   await startNew.click();
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
   await expect(workflow).toHaveValue("deliver-oneshot");
@@ -4085,7 +4100,8 @@ async function openStartRunWithoutRun(page: Page) {
       }),
   );
   await offerDeliverAndFixedPresets(page);
-  await openTaskChecks(page, id);
+  await page.goto(`/tasks/${id}`);
+  await openRunTool(page);
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
   await expect(workflow).toHaveValue("fixed-coding");
   return workflow;
@@ -4225,12 +4241,17 @@ for (const refused of REFUSED_FILES) {
     await expect(page.getByTestId("delivery-now"))
       .toContainText(refused.sentence);
     await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+    await expect(page.getByText(refused.sentence)).toHaveCount(1);
+    await still(page, refused.still);
+    await openRunTool(page);
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      refused.sentence,
+    );
     await expect(page.getByRole("list", { name: "Run steps" }))
       .toContainText("Failed");
     await expect(page.getByText(refused.sentence)).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
-    await still(page, refused.still);
   });
 }
 
@@ -4246,6 +4267,7 @@ test("a run stopped by a seat limit keeps its line and the card gives no second 
     "The run failed, so nothing is working on this now.",
   );
   await expect(now).not.toContainText("Agent");
+  await openRunTool(page);
   await expect(page.locator('[data-placement="line"]')).toHaveText(
     "Raise the seat's limit, then start a new run.",
   );

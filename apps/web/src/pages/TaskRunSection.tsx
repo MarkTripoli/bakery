@@ -437,6 +437,7 @@ export function TaskRunSection(
   const openPanel = dock?.openPanel;
   const deliveryShown = dock === null || dock.targets.checks !== null;
   const openForm = (kind: "new" | "fresh" | "restart") => {
+    openPanel?.();
     setOpened(kind);
     focusAfterPaint(() => {
       return document.querySelector<HTMLElement>(
