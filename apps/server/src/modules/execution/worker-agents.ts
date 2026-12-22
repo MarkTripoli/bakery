@@ -304,38 +304,78 @@ const JOB_AGENT_TURNED_OFF_EVERYWHERE = `job.status = 'queued'
              and setting.enabled
         )`;
 
+export const AGENT_SIGNED_OUT = "agent_signed_out" as const;
+
+export type AgentWaitReason =
+  | typeof AGENT_NOT_ENABLED
+  | typeof AGENT_SIGNED_OUT;
+
+const JOB_AGENT_HOSTS = `from bakery.worker_agent_settings as setting
+            join bakery.worker_hosts as host
+              on host.organization_id = setting.organization_id
+             and host.id = setting.worker_host_id
+             and host.status <> 'revoked'
+            join bakery.worker_components as component
+              on component.organization_id = setting.organization_id
+             and component.worker_host_id = setting.worker_host_id
+             and component.agent_key = setting.agent_key
+           where setting.organization_id = job.organization_id
+             and setting.agent_key = job.agent_config->>'harness'
+             and (
+               jsonb_typeof(job.requirements) is distinct from 'object'
+               or job.requirements->>'workerHostId' is null
+               or host.id::text = job.requirements->>'workerHostId'
+             )`;
+
+const AGENT_SIGNED_OUT_ON_HOST =
+  "setting.enabled and component.sign_in_state = 'signed_out'";
+
+const AGENT_USABLE_ON_HOST =
+  "setting.enabled and component.sign_in_state is distinct from 'signed_out'";
+
+const JOB_AGENT_SIGNED_OUT_EVERYWHERE = `job.status = 'queued'
+        and jsonb_typeof(job.agent_config) = 'object'
+        and exists (
+          select 1 ${JOB_AGENT_HOSTS}
+             and ${AGENT_SIGNED_OUT_ON_HOST}
+        )
+        and not exists (
+          select 1 ${JOB_AGENT_HOSTS}
+             and ${AGENT_USABLE_ON_HOST}
+        )`;
+
 export const AGENT_WAIT_MACHINE_LIMIT = 20;
 
 export type AgentWaitMachine = { workerHostId: string; name: string };
 
-export type AgentWait = { agentKey: string; machines: AgentWaitMachine[] };
+export type AgentWait = {
+  reason: AgentWaitReason;
+  agentKey: string;
+  machines: AgentWaitMachine[];
+};
 
 export function agentWaitFields(wait: AgentWait | undefined) {
   return {
-    agentWaitReason: wait ? AGENT_NOT_ENABLED : null,
+    agentWaitReason: wait?.reason ?? null,
     agentWaitAgentKey: wait?.agentKey ?? null,
     agentWaitMachines: wait?.machines ?? [],
   };
 }
 
-async function readAgentWaits(
-  transaction: PgTransactionClient,
-  subjectId: string,
-  fromAndScope: string,
-  params: unknown[],
-): Promise<Map<string, AgentWait>> {
-  const result = await transaction.query<{
-    subject_id: string;
-    agent_key: string;
-    machines: AgentWaitMachine[];
-  }>(
-    `select distinct on (${subjectId}) ${subjectId} as subject_id,
-            job.agent_config->>'harness' as agent_key,
-            coalesce((
+function agentWaitMachinesSql(hostsSql: string, condition: string): string {
+  return `coalesce((
               select json_agg(machine order by machine.name, machine."workerHostId")
                 from (
                   select host.id as "workerHostId", host.name
-                    from bakery.worker_agent_settings as setting
+                    ${hostsSql}
+                     and ${condition}
+                   order by host.name, host.id
+                   limit ${AGENT_WAIT_MACHINE_LIMIT}
+                ) as machine
+            ), '[]'::json)`;
+}
+
+const AGENT_TURNED_OFF_HOSTS = `from bakery.worker_agent_settings as setting
                     join bakery.worker_hosts as host
                       on host.organization_id = setting.organization_id
                      and host.id = setting.worker_host_id
@@ -345,19 +385,65 @@ async function readAgentWaits(
                      and component.worker_host_id = setting.worker_host_id
                      and component.agent_key = setting.agent_key
                    where setting.organization_id = job.organization_id
-                     and setting.agent_key = job.agent_config->>'harness'
-                     and not setting.enabled
-                   order by host.name, host.id
-                   limit ${AGENT_WAIT_MACHINE_LIMIT}
-                ) as machine
-            ), '[]'::json) as machines
+                     and setting.agent_key = job.agent_config->>'harness'`;
+
+type AgentWaitRule = {
+  reason: AgentWaitReason;
+  jobWaits: string;
+  machines: string;
+};
+
+const TURNED_OFF_RULE: AgentWaitRule = {
+  reason: AGENT_NOT_ENABLED,
+  jobWaits: JOB_AGENT_TURNED_OFF_EVERYWHERE,
+  machines: agentWaitMachinesSql(
+    AGENT_TURNED_OFF_HOSTS,
+    "not setting.enabled",
+  ),
+};
+
+const SIGNED_OUT_RULE: AgentWaitRule = {
+  reason: AGENT_SIGNED_OUT,
+  jobWaits: JOB_AGENT_SIGNED_OUT_EVERYWHERE,
+  machines: agentWaitMachinesSql(JOB_AGENT_HOSTS, AGENT_SIGNED_OUT_ON_HOST),
+};
+
+function agentWaitSql(
+  subjectId: string,
+  fromAndScope: string,
+  rules: readonly AgentWaitRule[],
+): string {
+  const whenWaiting = (value: (rule: AgentWaitRule) => string) =>
+    `case ${
+      rules.map((rule) => `when ${rule.jobWaits} then ${value(rule)}`).join(" ")
+    } end`;
+  const reason = whenWaiting((rule) => `'${rule.reason}'`);
+  const machines = whenWaiting((rule) => rule.machines);
+  return `select distinct on (${subjectId}) ${subjectId} as subject_id,
+            job.agent_config->>'harness' as agent_key,
+            ${reason} as reason,
+            ${machines} as machines
        ${fromAndScope}
-        and ${JOB_AGENT_TURNED_OFF_EVERYWHERE}
-      order by ${subjectId}, job.created_at, job.id`,
-    params,
-  );
+        and (${rules.map((rule) => `(${rule.jobWaits})`).join(" or ")})
+      order by ${subjectId}, job.created_at, job.id`;
+}
+
+async function readAgentWaits(
+  transaction: PgTransactionClient,
+  subjectId: string,
+  fromAndScope: string,
+  params: unknown[],
+  rules: readonly AgentWaitRule[],
+): Promise<Map<string, AgentWait>> {
+  const result = await transaction.query<{
+    subject_id: string;
+    agent_key: string;
+    reason: AgentWaitReason;
+    machines: AgentWaitMachine[];
+  }>(agentWaitSql(subjectId, fromAndScope, rules), params);
   return new Map(
     result.rows.map((row) => [row.subject_id, {
+      reason: row.reason,
       agentKey: row.agent_key,
       machines: row.machines,
     }]),
@@ -382,6 +468,7 @@ export async function readRunsWaitingOnAgent(
       where run.organization_id = $1
         and run.id = any($2::uuid[])`,
     [organizationId, runIds],
+    [TURNED_OFF_RULE, SIGNED_OUT_RULE],
   );
 }
 
@@ -398,5 +485,6 @@ export async function readTurnsWaitingOnAgent(
       where job.organization_id = $1
         and job.conversation_turn_id = any($2::uuid[])`,
     [organizationId, turnIds],
+    [TURNED_OFF_RULE],
   );
 }

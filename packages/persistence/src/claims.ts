@@ -22,6 +22,7 @@ import {
   connectivityState,
   type DispatchGate,
   dispatchGate,
+  harnessBlocked,
   loadHostAgentStates,
   machineHeardSql,
   openMutatingMaintenance,
@@ -414,6 +415,7 @@ export async function runHolderCanTake(
     lastHeartbeatAt: holder.last_heartbeat_at,
   });
   return !gate.allBlocked &&
+    !harnessBlocked(gate, harness) &&
     !requirements.capabilities.some((capability) =>
       gate.blockedCapabilities.includes(capability)
     );
@@ -547,6 +549,7 @@ export type ClaimsRepository = {
     metadata: RequestMetadata;
     principalId: string | null;
     meteredModelOnly?: boolean;
+    blockedHarnesses?: readonly string[];
   }): Promise<ClaimableJob | null>;
   nextAttemptNumber(jobId: string): Promise<number | undefined>;
   createLeasedAttempt(options: {
@@ -715,6 +718,7 @@ export function createClaimsRepository(
       metadata,
       principalId,
       meteredModelOnly,
+      blockedHarnesses = [],
     }) {
       const enrolled = hostAllowedCapabilities(
         Array.isArray(identity.host.capabilities)
@@ -897,6 +901,10 @@ export function createClaimsRepository(
            or agent_config->>'harness' is null
            or ('harness:' || (agent_config->>'harness')) = any($5::text[])
          )
+         and not (
+           jsonb_typeof(agent_config) = 'object'
+           and coalesce(agent_config->>'harness' = any($9::text[]), false)
+         )
          and not exists (
            select 1
              from bakery.worker_agent_settings turned_off_agent
@@ -944,6 +952,7 @@ export function createClaimsRepository(
           identity.host.id,
           COMMIT_WRITING_ACTIONS,
           PLACEMENT_FAULT_CODES,
+          [...blockedHarnesses],
         ],
       );
       // Bound durable writes and retained locks without starving valid work

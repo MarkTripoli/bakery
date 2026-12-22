@@ -1,4 +1,5 @@
 import {
+  HARNESS_CAPABILITY_PREFIX,
   harnessCapability,
   hostAllowedCapabilities,
   isHarnessCapability,
@@ -1021,6 +1022,22 @@ export function dispatchGate(options: {
       reason: reasons.get(checkId) ?? null,
     })),
   };
+}
+
+export function blockedHarnessAgentKeys(
+  gate: Pick<DispatchGate, "blockedCapabilities">,
+): string[] {
+  return gate.blockedCapabilities
+    .filter(isHarnessCapability)
+    .map((capability) => capability.slice(HARNESS_CAPABILITY_PREFIX.length));
+}
+
+export function harnessBlocked(
+  gate: Pick<DispatchGate, "blockedCapabilities">,
+  harness: string | null,
+): boolean {
+  return harness !== null &&
+    gate.blockedCapabilities.includes(harnessCapability(harness));
 }
 
 function assertHostGeneration(identity: {
