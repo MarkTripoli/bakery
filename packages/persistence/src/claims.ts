@@ -28,6 +28,10 @@ import {
   openMutatingMaintenance,
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
+import {
+  jobToolShortfalls,
+  loadReportedToolVersions,
+} from "./tool-versions.ts";
 import { executionActionCapabilities } from "./action-admission.ts";
 import { PREVIEW_RUN_ACTION } from "./preview-starts.ts";
 import {
@@ -192,6 +196,7 @@ type HolderCandidate = {
   readonly action: string;
   readonly requirements: unknown;
   readonly agentConfig: unknown;
+  readonly input: unknown;
 };
 
 function stringsOf(value: unknown): string[] {
@@ -405,6 +410,12 @@ export async function runHolderCanTake(
   ) return false;
   if (harness !== null && holder.agent_turned_off) return false;
   if (holder.has_installed_agent && !holder.has_enabled_agent) return false;
+  if (
+    jobToolShortfalls(
+      job.input,
+      await loadReportedToolVersions(transaction, holderHostId),
+    ).length > 0
+  ) return false;
   const gate = await storedDispatchGate(transaction, {
     lateHeartbeatCounts: true,
     id: holderHostId,
@@ -734,6 +745,10 @@ export function createClaimsRepository(
       const advertisedHarnesses = authenticatedCapabilities.filter(
         isHarnessCapability,
       );
+      const reportedTools = await loadReportedToolVersions(
+        transaction,
+        identity.host.id,
+      );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
       await transaction.query(
@@ -991,6 +1006,11 @@ export function createClaimsRepository(
           await transaction.query("release savepoint claim_candidate");
           break;
         }
+        if (jobToolShortfalls(row.input, reportedTools).length > 0) {
+          await transaction.query("rollback to savepoint claim_candidate");
+          await transaction.query("release savepoint claim_candidate");
+          continue;
+        }
         if (
           row.run_holder_host_id !== null &&
           await runHolderCanTake(
@@ -1001,6 +1021,7 @@ export function createClaimsRepository(
               action: row.action,
               requirements: row.requirements,
               agentConfig: row.agent_config,
+              input: row.input,
             },
           )
         ) {

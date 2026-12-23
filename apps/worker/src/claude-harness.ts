@@ -13,7 +13,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isNotFound } from "@bakery/config/process";
-import { basename, join, relative, resolve } from "node:path";
+import { realpathSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { harnessStepPrompt } from "./step-prompt.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
@@ -159,9 +160,29 @@ import {
 } from "./model-key.ts";
 import { workerActionCapabilities } from "../../../packages/contracts/src/contracts.ts";
 import {
-  FREEFORM_READ_ONLY_TOOLS,
+  FREEFORM_RENDER_TOOL,
+  FREEFORM_STEP_TOOLS,
   FREEFORM_WEB_TOOLS,
+  FREEFORM_WRITE_TOOLS,
 } from "../../../packages/contracts/src/freeform-tools.ts";
+import {
+  collectFreeformFiles,
+  freeformFileAccess,
+  freeformFilesPrompt,
+  type FreeformFile,
+  isFreeformFileFault,
+  prepareFreeformOutput,
+  redactFreeformFiles,
+} from "./freeform-files.ts";
+import {
+  browserUnavailableFault,
+  type BrowserRunner,
+  DESIGN_TOOL_SERVER_NAME,
+  designMcpServers,
+  playwrightBrowserRunner,
+  RENDER_TOOL_NAME,
+  startDesignToolGateway,
+} from "./mock-render.ts";
 
 const CLAUDE_ACTION = "harness.implement";
 const CLAUDE_MODEL_CHECK_ID = "capability:model";
@@ -249,6 +270,8 @@ export type ClaudeHarnessOptions = {
    * call sent to worker.invokeTool. Absent, sessions get no MCP tools.
    */
   readonly toolGateway?: ToolGatewayFactory;
+  readonly browserRunner?: BrowserRunner;
+  readonly designToolGateway?: typeof startDesignToolGateway;
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
   readonly readModelKey?: ReadModelKey;
@@ -1599,6 +1622,59 @@ export function claudeSkillEditDenials(
   return directories.map((directory) => `Edit(/${directory}/**)`);
 }
 
+function canonicalDirectory(directory: string): string {
+  const absolute = resolve(directory);
+  try {
+    return realpathSync(absolute);
+  } catch (error) {
+    const parent = dirname(absolute);
+    if (!isNotFound(error) || parent === absolute) return absolute;
+    return join(canonicalDirectory(parent), basename(absolute));
+  }
+}
+
+export function claudeAbsoluteTreeRule(
+  tool: string,
+  directory: string,
+): string {
+  const absolute = canonicalDirectory(directory).replace(/^\/+/, "");
+  return `${tool}(//${absolute}/**)`;
+}
+
+export function claudeWriteDenials(directories: readonly string[]): string[] {
+  return directories.flatMap((directory) =>
+    FREEFORM_WRITE_TOOLS.map((tool) => claudeAbsoluteTreeRule(tool, directory))
+  );
+}
+
+export type ClaudeFreeformPermissions = Readonly<{
+  tools: readonly string[];
+  allowed: readonly string[];
+  denied: readonly string[];
+}>;
+
+export function claudeFreeformPermissions(options: {
+  tools: readonly string[];
+  outDir: string | undefined;
+  protectedDirectories: readonly string[];
+}): ClaudeFreeformPermissions {
+  const writes = (tool: string) =>
+    (FREEFORM_WRITE_TOOLS as readonly string[]).includes(tool);
+  const tools = options.tools.filter((tool) => tool !== FREEFORM_RENDER_TOOL);
+  const outDir = options.outDir;
+  return {
+    tools,
+    allowed: tools.flatMap((tool) =>
+      !writes(tool) ? [tool] : outDir === undefined ? [] : [
+        claudeAbsoluteTreeRule(tool, outDir),
+      ]
+    ),
+    denied: outDir === undefined
+      ? []
+      : claudeWriteDenials(options.protectedDirectories),
+  };
+}
+
 type ClaudeAttemptOptions =
   & ClaudeHarnessOptions
   & Readonly<{ preparedSkills?: PreparedSkillContext }>;
@@ -2099,10 +2175,7 @@ async function executeClaudeHarness(
   }
 }
 
-export const CLAUDE_FREEFORM_TOOLS = [
-  ...FREEFORM_READ_ONLY_TOOLS,
-  ...FREEFORM_WEB_TOOLS,
-] as const;
+export const CLAUDE_FREEFORM_TOOLS = FREEFORM_STEP_TOOLS;
 const CLAUDE_FREEFORM_NAMING = Object.freeze({
   prefix: "CLAUDE_HARNESS",
   title: "The Claude Code harness could not complete the bounded task",
@@ -2180,13 +2253,24 @@ async function runClaudeFreeform(
     );
   }
   if (signal.aborted) return provenCanceledOutcome();
+  const access = freeformFileAccess(tools);
+  const browser = access.renders
+    ? options.browserRunner ?? playwrightBrowserRunner()
+    : undefined;
+  if (browser !== undefined && !await browser.available()) {
+    return browserUnavailableFault(CLAUDE_FREEFORM_NAMING);
+  }
 
   const config = await claudeConfigDirectory(options, assignment);
+  let designGateway: ToolGatewaySession | undefined;
   try {
     const workDir = workspace ?? join(config.root, "work");
     if (workspace === undefined) {
       await mkdir(workDir, { recursive: true, mode: 0o700 });
     }
+    const outDir = access.writes
+      ? resolve(await prepareFreeformOutput(config.root))
+      : undefined;
     const context = await prepareHarnessContext({
       assignment,
       attemptRoot: config.root,
@@ -2242,6 +2326,21 @@ async function runClaudeFreeform(
       );
     }
 
+    const secrets = [
+      assignment.leaseToken,
+      ...(assignment.sessionCredential === undefined
+        ? []
+        : [assignment.sessionCredential]),
+      ...credentialSecrets,
+      ...(
+        options.redactionSecrets ?? []
+      ),
+    ];
+    if (browser !== undefined && outDir !== undefined) {
+      const openDesignGateway = options.designToolGateway ??
+        startDesignToolGateway;
+      designGateway = await openDesignGateway(outDir, browser, signal, secrets);
+    }
     const parser = new ClaudeStreamParser(options.eventRecorder);
     // A bound the CLI does not enforce is enforced here: the turns are counted
     // from the stream and the child is stopped the moment one too many starts.
@@ -2249,22 +2348,44 @@ async function runClaudeFreeform(
     const relay = () => stopper.abort();
     signal.addEventListener("abort", relay, { once: true });
     let stop: FreeformStop | undefined;
-    // The gateway's tools reach the session as one MCP server, and no other:
-    // its config lives in the attempt config dir the file tools cannot read.
     let gatewayArgs: string[] = [];
     const sealed = workspace === undefined ? [] : ["--strict-mcp-config"];
-    if (gatewayOffersTools(gateway)) {
+    const sessionServers = gatewayOffersTools(gateway)
+      ? mcpServersOf(gateway.mcpConfig())
+      : {};
+    const mcpServers = {
+      ...sessionServers,
+      ...(designGateway === undefined ? {} : designMcpServers(designGateway)),
+    };
+    if (gatewayOffersTools(gateway) || designGateway !== undefined) {
       const configFile = join(config.path, "tool-gateway.mcp.json");
       await writeFile(
         configFile,
-        JSON.stringify(gateway.mcpConfig()),
+        JSON.stringify({ mcpServers }),
         { mode: 0o600 },
       );
       gatewayArgs = ["--mcp-config", configFile, "--strict-mcp-config"];
     }
-    const allowed = gatewayArgs.length === 0
-      ? tools
-      : [...tools, `mcp__${TOOL_GATEWAY_SERVER_NAME}`];
+    const permissions = claudeFreeformPermissions({
+      tools,
+      outDir,
+      protectedDirectories: [
+        config.path,
+        config.home,
+        ...(context.contextDir === undefined ? [] : [context.contextDir]),
+        ...context.skillDirectories,
+        ...(workspace === undefined ? [] : [workspace]),
+      ],
+    });
+    const allowed = [
+      ...permissions.allowed,
+      ...(gatewayOffersTools(gateway)
+        ? [`mcp__${TOOL_GATEWAY_SERVER_NAME}`]
+        : []),
+      ...(designGateway === undefined
+        ? []
+        : [`mcp__${DESIGN_TOOL_SERVER_NAME}__${RENDER_TOOL_NAME}`]),
+    ];
     const model = claudeModelFor(assignment, options.model);
     const args = [
       "-p",
@@ -2273,7 +2394,7 @@ async function runClaudeFreeform(
       "--verbose",
       "--restricted",
       "--tools",
-      tools.join(","),
+      permissions.tools.join(","),
       "--permission-mode",
       "dontAsk",
       "--permission-prompts",
@@ -2283,18 +2404,27 @@ async function runClaudeFreeform(
       "--disallowedTools",
       ...claudeReadDenials(config.path),
       ...claudeSkillEditDenials(context.skillDirectories),
+      ...permissions.denied,
       "--max-budget-usd",
       String(request.maxCostUsd),
       ...(model === undefined ? [] : ["--model", model]),
       ...(options.effort === undefined ? [] : ["--effort", options.effort]),
       ...claudeAddedDirectories(context),
+      ...(outDir === undefined || workspace === undefined
+        ? []
+        : ["--add-dir", outDir]),
     ];
+    const filesSection = outDir === undefined ? "" : freeformFilesPrompt(
+      outDir,
+      access,
+      `mcp__${DESIGN_TOOL_SERVER_NAME}__${RENDER_TOOL_NAME}`,
+    );
     let run;
     try {
       run = await runBoundedHarness({
         executable: claudeExecutable,
         cwd: workDir,
-        prompt: `${request.prompt}${context.promptSection}`,
+        prompt: `${request.prompt}${context.promptSection}${filesSection}`,
         timeLimitMs: Math.min(
           request.timeoutMs,
           options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
@@ -2368,25 +2498,17 @@ async function runClaudeFreeform(
       );
     }
     let answer = claudeFinalText(parser.state);
-    for (
-      const secret of [
-        assignment.leaseToken,
-        // The session credential is a bearer for this attempt and reaches the
-        // child through a file it can read, so anything it prints must be
-        // redacted exactly as the lease token is.
-        ...(assignment.sessionCredential === undefined
-          ? []
-          : [assignment.sessionCredential]),
-        ...credentialSecrets,
-        ...(
-          options.redactionSecrets ?? []
-        ),
-      ]
-    ) {
+    for (const secret of secrets) {
       if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
     }
     const changed = await changedContextFault(context, CLAUDE_FREEFORM_NAMING);
     if (changed) return changed;
+    let files: readonly FreeformFile[] = [];
+    if (outDir !== undefined) {
+      const collected = await collectFreeformFiles(outDir, assignment);
+      if (isFreeformFileFault(collected)) return collected;
+      files = redactFreeformFiles(collected, secrets);
+    }
     return await freeformOutcome({
       assignment,
       publish: options.publishFor(assignment),
@@ -2407,10 +2529,22 @@ async function runClaudeFreeform(
         model: parser.state.model ?? null,
         telemetry: { total_cost_usd: parser.state.totalCostUsd },
       },
+      files,
     });
   } finally {
+    await designGateway?.close().catch(() => undefined);
     await rm(config.root, { recursive: true }).catch(() => undefined);
   }
+}
+
+function mcpServersOf(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const servers = config["mcpServers"];
+  return servers !== null && typeof servers === "object" &&
+      !Array.isArray(servers)
+    ? servers as Record<string, unknown>
+    : {};
 }
 
 export const CLAUDE_MODEL_KEY_VARIABLES: ModelKeyVariables = {

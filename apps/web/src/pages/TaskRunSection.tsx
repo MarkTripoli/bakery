@@ -1590,6 +1590,7 @@ export function TaskRunSection(
   const lineFollowsSteps = run.data?.status === "completed";
   const stepSelectId = useId();
   const stepCount = steps.data?.items.length ?? 0;
+  const runBaseSha = run.data?.workspaceBaseSha ?? run.data?.baseSha ?? null;
   return (
     <section
       aria-labelledby="task-run-heading"
@@ -1638,6 +1639,18 @@ export function TaskRunSection(
         : null}
       {validRun && run.data?.parentRun != null
         ? <ParentRunLine parent={run.data.parentRun} />
+        : null}
+      {validRun && runBaseSha !== null
+        ? (
+          <p data-testid="run-base-commit" className={LINE}>
+            <ReferenceText
+              known={knownCommits([runBaseSha])}
+              text={t("tasks.run.baseCommit", {
+                sha: shortCommit(runBaseSha),
+              })}
+            />
+          </p>
+        )
         : null}
       {lineDocked || lineFollowsSteps ? null : runLine}
       {finishedText !== undefined && stepEvents === null

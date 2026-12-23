@@ -19,6 +19,7 @@ import {
   MAX_TEXT_PREVIEW_BYTES,
 } from "./artifact-media.ts";
 import { previewFacts } from "./preview-facts.ts";
+import { isHtmlMediaType } from "@bakery/contracts/design-files";
 import { formatFileSize } from "./file-size.ts";
 import { probeFromAnswer } from "./probe-answer.ts";
 import {
@@ -385,6 +386,21 @@ export function ArtifactPreviewBody(
             setFailedVersionId(versionId);
             onPlayFailed?.();
           },
+        }}
+      />
+    );
+  }
+  if (state.kind === "text" && isHtmlMediaType(mediaType)) {
+    return (
+      <ArtifactPreviewView
+        frame={frame}
+        label={label}
+        state="content"
+        footer={footer}
+        content={{
+          kind: "mock",
+          html: new TextDecoder().decode(content.data),
+          label,
         }}
       />
     );

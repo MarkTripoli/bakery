@@ -24,10 +24,14 @@ import {
   TASK_ACTION,
   TASK_MINUTES,
   TASK_PROMPT_MAX,
+  TASK_TOOL_NAMES,
   TASK_TOOLS,
   type TaskFields,
   type TaskHarness,
   type TaskProblem,
+  taskToolsRefused,
+  taskToolsShown,
+  taskWritesFiles,
   typedCost,
   typedTurns,
 } from "./task-step.ts";
@@ -35,6 +39,7 @@ import {
 export type TaskPanelProps = Readonly<{
   stepId: string;
   fields: TaskFields;
+  harness: string | null;
   onChange: ((fields: TaskFields, typing?: string) => void) | undefined;
   problems: Readonly<Partial<Record<TaskProblem["field"], string>>>;
   focus:
@@ -42,13 +47,32 @@ export type TaskPanelProps = Readonly<{
     | null;
 }>;
 
-const TOOL_NAMES: Readonly<Record<string, MessageKey>> = {
-  Read: "library.editor.task.tool.read",
-  Glob: "library.editor.task.tool.glob",
-  Grep: "library.editor.task.tool.grep",
-  WebSearch: "library.editor.task.tool.webSearch",
-  WebFetch: "library.editor.task.tool.webFetch",
-};
+function useToolList() {
+  const { translate, locale } = useI18n();
+  return (tools: readonly string[]) =>
+    new Intl.ListFormat(locale).format(
+      tools.map((tool) => translate(TASK_TOOL_NAMES[tool])),
+    );
+}
+
+function RefusedToolsWarning(
+  { tools, harness }: {
+    readonly tools: readonly string[] | null;
+    readonly harness: string | null;
+  },
+) {
+  const { translate } = useI18n();
+  const toolList = useToolList();
+  const refused = taskToolsRefused(tools, harness);
+  if (refused.length === 0) return null;
+  return (
+    <Notice tone="warning" data-testid="task-tools-claude-only">
+      {translate("library.editor.task.claudeOnly", {
+        tools: toolList(refused),
+      })}
+    </Notice>
+  );
+}
 
 const HARNESS_NAMES: Readonly<Record<TaskHarness, MessageKey>> = {
   claude: "machines.agent.claude",
@@ -97,12 +121,11 @@ function About({ stepId }: { readonly stepId: string }) {
   );
 }
 
-function ReadOnlyTask({ fields, stepId }: TaskPanelProps) {
-  const { translate, locale } = useI18n();
+function ReadOnlyTask({ fields, stepId, harness }: TaskPanelProps) {
+  const { translate } = useI18n();
   const timeName = useTimeName();
-  const tools = new Intl.ListFormat(locale).format(
-    (fields.tools ?? []).map((tool) => translate(TOOL_NAMES[tool])),
-  );
+  const toolList = useToolList();
+  const tools = toolList(fields.tools ?? []);
   const notSet = translate("library.editor.task.read.notSet");
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="task-fields">
@@ -129,6 +152,7 @@ function ReadOnlyTask({ fields, stepId }: TaskPanelProps) {
             tools: fields.tools === null ? notSet : tools,
           })}
       </p>
+      <RefusedToolsWarning tools={fields.tools} harness={harness} />
       <About stepId={stepId} />
     </div>
   );
@@ -139,7 +163,7 @@ function EditableTask(
     readonly onChange: (fields: TaskFields, typing?: string) => void;
   },
 ) {
-  const { fields, onChange, problems, focus } = props;
+  const { fields, onChange, problems, focus, harness } = props;
   const { translate } = useI18n();
   const timeName = useTimeName();
   const harnessLimit = useHarnessLimit();
@@ -172,6 +196,8 @@ function EditableTask(
     ? TASK_MINUTES
     : [...TASK_MINUTES, fields.minutes];
   const chosenTools = fields.tools ?? [];
+  const shownTools = taskToolsShown(fields.tools, harness);
+  const toolsRefused = taskToolsRefused(fields.tools, harness).length > 0;
   const advancedProblem = Object.keys(problems).some((field) =>
     field !== "prompt"
   );
@@ -314,10 +340,11 @@ function EditableTask(
             <p className="text-sm font-medium">
               {translate("library.editor.task.tools")}
             </p>
-            {problems.tools === undefined
+            {problems.tools === undefined || toolsRefused
               ? null
               : <Notice tone="error">{problems.tools}</Notice>}
-            {TASK_TOOLS.map((tool) => {
+            <RefusedToolsWarning tools={fields.tools} harness={harness} />
+            {shownTools.map((tool) => {
               const toolId = `${ids.tools}-${tool}`;
               const limit = harnessLimit(tool);
               return (
@@ -340,7 +367,7 @@ function EditableTask(
                       }}
                     />
                     <Label htmlFor={toolId}>
-                      {translate(TOOL_NAMES[tool])}
+                      {translate(TASK_TOOL_NAMES[tool])}
                     </Label>
                   </div>
                   {limit === null ? null : (
@@ -361,6 +388,8 @@ function EditableTask(
                   {translate(
                     fields.tools.length === 0
                       ? "library.editor.task.noTools"
+                      : taskWritesFiles(fields.tools)
+                      ? "library.editor.task.filesHelp"
                       : "library.editor.task.toolsHelp",
                   )}
                 </p>

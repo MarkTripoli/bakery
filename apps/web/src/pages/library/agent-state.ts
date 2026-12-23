@@ -44,6 +44,33 @@ export function summaryOf(
   };
 }
 
+export type AgentHarnesses = Readonly<Record<string, string>>;
+
+type HarnessVersion = Pick<AgentVersionResponse, "id" | "config">;
+type VersionList = Readonly<{ items: readonly HarnessVersion[] }>;
+type VersionsRead = Readonly<{ data?: VersionList | undefined }>;
+
+export function harnessesOf(reads: readonly VersionsRead[]): AgentHarnesses {
+  const found: Record<string, string> = {};
+  for (const read of reads) {
+    for (const version of read.data?.items ?? []) {
+      const harness = summaryOf(version).harness;
+      if (harness !== null) found[version.id] = harness;
+    }
+  }
+  return found;
+}
+
+export function harnessOfVersion(
+  harnesses: AgentHarnesses,
+  agentVersionId: string | null,
+): string | null {
+  if (agentVersionId === null || !Object.hasOwn(harnesses, agentVersionId)) {
+    return null;
+  }
+  return harnesses[agentVersionId];
+}
+
 /** The versions newest first (highest revision), so the one just made leads. */
 export function newestFirst(
   versions: readonly AgentVersionResponse[],

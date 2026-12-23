@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
-import { FIXED_CODING_PRESET } from "@bakery/contracts/workflow-presets";
+import {
+  FIXED_CODING_PRESET,
+  WORKFLOW_PRESET_IDS,
+} from "@bakery/contracts/workflow-presets";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 
 /**
@@ -19,6 +22,15 @@ export const TaskApprovalPolicySchema = z.object({
   ),
   gates: z.enum(["plan", "none"]).optional().describe(
     "Whether a preset run of this task pauses for a person to approve the plan it writes, used when neither the run request nor an earlier run of the task chose.",
+  ),
+  presetId: z.enum(WORKFLOW_PRESET_IDS).optional().describe(
+    "Workflow preset the person chose when creating the task, kept so the run started after the plan is approved uses that workflow.",
+  ),
+  agentId: z.uuid().optional().describe(
+    "Agent the person chose for the writing work when creating the task, kept for the run started after the plan is approved.",
+  ),
+  workerHostId: z.uuid().optional().describe(
+    "Machine the person chose when creating the task, kept for the run started after the plan is approved.",
   ),
 }).strict().describe(
   "Stage policy snapshot stored on a task at creation; its digest binds every approval to the policy in force.",

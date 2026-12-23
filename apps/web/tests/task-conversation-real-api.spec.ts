@@ -148,9 +148,12 @@ test(
       conversationId: string;
       status: string;
       currentRunId: string | null;
-      approvalPolicy: { plan: string };
+      approvalPolicy: { plan: string; presetId?: string };
     }>(page, `/v1/tasks/${taskId}`);
-    expect(task.approvalPolicy).toEqual({ plan: "human_approval" });
+    expect(task.approvalPolicy).toEqual({
+      plan: "human_approval",
+      presetId: "fixed-coding",
+    });
     expect(task.currentRunId).toBeNull();
     const conversationId = task.conversationId;
     await expect(conversationRegion(page)).toBeVisible();

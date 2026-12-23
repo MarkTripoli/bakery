@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { ArrowUpIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +24,8 @@ export type ComposerProps = Readonly<{
   runPaused?: boolean;
   runBlocked?: boolean;
   mentionField: MentionField;
+  modelPicker?: ReactNode;
+  modelNote?: string | null;
   onIntent: (value: DraftIntent) => void;
   onSend: () => void;
   onRetry: () => void;
@@ -39,6 +41,8 @@ export function Composer(
     runPaused = false,
     runBlocked = false,
     mentionField,
+    modelPicker = null,
+    modelNote = null,
     onIntent,
     onSend,
     onRetry,
@@ -208,64 +212,87 @@ export function Composer(
               )
               : null}
           </ToggleGroup>
-          <span className="ml-auto" />
-          {starting ? null : phase === "unknown"
-            ? (
-              <Button
-                type="button"
-                size="sm"
-                className="rounded-full px-4 pointer-coarse:h-11"
-                onClick={onRetry}
-                disabled={offline}
-              >
-                <RotateCwIcon aria-hidden="true" />
-                {t("tasks.conversation.composer.retry")}
-              </Button>
-            )
-            : (
-              <Button
-                type="submit"
-                size={labelled ? "sm" : "icon"}
-                className={cn(
-                  "rounded-full",
-                  labelled
-                    ? "px-4 pointer-coarse:h-11"
-                    : "size-9 pointer-coarse:size-11",
-                )}
-                aria-describedby={mentionField.sendReason !== null
-                  ? reasonId
-                  : undefined}
-                disabled={!canSend}
-                aria-busy={phase === "sending" || undefined}
-              >
-                {phase === "sending"
-                  ? (
-                    <LoaderCircleIcon
-                      aria-hidden="true"
-                      className="animate-spin"
-                    />
-                  )
-                  : <ArrowUpIcon aria-hidden="true" />}
-                <span className={labelled ? undefined : "sr-only"}>
+          <div
+            data-slot="composer-actions"
+            className="ml-auto flex max-w-full min-w-0 items-center justify-end gap-1"
+          >
+            {starting || modelPicker === null
+              ? null
+              : (
+                <div data-slot="composer-model" className="min-w-0">
+                  {modelPicker}
+                </div>
+              )}
+            {starting ? null : phase === "unknown"
+              ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="shrink-0 rounded-full px-4 pointer-coarse:h-11"
+                  onClick={onRetry}
+                  disabled={offline}
+                >
+                  <RotateCwIcon aria-hidden="true" />
+                  {t("tasks.conversation.composer.retry")}
+                </Button>
+              )
+              : (
+                <Button
+                  type="submit"
+                  size={labelled ? "sm" : "icon"}
+                  className={cn(
+                    "shrink-0 rounded-full",
+                    labelled
+                      ? "px-4 pointer-coarse:h-11"
+                      : "size-9 pointer-coarse:size-11",
+                  )}
+                  aria-describedby={mentionField.sendReason !== null
+                    ? reasonId
+                    : undefined}
+                  disabled={!canSend}
+                  aria-busy={phase === "sending" || undefined}
+                >
                   {phase === "sending"
-                    ? mentionField.sendLabel !== null
-                      ? t("mentions.offer.sending")
-                      : t("tasks.conversation.composer.sending")
-                    : failedOffer !== null
-                    ? t("mentions.failed.retry")
-                    : mentionField.sendLabel ??
-                      t("tasks.conversation.composer.send")}
-                </span>
-              </Button>
-            )}
+                    ? (
+                      <LoaderCircleIcon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : <ArrowUpIcon aria-hidden="true" />}
+                  <span className={labelled ? undefined : "sr-only"}>
+                    {phase === "sending"
+                      ? mentionField.sendLabel !== null
+                        ? t("mentions.offer.sending")
+                        : t("tasks.conversation.composer.sending")
+                      : failedOffer !== null
+                      ? t("mentions.failed.retry")
+                      : mentionField.sendLabel ??
+                        t("tasks.conversation.composer.send")}
+                  </span>
+                </Button>
+              )}
+          </div>
         </div>
       </div>
-      {steering !== null || mentionField.sendReason !== null || tooLong
+      {steering !== null || mentionField.sendReason !== null || tooLong ||
+          modelNote !== null
         ? (
           <p
             data-slot="composer-note"
             className="px-1 text-xs leading-relaxed text-muted-foreground"
           >
+            {modelNote !== null
+              ? (
+                <span
+                  data-slot="model-note"
+                  role="status"
+                  className="block text-amber-700 dark:text-amber-300"
+                >
+                  {modelNote}
+                </span>
+              )
+              : null}
             {mentionField.sendReason !== null
               ? (
                 <span id={reasonId} role="status" className="block">

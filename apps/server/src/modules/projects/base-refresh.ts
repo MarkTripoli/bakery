@@ -25,11 +25,13 @@ export type BaseRefreshOutcome =
   | "check_running"
   | "head_unknown"
   | "current"
+  | "head_not_ready"
   | "check_started"
   | "check_refused";
 
 export type BaseRefreshSteps = {
   observedBase(): Promise<string | null>;
+  checkedBase?(): Promise<string | null>;
   checkRunning(): Promise<boolean>;
   readHead(): Promise<string | null>;
   startCheck(): Promise<void>;
@@ -54,6 +56,10 @@ export async function refreshStaleBase(
   }
   if (head === null) return "head_unknown";
   if (head === observed) return "current";
+  const checked = steps.checkedBase === undefined
+    ? null
+    : await steps.checkedBase();
+  if (head === checked) return "head_not_ready";
   try {
     await steps.startCheck();
   } catch (error) {
@@ -63,7 +69,30 @@ export async function refreshStaleBase(
   return "check_started";
 }
 
-async function latestDefaultBranchBase(
+async function activeDefaultBranchBase(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<string | null> {
+  const result = await transaction.query<{ base_sha: string }>(
+    `select o.base_sha
+       from bakery.repositories r
+       join bakery.repository_profiles p
+         on p.organization_id = r.organization_id and p.id = r.active_profile_id
+       join bakery.repository_profile_observations o
+         on o.organization_id = p.organization_id and o.repository_id = r.id
+        and o.profile_id = p.id and o.profile_revision = p.revision
+        and o.profile_digest = p.digest
+      where r.organization_id = $1 and r.id = $2 and r.archived_at is null
+        and p.config->'branches'->>'base' = r.default_branch
+      order by o.observed_at desc, o.id desc
+      limit 1`,
+    [organizationId, repositoryId],
+  );
+  return result.rows[0]?.base_sha ?? null;
+}
+
+async function latestCheckedDefaultBranchBase(
   transaction: PgTransactionClient,
   organizationId: string,
   repositoryId: string,
@@ -76,7 +105,6 @@ async function latestDefaultBranchBase(
        join bakery.repository_profiles p
          on p.organization_id = o.organization_id and p.id = o.profile_id
       where r.organization_id = $1 and r.id = $2 and r.archived_at is null
-        and r.active_profile_id is not null
         and p.config->'branches'->>'base' = r.default_branch
       order by o.observed_at desc, o.id desc
       limit 1`,
@@ -119,6 +147,7 @@ export type RepositoryScope = {
 type Prepared = {
   source: ConnectedRepositoryRow;
   observed: string | null;
+  checked: string | null;
   running: boolean;
   mint: ConnectedTokenMint;
 };
@@ -141,7 +170,12 @@ async function prepare(
     source.installationStatus !== "enabled" || prepareToken === null ||
     dependencies.listBranches === undefined
   ) return null;
-  const observed = await latestDefaultBranchBase(
+  const observed = await activeDefaultBranchBase(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const checked = await latestCheckedDefaultBranchBase(
     transaction,
     scope.organizationId,
     scope.repositoryId,
@@ -154,7 +188,7 @@ async function prepare(
   const mint = observed === null || running
     ? noTokenNeeded
     : await prepareToken(transaction, source);
-  return { source, observed, running, mint };
+  return { source, observed, checked, running, mint };
 }
 
 export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
@@ -171,6 +205,7 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
     }
     return await refreshStaleBase({
       observedBase: () => Promise.resolve(prepared.observed),
+      checkedBase: () => Promise.resolve(prepared.checked),
       checkRunning: () => Promise.resolve(prepared.running),
       readHead: async () => {
         const deadline = new AbortController();
@@ -318,13 +353,16 @@ export function createRunStartBase(
   },
 ): RunStartBase {
   const refresh = createBaseRefresh(dependencies);
-  return async (scope, signal) => {
-    const startedAt = Date.now();
+  const settleOnce = async (
+    scope: RepositoryScope,
+    signal: AbortSignal,
+    startedAt: number,
+  ): Promise<RunStartBaseResult> => {
     const refreshMs = runStartWaitMs({
       capMs: Number.POSITIVE_INFINITY,
       budgetMs: dependencies.budgetMs,
       reserveMs: dependencies.reserveMs,
-      elapsedMs: 0,
+      elapsedMs: Date.now() - startedAt,
     });
     const refreshed = await raceBudget(refresh(scope), refreshMs, signal);
     if (refreshed === "timed_out") {
@@ -361,6 +399,16 @@ export function createRunStartBase(
       throw error;
     }
   };
+  return async (scope, signal) => {
+    const startedAt = Date.now();
+    const first = await settleOnce(scope, signal, startedAt);
+    if (!settledSomeoneElsesCheck(first)) return first;
+    return await settleOnce(scope, signal, startedAt);
+  };
+}
+
+function settledSomeoneElsesCheck(result: RunStartBaseResult): boolean {
+  return result.outcome === "check_running" && result.check === "settled";
 }
 
 export type BaseRefreshWatcher = Readonly<{
