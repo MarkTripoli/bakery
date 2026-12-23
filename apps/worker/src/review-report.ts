@@ -91,6 +91,19 @@ export const ReviewerFindingSchema = z.strictObject({
 
 export type ReviewerFinding = z.output<typeof ReviewerFindingSchema>;
 
+export const PLAN_QUESTION_CATEGORY = "plan-question";
+export const PLAN_QUESTION_TITLE = "Finding contradicts the accepted plan";
+
+export function withPlanQuestionsNonBlocking(
+  findings: readonly ReviewerFinding[],
+): ReviewerFinding[] {
+  return findings.map((finding) =>
+    finding.category === PLAN_QUESTION_CATEGORY
+      ? { ...finding, severity: "note" }
+      : finding
+  );
+}
+
 /** The whole answer of a reviewer model. */
 export const ReviewerModelOutputSchema = z.strictObject({
   findings: z.array(ReviewerFindingSchema).max(REVIEWER_MODEL_FINDINGS_MAX)
