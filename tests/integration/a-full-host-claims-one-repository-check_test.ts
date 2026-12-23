@@ -4,6 +4,10 @@ import {
   type PgDatabase,
   withPgTransaction,
 } from "../../apps/server/src/platform/database.ts";
+import {
+  type Transact,
+  waitForBaseCheck,
+} from "../../apps/server/src/modules/projects/base-refresh.ts";
 import { createClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import type { WorkerIdentity } from "../../packages/persistence/src/types.ts";
 import { seedPresetRepository } from "../helpers/fixed-coding-preset.ts";
@@ -207,6 +211,37 @@ async function runInspectAttempt(
   );
 }
 
+async function runBuildAttempt(
+  fixture: WorkerFixture,
+  repository: Repository,
+  identity: WorkerIdentity,
+): Promise<void> {
+  const jobId = await queueBuildJob(fixture, repository);
+  await fixture.pgDatabase.query(
+    `update bakery.jobs set status = 'running', current_fence = 1
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId],
+  );
+  await fixture.pgDatabase.query(
+    `insert into bakery.job_attempts (
+       id, organization_id, job_id, worker_host_id, worker_session_id,
+       worker_session_generation, attempt_no, fence, lease_token_hash,
+       lease_expires_at, status, started_at
+     ) values ($1, $2, $3, $4, $5, $6::bigint, 1, 1, $7,
+               clock_timestamp() + interval '30 minutes', 'running',
+               clock_timestamp())`,
+    [
+      crypto.randomUUID(),
+      fixture.organizationId,
+      jobId,
+      identity.host.id,
+      identity.host.workerSessionId,
+      identity.host.workerSessionGeneration,
+      `lease-${jobId}`,
+    ],
+  );
+}
+
 const withFixture = <T>(work: (fixture: WorkerFixture) => Promise<T>) =>
   withWorkerFixture(work);
 
@@ -228,6 +263,44 @@ test("a full host claims a queued repository check", () =>
       ]),
       inspectId,
     );
+  }));
+
+test("a run start waits on the check a busy host claimed and proceeds once it settles", () =>
+  withFixture(async (fixture) => {
+    const repository = await seedPresetRepository(fixture.pgDatabase, fixture);
+    const worker = await registeredWorker(fixture, {
+      name: "full-host-run-start",
+      capabilities: workerFixtureCapabilities,
+    });
+    const identity = await identityOf(
+      fixture,
+      worker.registration.workerHostId,
+    );
+    await runBuildAttempt(fixture, repository, identity);
+    const inspectId = await queueInspectJob(fixture, repository, true);
+    const transact: Transact = (work) =>
+      withPgTransaction(fixture.runtimePgDatabase, work);
+    const scope = {
+      organizationId: fixture.organizationId,
+      repositoryId: repository.repositoryId,
+    };
+    const signal = new AbortController().signal;
+    assertEquals(
+      await pickedJob(fixture.runtimePgDatabase, identity, [
+        "repository.inspect",
+      ]),
+      inspectId,
+    );
+    const waiting = waitForBaseCheck(transact, scope, {
+      signal,
+      pollMs: 10,
+    });
+    await fixture.pgDatabase.query(
+      `update bakery.jobs set status = 'completed'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, inspectId],
+    );
+    assertEquals(await waiting, "settled");
   }));
 
 test("a full host with only a build step claims nothing", () =>
