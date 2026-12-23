@@ -1114,6 +1114,26 @@ export async function getWorker(
   );
 }
 
+export function resolveWorkerDesiredMode(
+  input: { status?: string | undefined; desiredMode?: string | undefined },
+  hostStatus: string,
+): string | undefined {
+  if (input.status !== undefined && input.desiredMode !== undefined) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  const desiredMode = input.desiredMode ??
+    (input.status === undefined
+      ? undefined
+      : WORKER_UPDATE_STATUS_DESIRED_MODE[input.status] ?? "accepting");
+  if (
+    desiredMode !== undefined && hostStatus === "revoked" &&
+    desiredMode !== "revoked"
+  ) {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
+  return desiredMode;
+}
+
 export async function updateWorker(
   context: Context<{ Variables: AuthVariables }>,
   options: ExecutionRouteOptions,
@@ -1158,12 +1178,8 @@ export async function updateWorker(
         if (expectedVersion !== undefined && expectedVersion !== host.version) {
           throw new StandardError({ code: "PRECONDITION_FAILED" });
         }
-        if (input.status !== undefined) {
-          const desiredMode = WORKER_UPDATE_STATUS_DESIRED_MODE[input.status] ??
-            "accepting";
-          if (host.status === "revoked" && desiredMode !== "revoked") {
-            throw new StandardError({ code: "STATE_CONFLICT" });
-          }
+        const desiredMode = resolveWorkerDesiredMode(input, host.status);
+        if (desiredMode !== undefined) {
           await transaction.query(
             `update bakery.worker_hosts
            set desired_mode = $3, updated_at = current_timestamp,
