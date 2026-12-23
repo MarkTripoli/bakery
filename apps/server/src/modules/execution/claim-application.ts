@@ -55,6 +55,8 @@ import {
 import { meteredModelWorkOnly } from "@bakery/persistence/model-key-coverage";
 import { readRepositoryCheckHostsForJob } from "../projects/check-hosts.ts";
 
+const REPOSITORY_INSPECT_ACTION = "repository.inspect";
+
 export type ClaimInput = z.output<typeof contractSchemas.WorkerClaim>;
 
 export type ClaimResult =
@@ -390,7 +392,14 @@ export async function executeClaim(
         });
         return { status: 204 as const, replayed: false };
       };
-      if (activeAttempts >= BigInt(identity.host.slots)) {
+      const slots = BigInt(identity.host.slots);
+      const reservedForInspect = activeAttempts >= slots;
+      if (
+        reservedForInspect &&
+        (activeAttempts > slots ||
+          (supportedActions !== undefined &&
+            !supportedActions.includes(REPOSITORY_INSPECT_ACTION)))
+      ) {
         return await saveNoAssignmentReplay();
       }
       // One dispatch decision shared with the dispatch-blockers projection:
@@ -420,7 +429,10 @@ export async function executeClaim(
         requestedCapabilities: keyCoversModel
           ? [...new Set([...claimableCapabilities, "model"])]
           : claimableCapabilities,
-        supportedActions,
+        supportedActions: reservedForInspect
+          ? [REPOSITORY_INSPECT_ACTION]
+          : supportedActions,
+        reservedForInspect,
         metadata,
         principalId: identity.host.principalId,
         meteredModelOnly: keyCoversModel,

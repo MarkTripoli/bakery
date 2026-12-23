@@ -179,7 +179,7 @@ test("claim proceeds to job lookup on a fresh accepting host", async () => {
   assertEquals(calls.jobLookups, 1);
 });
 
-test("a full slot refuses before the gate is consulted", async () => {
+test("a full slot looks only for the reserved repository check", async () => {
   const { result, calls } = claimWith({
     status: "online",
     desiredMode: "accepting",
@@ -188,7 +188,20 @@ test("a full slot refuses before the gate is consulted", async () => {
     activeAttempts: 1n,
   });
   assertEquals(await result, { status: 204, replayed: false });
-  assertEquals(calls.gates, 0);
+  assertEquals(calls.jobLookups, 1);
+  assertEquals(calls.lookup?.supportedActions, ["repository.inspect"]);
+  assertEquals(calls.lookup?.reservedForInspect, true);
+});
+
+test("a host past its reserved slot refuses without a lookup", async () => {
+  const { result, calls } = claimWith({
+    status: "online",
+    desiredMode: "accepting",
+    heartbeatAgeSeconds: 5,
+    slots: 1,
+    activeAttempts: 2n,
+  });
+  assertEquals(await result, { status: 204, replayed: false });
   assertEquals(calls.jobLookups, 0);
 });
 
