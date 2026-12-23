@@ -1561,12 +1561,21 @@ export function registerWorkerRepairCases(): void {
         );
         if ("status" in request) throw new Error("NOT_A_REQUEST");
         const prompt = buildRepairPrompt(request);
-        assertStringIncludes(prompt, "Code that a finding asked to remove stays removed");
+        assertStringIncludes(
+          prompt,
+          "Code that a finding asked to remove stays removed",
+        );
         assertStringIncludes(prompt, "change the check or test instead");
         assertStringIncludes(prompt, '"findingId": "F1"');
-        assertStringIncludes(prompt, '"mustNotUndo": "Remove the legacy fallback."');
+        assertStringIncludes(
+          prompt,
+          '"mustNotUndo": "Remove the legacy fallback."',
+        );
         assertStringIncludes(prompt, '"findingId": "F2"');
-        assertStringIncludes(prompt, '"mustNotUndo": "Delete the unused cache."');
+        assertStringIncludes(
+          prompt,
+          '"mustNotUndo": "Delete the unused cache."',
+        );
       } finally {
         await disposeRepository(repository);
       }
