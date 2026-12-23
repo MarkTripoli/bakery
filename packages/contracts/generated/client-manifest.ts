@@ -8224,6 +8224,54 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/step-questions",
+      "action": "worker.askStepQuestion",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WorkerStepQuestionAsk",
+      "output": "WorkerStepQuestionAsked",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/step-replies",
+      "action": "worker.takeStepReply",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerStepReply",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
       "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifacts",
@@ -24091,6 +24139,8 @@ export const clientManifest = {
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.askStepQuestion",
+            "worker.takeStepReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -42304,6 +42354,30 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
     },
+    "WorkerStepQuestionAsk": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The question as the agent asked it. WorkerStepQuestionAsk.prompt must contain at least 1 characters. WorkerStepQuestionAsk.prompt must contain at most 4000 characters."
+        },
+        "harnessSessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The harness session the agent runs in; the reply is delivered to this same session. WorkerStepQuestionAsk.harnessSessionId must contain at least 1 characters. WorkerStepQuestionAsk.harnessSessionId must contain at most 200 characters."
+        }
+      },
+      "required": [
+        "prompt",
+        "harnessSessionId"
+      ],
+      "additionalProperties": false,
+      "description": "A question the agent of a running step asks the person in the task chat, sent by the worker holding the attempt's live lease together with the harness session the agent runs in."
+    },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -42820,6 +42894,64 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential."
+    },
+    "WorkerStepQuestionAsked": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The question the person answers in the task conversation."
+        }
+      },
+      "required": [
+        "questionId"
+      ],
+      "additionalProperties": false,
+      "description": "The task-chat question stored for a step's agent. Asking again for the same step and harness session while that question is unanswered returns the same question."
+    },
+    "WorkerStepReply": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The answered question, or null when there is no reply to take."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerStepReply.questionId may be null in this transport value."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The reply to hand to the same agent session, or null when there is no reply to take."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerStepReply.text may be null in this transport value."
+        }
+      },
+      "required": [
+        "questionId",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "The reply a person gave to a waiting step's question, taken by the worker holding the attempt's live lease. A retried take returns the same reply until the agent asks its next question."
     },
     "CoordinationPlan": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -59796,6 +59928,8 @@ export const clientManifest = {
                   "worker.repositoryBaseBundle",
                   "worker.tools.secrets",
                   "worker.attemptAccountPlacement",
+                  "worker.askStepQuestion",
+                  "worker.takeStepReply",
                   "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
@@ -88422,6 +88556,8 @@ export const clientManifest = {
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.askStepQuestion",
+            "worker.takeStepReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
