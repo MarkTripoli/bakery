@@ -109,6 +109,11 @@ import {
   unfixedCauseFindings,
 } from "./reported-cause.ts";
 import {
+  UNWIRED_EXPORT_CATEGORY,
+  UNWIRED_EXPORT_TITLE,
+  unwiredExportFindingsFor,
+} from "./unwired-exports.ts";
+import {
   PULL_REQUEST_BASE_UNKNOWN,
   pullRequestDiffRange,
 } from "./pull-request-base.ts";
@@ -452,6 +457,7 @@ export function reviewPrompt(input: {
   readonly commentCheck?: readonly string[];
   readonly browserSpecCheck?: string;
   readonly unfixedCause?: readonly ReviewerFinding[];
+  readonly unwiredExports?: readonly ReviewerFinding[];
   readonly contextSection?: string;
   readonly skillSection?: string;
   readonly phase?: DocumentPhase;
@@ -500,6 +506,13 @@ export function reviewPrompt(input: {
           input.commentCheck.join("\n")
         }`,
     ]),
+    ...(input.unwiredExports === undefined || input.unwiredExports.length === 0
+      ? []
+      : [
+        `Bakery's deterministic wiring check found exports this diff adds that nothing imports or calls, and reports them as blocking findings with the category "${UNWIRED_EXPORT_CATEGORY}" and the title "${UNWIRED_EXPORT_TITLE}" itself, so do not repeat them:\n${
+          input.unwiredExports.map(({ detail }) => detail).join("\n")
+        }`,
+      ]),
     ...(input.browserSpecCheck === undefined ? [] : [input.browserSpecCheck]),
     "Answer with one structured object holding `findings`, empty when you found nothing that needs attention.",
     "",
@@ -560,6 +573,17 @@ export function withUnfixedCauseFindings(
   );
   if (unfixedCause.length === 0 || modelReportsCause) return [...findings];
   return [...unfixedCause, ...findings];
+}
+
+export function withUnwiredExportFindings(
+  findings: readonly ReviewerFinding[],
+  unwired: readonly ReviewerFinding[],
+): ReviewerFinding[] {
+  const modelReports = findings.some(({ category, title }) =>
+    category === UNWIRED_EXPORT_CATEGORY && title === UNWIRED_EXPORT_TITLE
+  );
+  if (unwired.length === 0 || modelReports) return [...findings];
+  return [...unwired, ...findings];
 }
 
 function structuredOutput(record: JsonObject): unknown {
@@ -864,8 +888,13 @@ async function executeReview(
       diffTruncated: diff.truncated,
       topLevelEntries: await topLevelEntriesOf(layout.worktree),
     });
+    const unwiredExports = await unwiredExportFindingsFor(
+      layout.worktree,
+      diff.text,
+    );
     const prompt = reviewPrompt({
       unfixedCause,
+      unwiredExports,
       contextSection: context.documentSection,
       skillSection: context.skillSection,
       phase,
@@ -1020,7 +1049,10 @@ async function executeReview(
       },
       withBrowserSpecFindings(
         withCommentFindings(
-          withUnfixedCauseFindings(answer.data.findings, unfixedCause),
+          withUnwiredExportFindings(
+            withUnfixedCauseFindings(answer.data.findings, unfixedCause),
+            unwiredExports,
+          ),
           addedComments,
         ),
         browserSpecs,
