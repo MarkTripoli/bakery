@@ -9,7 +9,15 @@ import {
   runClaimLoop,
 } from "../../apps/worker/src/supervisor-claims.ts";
 import type { SupervisorState } from "../../apps/worker/src/supervisor-state.ts";
-import type { ServerWorkerBuild } from "../../apps/worker/src/worker-update.ts";
+import {
+  createWorkerUpdater,
+  type ServerWorkerBuild,
+  UPDATE_REQUEST_FILE,
+} from "../../apps/worker/src/worker-update.ts";
+import { nonmodelAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 
 const ATTEMPT_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -196,6 +204,10 @@ function loopingState(build: ServerWorkerBuild | null): Probe {
   Object.assign(state.spool as object, { attemptIds: () => [] });
   Object.assign(state.registrationStore as object, {
     savePendingClaim: () => Promise.resolve({ workerHostId: "host" }),
+    savePendingClaimKey: () => {
+      probe.clearedClaimKeys += 1;
+      return Promise.resolve({ workerHostId: "host" });
+    },
   });
   Object.assign(state.client as object, {
     claim: () => {
@@ -238,6 +250,102 @@ test("the claim loop with a refused update keeps sleeping the base backoff witho
   await runClaimLoop(probe.state, loopCallbacks);
   assertEquals(probe.sleeps, [10, 10, 10]);
   assertEquals(probe.acceptedBuilds.length, 3);
+});
+
+const STALE_VERSION = "0.0.0-build.aaaaaaaaaaaa";
+const UPDATED_VERSION = "0.0.0-build.bbbbbbbbbbbb";
+const HOST_ID = "22222222-2222-4222-8222-222222222222";
+
+function checkoutUpdater(
+  stateDir: string,
+  version: string,
+  restarts: { count: number },
+) {
+  return createWorkerUpdater({
+    stateDir,
+    serverUrl: "https://worker.example.test/",
+    version,
+    platform: "linux",
+    arch: "x64",
+    checkoutCommit: version.slice(version.lastIndexOf(".") + 1),
+    protocol: 2,
+    fetch: () => Promise.reject(new Error("NO_NETWORK_IN_TEST")),
+    now: () => new Date(),
+    selfCheck: () => Promise.resolve(true),
+    log: () => undefined,
+  }, {
+    isIdle: () => true,
+    beginRestart: () => Promise.resolve(true),
+    endRestart: () => Promise.resolve(),
+    restart: () => {
+      restarts.count += 1;
+    },
+  });
+}
+
+test("a stale checkout is updated through the real updater and the updated checkout then runs the job", async () => {
+  const directory = await makeTempDir({ prefix: "bakery-stale-claim-" });
+  try {
+    const restarts = { count: 0 };
+    const staleUpdater = await checkoutUpdater(
+      directory,
+      STALE_VERSION,
+      restarts,
+    );
+    assert(staleUpdater !== null);
+    const stale = loopingState({ ...NEWER_BUILD, version: UPDATED_VERSION });
+    stale.state.workerUpdate = staleUpdater;
+    await runClaimLoop(stale.state, loopCallbacks);
+    assertEquals(stale.claims, 1);
+    assertEquals(stale.handedBack.length, 1);
+    assertEquals(restarts.count, 1);
+    assertEquals(staleUpdater.claimsClosed(), true);
+    assertEquals(
+      JSON.parse(await readFile(join(directory, UPDATE_REQUEST_FILE), "utf8")),
+      { checkout: "bbbbbbbbbbbb" },
+    );
+
+    const assignment = { ...nonmodelAssignment(), workerHostId: HOST_ID };
+    const updatedUpdater = await checkoutUpdater(
+      directory,
+      UPDATED_VERSION,
+      restarts,
+    );
+    assert(updatedUpdater !== null);
+    const updated = loopingState(null);
+    const updatedState = updated.state as unknown as Record<string, unknown>;
+    Object.assign(updatedState, {
+      workerUpdate: updatedUpdater,
+      processSessionId: crypto.randomUUID(),
+      registration: { workerHostId: HOST_ID },
+      terminationEvidence: new Set(),
+      publicationAuthorities: new Map(),
+      sleep: () => {
+        updatedState.stopping = true;
+        return Promise.resolve();
+      },
+    });
+    const updatedClient = claimingClient(assignment);
+    Object.assign(updatedState.client as object, {
+      claim: updatedClient.claim.bind(updatedClient),
+    });
+    Object.assign(updatedState.registrationStore as object, {
+      savePendingClaim: () => Promise.resolve({ workerHostId: HOST_ID }),
+      commitClaimAssignment: () => Promise.resolve({ workerHostId: HOST_ID }),
+    });
+    const executed: string[] = [];
+    await runClaimLoop(updated.state, {
+      ...loopCallbacks,
+      executeAssignment: (job) => {
+        executed.push(job.attemptId);
+        return Promise.resolve();
+      },
+    });
+    assertEquals(executed, [assignment.attemptId]);
+    assertEquals(restarts.count, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("repeated unreadable assignments never throw and keep clearing the claim key", async () => {

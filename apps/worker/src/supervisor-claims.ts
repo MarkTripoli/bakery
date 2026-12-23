@@ -5,7 +5,11 @@ import {
 import { isHarnessEditAction } from "./harness-common.ts";
 import { RPI_RESEARCH_ACTION } from "./harness-rpi.ts";
 import { publicationAuthorityForAssignment } from "./supervisor-recovery.ts";
-import type { JobAssignment, PersistedActiveAssignment } from "./types.ts";
+import type {
+  JobAssignment,
+  PersistedActiveAssignment,
+  WorkerResultRequest,
+} from "./types.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
 import {
   claimableCapabilities,
@@ -109,27 +113,35 @@ async function returnUnreadableAssignment(
   state: SupervisorState,
   error: WorkerAssignmentUnreadableError,
 ): Promise<void> {
-  if (error.attemptId === undefined || error.lease === undefined) return;
+  if (error.attemptId === undefined || error.lease === undefined) {
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "assignment_hand_back_without_lease_proof",
+      attemptId: error.attemptId ?? null,
+    }));
+    return;
+  }
   try {
+    const retryableResult = {
+      leaseToken: error.lease.leaseToken,
+      fence: error.lease.fence,
+      localSeq: state.spool.journalState(error.attemptId).nextLocalSeq,
+      workerSessionId: state.processSessionId,
+      workerSessionGeneration: state.processSessionGeneration,
+      status: "failed",
+      fault: {
+        type: "about:blank",
+        title: "Worker cannot read the assignment",
+        status: 500,
+        detail: "The worker is out of date and cannot read this assignment.",
+        code: error.code,
+        requestId: crypto.randomUUID(),
+        retryable: true,
+      },
+    } as WorkerResultRequest;
     await state.client.postResult(
       error.attemptId,
-      {
-        leaseToken: error.lease.leaseToken,
-        fence: error.lease.fence,
-        localSeq: state.spool.journalState(error.attemptId).nextLocalSeq,
-        workerSessionId: state.processSessionId,
-        workerSessionGeneration: state.processSessionGeneration,
-        status: "failed",
-        fault: {
-          type: "about:blank",
-          title: "Worker cannot read the assignment",
-          status: 500,
-          detail: "The worker is out of date and cannot read this assignment.",
-          code: error.code,
-          requestId: crypto.randomUUID(),
-          retryable: true,
-        },
-      },
+      retryableResult,
       crypto.randomUUID(),
       state.lifecycleController.signal,
     );
