@@ -773,6 +773,9 @@ export async function main(
       autoUpdate: optionalEnvironmentValue("BAKERY_WORKER_AUTO_UPDATE"),
       buildTrustFile: optionalEnvironmentValue("BAKERY_WORKER_BUILD_TRUST"),
       startPath: optionalEnvironmentValue("BAKERY_WORKER_START"),
+      checkoutCommit: optionalEnvironmentValue(
+        "BAKERY_WORKER_CHECKOUT_COMMIT",
+      ),
       protocol: WORKER_PROTOCOL_VERSION,
       fetch: (input, init) => fetch(input, init),
       now: () => new Date(),

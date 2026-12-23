@@ -539,6 +539,15 @@ accepted heartbeat. A rolled-back version is not tried again until the
 server's version changes. `BAKERY_WORKER_AUTO_UPDATE=off` turns updates off
 for people who pin a published release.
 
+A worker started by `run-worker.sh` from a git checkout has no release root.
+When the server's version is a `0.0.0-build.<12 hex>` build that differs from
+the checkout's, the worker waits until it is idle, writes
+`update-request.json` with the build's commit prefix and exits 75. The launcher
+then runs `update-checkout.sh` outside the sandbox, which refuses a dirty tree,
+fetches `origin`, detaches HEAD at the commit and starts the launcher again. A
+refused update is recorded in `update-refused.json` and the worker keeps
+running its old commit.
+
 **Machines page.** The server keeps the reported version and update state
 (`current`, `waiting_for_idle`, `downloading`, `restarting`, `failed`,
 `rolled_back`, `key_changed`, `needs_relink`) and the rollback reason
