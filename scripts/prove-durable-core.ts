@@ -339,7 +339,27 @@ type PermissionSnapshot = {
   readonly acl: string;
   readonly grantCommand: "chmod" | "setfacl";
   readonly grantArgs: readonly string[];
+  readonly namedUid?: number;
 };
+
+function uidOutsideMap(uidMap: string, uid: number): boolean {
+  const ranges = uidMap.trim().split("\n").map((line) =>
+    line.trim().split(/\s+/).map(Number)
+  );
+  return ranges.every((range) => {
+    const [first, , count] = range;
+    return range.length === 3 && range.every(Number.isSafeInteger) &&
+      (uid < first! || uid >= first! + count!);
+  });
+}
+
+async function isUnmappedUid(uid: number): Promise<boolean> {
+  try {
+    return uidOutsideMap(await readFile("/proc/self/uid_map", "utf8"), uid);
+  } catch {
+    return false;
+  }
+}
 
 function boundedRedacted(
   value: string,
@@ -932,8 +952,8 @@ async function captureDevContainerPermissionSnapshots(
     },
   ];
   return await Promise.all(
-    entries.map((entry) =>
-      capturePermissionSnapshot(
+    entries.map(async (entry) => ({
+      ...await capturePermissionSnapshot(
         entry.path,
         runner,
         root,
@@ -947,8 +967,9 @@ async function captureDevContainerPermissionSnapshots(
         ],
         entry.recursive,
         entry.label,
-      )
-    ),
+      ),
+      namedUid: uid,
+    })),
   );
 }
 
@@ -964,9 +985,11 @@ async function grantPermissionAccess(
       snapshot.grantArgs,
       commandOptions(root, env),
     );
-    if (!result.success) {
-      throw new Error(`DURABLE_CORE_PERMISSION_GRANT_FAILED:${snapshot.path}`);
-    }
+    if (result.success) continue;
+    if (
+      snapshot.namedUid !== undefined && await isUnmappedUid(snapshot.namedUid)
+    ) continue;
+    throw new Error(`DURABLE_CORE_PERMISSION_GRANT_FAILED:${snapshot.path}`);
   }
 }
 
