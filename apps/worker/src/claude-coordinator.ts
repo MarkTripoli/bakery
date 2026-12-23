@@ -6,6 +6,8 @@ import {
   type ClaudeHarnessOptions,
 } from "./claude-harness.ts";
 import {
+  type ClaudeStructuredCallRequest,
+  type ClaudeStructuredCallResult,
   dataBlockJson,
   runClaudeStructuredCall,
 } from "./claude-structured-call.ts";
@@ -27,7 +29,8 @@ export const CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS = 180_000;
 /** Default reasoning effort of coordinator turns. */
 export const CLAUDE_COORDINATOR_DEFAULT_EFFORT = "low";
 
-const COORDINATOR_TOOLS = "Read,Glob,Grep";
+const COORDINATOR_RETRY_DELAYS_MS: readonly number[] = [500, 1_500];
+const COORDINATOR_TOOLS ="Read,Glob,Grep";
 const FAULT_TITLE = "The Claude Code coordinator could not complete the turn";
 
 function fault(
@@ -123,6 +126,56 @@ async function gitDirty(
   }
 }
 
+type TransientFailure = Extract<
+  ClaudeStructuredCallResult,
+  { kind: "exit_nonzero" | "invalid_stream" }
+>;
+
+function isTransientFailure(
+  call: ClaudeStructuredCallResult,
+): call is TransientFailure {
+  return call.kind === "exit_nonzero" || call.kind === "invalid_stream";
+}
+
+function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, delayMs);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+async function runWithTransientRetries(
+  assignment: JobAssignment,
+  options: ClaudeHarnessOptions,
+  request: ClaudeStructuredCallRequest,
+): Promise<ClaudeStructuredCallResult> {
+  const delays = options.coordinatorRetryDelaysMs ??
+    COORDINATOR_RETRY_DELAYS_MS;
+  let call = await runClaudeStructuredCall(assignment, options, request);
+  let resumeSessionId = request.resumeSessionId;
+  for (const [index, delayMs] of delays.entries()) {
+    if (!isTransientFailure(call)) break;
+    resumeSessionId = call.sessionId ?? resumeSessionId;
+    options.eventRecorder?.record({
+      type: "api_retry",
+      attempt: index + 1,
+      delayMs,
+    });
+    await waitForRetry(delayMs, request.signal);
+    if (request.signal.aborted) return { kind: "canceled" };
+    call = await runClaudeStructuredCall(assignment, options, {
+      ...request,
+      ...(resumeSessionId === undefined ? {} : { resumeSessionId }),
+    });
+  }
+  return call;
+}
+
 /**
  * Runs one coordinator turn on the Claude Code CLI with a read-only tool set.
  * Every fault is non-retryable; the caller (the server executor) maps codes.
@@ -164,7 +217,7 @@ export async function executeClaudeCoordinatorTurn(
     );
   }
 
-  const call = await runClaudeStructuredCall(assignment, options, {
+  const call = await runWithTransientRetries(assignment, options, {
     cwd: worktree,
     prompt: coordinatorPrompt(parsedInput.data),
     jsonSchema: coordinatorOutputJsonSchema(),

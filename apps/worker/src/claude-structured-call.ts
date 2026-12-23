@@ -57,15 +57,26 @@ export type ClaudeStructuredCallRequest = Readonly<{
   environment?: Readonly<Record<string, string>>;
   signal: AbortSignal;
   output?: NativeOutputSink;
+  resumeSessionId?: string;
 }>;
+
+function validSessionId(sessionId: string | undefined): string | undefined {
+  return sessionId !== undefined && CLAUDE_UUID_PATTERN.test(sessionId)
+    ? sessionId
+    : undefined;
+}
 
 export type ClaudeStructuredCallResult =
   | Readonly<{ kind: "credential_unavailable" }>
   | Readonly<{ kind: "canceled" }>
   | Readonly<{ kind: "timeout" }>
-  | Readonly<{ kind: "exit_nonzero"; code: number }>
+  | Readonly<{
+    kind: "exit_nonzero";
+    code: number;
+    sessionId?: string | undefined;
+  }>
   | Readonly<{ kind: "usage_limited" }>
-  | Readonly<{ kind: "invalid_stream" }>
+  | Readonly<{ kind: "invalid_stream"; sessionId?: string | undefined }>
   | Readonly<{ kind: "credential_rejected"; sessionId: string }>
   | Readonly<{ kind: "failure_result"; sessionId: string }>
   | Readonly<{
@@ -156,6 +167,9 @@ export async function runClaudeStructuredCall(
       ...(model === undefined ? [] : ["--model", model]),
       "--effort",
       request.effort,
+      ...(request.resumeSessionId === undefined
+        ? []
+        : ["--resume", request.resumeSessionId]),
     ];
     const run = await runBoundedHarness({
       executable: options.claudeExecutable ?? "claude",
@@ -182,7 +196,13 @@ export async function runClaudeStructuredCall(
     if (
       parser.state.quota !== undefined && parser.state.terminal !== "success"
     ) return { kind: "usage_limited" };
-    if (run.code !== 0) return { kind: "exit_nonzero", code: run.code };
+    if (run.code !== 0) {
+      return {
+        kind: "exit_nonzero",
+        code: run.code,
+        sessionId: validSessionId(parser.state.sessionId),
+      };
+    }
     const state = parser.state;
     const record = state.resultRecord;
     const sessionId = state.sessionId;
@@ -192,7 +212,7 @@ export async function runClaudeStructuredCall(
       !state.claudeCodeVersion || !sessionId ||
       !CLAUDE_UUID_PATTERN.test(sessionId)
     ) {
-      return { kind: "invalid_stream" };
+      return { kind: "invalid_stream", sessionId: validSessionId(sessionId) };
     }
     if (state.terminal !== "success") {
       const text = typeof record.result === "string" ? record.result : "";
