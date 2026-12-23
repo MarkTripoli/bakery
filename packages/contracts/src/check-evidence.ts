@@ -14,6 +14,7 @@ import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 export const CHECK_OBSERVATION_MAX_ITEMS = 32;
 
 export const FAILED_CHECK_EVIDENCE_SLOT_PREFIX = "failed-check-";
+export const REVIEWED_CHECK_EVIDENCE_SLOT_PREFIX = "reviewed-check-";
 export const CHECK_EVIDENCE_SCHEMA = "bakery.check-evidence/v1";
 
 export const CHECK_BLOCKED_HOSTS_MAX_ITEMS = 3;

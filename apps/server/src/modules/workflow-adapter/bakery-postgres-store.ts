@@ -138,6 +138,7 @@ import {
 import {
   pinStepContextInputs,
   withFailedCheckEvidenceSlots,
+  withReviewedCheckEvidenceSlots,
   withRunAttachmentSlots,
 } from "./step-context-inputs.ts";
 import {
@@ -3839,12 +3840,18 @@ export function createBakeryPostgresWorkflowRepository(options: {
             runStepId: row.runStepId,
             modelStep: isModelAction(action),
             versionIds: jsonRecord(row.runSnapshot)?.attachmentVersionIds,
-            declared: await withFailedCheckEvidenceSlots(transaction, {
+            declared: await withReviewedCheckEvidenceSlots(transaction, {
               organizationId: row.organizationId,
               runId: row.runId,
               action,
               input: value,
-              declared: planDispatch?.inputs ?? [],
+              declared: await withFailedCheckEvidenceSlots(transaction, {
+                organizationId: row.organizationId,
+                runId: row.runId,
+                action,
+                input: value,
+                declared: planDispatch?.inputs ?? [],
+              }),
             }),
           }),
         });
