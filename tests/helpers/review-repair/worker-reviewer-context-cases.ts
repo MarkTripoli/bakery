@@ -81,6 +81,10 @@ const REWORDED = {
 };
 
 async function fingerprintAfterFixReport(repeats: string, shown: string) {
+  return (await findingAfterFixReport(repeats, shown)).fingerprint;
+}
+
+async function findingAfterFixReport(repeats: string, shown: string) {
   const { pin, read } = await pinnedDocument(
     "fixReport",
     "fix-report.md",
@@ -111,8 +115,11 @@ async function fingerprintAfterFixReport(repeats: string, shown: string) {
       reviewAssignment(rig.repository, rig.profile, { contextInputs: [pin] }),
       new AbortController().signal,
     );
-    const findings = completed(outcome).findings as { fingerprint: string }[];
-    return findings[0].fingerprint;
+    const findings = completed(outcome).findings as {
+      fingerprint: string;
+      detail: string;
+    }[];
+    return findings[0];
   } finally {
     await disposeRig(rig);
   }
@@ -127,6 +134,33 @@ export function registerWorkerReviewerContextCases(): void {
         title: "Retry loop never stops",
       });
       assertEquals(await fingerprintAfterFixReport(shown, shown), shown);
+    },
+  );
+
+  reviewerTest(
+    "a returning finding is marked as a repeat naming the earlier finding",
+    async () => {
+      const shown = await findingFingerprint({
+        ...REWORDED,
+        title: "Retry loop never stops",
+      });
+      const returning = await findingAfterFixReport(shown, shown);
+      assertStringIncludes(
+        returning.detail,
+        `Repeat of earlier finding ${shown}: `,
+      );
+    },
+  );
+
+  reviewerTest(
+    "a new finding is not marked as a repeat",
+    async () => {
+      const shown = await findingFingerprint({
+        ...REWORDED,
+        title: "Retry loop never stops",
+      });
+      const fresh = await findingAfterFixReport("c".repeat(64), shown);
+      assert(!fresh.detail.includes("Repeat of earlier finding"));
     },
   );
 

@@ -70,6 +70,7 @@ import {
   isBusyFault,
   isDocumentRefusal,
   isPlacementFault,
+  isStreamFault,
   requeueRetryableAttemptFailure,
   withPgTransaction,
 } from "@bakery/persistence";
@@ -565,7 +566,9 @@ export async function resultRoute(
             fence: String(attempt.fence),
           });
         const mayRequeue = resultInput.status === "failed" &&
-          faultPayload?.retryable === true && !usageSettled;
+          (faultPayload?.retryable === true ||
+            isStreamFault(faultPayload?.code)) &&
+          !usageSettled;
         let transcriptGrantIds: string[] = mayRequeue
           ? []
           : await closeAttemptOutput();
@@ -628,6 +631,9 @@ export async function resultRoute(
             busyFault: isBusyFault(faultPayload?.code),
             documentRefusal: isDocumentRefusal(faultPayload?.code),
             usageRecorded: resultInput.usage !== undefined,
+            faultCode: typeof faultPayload?.code === "string"
+              ? faultPayload.code
+              : undefined,
           });
         const refusal =
           retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"

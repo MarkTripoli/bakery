@@ -96,6 +96,7 @@ export {
   isBusyFault,
   isDocumentRefusal,
   isPlacementFault,
+  isStreamFault,
   requeueRetryableAttemptFailure,
 } from "./attempts.ts";
 export {

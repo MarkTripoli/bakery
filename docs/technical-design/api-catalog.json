@@ -9338,6 +9338,27 @@
     {
       "group": "Delivery",
       "method": "GET",
+      "path": "/v1/check-runs/{id}",
+      "action": "checkRuns.get",
+      "access": "Developer",
+      "permission": "check:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "CheckRun",
+      "event": "",
+      "mcp": "bakery_checkRuns_get",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Delivery",
+      "method": "GET",
       "path": "/v1/runs/{id}/reviews",
       "action": "runReviews.list",
       "access": "Developer",

@@ -205,8 +205,20 @@ function adoptRepeatedFingerprints(
       return finding;
     }
     claimed.add(repeats);
-    return { ...finding, fingerprint: repeats };
+    return {
+      ...finding,
+      fingerprint: repeats,
+      detail: markedAsRepeat(finding.detail, repeats),
+    };
   });
+}
+
+function markedAsRepeat(detail: string, earlierId: string): string {
+  const marker = `Repeat of earlier finding ${earlierId}: `;
+  if (detail.startsWith(marker)) return detail;
+  const room = REVIEW_FINDING_DETAIL_MAX_LENGTH - marker.length;
+  const kept = detail.slice(0, Math.max(room, 0)).toWellFormed().trim();
+  return `${marker}${kept}`;
 }
 
 /** One model finding as it goes on the wire, fingerprinted. */

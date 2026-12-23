@@ -23,6 +23,7 @@ export function createDeliveryRoutes(options: {
 }) {
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use("/v1/runs/:id/checks", options.session);
+  app.use("/v1/check-runs/:id", options.session);
   app.use("/v1/runs/:id/reviews", options.session);
   app.use("/v1/runs/:id/delivery-decisions", options.session);
   app.use("/v1/runs/:id/delivery", options.session);

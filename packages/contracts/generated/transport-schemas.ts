@@ -10484,6 +10484,15 @@ const transportSchemas = {
           "description": "Full 40-character head commit SHA of the open pull request this run updates, added by the server when the run continues that pull request. The harness starts the build from this commit so the new work lands on the same branch."
         },
         {
+          "name": "stepTimeLimitMs",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1
+          },
+          "description": "Time limit of this step in milliseconds, added by the server from the plan's step timeout. The harness stops its own work a minute before it so it can publish what it built before the step times out."
+        },
+        {
           "name": "bakeryRunId",
           "type": "uuid",
           "required": false,
@@ -25855,7 +25864,9 @@ const transportSchemas = {
         "providerRunId",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "failingCommand",
+        "failingOutput"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25886,7 +25897,9 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "blockedHosts": "string[]"
+        "blockedHosts": "string[]",
+        "failingCommand": "string",
+        "failingOutput": "string"
       },
       "fieldBounds": {
         "checkId": {
@@ -25950,10 +25963,14 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because check run rows are immutable.",
-        "blockedHosts": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason."
+        "blockedHosts": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason.",
+        "failingCommand": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
+        "failingOutput": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check."
       },
       "optionalFields": [
-        "blockedHosts"
+        "blockedHosts",
+        "failingCommand",
+        "failingOutput"
       ]
     },
     "CheckObservation": {

@@ -175,6 +175,7 @@ export type CandidatePrepare = (
 export async function candidateRepository(
   files: Readonly<Record<string, string>> = {
     "src/feature.ts": "export const feature = () => 42;\n",
+    "src/main.ts": 'import { feature } from "./feature.ts";\nfeature();\n',
   },
   prepare?: CandidatePrepare,
 ): Promise<CandidateRepository> {
