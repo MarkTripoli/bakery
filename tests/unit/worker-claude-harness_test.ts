@@ -1,5 +1,6 @@
 import { createProviderRunMeter } from "../../apps/worker/src/measured-usage.ts";
 import { largeInputTools } from "../../apps/worker/src/large-inputs.ts";
+import { isStreamFault } from "../../packages/persistence/src/attempts.ts";
 import {
   assert,
   assertEquals,
@@ -867,6 +868,30 @@ test("Other Claude failures keep their code (#425)", async () => {
     assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO", label);
     assertEquals(fault.retryable, false, label);
   }
+});
+
+test("Claude reports a nonzero exit with no result record as a stream fault the step retries by code (#2351)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-nonzero-no-result-",
+    [QUOTA_INIT].join("\n"),
+    1,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  assertEquals(fault.retryable, false);
+  assertEquals(isStreamFault(fault.code), true);
+});
+
+test("Claude reports a stream that ended early with a zero exit as a stream fault the step retries by code (#2351)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-short-stream-",
+    [QUOTA_INIT].join("\n"),
+    0,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  assertEquals(fault.retryable, false);
+  assertEquals(isStreamFault(fault.code), true);
 });
 
 test("Claude reports an authentication_failed stream as login_expired (#1962)", async () => {

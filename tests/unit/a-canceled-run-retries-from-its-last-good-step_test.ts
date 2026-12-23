@@ -134,6 +134,10 @@ test("only the current step that ended the way the run ended is retried", () => 
     "step_not_failed",
   );
   assertEquals(
+    stepRetryRefusal("canceled", { status: "failed", iteration: 0 }),
+    null,
+  );
+  assertEquals(
     stepRetryRefusal("canceled", { status: "canceled", iteration: -1 }),
     "step_not_current",
   );
@@ -174,6 +178,35 @@ test("retrying a canceled run retires its canceled steps and leaves the finished
     [ORGANIZATION, RUN, IMPLEMENT_STEP, -1],
     [ORGANIZATION, RUN, REVIEW_LANE, -1],
   ]);
+});
+
+test("retrying the failed step of a canceled run is accepted and retires that step", async () => {
+  const { transaction, retirements } = scriptedTransaction(
+    { status: "canceled", stopped: false, snapshot: { runtime: {} } },
+    { step_key: "implement", status: "failed", iteration: 0 },
+  );
+  const error = await retry(transaction);
+  assert(error instanceof Error && error.message === REOPEN_REACHED);
+  assertEquals(retirements[0], [ORGANIZATION, RUN, IMPLEMENT_STEP, -1]);
+});
+
+test("retrying the failed step of a failed run is accepted and retires that step", async () => {
+  const { transaction, retirements } = scriptedTransaction(
+    { status: "failed", stopped: false, snapshot: { runtime: {} } },
+    { step_key: "implement", status: "failed", iteration: 0 },
+  );
+  const error = await retry(transaction);
+  assert(error instanceof Error && error.message === REOPEN_REACHED);
+  assertEquals(retirements, [[ORGANIZATION, RUN, IMPLEMENT_STEP, -1]]);
+});
+
+test("a canceled step of a failed run is refused as not failed", async () => {
+  const { transaction, retirements } = scriptedTransaction(
+    { status: "failed", stopped: false, snapshot: { runtime: {} } },
+    { step_key: "implement", status: "canceled", iteration: 0 },
+  );
+  assertEquals(refusalReason(await retry(transaction)), "step_not_failed");
+  assertEquals(retirements, []);
 });
 
 test("retrying the finished check of a canceled run is refused and changes nothing", async () => {
