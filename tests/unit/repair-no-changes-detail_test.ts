@@ -85,8 +85,11 @@ test("a repair without failed checks fails with the plain reason", () => {
   );
 });
 
-test("every build or fix step must change files", () => {
+test("every build or check-fix step must change files", () => {
   assert(repairMustChangeFiles(undefined, { phase: "build" }));
-  assert(repairMustChangeFiles({ ...repair, failedChecks: [] }, null));
   assert(repairMustChangeFiles(repair, null));
+});
+
+test("a findings-only repair may answer or dispute without a change", () => {
+  assert(!repairMustChangeFiles({ ...repair, failedChecks: [] }, null));
 });

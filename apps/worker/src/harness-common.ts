@@ -3537,7 +3537,7 @@ export function repairMustChangeFiles(
   if (repair === undefined) {
     return !DocumentPhaseSchema.safeParse(input?.phase).success;
   }
-  return true;
+  return repair.failedChecks.length > 0;
 }
 
 const NO_CHANGE_MADE = "no change made";
