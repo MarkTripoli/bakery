@@ -214,9 +214,17 @@ export type TaskComposerSubmitState =
   | "idle"
   | "submitting"
   | "unknown"
+  | "notStarted"
   | "conflict"
   | "forbidden"
   | "error";
+
+export type TaskComposerNotStarted = Readonly<{
+  reason: ReactNode;
+  retryLabel: ReactNode;
+  openLabel: ReactNode;
+  onOpen: () => void;
+}>;
 
 export type TaskComposerView =
   | "ready"

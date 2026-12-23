@@ -35,6 +35,7 @@ import { unsafeRequestJson } from "./request-json.ts";
 import { FAULTS } from "./faults.ts";
 import {
   REPOSITORY_CHECK_IN_PROGRESS,
+  REPOSITORY_CHECK_REFUSAL_REASONS,
   SOURCE_UNAVAILABLE_REASONS,
 } from "./source-reasons.ts";
 import { SKILL_FILE_STORAGE_UNCONFIGURED } from "./skill-storage-reasons.ts";
@@ -283,6 +284,7 @@ const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_organization_share_used",
   "plugin_authoring_unavailable",
   REPOSITORY_CHECK_IN_PROGRESS,
+  ...REPOSITORY_CHECK_REFUSAL_REASONS,
   SKILL_FILE_STORAGE_UNCONFIGURED,
   ...SOURCE_UNAVAILABLE_REASONS,
 ]);
