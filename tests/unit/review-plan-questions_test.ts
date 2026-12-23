@@ -9,6 +9,15 @@ import {
   withPlanQuestionsNonBlocking,
 } from "../../apps/worker/src/review-report.ts";
 import { reviewPrompt } from "../../apps/worker/src/reviewer.ts";
+import {
+  answer,
+  modelFinding,
+  withReview,
+} from "../helpers/review-repair/worker-reviewer-cases.ts";
+import {
+  completed,
+  reviewAssignment,
+} from "../helpers/review-repair/worker-fixtures.ts";
 
 const identity = {
   sessionId: "11111111-1111-4111-8111-111111111111",
@@ -78,6 +87,30 @@ test("a blocker or major plan question is non-blocking and does not send the run
   }
 });
 
+test("the reviewer executor reports a blocker plan question as a non-blocking note (#2392)", () =>
+  withReview(
+    answer([
+      modelFinding({
+        severity: "blocker",
+        category: PLAN_QUESTION_CATEGORY,
+        title: PLAN_QUESTION_TITLE,
+      }),
+    ]),
+    async ({ rig, review }) => {
+      const report = completed(
+        await review.execute(
+          reviewAssignment(rig.repository, rig.profile),
+          new AbortController().signal,
+        ),
+      );
+      const findings = report.findings as Array<Record<string, unknown>>;
+      assert(findings.length === 1);
+      assert(findings[0]?.severity === "note");
+      assert(findings[0]?.blocking === false);
+      assert(report.blockingFindings === 0);
+    },
+  ));
+
 test("a finding inside the plan stays blocking (#2392)", async () => {
   const report = await assembled([inPlan("major")]);
   assert(report.findings[0]?.severity === "major");
@@ -94,5 +127,7 @@ test("a plan question next to an in-plan blocker leaves only the blocker blockin
 
 test("a report with a plan question passes the review.independent output contract (#2392)", async () => {
   const report = await assembled([planQuestion("blocker")]);
-  assert(workerActionOutputSchema("review.independent").safeParse(report).success);
+  assert(
+    workerActionOutputSchema("review.independent").safeParse(report).success,
+  );
 });
