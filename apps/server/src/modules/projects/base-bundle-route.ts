@@ -24,6 +24,7 @@ import {
   type PreparedConnectedSource,
   reportStageFailure,
 } from "./connected-source.ts";
+import { attemptProducedCandidateSql } from "../execution/kept-work.ts";
 import { readStoredVersionBytes } from "../knowledge/reads.ts";
 import {
   BASE_BUNDLE_CACHE_LIMITS,
@@ -120,6 +121,17 @@ export async function authorizeBaseBundle(
     (requested === null || requested === pinned.baseSha);
   if (!servesPinned && continued === null) unavailable("base_not_pinned");
   if (mergeBaseOnly && requested !== continued) {
+    unavailable("base_not_pinned");
+  }
+  if (
+    requested !== null && requested === continued && !mergeBaseOnly &&
+    await readPublishedRunRevision(
+        transaction,
+        attempt.organization_id,
+        attemptId,
+        requested,
+      ) !== null
+  ) {
     unavailable("base_not_pinned");
   }
   return {
@@ -233,7 +245,9 @@ export async function readPublishedRunRevision(
       where reader.organization_id = $1 and reader.id = $2
         and version.subject_revision = $3 and version.media_type = $4
         and version.publication_status = 'current'
-        and version.purged_at is null and producer.status = 'completed'
+        and version.purged_at is null and ${
+      attemptProducedCandidateSql("producer")
+    }
       order by version.created_at desc, version.id desc
       limit 1`,
     [organizationId, attemptId, revision, BASE_BUNDLE_MEDIA_TYPE],
