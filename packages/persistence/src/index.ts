@@ -46,6 +46,7 @@ export {
   WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
   WORKER_OFFLINE_AFTER_SECONDS,
 } from "./constants.ts";
+export { COMMIT_BOUND_ACTION, COMMIT_WRITING_ACTIONS } from "./claims.ts";
 export type {
   ClaimableJob,
   ClaimFailureReason,
