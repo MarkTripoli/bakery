@@ -18,7 +18,9 @@ const StepQuestionAsk = z.object({
   harnessSessionId: z.string().min(1).max(200).describe(
     "The harness session the agent runs in.",
   ),
-}).strict().describe("A question a running step's agent asks in the task chat.");
+}).strict().describe(
+  "A question a running step's agent asks in the task chat.",
+);
 
 type StepOfAttempt = {
   run_id: string;
