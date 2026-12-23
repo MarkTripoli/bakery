@@ -5,6 +5,7 @@ import { reopenEndedRun } from "../work/run-reopen.ts";
 import { failStuckEngineStep } from "../workflow-adapter/bakery-postgres-store.ts";
 import {
   admitRunRetry,
+  machineRequeueRefusal,
   type RetryRefusal,
   stepRetryRefusal,
 } from "./step-retry-admission.ts";
@@ -75,6 +76,77 @@ async function retireOtherCanceledSteps(
   }
 }
 
+async function requeueStepWaitingForMachine(
+  transaction: PgTransactionClient,
+  input: {
+    readonly organizationId: string;
+    readonly principalId: string;
+    readonly runId: string;
+    readonly stepId: string;
+    readonly requestId: string;
+    readonly traceId: string;
+    readonly stopped: boolean;
+    readonly reason?: string;
+  },
+): Promise<void> {
+  const { organizationId, runId, stepId } = input;
+  const step = await transaction.query<
+    { step_key: string; status: string; iteration: number }
+  >(
+    `select step_key, status, iteration from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and id = $3
+        for update`,
+    [organizationId, runId, stepId],
+  );
+  const stepRow = step.rows[0];
+  if (!stepRow) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const jobs = await transaction.query<{ id: string; status: string }>(
+    `select id, status from bakery.jobs
+      where organization_id = $1 and run_step_id = $2
+      order by id asc
+        for update`,
+    [organizationId, stepId],
+  );
+  const refusal = machineRequeueRefusal(
+    { status: "running", stopped: input.stopped },
+    stepRow,
+    jobs.rows.map((job) => job.status),
+  );
+  if (refusal !== null) conflict(refusal);
+  const queuedIds = jobs.rows
+    .filter((job) => job.status === "queued")
+    .map((job) => job.id);
+  const requeued = await transaction.query(
+    `update bakery.jobs
+        set current_fence = current_fence + 1,
+            available_at = clock_timestamp(),
+            updated_at = clock_timestamp(),
+            version = version + 1
+      where organization_id = $1 and id = any($2::uuid[])
+        and status = 'queued'`,
+    [organizationId, queuedIds],
+  );
+  if (requeued.rowCount !== queuedIds.length) {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
+  await appendAudit(transaction, {
+    organizationId,
+    principalId: input.principalId,
+    operation: "runs.retry",
+    resourceType: "workflow_run",
+    resourceId: runId,
+    requestId: input.requestId,
+    traceId: input.traceId,
+    details: {
+      stepKey: stepRow.step_key,
+      stepId,
+      fromStatus: "running",
+      requeue: "waiting_for_machine",
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+    },
+  });
+}
+
 export async function retryFailedStep(
   transaction: PgTransactionClient,
   input: {
@@ -111,6 +183,13 @@ export async function retryFailedStep(
   );
   const runRow = run.rows[0];
   if (!runRow) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (runRow.status === "running") {
+    await requeueStepWaitingForMachine(transaction, {
+      ...input,
+      stopped: runRow.stopped === true,
+    });
+    return;
+  }
   const admission = admitRunRetry({
     status: runRow.status,
     stopped: runRow.stopped === true,
