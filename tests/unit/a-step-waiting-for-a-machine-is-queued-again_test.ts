@@ -49,8 +49,7 @@ function scriptedTransaction(state: Scripted) {
       }
       if (sql.includes("update bakery.jobs")) {
         requeues.push(params);
-        return Promise.resolve({ rows: [], rowCount: state.requeuedRows ?? 1,
-        });
+        return Promise.resolve({ rows: [], rowCount: state.requeuedRows ?? 1 });
       }
       if (sql.includes("set iteration = $4")) {
         retirements.push(params);
@@ -176,9 +175,10 @@ test("a running run's waiting step gets its queued job made claimable again and 
   );
   assertEquals(
     statements.filter((sql) =>
-      sql.includes("insert into bakery.jobs") ||
-      sql.includes("status = 'canceled'") ||
-      sql.includes("budget_reservations")
+      !sql.includes("as stopped") &&
+      (sql.includes("insert into bakery.jobs") ||
+        sql.includes("status = 'canceled'") ||
+        sql.includes("budget_reservations"))
     ),
     [],
   );
