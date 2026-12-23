@@ -1570,7 +1570,6 @@ export function runQueryOptions(
       return run;
     },
     enabled: Boolean(scope.organizationId),
-    retry: retryNetworkOnce,
   });
 }
 
