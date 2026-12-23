@@ -486,7 +486,6 @@ export async function inspectTrustedRepositorySource(
     const records: TreeFile[] = [];
     const skipped = new SkippedEntries();
     let treeCount = 0;
-    let treeBytes = 0;
     const visitTree = async (
       treeId: string,
       prefix: string,
@@ -498,11 +497,9 @@ export async function inspectTrustedRepositorySource(
         path,
         treeId,
         "tree",
-        LIMITS.treeBytes,
+        LIMITS.fileBytes,
         controller.signal,
       );
-      if (treeBytes + bytes.length > LIMITS.treeBytes) fail("source_limit");
-      treeBytes += bytes.length;
       let offset = 0;
       const names = new Set<string>();
       while (offset < bytes.length) {
