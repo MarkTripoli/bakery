@@ -114,6 +114,7 @@ export function claimableRunStepSql(jobAlias: string): string {
 }
 export const RUN_HOLDER_WAIT_SECONDS = 600;
 
+export const COMMIT_BOUND_HOLDER_WAIT_SECONDS = 6 * 60 * 60;
 export const COMMIT_BOUND_ACTION = "quality.check";
 
 export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
@@ -204,9 +205,15 @@ export function runHolderHostSql(
   }
        and holder_host.archived_at is null
        and (
-         ${jobAlias}.action = '${COMMIT_BOUND_ACTION}'
+         (
+           ${jobAlias}.action = '${COMMIT_BOUND_ACTION}'
+           and holder_host.desired_mode = 'accepting'
+           and ${jobAlias}.available_at >
+             clock_timestamp() - make_interval(secs => ${COMMIT_BOUND_HOLDER_WAIT_SECONDS})
+         )
          or (
-           holder_host.desired_mode = 'accepting'
+           ${jobAlias}.action <> '${COMMIT_BOUND_ACTION}'
+           and holder_host.desired_mode = 'accepting'
            and ${machineHeardSql("holder_host")}
            and ${jobAlias}.available_at >
              clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})

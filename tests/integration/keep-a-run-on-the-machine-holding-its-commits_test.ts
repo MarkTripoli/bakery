@@ -17,7 +17,10 @@ import {
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
-import { RUN_HOLDER_WAIT_SECONDS } from "../../packages/persistence/src/claims.ts";
+import {
+  COMMIT_BOUND_HOLDER_WAIT_SECONDS,
+  RUN_HOLDER_WAIT_SECONDS,
+} from "../../packages/persistence/src/claims.ts";
 
 const freeform = (id: string, role: "writer" | "reviewer", needs: string) => ({
   id,
@@ -253,6 +256,45 @@ test("a check stays held for a silent holder and is released once the holder is 
       `update bakery.worker_hosts set archived_at = clock_timestamp()
         where organization_id = $1 and id = $2`,
       [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
+test("a check is released while the holder is draining (#2390)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    await makeQueuedStepACheck(fixture, waiting.lookJobId);
+    assertEquals(await other.claim(), null);
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts set status = 'draining'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
+test("a check is released once it has waited past the commit-bound holder window (#2390)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(
+      fixture,
+      waiting.holderHostId,
+      "clock_timestamp() - interval '1 hour'",
+    );
+    await makeQueuedStepACheck(fixture, waiting.lookJobId);
+    assertEquals(await other.claim(), null);
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set available_at = clock_timestamp() - make_interval(secs => $3)
+        where organization_id = $1 and id = $2`,
+      [
+        fixture.organizationId,
+        waiting.lookJobId,
+        COMMIT_BOUND_HOLDER_WAIT_SECONDS + 60,
+      ],
     );
     assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
