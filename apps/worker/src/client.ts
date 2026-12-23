@@ -256,7 +256,7 @@ type RequestOptions = {
   requireNoStore?: boolean;
   maxResponseBytes?: number;
   timeoutMs?: number;
-  rideOutRestart?: boolean | "proxy-refusal-only";
+  rideOutRestart?: boolean | "unreached-server-only";
 };
 /**
  * One pinned input as the attempt-context route serves it.
@@ -443,6 +443,7 @@ export class WorkerRequestError extends Error {
   readonly serverProblem: boolean;
   readonly kindRefusal: string | undefined;
   readonly reason: string | undefined;
+  readonly serverUnreached: boolean;
 
   constructor(
     code: string,
@@ -453,6 +454,7 @@ export class WorkerRequestError extends Error {
       serverProblem?: boolean;
       kindRefusal?: string;
       reason?: string;
+      serverUnreached?: boolean;
     },
   ) {
     super(code);
@@ -464,6 +466,7 @@ export class WorkerRequestError extends Error {
     this.serverProblem = options?.serverProblem ?? false;
     this.kindRefusal = options?.kindRefusal;
     this.reason = options?.reason;
+    this.serverUnreached = options?.serverUnreached ?? false;
   }
 }
 
@@ -473,9 +476,10 @@ function isControlPlaneUnavailable(error: unknown): boolean {
       error.code === "WORKER_REQUEST_DEADLINE");
 }
 
-function isProxyRefusal(error: unknown): boolean {
-  return error instanceof WorkerRequestError &&
-    error.code === "WORKER_HTTP_503" && !error.serverProblem;
+const SERVER_UNREACHED_HEADER = "X-Bakery-Server-Unreached";
+
+function isServerUnreached(error: unknown): boolean {
+  return error instanceof WorkerRequestError && error.serverUnreached;
 }
 
 export const ASSIGNMENT_INVALID_CODE = "WORKER_RESPONSE_ASSIGNMENT_INVALID";
@@ -881,6 +885,7 @@ function unversionedResponseError(
   status: number,
   protocolHeader: string | null,
   diagnostic: string | undefined,
+  serverUnreached = false,
 ): WorkerRequestError {
   const serverFailure = protocolHeader === null && status >= 500;
   return new WorkerRequestError(
@@ -888,6 +893,7 @@ function unversionedResponseError(
     status,
     serverFailure,
     diagnostic,
+    { serverUnreached: serverFailure && serverUnreached },
   );
 }
 
@@ -1153,8 +1159,8 @@ export class WorkerApiClient {
     return this.rideOutRestart(
       options.signal,
       once,
-      options.rideOutRestart === "proxy-refusal-only"
-        ? isProxyRefusal
+      options.rideOutRestart === "unreached-server-only"
+        ? isServerUnreached
         : isControlPlaneUnavailable,
     );
   }
@@ -1244,6 +1250,7 @@ export class WorkerApiClient {
           response.status,
           protocolHeader,
           diagnostic,
+          response.headers.get(SERVER_UNREACHED_HEADER) === "true",
         );
       }
       if (options.requireNoStore && !hasNoStore(response)) {
@@ -1883,7 +1890,7 @@ export class WorkerApiClient {
         signal,
         successStatuses: [200],
         headers: attemptProofHeaders(proof),
-        rideOutRestart: "proxy-refusal-only",
+        rideOutRestart: "unreached-server-only",
       },
     );
     const wire = parseResponseEnvelope(
@@ -2222,7 +2229,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
-        rideOutRestart: "proxy-refusal-only",
+        rideOutRestart: "unreached-server-only",
       },
     );
     return parseResponse(
@@ -2252,7 +2259,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
-        rideOutRestart: "proxy-refusal-only",
+        rideOutRestart: "unreached-server-only",
       },
     );
     return parseResponse(

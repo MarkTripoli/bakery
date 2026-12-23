@@ -8,6 +8,7 @@ import {
   protocolResponse,
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { answerServerUnavailable } from "../../apps/web/server-proxy.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import { RegistrationStore } from "../../apps/worker/src/registration.ts";
@@ -43,11 +44,24 @@ type Scenario = {
   skillPreparationLosesHeartbeat?: boolean;
 };
 
+function proxyAnswer(errorCode: string): Response {
+  let status = 0;
+  let headers: Record<string, string> = {};
+  let body = "";
+  answerServerUnavailable({
+    writeHead: (answeredStatus, answeredHeaders) => {
+      status = answeredStatus;
+      headers = answeredHeaders;
+    },
+    end: (answeredBody) => {
+      body = answeredBody ?? "";
+    },
+  }, Object.assign(new Error(errorCode), { code: errorCode }));
+  return new Response(body, { status, headers });
+}
+
 function restarting(): Response {
-  return Response.json(
-    { code: "DEPENDENCY_UNAVAILABLE", detail: "Bakery is restarting" },
-    { status: 503 },
-  );
+  return proxyAnswer("ECONNREFUSED");
 }
 
 function outputBinding(assignment: JobAssignment): WorkerOutputBinding {
@@ -374,6 +388,36 @@ test("a reply take whose response is lost is not sent again (#2296)", async () =
     "WORKER_NETWORK_ERROR",
   );
   assertEquals(takes, 1);
+});
+
+test("a write the proxy may have delivered before its 503 is not sent again (#2296)", async () => {
+  const attemptId = crypto.randomUUID();
+  const writes: ((client: WorkerApiClient) => Promise<unknown>)[] = [
+    (client) =>
+      client.takeStepQuestionReply(attemptId, PROOF, crypto.randomUUID()),
+    (client) =>
+      client.askStepQuestion(attemptId, PROOF, {
+        stepKey: "harness",
+        prompt: "Continue?",
+        harnessSessionId: crypto.randomUUID(),
+      }),
+    (client) =>
+      client.callPluginBroker(attemptId, PROOF, {
+        requestId: "r1",
+        sequence: 1,
+        operation: "state.write",
+        args: {},
+      }),
+  ];
+  for (const write of writes) {
+    let sent = 0;
+    const client = clientOnAFakeClock(() => {
+      sent++;
+      return proxyAnswer("ECONNRESET");
+    });
+    await assertRejects(() => write(client), Error, "WORKER_HTTP_503");
+    assertEquals(sent, 1);
+  }
 });
 
 test("a lease renewal succeeds within 5 s of the server coming back (#2296)", async (t) => {
