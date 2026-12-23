@@ -855,12 +855,6 @@ jobs:
           files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/unit 0 2)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
-      - if: ${{ needs.changes.outputs.route != 'metadata' }}
-        name: Allow the unit lane to build a sandbox
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bubblewrap acl
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pnpm test:unit -- ${{ steps.shard.outputs.files }}
         if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write focused_unit_tests evidence
@@ -1006,12 +1000,6 @@ jobs:
           files="$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/test-shard.ts tests/unit 1 2)"
           test -n "$files"
           echo "files=$files" >> "$GITHUB_OUTPUT"
-      - if: ${{ needs.changes.outputs.route != 'metadata' }}
-        name: Allow the unit lane to build a sandbox
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bubblewrap acl
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pnpm test:unit -- ${{ steps.shard.outputs.files }}
         if: ${{ needs.changes.outputs.route != 'metadata' }}
       - name: Write focused_unit_tests_b evidence
