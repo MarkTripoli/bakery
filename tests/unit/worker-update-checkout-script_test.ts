@@ -1,6 +1,6 @@
 import { assertEquals } from "../helpers/assert.ts";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -57,7 +57,8 @@ async function withFakeCheckout(
     const request = join(state, "update-request.json");
     const run = (prefix: string) => {
       writeFileSync(request, `{"checkout":"${prefix}"}\n`);
-      return spawnSync("bash", [SCRIPT, checkout, request], { encoding: "utf8" });
+      chmodSync(SCRIPT, 0o755);
+      return spawnSync(SCRIPT, [checkout, request], { encoding: "utf8" });
     };
     await work({ checkout, state, request, first, second, run });
   } finally {
