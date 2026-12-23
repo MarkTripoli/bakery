@@ -181,6 +181,7 @@ async function updater(f: Fixture, overrides = {}) {
       f.restarts.begun += 1;
       return Promise.resolve(f.idle.value);
     },
+    endRestart: () => Promise.resolve(),
     restart: () => {
       f.restarts.restarted += 1;
     },
@@ -247,6 +248,7 @@ test("a worker behind the server takes no claim from learning of the build until
         closedAt.push(update?.claimsClosed() === true);
         return Promise.resolve(true);
       },
+      endRestart: () => Promise.resolve(),
       restart: () => {},
     });
     assert(made !== null);
@@ -615,6 +617,7 @@ test("no updater runs off Linux, with updates turned off, without the stable sta
     const host = {
       isIdle: () => true,
       beginRestart: () => Promise.resolve(true),
+      endRestart: () => Promise.resolve(),
       restart: () => undefined,
     };
     assertEquals(
