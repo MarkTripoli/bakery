@@ -95,6 +95,10 @@ async function replayClaim(leaseExpiresAt: Date) {
       return Promise.resolve();
     },
     reclaimAndCountCapacity: () => Promise.resolve(1n),
+    readinessGate: () =>
+      Promise.resolve({ allBlocked: false, blockedCapabilities: [] }),
+    holdsModelKey: () => Promise.resolve(false),
+    findClaimableJob: () => Promise.resolve(null),
     saveNoAssignmentReplay: () => {
       calls.noAssignmentReplays += 1;
       return Promise.resolve();

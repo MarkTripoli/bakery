@@ -5,6 +5,7 @@ import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type BaseRefreshOutcome,
   createRunStartBase,
+  RUN_START_BASE_EXPECTED_CHECK_SECONDS,
   type RunStartBase,
   type RunStartBaseResult,
   runStartWaitMs,
@@ -130,6 +131,37 @@ test("a slow check start cannot use up the request deadline and answers retryabl
   );
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
   assertEquals(error.params?.retryAfterSeconds, 15);
+});
+
+test("a run start waiting on a running check is refused with the time left on that check", async () => {
+  const elapsedSeconds = 30;
+  const refresh = createRunStartBase({
+    transact: transactAnswering((sql) =>
+      sql.includes("extract(epoch")
+        ? [{ elapsed: String(elapsedSeconds) }]
+        : observedAnswers(() => observed)(sql)
+    ),
+    connected: readingHead(moved),
+    budgetMs: 200,
+    reserveMs: 100,
+    startCheck: () => new Promise(() => undefined),
+  });
+  const result = await refresh(scope, live());
+  assertEquals(result.check, "timed_out");
+  assertEquals(
+    result.retryAfterSeconds,
+    RUN_START_BASE_EXPECTED_CHECK_SECONDS - elapsedSeconds,
+  );
+  const error = await assertRejects(
+    () => refreshBaseForRun(async () => result, scope, live()),
+    StandardError,
+  );
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_in_progress");
+  assertEquals(
+    error.params?.retryAfterSeconds,
+    RUN_START_BASE_EXPECTED_CHECK_SECONDS - elapsedSeconds,
+  );
 });
 
 type Pins = Awaited<ReturnType<ResolveBinding>>;
