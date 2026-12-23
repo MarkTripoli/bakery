@@ -957,10 +957,12 @@ export const STEP_FAULT_RETRY_ACTIONS: readonly string[] = Object.freeze([
 export const STEP_FAULT_RETRY_LIMIT = 2;
 export const STREAM_FAULT_CODES: readonly string[] = Object.freeze([
   "CLAUDE_HARNESS_EXIT_NONZERO",
-  "CODEX_HARNESS_EXIT_NONZERO",
-  "PI_HARNESS_EXIT_NONZERO",
 ]);
 export const STREAM_FAULT_RETRY_LIMIT = 1;
+
+export function isStreamFault(code: unknown): boolean {
+  return typeof code === "string" && STREAM_FAULT_CODES.includes(code);
+}
 export const STEP_FAULT_BACKOFF_SECONDS = 30;
 
 export function isStepFaultRetryAction(action: unknown): boolean {
@@ -1064,7 +1066,7 @@ async function extraAttemptAllowed(
       transaction,
       options.organizationId,
       options.jobId,
-    ) <= (STREAM_FAULT_CODES.includes(options.faultCode ?? "")
+    ) <= (isStreamFault(options.faultCode)
       ? STREAM_FAULT_RETRY_LIMIT
       : STEP_FAULT_RETRY_LIMIT);
   }

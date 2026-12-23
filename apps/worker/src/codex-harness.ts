@@ -613,7 +613,7 @@ async function executeCodexHarness(
           "CODEX_HARNESS_EXIT_NONZERO",
           `codex exec exited with code ${run.code}.`,
           502,
-          true,
+          false,
         );
       }
 

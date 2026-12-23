@@ -2193,7 +2193,7 @@ async function executePiHarness(
           ? "The Pi RPC stream reported a malformed command without a request id."
           : "The Pi RPC stream did not contain one consistent settled successful run.",
         502,
-        true,
+        false,
       );
     }
     const changed = await changedContextFault(context, PI_FAULT_NAMING);
@@ -2652,7 +2652,7 @@ async function executePiFreeform(
         "PI_HARNESS_EXIT_NONZERO",
         "The Pi RPC stream did not contain one consistent settled successful run.",
         502,
-        true,
+        false,
       );
     }
     let answer = stop === undefined

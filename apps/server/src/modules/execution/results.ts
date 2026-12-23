@@ -70,6 +70,7 @@ import {
   isBusyFault,
   isDocumentRefusal,
   isPlacementFault,
+  isStreamFault,
   requeueRetryableAttemptFailure,
   withPgTransaction,
 } from "@bakery/persistence";
@@ -565,7 +566,9 @@ export async function resultRoute(
             fence: String(attempt.fence),
           });
         const mayRequeue = resultInput.status === "failed" &&
-          faultPayload?.retryable === true && !usageSettled;
+          (faultPayload?.retryable === true ||
+            isStreamFault(faultPayload?.code)) &&
+          !usageSettled;
         let transcriptGrantIds: string[] = mayRequeue
           ? []
           : await closeAttemptOutput();
