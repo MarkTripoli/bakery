@@ -1,4 +1,5 @@
 import {
+  ASSIGNMENT_INVALID_CODE,
   WorkerAssignmentUnreadableError,
   WorkerRequestError,
 } from "./client.ts";
@@ -134,7 +135,7 @@ async function returnUnreadableAssignment(
         title: "Worker cannot read the assignment",
         status: 500,
         detail: "The worker is out of date and cannot read this assignment.",
-        code: error.code,
+        code: ASSIGNMENT_INVALID_CODE,
         requestId: crypto.randomUUID(),
         retryable: true,
       },
