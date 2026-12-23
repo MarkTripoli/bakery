@@ -12275,6 +12275,62 @@
       ],
       "description": "Recover one stored execution-owned transcript publication after lease expiry; only the authenticated worker host bound to the grant may request it."
     },
+    "WorkerStepQuestion": {
+      "fields": [
+        {
+          "name": "stepKey",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "The workflow step asking the question; the person's reply is recorded against it."
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "description": "Question text shown in the task chat."
+        },
+        {
+          "name": "options",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 8000
+          },
+          "description": "Optional closed set of answers: one to ten objects with id and label."
+        },
+        {
+          "name": "allowFreeText",
+          "type": "boolean",
+          "required": false,
+          "description": "Whether a free-text reply is accepted besides the options."
+        },
+        {
+          "name": "harnessSessionId",
+          "type": "uuid",
+          "required": false,
+          "description": "The harness session that asked, kept with the question."
+        },
+        {
+          "name": "expiresInSeconds",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 604800
+          },
+          "description": "Seconds until the question expires; defaults to seven days."
+        }
+      ],
+      "description": "A running workflow step's question for a person, stored in the conversation of the task the attempt belongs to. The run, task and conversation come from the leased attempt, never from this body."
+    },
     "WorkerOutputRevoke": {
       "fields": [
         {
@@ -44005,6 +44061,36 @@
       "description": "Acknowledgment of a startup report: recorded for the first report with a setup code, already_recorded for any later one.",
       "fieldDescriptions": {
         "state": "recorded when this report was stored, already_recorded when an earlier report for the same code was kept."
+      }
+    },
+    "WorkerStepQuestionAsked": {
+      "fields": [
+        "questionId"
+      ],
+      "fieldTypes": {
+        "questionId": "uuid"
+      },
+      "description": "Acknowledgment that a workflow step's question was stored in the task's conversation.",
+      "fieldDescriptions": {
+        "questionId": "The stored question; the worker polls its reply with this id."
+      }
+    },
+    "WorkerStepQuestionReply": {
+      "fields": [
+        "state",
+        "answer",
+        "reason"
+      ],
+      "fieldTypes": {
+        "state": "enum(pending|answered|taken|terminal)",
+        "answer": "json|null",
+        "reason": "string|null"
+      },
+      "description": "The result of taking a step question's reply: pending until a person answers, answered once with the reply, taken for every later call, terminal when the question expired or was withdrawn.",
+      "fieldDescriptions": {
+        "state": "pending while the question is open, answered for the first take, taken afterwards, terminal when it can never be answered.",
+        "answer": "The person's reply, present only with state answered.",
+        "reason": "The question's final status, present only with state terminal."
       }
     },
     "WorkerLinkRequestPollResult": {

@@ -575,6 +575,35 @@ test("a token failure after the grant opens no second transaction and surfaces a
   assertEquals(opened.length, 1);
 });
 
+test("a retry fetching the kept head of a timed-out build gets the stored bundle", async () => {
+  const { transact, opened } = countedTransact({
+    job: continuedJob,
+    published: publishedRevision(BUNDLE_BYTES),
+  });
+  const read = await readBaseBundle(transact, comparing(null, []), {
+    attemptId: ATTEMPT,
+    proof: lease,
+    requested: HEAD,
+    mergeBaseOnly: false,
+    signal: AbortSignal.timeout(5_000),
+  });
+  assertEquals(opened.length, 1);
+  if (!("published" in read)) throw new Error("the stored bundle was not used");
+  assertEquals(read.baseSha, HEAD);
+  const response = await publishedBundleResponse(
+    undefined,
+    read.organizationId,
+    read.published,
+    read.baseSha,
+  );
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("X-Bakery-Base-Sha"), HEAD);
+  assertEquals(
+    Buffer.from(await response.arrayBuffer()).toString(),
+    BUNDLE_BYTES.toString(),
+  );
+});
+
 test("an unpinned refusal from GitHub serves the published revision from a second transaction", async () => {
   const published = {
     content: null,

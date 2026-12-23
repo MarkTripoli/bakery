@@ -6,6 +6,7 @@ import {
   recordProbeResult,
 } from "./provider-incidents.ts";
 import { PROBE_OPENS_INCIDENTS } from "./provider-probe.ts";
+import { quotaBlockEnd, recordQuotaBlock } from "./quota-block.ts";
 
 /**
  * What a real attempt proves about the provider route its job is pinned to
@@ -98,6 +99,13 @@ export async function recordAttemptRouteEvidence(
     ? classifyAttemptFault(attempt.fault)
     : null;
   if (attempt.status !== "completed" && failure === null) return [];
+  if (failure?.reason === "quota_exhausted") {
+    await recordQuotaBlock(transaction, {
+      organizationId: attempt.organizationId,
+      jobId: attempt.jobId,
+      blockedUntil: quotaBlockEnd(attempt.fault, attempt.observedAt),
+    });
+  }
   const evidenceWatermark = `attempt:${attempt.attemptId}`;
   const outcome: ProbeOutcome = failure === null
     ? { kind: "inference_proven", evidenceWatermark }

@@ -96,6 +96,8 @@ import {
   withBaseNotMergedNote,
   startFreshFromPinnedBase,
   runBoundedHarness,
+  keepTimedOutWork,
+  stepBoundTimeLimitMs,
   sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
@@ -290,6 +292,7 @@ export type ClaudeHarnessOptions = {
   readonly coordinatorTimeLimitMs?: number;
   /** Reasoning effort of coordinator turns; defaults to `low`. */
   readonly coordinatorEffort?: string;
+  readonly coordinatorRetryDelaysMs?: readonly number[];
   readonly claudeExecutable?: string;
   /** Model selector passed as --model; validated against the CLI's vocabulary. */
   readonly model?: string;
@@ -1957,7 +1960,10 @@ async function executeClaudeHarness(
         executable: claudeExecutable,
         cwd: worktree,
         prompt: turnPrompt,
-        timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        timeLimitMs: stepBoundTimeLimitMs(
+          options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+          assignment.input,
+        ),
         signal,
         output,
         groupKillExecutable: options.groupKillExecutable,
@@ -1978,12 +1984,47 @@ async function executeClaudeHarness(
         ) {
           return harnessTeardownFault("CLAUDE", run.teardown);
         }
-        return claudeHarnessFault(
-          "CLAUDE_HARNESS_TIMEOUT",
-          "The pinned Claude Code run exceeded its explicit time limit and was stopped.",
-          504,
-          true,
-          parser.state.apiRetryEvents,
+        const timedOutSecrets = [
+          assignment.leaseToken,
+          ...(assignment.sessionCredential === undefined
+            ? []
+            : [assignment.sessionCredential]),
+          ...(options.redactionSecrets ?? []),
+          ...credentialSecrets,
+          ...await claudeCredentialSecrets(
+            join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
+          ).catch(() => []),
+        ];
+        restore.secrets = timedOutSecrets;
+        return await keepTimedOutWork(
+          {
+            assignment,
+            repository: worktree,
+            baseSha,
+            signal,
+            publish: options.publishFor(assignment),
+            commitMessage,
+            commitUserEmail: "bakery-harness@bakery.local",
+            commitUserName: "Bakery Claude Code Harness",
+            artifactName:
+              `claude-patch-${assignment.jobId}-${assignment.fence}.diff`,
+            source: "claude-harness",
+            commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
+            digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+            gitFailurePrefix: "CLAUDE_HARNESS",
+            secrets: timedOutSecrets,
+            restoreTarget: restore,
+            restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+            faultTitle:
+              "The Claude Code harness could not complete the bounded task",
+          },
+          claudeHarnessFault(
+            "CLAUDE_HARNESS_TIMEOUT",
+            "The pinned Claude Code run exceeded its explicit time limit and was stopped.",
+            504,
+            true,
+            parser.state.apiRetryEvents,
+          ),
         );
       }
       const quota = parser.state.quota;

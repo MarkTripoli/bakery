@@ -91,6 +91,8 @@ import {
   killHarnessProcessGroup,
   prepareHarnessHome,
   probeHarnessVersion,
+  keepTimedOutWork,
+  stepBoundTimeLimitMs,
   publishHarnessPatch,
   pumpHarnessOutput,
   readRepairInput,
@@ -2088,7 +2090,10 @@ async function executePiHarness(
       () => {
         void rpc?.close("timeout");
       },
-      options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+      stepBoundTimeLimitMs(
+        options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        assignment.input,
+      ),
     ) as unknown as number;
     try {
       const stateResponse = await rpc.send(
@@ -2169,11 +2174,45 @@ async function executePiHarness(
       ) {
         return harnessTeardownFault("PI", run.teardown);
       }
-      return piHarnessFault(
-        "PI_HARNESS_TIMEOUT",
-        "The pinned Pi RPC run exceeded its explicit time limit and was stopped.",
-        504,
-        true,
+      const timedOutSecrets = [
+        assignment.leaseToken,
+        ...(assignment.sessionCredential === undefined
+          ? []
+          : [assignment.sessionCredential]),
+        ...(options.redactionSecrets ?? []),
+        ...credentialSecrets,
+        ...await harnessCredentialSecrets(
+          join(config.agentDir, PI_AUTH_FILE),
+        ).catch(() => []),
+      ];
+      restore.secrets = timedOutSecrets;
+      return await keepTimedOutWork(
+        {
+          assignment,
+          repository: worktree,
+          baseSha,
+          signal,
+          publish: options.publishFor(assignment),
+          commitMessage,
+          commitUserEmail: "bakery-harness@bakery.local",
+          commitUserName: "Bakery Pi Harness",
+          artifactName: `pi-patch-${assignment.jobId}-${assignment.fence}.diff`,
+          source: "pi-harness",
+          commitFailureCode: "PI_HARNESS_COMMIT_FAILED",
+          commitFailureRetryable: false,
+          digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+          gitFailurePrefix: "PI_HARNESS",
+          secrets: timedOutSecrets,
+          restoreTarget: restore,
+          restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+          faultTitle: "The Pi harness could not complete the bounded task",
+        },
+        piHarnessFault(
+          "PI_HARNESS_TIMEOUT",
+          "The pinned Pi RPC run exceeded its explicit time limit and was stopped.",
+          504,
+          true,
+        ),
       );
     }
     rpc.parser.finish();

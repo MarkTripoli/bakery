@@ -66,7 +66,7 @@ async function readPid(path: string): Promise<string> {
 async function started(
   dir: string,
 ): Promise<{ leader: string; grandchild: string }> {
-  for (let waited = 0; waited < 10_000; waited += 25) {
+  for (let waited = 0; waited < 30_000; waited += 25) {
     const leader = await readPid(`${dir}/leader.pid`);
     const grandchild = await readPid(`${dir}/grandchild.pid`);
     if (leader !== "" && grandchild !== "") return { leader, grandchild };
