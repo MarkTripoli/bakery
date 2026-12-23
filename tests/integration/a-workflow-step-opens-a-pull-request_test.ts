@@ -21,6 +21,7 @@ import { openPullRequestForRun } from "../../apps/server/src/modules/delivery/pu
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/persistence.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import { retryFailedStep } from "../../apps/server/src/modules/execution/step-retry.ts";
 
 test("a delivery.open_pull_request step opens the pull request as the run's principal, once", async () => {
   const fixture = await openGitHubAppFixture();
@@ -1061,6 +1062,124 @@ test("the real open step completes for a run that continues an earlier run's pul
     assertEquals(rows.rows.map((row) => row.run_id), [nextRun]);
   } finally {
     if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
+test("a publish that fails once is retried alone and then succeeds, while build and review stay untouched", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const runner = createOpenPullRequestStepRunner({
+      database: fixture.runtimePgDatabase!,
+      registration: {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+    });
+    const stepIds = new Map<string, string>();
+    for (
+      const [position, stepKey, status] of [
+        [1, "implement", "completed"],
+        [2, "review", "completed"],
+        [3, "pr_description", "failed"],
+      ] as const
+    ) {
+      const stepId = crypto.randomUUID();
+      stepIds.set(stepKey, stepId);
+      await fixture.pgDatabase.query(
+        `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+           position, iteration, status, input)
+         values ($1, $2, $3, $4, $5, 0, $6, '{}')`,
+        [stepId, seed.organizationId, runId, stepKey, position, status],
+      );
+    }
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set status = 'failed', finished_at = now(),
+              snapshot = snapshot || '{"runtime":{}}'::jsonb
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, runId],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.tasks set status = 'failed', current_run_id = $3
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, seed.taskId, runId],
+    );
+    const publish = (input: Record<string, unknown>) =>
+      runner.run({
+        organizationId: seed!.organizationId,
+        runId,
+        taskId: seed!.taskId,
+        repositoryId: seed!.repositoryId,
+        requestedBy: fixture.adminId,
+        traceId: crypto.randomUUID().replaceAll("-", ""),
+        stepKey: "deliver.open",
+        iteration: 1,
+        action: "delivery.open_pull_request",
+        input,
+      });
+    const stepStates = async () => {
+      const rows = await fixture.pgDatabase.query<
+        { step_key: string; status: string; iteration: number }
+      >(
+        `select step_key, status, iteration from bakery.run_steps
+          where organization_id = $1 and run_id = $2
+          order by position`,
+        [seed!.organizationId, runId],
+      );
+      return rows.rows;
+    };
+    const before = await stepStates();
+
+    const failed = await publish({ title: "No branch" });
+    assertEquals(failed.kind, "failed", JSON.stringify(failed));
+    assertEquals(fixture.github.openedPullRequests().length, 0);
+
+    await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        retryFailedStep(transaction, {
+          organizationId: seed!.organizationId,
+          principalId: fixture.adminId,
+          runId,
+          stepId: stepIds.get("pr_description")!,
+          requestId: crypto.randomUUID(),
+          traceId: crypto.randomUUID().replaceAll("-", ""),
+        }),
+    );
+    assertEquals(await stepStates(), [
+      before[0],
+      before[1],
+      { step_key: "pr_description", status: "failed", iteration: -1 },
+    ]);
+    const run = await fixture.pgDatabase.query<{ status: string }>(
+      "select status from bakery.workflow_runs where organization_id = $1 and id = $2",
+      [seed.organizationId, runId],
+    );
+    assertEquals(run.rows[0]!.status, "queued");
+
+    const retried = await publish({
+      headBranch: "bakery/retried-publish",
+      title: "Retried publish",
+    });
+    assertEquals(retried.kind, "completed", JSON.stringify(retried));
+    assertEquals(fixture.github.openedPullRequests().length, 1);
+    assertEquals((await stepStates()).slice(0, 2), before.slice(0, 2));
+  } finally {
+    if (seed) {
+      await fixture.pgDatabase.query(
+        "delete from bakery.run_steps where organization_id = $1",
+        [seed.organizationId],
+      );
       await removeRunSeed(fixture, seed.organizationId);
       await removeSeed(fixture, seed);
     }
