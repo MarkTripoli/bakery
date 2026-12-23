@@ -153,7 +153,15 @@ export function failureKindOf(
   return fault.code === null ? null : KIND_OF_CODE.get(fault.code) ?? null;
 }
 
-export type SlotWait = Readonly<{ machine: string; place: number }>;
+export type SlotWait = Readonly<{ machine: string; place?: number }>;
+
+export function slotWaitStatusOf(
+  wait: SlotWait,
+): "waitingForSlot" | "waitingForCommitHolder" {
+  return wait.place === undefined
+    ? "waitingForCommitHolder"
+    : "waitingForSlot";
+}
 
 export type RunWait =
   | Readonly<{ kind: "queued" }>
@@ -174,10 +182,10 @@ export type RunWaitFacts = Readonly<{
 export function slotWaitOf(
   run: Readonly<{ slotWaitMachine?: string; slotWaitPlace?: number }>,
 ): SlotWait | null {
-  if (run.slotWaitMachine === undefined || run.slotWaitPlace === undefined) {
-    return null;
-  }
-  return { machine: run.slotWaitMachine, place: run.slotWaitPlace };
+  if (run.slotWaitMachine === undefined) return null;
+  return run.slotWaitPlace === undefined
+    ? { machine: run.slotWaitMachine }
+    : { machine: run.slotWaitMachine, place: run.slotWaitPlace };
 }
 
 export function runWaitOf(facts: RunWaitFacts): RunWait | null {

@@ -135,7 +135,7 @@ import {
   taskStatusTone,
 } from "./task-status.ts";
 import { TaskStatusBadge } from "./TaskStatusBadge.tsx";
-import { slotWaitOf } from "../task-run-wait/run-wait.ts";
+import { slotWaitOf, slotWaitStatusOf } from "../task-run-wait/run-wait.ts";
 import { TaskFrame, type TaskFrameState } from "./TaskFrame.tsx";
 import { Notice } from "./Notice.tsx";
 import { TranscriptMessage } from "./TranscriptMessage.tsx";
@@ -818,7 +818,7 @@ export function TaskConversation(
       waitingStepOf(runApproval.steps)?.waitingFor ?? othersSeatRoute.deciders,
     )
     : statusWord === "waitingForSlot" && slotWait !== null
-    ? t("tasks.conversation.status.waitingForSlot", {
+    ? t(`tasks.conversation.status.${slotWaitStatusOf(slotWait)}`, {
       machine: slotWait.machine,
     })
     : t(`tasks.conversation.status.${statusWord}`);
