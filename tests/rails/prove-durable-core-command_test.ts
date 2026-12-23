@@ -1174,7 +1174,12 @@ registerDurableCoreTest(
             };
           }
           if (args[0] === "run") {
-            return { success: true, code: 0, stdout: "65534\n", stderr: "" };
+            return {
+              success: true,
+              code: 0,
+              stdout: `${hostUid()}\n`,
+              stderr: "",
+            };
           }
           if (args[0] === "inspect") {
             return {
@@ -1318,7 +1323,7 @@ registerDurableCoreTest(
           ),
         );
       }
-      const commonGitGrant = `setfacl:-R -m u:65534:rX ${commonGitDirectory}`;
+      const commonGitGrant = `setfacl:-R -m u:${uid}:rX ${commonGitDirectory}`;
       assert(!(eventsByRoot.get(firstRoot) ?? []).includes(commonGitGrant));
       assert(!(eventsByRoot.get(secondRoot) ?? []).includes(commonGitGrant));
       await run(sourceDirectory, `${fixtureDirectory}/proof-source`);
