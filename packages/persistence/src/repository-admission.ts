@@ -94,6 +94,7 @@ const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "stepNotes",
   "startFresh",
   "continueFrom",
+  "stepTimeLimitMs",
   "bakeryRunId",
 ];
 

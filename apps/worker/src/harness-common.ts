@@ -72,7 +72,11 @@ import {
   publishFailureOutcome,
   unconfirmedCanceledOutcome,
 } from "./task-brief.ts";
-import type { JobAssignment, WorkerInventoryCheck } from "./types.ts";
+import type {
+  JobAssignment,
+  JsonValue,
+  WorkerInventoryCheck,
+} from "./types.ts";
 
 const encoder = new TextEncoder();
 const HARNESS_VERSION_MAX_LENGTH = 128;
@@ -841,6 +845,26 @@ function recordValue(value: unknown, key: string): unknown {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)[key]
     : undefined;
+}
+
+export const STEP_LIMIT_PUBLISH_MARGIN_MS = 60_000;
+const MIN_STEP_BOUND_TIME_LIMIT_MS = 1_000;
+
+export function stepBoundTimeLimitMs(
+  configuredMs: number,
+  input: unknown,
+): number {
+  const stepLimit = recordValue(input, "stepTimeLimitMs");
+  if (typeof stepLimit !== "number" || !Number.isSafeInteger(stepLimit)) {
+    return configuredMs;
+  }
+  return Math.min(
+    configuredMs,
+    Math.max(
+      MIN_STEP_BOUND_TIME_LIMIT_MS,
+      stepLimit - STEP_LIMIT_PUBLISH_MARGIN_MS,
+    ),
+  );
 }
 
 const RUN_OWNER_REFS = "refs/bakery/owner/";
@@ -2914,6 +2938,37 @@ export async function publishHarnessPatch(
   if (bundle.artifact !== null) artifacts.push(bundle.artifact);
   return { headSha, artifacts };
 }
+
+export type TimedOutWorkOptions = Omit<
+  HarnessPatchPublicationOptions,
+  "requireChanges" | "noChangesDetail" | "repair"
+>;
+
+export async function keepTimedOutWork(
+  options: TimedOutWorkOptions,
+  timeout: ExecutionOutcome,
+): Promise<ExecutionOutcome> {
+  if (timeout.status !== "failed") return timeout;
+  const publication = await publishHarnessPatch({
+    ...options,
+    requireChanges: false,
+  });
+  if ("status" in publication || publication.artifacts.length === 0) {
+    return timeout;
+  }
+  const fault = timeout.fault as Record<string, JsonValue>;
+  return {
+    ...timeout,
+    fault: {
+      ...fault,
+      detail:
+        `${fault.detail} ${TIMED_OUT_WORK_KEPT_DETAIL} ${publication.headSha}.`,
+    },
+  };
+}
+
+export const TIMED_OUT_WORK_KEPT_DETAIL =
+  "The work so far was kept as the step's candidate at";
 
 export const HARNESS_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 
