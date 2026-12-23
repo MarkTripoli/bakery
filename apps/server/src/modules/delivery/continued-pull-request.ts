@@ -209,26 +209,53 @@ export type RunPushTarget = Readonly<{
   headSha: string;
 }>;
 
-export async function runPushTarget(
+type ContinuationSnapshot =
+  | Readonly<{ continuesPullRequest?: unknown; continuesBranch?: unknown }>
+  | null;
+
+async function readContinuationSnapshot(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
-): Promise<RunPushTarget | null> {
+): Promise<ContinuationSnapshot> {
   const row = (await transaction.query<{ snapshot: unknown }>(
     `select snapshot from bakery.workflow_runs
       where organization_id = $1 and id = $2`,
     [organizationId, runId],
   )).rows[0];
-  const snapshot = (row?.snapshot ?? null) as
-    | { continuesPullRequest?: unknown; continuesBranch?: unknown }
-    | null;
-  const pullRequest = continuedPullRequestOf(
-    snapshot?.continuesPullRequest ?? null,
-  );
-  if (pullRequest !== null) return pullRequest;
+  return (row?.snapshot ?? null) as ContinuationSnapshot;
+}
+
+function pushedNamedBranchOf(
+  snapshot: ContinuationSnapshot,
+): ContinuedBranch | null {
   return namedStartBranchOf(snapshot)?.pushes === true
     ? continuedBranchOf(snapshot?.continuesBranch ?? null)
     : null;
+}
+
+export async function runPushedNamedBranch(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<ContinuedBranch | null> {
+  return pushedNamedBranchOf(
+    await readContinuationSnapshot(transaction, organizationId, runId),
+  );
+}
+
+export async function runPushTarget(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<RunPushTarget | null> {
+  const snapshot = await readContinuationSnapshot(
+    transaction,
+    organizationId,
+    runId,
+  );
+  return continuedPullRequestOf(snapshot?.continuesPullRequest ?? null) ??
+    pushedNamedBranchOf(snapshot);
 }
 
 const STATUSES_WITHOUT_LIVE_RUN: ReadonlySet<string> = new Set([

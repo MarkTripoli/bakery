@@ -64,7 +64,10 @@ import { type RemoteFact, upsertFact } from "../integrations/remote-facts.ts";
 import { storeLineCount } from "../integrations/line-count-store.ts";
 import { PULL_REQUEST_MERGE_METHOD } from "./postgres.ts";
 import { pinnedTargetBranchSql, targetBranchOf } from "./target-branch.ts";
-import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import {
+  runContinuedPullRequest,
+  runPushedNamedBranch,
+} from "./continued-pull-request.ts";
 import {
   publishStills,
   readHeadStills,
@@ -373,7 +376,7 @@ async function openOnProvider(
   credentials: Awaited<ReturnType<typeof readAppCredentials>>,
   open: OpenInput & { base: string; draft?: boolean },
   signal: AbortSignal,
-): Promise<number> {
+): Promise<{ number: number; adopted: boolean }> {
   assertOpenable(open);
   const token = await mintInstallationToken(
     dependencies,
@@ -395,20 +398,22 @@ async function openOnProvider(
       branch,
       signal,
     );
-    if (existing !== null) return existing;
+    if (existing !== null) return { number: existing, adopted: true };
     const outcome = await dependencies.github.openPullRequest({
       ...branch,
       title: open.title,
       body: open.body ?? "",
       ...(open.draft === true ? { draft: true } : {}),
     }, signal);
-    if (outcome.kind === "opened") return outcome.number;
+    if (outcome.kind === "opened") {
+      return { number: outcome.number, adopted: false };
+    }
     if (outcome.kind === "unknown") {
       const settled = await dependencies.github.findOpenPullRequest(
         branch,
         signal,
       );
-      if (settled !== null) return settled;
+      if (settled !== null) return { number: settled, adopted: false };
       throw new StandardError({
         code: "DEPENDENCY_UNAVAILABLE",
         params: { reason: "pull_request_open_unknown" },
@@ -418,7 +423,7 @@ async function openOnProvider(
       branch,
       signal,
     );
-    if (raced !== null) return raced;
+    if (raced !== null) return { number: raced, adopted: true };
     throw stateConflict(
       outcome.status === 422
         ? "pull_request_open_refused"
@@ -1007,7 +1012,7 @@ export function createPullRequestRegistrationAuthorityRunner(
       };
       const number = request.kind === "register"
         ? request.input.providerNumber
-        : await openOnProvider(
+        : (await openOnProvider(
           dependencies,
           preparedAuthority.registrationAuthority,
           generation,
@@ -1017,7 +1022,7 @@ export function createPullRequestRegistrationAuthorityRunner(
             base: request.input.baseBranch ?? preparedAuthority.targetBranch,
           },
           context.signal,
-        );
+        )).number;
       const prepared = await readPullRequest(
         dependencies,
         preparedAuthority.registrationAuthority,
@@ -1295,6 +1300,11 @@ export async function openPullRequestForRun(
       open.organizationId,
       open.runId,
     ),
+    pushedNamedBranch: await runPushedNamedBranch(
+      transaction,
+      open.organizationId,
+      open.runId,
+    ),
     stills: open.headSha === undefined ? [] : await readHeadStills(
       transaction,
       {
@@ -1305,10 +1315,12 @@ export async function openPullRequestForRun(
       dependencies.blobStore,
     ),
   }));
-  const continues = read.continued !== null &&
-    read.continued.repositoryId === open.repositoryId &&
-    read.continued.branch === open.headBranch;
-  const number = await openOnProvider(
+  const isOpenedBranch = (
+    target: { repositoryId: string; branch: string } | null,
+  ) =>
+    target?.repositoryId === open.repositoryId &&
+    target.branch === open.headBranch;
+  const { number, adopted } = await openOnProvider(
     dependencies,
     read.authority,
     generation,
@@ -1324,7 +1336,9 @@ export async function openPullRequestForRun(
     },
     signal,
   );
-  const updatesContinued = continues && number === read.continued?.number;
+  const updatesContinued =
+    (isOpenedBranch(read.continued) && number === read.continued?.number) ||
+    (adopted && isOpenedBranch(read.pushedNamedBranch));
   const defaultBody = read.task.description.slice(0, PULL_REQUEST_BODY_MAX);
   const section = open.headSha === undefined ? "" : await publishStills(
     dependencies.github,
