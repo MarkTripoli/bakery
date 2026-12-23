@@ -709,6 +709,41 @@ test("waiting for the readiness check stops when the request is aborted", async 
   assertEquals(error.message, "request ended");
 });
 
+test("a check queued behind a full host and claimed through the reserved slot lets the run start within the budget", async () => {
+  let recorded = observed;
+  let claimedThroughReservedSlot = false;
+  const hostSlots = 1;
+  const activeAttempts = 1;
+  const reservedSlotOpen = activeAttempts >= hostSlots &&
+    activeAttempts < hostSlots + 1;
+  let polls = 0;
+  const refresh = createRunStartBase({
+    transact: transactAnswering((sql) => {
+      if (sql.includes("integration_connections")) return [connectedRow];
+      if (sql.includes("o.base_sha")) return [{ base_sha: recorded }];
+      if (!sql.includes("repository_onboardings")) return [];
+      polls += 1;
+      if (polls === 1) return [];
+      if (reservedSlotOpen && !claimedThroughReservedSlot && polls > 3) {
+        claimedThroughReservedSlot = true;
+        recorded = moved;
+      }
+      return claimedThroughReservedSlot ? [] : [{ id: "onboarding-1" }];
+    }),
+    connected: readingHead(moved),
+    startCheck: () => Promise.resolve("onboarding-1"),
+    pollMs: 1,
+  });
+  const startedAt = Date.now();
+  assertEquals(await refreshBaseForRun(refresh, scope, live()), {
+    outcome: "check_started",
+    check: "settled",
+  });
+  assertEquals(Date.now() - startedAt < 60_000, true);
+  assertEquals(claimedThroughReservedSlot, true);
+  assertEquals(recorded, moved);
+});
+
 test("each readiness poll is its own short transaction", async () => {
   let transactions = 0;
   let polls = 3;
