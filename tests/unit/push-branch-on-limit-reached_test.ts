@@ -96,10 +96,17 @@ test("a refused earlier push does not stop a later push of the same head", () =>
 
 type Recorded = { sql: string; parameters: readonly unknown[] };
 
-function fakeDatabase(status: string, steps: readonly DeliveryStepFact[]) {
+function fakeDatabase(
+  status: string,
+  steps: readonly DeliveryStepFact[],
+  failingStatement?: string,
+) {
   const recorded: Recorded[] = [];
   const query = (sql: string, parameters: readonly unknown[] = []) => {
     recorded.push({ sql, parameters });
+    if (failingStatement !== undefined && sql.includes(failingStatement)) {
+      return Promise.reject(new Error("database unavailable"));
+    }
     if (sql.includes("from bakery.workflow_runs")) {
       return Promise.resolve({ rows: [run(status)] });
     }
@@ -140,24 +147,84 @@ test("a completed push is recorded as a run step naming the branch and head", as
   );
 });
 
-test("a push that throws records nothing and does not raise", async () => {
+async function warningsDuring(action: () => Promise<void>) {
+  const warnings: Record<string, unknown>[] = [];
+  const original = console.warn;
+  console.warn = (line: string) => {
+    warnings.push(JSON.parse(line));
+  };
+  try {
+    await action();
+  } finally {
+    console.warn = original;
+  }
+  return warnings;
+}
+
+test("a push that throws records nothing, is logged and does not raise", async () => {
   const fake = fakeDatabase("failed", COMMITTED);
-  await pushEndedRunBranch(
-    fake.database,
-    () => Promise.reject(new Error("remote refused")),
-    "run-1",
+  const warnings = await warningsDuring(() =>
+    pushEndedRunBranch(
+      fake.database,
+      () => Promise.reject(new Error("remote refused")),
+      "run-1",
+    )
   );
   assertEquals(fake.inserts().length, 0);
+  assertEquals(warnings, [{
+    component: "delivery",
+    event: "ended_run_branch_push_or_record_threw",
+    runId: "run-1",
+    headSha: FIRST,
+    detail: "Error",
+  }]);
 });
 
-test("a pending push records nothing", async () => {
+test("a pending push records nothing and is logged with its reason", async () => {
   const fake = fakeDatabase("failed", COMMITTED);
-  await pushEndedRunBranch(
-    fake.database,
-    () => Promise.resolve({ kind: "pending", reason: "later" }),
-    "run-1",
+  const warnings = await warningsDuring(() =>
+    pushEndedRunBranch(
+      fake.database,
+      () => Promise.resolve({ kind: "pending", reason: "later" }),
+      "run-1",
+    )
   );
   assertEquals(fake.inserts().length, 0);
+  assertEquals(warnings.map((warning) => warning.detail), ["later"]);
+});
+
+test("a refused push is logged with its code and the run's end is untouched", async () => {
+  const fake = fakeDatabase("failed", COMMITTED);
+  const warnings = await warningsDuring(() =>
+    pushEndedRunBranch(
+      fake.database,
+      () =>
+        Promise.resolve({
+          kind: "failed",
+          code: "RUN_BRANCH_EXISTS",
+          message: "run_branch_exists",
+        }),
+      "run-1",
+    )
+  );
+  assertEquals(fake.inserts().length, 0);
+  assertEquals(warnings.map((warning) => warning.detail), [
+    "RUN_BRANCH_EXISTS",
+  ]);
+});
+
+test("a failure to record the push is logged and does not raise", async () => {
+  const fake = fakeDatabase("failed", COMMITTED, "insert into");
+  const warnings = await warningsDuring(() =>
+    pushEndedRunBranch(
+      fake.database,
+      () => Promise.resolve({ kind: "completed", output: {} }),
+      "run-1",
+    )
+  );
+  assertEquals(warnings.map((warning) => warning.event), [
+    "ended_run_branch_push_or_record_threw",
+  ]);
 });
 
 test("a replay after the head was pushed does not push again", async () => {

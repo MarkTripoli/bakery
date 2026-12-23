@@ -80,11 +80,38 @@ export async function pushEndedRunBranch(
   if (request === null) return;
   try {
     const result = await push(request);
-    if (result.kind !== "completed") return;
+    if (result.kind !== "completed") {
+      logEndedRunPushFailure(request, "not_pushed", outcomeCode(result));
+      return;
+    }
     await recordEndedRunPush(database, request, result.output);
-  } catch {
-    return;
+  } catch (error) {
+    logEndedRunPushFailure(
+      request,
+      "push_or_record_threw",
+      error instanceof Error ? error.name : typeof error,
+    );
   }
+}
+
+function outcomeCode(result: EngineStepResult): string {
+  if (result.kind === "failed") return result.code;
+  if (result.kind === "pending") return result.reason ?? "pending";
+  return result.kind;
+}
+
+function logEndedRunPushFailure(
+  request: EngineStepRequest,
+  event: string,
+  detail: string,
+): void {
+  console.warn(JSON.stringify({
+    component: "delivery",
+    event: `ended_run_branch_${event}`,
+    runId: request.runId,
+    headSha: (request.input as { headSha: string }).headSha,
+    detail,
+  }));
 }
 
 async function recordEndedRunPush(
