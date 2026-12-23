@@ -121,6 +121,10 @@ import { secretIdentityToolRoute } from "./secret-identity.ts";
 import { workerModelKeyRoute } from "./model-key.ts";
 import { workerAttemptAccountPlacementRoute } from "./attempt-account-placement.ts";
 import { rejectMalformedWorkerIds } from "./worker-route-ids.ts";
+import {
+  workerStepQuestionReplyRoute,
+  workerStepQuestionRoute,
+} from "./step-questions.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import type { SkillSourceAdapter } from "../catalog/source-adapters.ts";
 import type { SkillImportProcessHooks } from "../catalog/import-workflow.ts";
@@ -582,6 +586,20 @@ export function createExecutionRoutes(
     workerRouteHandler(
       options,
       (context) => workerAttemptAccountPlacementRoute(context, options),
+    ),
+  );
+  app.post(
+    "/v1/worker/attempts/:id/step-questions",
+    workerRouteHandler(
+      options,
+      (context) => workerStepQuestionRoute(context, options),
+    ),
+  );
+  app.post(
+    "/v1/worker/attempts/:id/step-questions/:questionId/reply-takes",
+    workerRouteHandler(
+      options,
+      (context) => workerStepQuestionReplyRoute(context, options),
     ),
   );
   app.get(
