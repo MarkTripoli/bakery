@@ -132,15 +132,13 @@ export async function takeStepReply(
   );
   const taken = await transaction.query<TakenReply>(
     `update bakery.questions q
-        set reply_taken_at = now()
-      where q.organization_id = $1 and q.kind = 'question'
-        and q.status = 'answered' and q.reply_taken_at is null
+        set reply_taken_at = coalesce(q.reply_taken_at, now())
+      where q.organization_id = $1 and q.status = 'answered'
         and q.id = (
-          select next.id from bakery.questions next
-           where next.organization_id = $1 and next.run_id = $2
-             and next.step_key = $3 and next.kind = 'question'
-             and next.status = 'answered' and next.reply_taken_at is null
-           order by next.answered_at, next.id
+          select latest.id from bakery.questions latest
+           where latest.organization_id = $1 and latest.run_id = $2
+             and latest.step_key = $3 and latest.kind = 'question'
+           order by latest.created_at desc, latest.id desc
            limit 1)
       returning q.id, q.options, q.answer`,
     [facts.organizationId, step.run_id, step.step_key],

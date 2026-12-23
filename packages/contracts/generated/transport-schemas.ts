@@ -18533,6 +18533,31 @@ const transportSchemas = {
           "description": "Plain sentence saying why that path ran, built from the case condition."
         }
       ]
+    },
+    "WorkerStepQuestionAsk": {
+      "description": "A question the agent of a running step asks the person in the task chat, sent by the worker holding the attempt's live lease together with the harness session the agent runs in.",
+      "fields": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "description": "The question as the agent asked it."
+        },
+        {
+          "name": "harnessSessionId",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "The harness session the agent runs in; the reply is delivered to this same session."
+        }
+      ]
     }
   },
   "projections": {
@@ -23898,25 +23923,6 @@ const transportSchemas = {
         "placementId": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
       }
     },
-    "WorkerStepQuestionAsk": {
-      "fields": [
-        "prompt",
-        "harnessSessionId"
-      ],
-      "fieldTypes": {
-        "prompt": "string",
-        "harnessSessionId": "string"
-      },
-      "bounds": {
-        "promptMaxLength": 4000,
-        "harnessSessionIdMaxLength": 200
-      },
-      "description": "A question the agent of a running step asks the person in the task chat, sent by the worker holding the attempt's live lease together with the harness session the agent runs in.",
-      "fieldDescriptions": {
-        "prompt": "The question as the agent asked it.",
-        "harnessSessionId": "The harness session the agent runs in; the reply is delivered to this same session."
-      }
-    },
     "WorkerStepQuestionAsked": {
       "fields": [
         "questionId"
@@ -23938,7 +23944,7 @@ const transportSchemas = {
         "questionId": "uuid|null",
         "text": "string|null"
       },
-      "description": "The reply a person gave to a waiting step's question, taken once by the worker holding the attempt's live lease. A second take returns nothing.",
+      "description": "The reply a person gave to a waiting step's question, taken by the worker holding the attempt's live lease. A retried take returns the same reply until the agent asks its next question.",
       "fieldDescriptions": {
         "questionId": "The answered question, or null when there is no reply to take.",
         "text": "The reply to hand to the same agent session, or null when there is no reply to take."
