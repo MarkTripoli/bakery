@@ -689,6 +689,42 @@ export class EventSpool {
     });
   }
 
+  async replaceResultWithFailure(input: {
+    attemptId: string;
+    localSeq: string;
+    eventId: string;
+    fault: JsonValue;
+  }): Promise<void> {
+    await this.mutate(async () => {
+      const refused = this.state.records.find((record) =>
+        record.kind === "result" && record.attemptId === input.attemptId &&
+        record.localSeq === input.localSeq
+      );
+      if (!refused) throw new SpoolError("SPOOL_RESULT_MISSING");
+      const { usage } = refused.payload as { usage?: JsonValue };
+      const payload: JsonValue = {
+        status: "failed",
+        fault: clone(input.fault),
+        ...(usage === undefined ? {} : { usage }),
+      };
+      const replacement: SpoolRecord = {
+        ...refused,
+        eventId: input.eventId,
+        payload,
+        digest: await canonicalDigest(payload),
+      };
+      const nextState: PersistedSpool = {
+        ...this.state,
+        records: this.state.records.map((record) =>
+          record === refused ? replacement : record
+        ),
+      };
+      this.assertCapacity(nextState);
+      await this.persist(nextState);
+      this.state = nextState;
+    });
+  }
+
   async acknowledge(attemptId: string, lastEventSeq: string): Promise<void> {
     await this.mutate(async () => {
       assertDecimal(lastEventSeq, "last_event_seq");

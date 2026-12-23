@@ -436,6 +436,8 @@ export class WorkerRequestError extends Error {
   readonly serverProblem: boolean;
   readonly kindRefusal: string | undefined;
   readonly reason: string | undefined;
+  readonly issues: string | undefined;
+  readonly requestId: string | undefined;
 
   constructor(
     code: string,
@@ -446,6 +448,8 @@ export class WorkerRequestError extends Error {
       serverProblem?: boolean;
       kindRefusal?: string;
       reason?: string;
+      issues?: string;
+      requestId?: string;
     },
   ) {
     super(code);
@@ -457,6 +461,8 @@ export class WorkerRequestError extends Error {
     this.serverProblem = options?.serverProblem ?? false;
     this.kindRefusal = options?.kindRefusal;
     this.reason = options?.reason;
+    this.issues = options?.issues;
+    this.requestId = options?.requestId;
   }
 }
 
@@ -633,6 +639,8 @@ const PROBLEM_LOG_PARAMS_BYTES = 800;
 const PROBLEM_LOG_ROUTE_BYTES = 512;
 const PROBLEM_LOG_CODE_BYTES = 160;
 const PROBLEM_LOG_REQUEST_ID_BYTES = 128;
+const PROBLEM_LOG_ISSUES_BYTES = 800;
+const PROBLEM_LOG_ISSUES_ITEMS = 8;
 const PROBLEM_ENCODER = new TextEncoder();
 
 function boundedProblemText(
@@ -737,9 +745,11 @@ function problemDiagnostic(
   ) {
     params = "[TRUNCATED]";
   }
+  const issues = issueSummaryOf(problem, secrets);
   return JSON.stringify({
     component: "worker-client",
     event: "problem_response",
+    ...(issues === undefined ? {} : { issues }),
     route: boundedProblemText(route, PROBLEM_LOG_ROUTE_BYTES, secrets) ?? "",
     status,
     code: boundedProblemText(code, PROBLEM_LOG_CODE_BYTES, secrets) ?? "",
@@ -756,6 +766,37 @@ function problemDiagnostic(
       secrets,
     ),
   });
+}
+
+function issueLine(issue: unknown): string {
+  const { path, message } = (issue ?? {}) as {
+    path?: unknown;
+    message?: unknown;
+  };
+  const field = Array.isArray(path) ? path.join(".") : "";
+  const rule = PROBLEM_SECRET_FIELD.test(field)
+    ? "[REDACTED]"
+    : typeof message === "string"
+    ? message
+    : "Invalid value";
+  return field === "" ? rule : `${field}: ${rule}`;
+}
+
+function issueSummaryOf(
+  problem: Record<string, unknown>,
+  secrets: readonly string[],
+): string | undefined {
+  if (!Array.isArray(problem.issues) || problem.issues.length === 0) {
+    return undefined;
+  }
+  const lines = problem.issues.slice(0, PROBLEM_LOG_ISSUES_ITEMS).map(
+    issueLine,
+  );
+  return boundedProblemText(
+    lines.join("; "),
+    PROBLEM_LOG_ISSUES_BYTES,
+    secrets,
+  ) ?? undefined;
 }
 
 const PROBLEM_REASON = /^[a-z][a-z0-9_]{0,63}$/;
@@ -856,6 +897,12 @@ async function throwWorkerHttpError(
       serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED",
       kindRefusal: kindRefusalOf(problem, secrets),
       reason: problemReason(problem) ?? undefined,
+      issues: issueSummaryOf(problem, secrets),
+      requestId: boundedProblemText(
+        problem.requestId,
+        PROBLEM_LOG_REQUEST_ID_BYTES,
+        secrets,
+      ) ?? undefined,
     },
   );
 }

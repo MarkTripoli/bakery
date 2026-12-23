@@ -1,4 +1,4 @@
-import { StandardError } from "@bakery/contracts/http";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 
 /**
  * The independence rule for a review: the reviewer is a fresh session that the
@@ -66,11 +66,23 @@ export type IndependenceInput = {
   readonly steered: boolean;
 };
 
-function refuse(subReason: ReviewIndependenceViolation): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: { reason: REVIEW_NOT_INDEPENDENT_REASON, subReason },
-  });
+function refusedAt(path: readonly string[], message: string) {
+  return (subReason: ReviewIndependenceViolation): never =>
+    refuseFields([fieldIssue(path, message)], {
+      reason: REVIEW_NOT_INDEPENDENT_REASON,
+      subReason,
+    });
+}
+
+function refuseSession(
+  subReason: ReviewIndependenceViolation,
+  sessionId: unknown,
+  rule: string,
+): never {
+  const named = typeof sessionId === "string" && sessionId !== ""
+    ? `session ${sessionId}`
+    : "the named session";
+  return refusedAt(["result", "sessionId"], `${named} ${rule}`)(subReason);
 }
 
 /** Ids compare case-insensitively, so letter case cannot hide a session. */
@@ -102,32 +114,56 @@ function sameId(a: string, b: string): boolean {
  */
 export function assertIndependentReviewer(input: IndependenceInput): void {
   const { reviewer } = input;
-  if (typeof reviewer.sessionId !== "string" || reviewer.sessionId === "") {
-    refuse("session_unknown");
+  const { sessionId } = reviewer;
+  if (typeof sessionId !== "string" || sessionId === "") {
+    refuseSession("session_unknown", sessionId, "must be a stored session");
   }
   if (typeof reviewer.runStepId !== "string" || reviewer.runStepId === "") {
-    refuse("session_unknown");
+    refuseSession("session_unknown", sessionId, "must be a stored session");
   }
   const { implementingSessions } = input;
+  const refuseImplementer: (subReason: ReviewIndependenceViolation) => never =
+    refusedAt(
+      ["run", "implementingSessions"],
+      "the run must name every implementing session",
+    );
   if (
     !Array.isArray(implementingSessions) || implementingSessions.length === 0
   ) {
-    refuse("implementer_unknown");
+    refuseImplementer("implementer_unknown");
   }
-  // By index, not `some`/`every`: those skip the holes of a sparse array.
   for (let index = 0; index < implementingSessions.length; index++) {
     const id: unknown = implementingSessions[index];
-    if (typeof id !== "string" || id === "") refuse("implementer_unknown");
+    if (typeof id !== "string" || id === "") {
+      refuseImplementer("implementer_unknown");
+    }
   }
-  if (implementingSessions.some((id) => sameId(id, reviewer.sessionId))) {
-    refuse("session_is_implementer");
+  if (implementingSessions.some((id) => sameId(id, sessionId))) {
+    refuseSession(
+      "session_is_implementer",
+      sessionId,
+      "must not be an implementing session of the run",
+    );
   }
   if (!sameId(reviewer.runStepId, input.reviewStepId)) {
-    refuse("session_not_review_step");
+    refuseSession(
+      "session_not_review_step",
+      sessionId,
+      "must belong to the review step",
+    );
   }
-  if (reviewer.parentSessionId !== null) refuse("session_has_parent");
-  if (reviewer.resumeRef !== null) refuse("session_resumed");
-  if (input.jobCheckpoints !== 0) refuse("job_checkpoints");
-  // Fails closed like the rest: anything but exactly `false` is a steered review.
-  if (input.steered !== false) refuse("review_steered");
+  if (reviewer.parentSessionId !== null) {
+    refuseSession("session_has_parent", sessionId, "must have no parent");
+  }
+  if (reviewer.resumeRef !== null) {
+    refuseSession("session_resumed", sessionId, "must not be resumed");
+  }
+  if (input.jobCheckpoints !== 0) {
+    refusedAt(["job", "checkpoints"], "the review job must have 0 checkpoints")(
+      "job_checkpoints",
+    );
+  }
+  if (input.steered !== false) {
+    refuseSession("review_steered", sessionId, "must not have been steered");
+  }
 }
