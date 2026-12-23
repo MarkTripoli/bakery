@@ -1,4 +1,10 @@
 import { withFailedCheckOutput } from "./repair-check-output.ts";
+import {
+  DEFAULT_STEP_REPLY_POLLING,
+  type StepQuestionChannel,
+  type StepReplyPolling,
+  waitForStepReply,
+} from "./step-question-wait.ts";
 import { briefInstructions, implementCommitMessage } from "./commit-message.ts";
 import {
   chmod,
@@ -274,6 +280,10 @@ export type ClaudeHarnessOptions = {
   readonly designToolGateway?: typeof startDesignToolGateway;
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
+  readonly stepQuestionsFor?: (
+    assignment: JobAssignment,
+  ) => StepQuestionChannel | undefined;
+  readonly stepReplyPolling?: StepReplyPolling;
   readonly readModelKey?: ReadModelKey;
   readonly onSignInExpired?: () => void;
   /** Configured output redaction secrets; also withheld from published patches. */
@@ -400,6 +410,7 @@ export type ClaudeStreamState = {
   assistantTurns: number;
   /** Text blocks of the assistant messages, in order, for a freeform answer. */
   answerText: string[];
+  askedQuestion?: string;
   thinkingText: string[];
   thinkingFinishedAfterMs?: number;
 };
@@ -627,6 +638,26 @@ function claudeHarnessFault(
   );
 }
 
+const ASK_QUESTION_TOOL = "AskUserQuestion";
+
+export function askedQuestionText(block: JsonObject): string | undefined {
+  if (block.type !== "tool_use" || block.name !== ASK_QUESTION_TOOL) {
+    return undefined;
+  }
+  const input = block.input;
+  if (input === null || typeof input !== "object") return undefined;
+  const record = input as JsonObject;
+  const listed = Array.isArray(record.questions) ? record.questions : [];
+  const first = listed[0];
+  const nested = first !== null && typeof first === "object"
+    ? (first as JsonObject).question
+    : undefined;
+  const text = typeof nested === "string" ? nested : record.question;
+  return typeof text === "string" && text.trim() !== ""
+    ? text.trim().slice(0, 4000)
+    : undefined;
+}
+
 export class ClaudeStreamParser {
   private readonly decoder = new TextDecoder("utf-8", { fatal: true });
   private line = "";
@@ -776,6 +807,7 @@ export class ClaudeStreamParser {
       this.parseAssistantError(value);
       this.countAssistantTurn(value);
       this.collectAnswerText(value);
+      this.collectAskedQuestion(value);
       this.collectThinking(value);
       this.trackEditCalls(value);
     } else if (type === "user") this.settleEditCalls(value);
@@ -838,6 +870,18 @@ export class ClaudeStreamParser {
     } else if (!this.assistantMessageIds.has(id)) {
       this.assistantMessageIds.add(id);
       this.state.assistantTurns++;
+    }
+  }
+
+  private collectAskedQuestion(value: JsonObject): void {
+    const message = value.message;
+    if (message === null || typeof message !== "object") return;
+    const content = (message as JsonObject).content;
+    if (!Array.isArray(content)) return;
+    for (const block of content) {
+      if (block === null || typeof block !== "object") continue;
+      const asked = askedQuestionText(block as JsonObject);
+      if (asked !== undefined) this.state.askedQuestion = asked;
     }
   }
 
@@ -2341,12 +2385,11 @@ async function runClaudeFreeform(
         startDesignToolGateway;
       designGateway = await openDesignGateway(outDir, browser, signal, secrets);
     }
-    const parser = new ClaudeStreamParser(options.eventRecorder);
+    let parser = new ClaudeStreamParser(options.eventRecorder);
     // A bound the CLI does not enforce is enforced here: the turns are counted
     // from the stream and the child is stopped the moment one too many starts.
     const stopper = new AbortController();
     const relay = () => stopper.abort();
-    signal.addEventListener("abort", relay, { once: true });
     let stop: FreeformStop | undefined;
     let gatewayArgs: string[] = [];
     const sealed = workspace === undefined ? [] : ["--strict-mcp-config"];
@@ -2419,12 +2462,17 @@ async function runClaudeFreeform(
       access,
       `mcp__${DESIGN_TOOL_SERVER_NAME}__${RENDER_TOOL_NAME}`,
     );
-    let run;
-    try {
-      run = await runBoundedHarness({
+    const runTurn = async (
+      turnPrompt: string,
+      resumeSession: string | undefined,
+    ) => {
+      parser = new ClaudeStreamParser(options.eventRecorder);
+      signal.addEventListener("abort", relay, { once: true });
+      try {
+        return await runBoundedHarness({
         executable: claudeExecutable,
         cwd: workDir,
-        prompt: `${request.prompt}${context.promptSection}${filesSection}`,
+        prompt: turnPrompt,
         timeLimitMs: Math.min(
           request.timeoutMs,
           options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
@@ -2443,13 +2491,40 @@ async function runClaudeFreeform(
             stopper.abort();
           }
         },
-        args,
+        args: resumeSession === undefined
+          ? args
+          : [...args, "--resume", resumeSession],
       });
-    } finally {
-      signal.removeEventListener("abort", relay);
-    }
+      } finally {
+        signal.removeEventListener("abort", relay);
+      }
+    };
+    const stepQuestions = options.stepQuestionsFor?.(assignment);
+    let run = await runTurn(
+      `${request.prompt}${context.promptSection}${filesSection}`,
+      undefined,
+    );
     parser.finish();
     recordClaudeRun(parser.state, model);
+    for (;;) {
+      const asked = parser.state.askedQuestion;
+      const sessionId = parser.state.sessionId;
+      if (
+        stepQuestions === undefined || stop !== undefined || signal.aborted ||
+        run.timedOut || run.code !== 0 || asked === undefined ||
+        sessionId === undefined
+      ) break;
+      const reply = await waitForStepReply(
+        stepQuestions,
+        { prompt: asked, harnessSessionId: sessionId },
+        signal,
+        options.stepReplyPolling ?? DEFAULT_STEP_REPLY_POLLING,
+      );
+      if (reply === null) break;
+      run = await runTurn(reply, sessionId);
+      parser.finish();
+      recordClaudeRun(parser.state, model);
+    }
     if (
       run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
     ) return harnessTeardownFault("CLAUDE", run.teardown);

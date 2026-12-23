@@ -8118,6 +8118,50 @@
     },
     {
       "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/step-questions",
+      "action": "worker.askStepQuestion",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WorkerStepQuestionAsk",
+      "output": "WorkerStepQuestionAsked",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/step-replies",
+      "action": "worker.takeStepReply",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerStepReply",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ]
+    },
+    {
+      "group": "Worker protocol",
       "method": "GET",
       "path": "/v1/worker/attempts/{id}/model-key",
       "action": "worker.modelKey",

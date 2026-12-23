@@ -136,6 +136,13 @@ function attemptProofHeaders(proof: AttemptProof): Record<string, string> {
   };
 }
 
+const StepQuestionAskedSchema = z.object({ questionId: z.string() });
+
+const StepReplySchema = z.object({
+  questionId: z.string().nullable(),
+  text: z.string().nullable(),
+});
+
 const PluginJobFilesSchema = z.object({
   bundleDigest: z.string().regex(/^[0-9a-f]{64}$/).describe(
     "Lowercase SHA-256 digest of the bundle archive of the plugin version the job was admitted against.",
@@ -2063,6 +2070,52 @@ export class WorkerApiClient {
       response.value,
       "WORKER_RESPONSE_ACCOUNT_PLACEMENT_INVALID",
     ).placementId;
+  }
+
+  async askStepQuestion(
+    attemptId: string,
+    proof: AttemptProof,
+    question: { prompt: string; harnessSessionId: string },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/step-questions`,
+      {
+        body: question,
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      StepQuestionAskedSchema,
+      response.value,
+      "WORKER_RESPONSE_STEP_QUESTION_INVALID",
+    ).questionId;
+  }
+
+  async takeStepReply(
+    attemptId: string,
+    proof: AttemptProof,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/step-replies`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      StepReplySchema,
+      response.value,
+      "WORKER_RESPONSE_STEP_REPLY_INVALID",
+    ).text;
   }
 
   async attemptModelKey(

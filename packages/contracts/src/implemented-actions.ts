@@ -204,6 +204,8 @@ export const MachineImplementedAction = Object.freeze(
     WorkerReportProviderAuth: "worker.reportProviderAuth",
     WorkerProviderPlacements: "worker.providerPlacements",
     WorkerAttemptAccountPlacement: "worker.attemptAccountPlacement",
+    WorkerAskStepQuestion: "worker.askStepQuestion",
+    WorkerTakeStepReply: "worker.takeStepReply",
     WorkerReportMaintenance: "worker.reportMaintenance",
     WorkersUpdate: "workers.update",
   } as const satisfies Record<string, CatalogActionName>,

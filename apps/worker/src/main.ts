@@ -22,6 +22,7 @@ import {
   WorkerApiClient,
 } from "./client.ts";
 import { createWorkerUpdater, runSelfCheck } from "./worker-update.ts";
+import { stepQuestionChannel } from "./step-question-wait.ts";
 import {
   disabledMonitoring,
   initializeNodeMonitoring,
@@ -606,6 +607,12 @@ export async function main(
           accountFolders.accountHomeFor("claude_code", assignment),
         accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
+        stepQuestionsFor: (assignment) => {
+          const proof = attemptProofOf(assignment);
+          return proof === null
+            ? undefined
+            : stepQuestionChannel(client, assignment.attemptId, proof);
+        },
         readModelKey,
         onSignInExpired: claudeSignInRejected,
         // The design tool is a capability binding (#436): a Paper connection

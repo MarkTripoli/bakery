@@ -38,6 +38,12 @@ export const DEFAULT_QUESTION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 type QuestionEffect = Extract<CoordinatorEffect, { type: "question" }>;
 
+export type StepQuestionOrigin = {
+  runId: string;
+  stepKey: string;
+  harnessSessionId: string;
+};
+
 type QuestionOption = { id: string; label: string };
 type Audience =
   | { type: "task_participants" }
@@ -64,6 +70,8 @@ type QuestionRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  step_key: string | null;
+  harness_session_id: string | null;
 };
 
 /** Open questions past their deadline read as expired before the sweep runs. */
@@ -74,7 +82,8 @@ const EFFECTIVE_STATUS = `case when q.status = 'open'
 const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.run_id,
   q.turn_id, q.generation, q.prompt, q.options, q.allow_free_text, q.audience,
   q.expires_at, ${EFFECTIVE_STATUS} as status, q.answer, q.answered_by,
-  q.answered_at, q.answer_digest, q.created_at, q.updated_at, q.version`;
+  q.answered_at, q.answer_digest, q.created_at, q.updated_at, q.version,
+  q.step_key, q.harness_session_id`;
 
 function iso(value: Date | string): string {
   return value instanceof Date
@@ -209,26 +218,28 @@ export async function createQuestionsForTurn(
   facts: {
     organizationId: string;
     conversationId: string;
-    turnId: string;
+    turnId: string | null;
     effects: readonly CoordinatorEffect[];
+    step?: StepQuestionOrigin;
   },
-): Promise<void> {
+): Promise<string[]> {
   const questions = facts.effects.filter((effect): effect is QuestionEffect =>
     effect.type === "question"
   );
-  if (questions.length === 0) return;
+  if (questions.length === 0) return [];
   const scope = await scopeOf(
     transaction,
     facts.organizationId,
     facts.conversationId,
   );
   if (scope.task_id === null) throw new Error("QUESTION_TASK_REQUIRED");
-  const asked = await turnGeneration(
+  const asked = facts.turnId === null ? 1 : await turnGeneration(
     transaction,
     facts.organizationId,
     facts.conversationId,
     facts.turnId,
   );
+  const ids: string[] = [];
   for (const question of questions) {
     const options = question.options ?? null;
     const feedSequence = await allocateConversationFeedSequence(
@@ -239,9 +250,10 @@ export async function createQuestionsForTurn(
     const inserted = await transaction.query<{ id: string; version: number }>(
       `insert into bakery.questions (
          organization_id, kind, conversation_id, task_id, turn_id, generation,
-         prompt, options, allow_free_text, audience, expires_at, feed_sequence
+         prompt, options, allow_free_text, audience, expires_at, feed_sequence,
+         run_id, step_key, harness_session_id
        ) values ($1, 'question', $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb,
-         now() + ($10 || ' seconds')::interval, $11)
+         now() + ($10 || ' seconds')::interval, $11, $12, $13, $14)
        returning id, version`,
       [
         facts.organizationId,
@@ -255,11 +267,15 @@ export async function createQuestionsForTurn(
         JSON.stringify(question.audience ?? { type: "task_participants" }),
         String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
         feedSequence,
+        facts.step?.runId ?? null,
+        facts.step?.stepKey ?? null,
+        facts.step?.harnessSessionId ?? null,
       ],
     );
     const row = inserted.rows[0];
     if (row === undefined) throw new Error("QUESTION_INSERT_FAILED");
     const id = row.id;
+    ids.push(id);
     await queueSlackThreadCopy(transaction, {
       organizationId: facts.organizationId,
       conversationId: facts.conversationId,
@@ -296,6 +312,7 @@ export async function createQuestionsForTurn(
       details: { conversationId: facts.conversationId, turnId: facts.turnId },
     });
   }
+  return ids;
 }
 
 /** Open questions still awaiting an answer, for the coordinator's context. */
@@ -562,14 +579,16 @@ export async function answerQuestion(
     payload: { questionId: answered.id, runId: answered.run_id },
     traceId: context.traceId,
   });
-  const resumed = await resumeCurrentGeneration(transaction, {
-    organizationId,
-    principalId,
-    question: answered,
-    answerText: describeAnswer(answered, answer),
-    scope,
-    traceId: context.traceId,
-  });
+  const resumed = answered.step_key !== null
+    ? false
+    : await resumeCurrentGeneration(transaction, {
+      organizationId,
+      principalId,
+      question: answered,
+      answerText: describeAnswer(answered, answer),
+      scope,
+      traceId: context.traceId,
+    });
   await appendAudit(transaction, {
     organizationId,
     principalId,
