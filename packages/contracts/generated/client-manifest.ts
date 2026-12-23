@@ -62199,6 +62199,45 @@ export const clientManifest = {
                 ],
                 "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
               },
+              "signedOutAgentKeys": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -90525,6 +90564,45 @@ export const clientManifest = {
           ],
           "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
         },
+        "signedOutAgentKeys": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema3"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema3"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -97188,6 +97266,45 @@ export const clientManifest = {
                     }
                   ],
                   "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
+                },
+                "signedOutAgentKeys": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "JSON string value."
+                    },
+                    {
+                      "type": "number",
+                      "description": "JSON number value."
+                    },
+                    {
+                      "type": "boolean",
+                      "description": "JSON boolean value."
+                    },
+                    {
+                      "type": "null",
+                      "description": "JSON null value."
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/__schema3"
+                      },
+                      "description": "JSON array value."
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "description": "JSON object key."
+                      },
+                      "additionalProperties": {
+                        "$ref": "#/$defs/__schema3"
+                      },
+                      "description": "JSON object value."
+                    }
+                  ],
+                  "description": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
                 },
                 "createdAt": {
                   "type": "string",

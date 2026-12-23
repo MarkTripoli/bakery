@@ -6,6 +6,11 @@ import {
   markHarnessSignedOutOnLoginExpiry,
 } from "../../apps/server/src/modules/execution/attempt-sign-in-expiry.ts";
 import {
+  dispatchGate,
+  harnessBlocked,
+  loadHostAgentStates,
+} from "../../packages/persistence/src/machine-readiness.ts";
+import {
   type MachineTransactionClient,
   signedOutAgentKeysOf,
 } from "../../apps/server/src/modules/execution/machines.ts";
@@ -108,6 +113,87 @@ test("a later successful probe leaves no signed out harness in the projection", 
     await signedOutAgentKeysOf(transaction, attempt.workerHostId),
     [],
   );
+});
+
+const NOW = new Date("2026-12-22T12:45:00.000Z");
+
+function hostWithSignIns(initial: Record<string, string>) {
+  const signIns = new Map(Object.entries(initial));
+  const transaction = {
+    query: (sql: string) => {
+      if (sql.trimStart().startsWith("update")) {
+        let changed = 0;
+        for (const [agentKey, signIn] of signIns) {
+          if (agentKey === "claude_code" && signIn !== "signed_out") {
+            signIns.set(agentKey, "signed_out");
+            changed += 1;
+          }
+        }
+        return Promise.resolve({ rows: [], rowCount: changed });
+      }
+      const rows = [...signIns].map(([agent_key, sign_in_state]) => ({
+        agent_key,
+        enabled: true,
+        sign_in_state,
+      }));
+      return Promise.resolve({ rows, rowCount: rows.length });
+    },
+  };
+  return {
+    transaction: transaction as unknown as PgTransactionClient,
+    probeReports(agentKey: string, signIn: string) {
+      signIns.set(agentKey, signIn);
+    },
+  };
+}
+
+async function claimGateOf(transaction: PgTransactionClient) {
+  return dispatchGate({
+    now: NOW,
+    connectivity: "online",
+    status: "online",
+    desiredMode: "accepting",
+    credentialGeneration: 1,
+    inventoryRevision: 1,
+    checks: [],
+    agents: await loadHostAgentStates(transaction, attempt.workerHostId),
+  });
+}
+
+test("a login_expired failure makes the claim gate skip that harness only, and a later signed_in probe routes it again", async () => {
+  const host = hostWithSignIns({
+    claude_code: "signed_in",
+    codex: "signed_in",
+  });
+  assertEquals(
+    harnessBlocked(await claimGateOf(host.transaction), "claude_code"),
+    false,
+  );
+
+  await markHarnessSignedOutOnLoginExpiry(host.transaction, {
+    ...attempt,
+    status: "failed",
+    fault: { code: "login_expired" },
+  });
+  const blocked = await claimGateOf(host.transaction);
+  assertEquals(blocked.allBlocked, false);
+  assertEquals(harnessBlocked(blocked, "claude_code"), true);
+  assertEquals(harnessBlocked(blocked, "codex"), false);
+
+  host.probeReports("claude_code", "signed_in");
+  const recovered = await claimGateOf(host.transaction);
+  assertEquals(harnessBlocked(recovered, "claude_code"), false);
+  assertEquals(recovered.failedChecks, []);
+});
+
+test("a failed harness login probe blocks the harness at the claim gate", async () => {
+  const host = hostWithSignIns({ claude_code: "signed_out" });
+  const gate = await claimGateOf(host.transaction);
+  assertEquals(harnessBlocked(gate, "claude_code"), true);
+  assertEquals(gate.failedChecks, [{
+    checkId: "capability:harness:claude_code",
+    reason: "sign_in",
+  }]);
 });
 
 test("a harness already signed out reports no change", async () => {
