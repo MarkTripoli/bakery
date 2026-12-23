@@ -35,6 +35,7 @@ import {
   PINNED_SKILL_TEXT,
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
+import { TIMED_OUT_WORK_KEPT_DETAIL } from "../../apps/worker/src/harness-common.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import {
   chmod,
@@ -178,6 +179,11 @@ function executorFor(
   timeLimitMs = 5_000,
   options: {
     readonly publicationCount?: { count: number };
+    readonly requests?: {
+      artifactType: string;
+      mediaType: string;
+      subjectHeadSha?: string | null;
+    }[];
     readonly authSourceDir?: string;
     readonly model?: string;
     readonly effort?: string;
@@ -190,6 +196,7 @@ function executorFor(
       : { onSignInExpired: options.onSignInExpired }),
     publishFor: () => async (request) => {
       if (options.publicationCount) options.publicationCount.count++;
+      options.requests?.push(request);
       return {
         artifactId: crypto.randomUUID(),
         versionId: crypto.randomUUID(),
@@ -964,6 +971,54 @@ sleep 60`,
   const fault = claudeFault(outcome);
   assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
   assertEquals(fault.retryable, true);
+});
+
+const TIMED_OUT_RUN = `printf '%s\\n' '${QUOTA_INIT}'
+sleep 60`;
+
+test("Claude keeps a timed-out run's changes as the step's candidate", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-timeout-kept-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf 'half done\\n' >> "$PWD/notes.txt"\n${TIMED_OUT_RUN}`,
+  );
+  const requests: {
+    artifactType: string;
+    mediaType: string;
+    subjectHeadSha?: string | null;
+  }[] = [];
+  const outcome = await executorFor(scratch.dir, fake, 1_000, { requests })
+    .execute(await assignment(scratch.dir), new AbortController().signal);
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
+  assertEquals(fault.retryable, true);
+  assertEquals(
+    requests.map((request) => request.artifactType),
+    ["patch", "other"],
+  );
+  assertEquals(requests[1].mediaType, "application/x-git-bundle");
+  const head = requests[0].subjectHeadSha;
+  assert(typeof head === "string" && head.length === 40);
+  assert(String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL));
+  assert(String(fault.detail).includes(head));
+  assertEquals(
+    (await gitText(scratch.dir, ["show", `${head}:notes.txt`])).includes(
+      "half done",
+    ),
+    true,
+  );
+});
+
+test("Claude records no candidate when a timed-out run changed nothing", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-timeout-bare-");
+  const fake = await fakeClaude(scratch.dir, TIMED_OUT_RUN);
+  const requests: { artifactType: string; mediaType: string }[] = [];
+  const outcome = await executorFor(scratch.dir, fake, 1_000, { requests })
+    .execute(await assignment(scratch.dir), new AbortController().signal);
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 0);
+  assertEquals(String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL), false);
 });
 
 test("Claude harness passes model and effort as pinned flags", async () => {
