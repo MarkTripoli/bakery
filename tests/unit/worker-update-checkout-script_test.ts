@@ -57,7 +57,7 @@ async function withFakeCheckout(
     const request = join(state, "update-request.json");
     const run = (prefix: string) => {
       writeFileSync(request, `{"checkout":"${prefix}"}\n`);
-      return spawnSync(SCRIPT, [checkout, request], { encoding: "utf8" });
+      return spawnSync("bash", [SCRIPT, checkout, request], { encoding: "utf8" });
     };
     await work({ checkout, state, request, first, second, run });
   } finally {
