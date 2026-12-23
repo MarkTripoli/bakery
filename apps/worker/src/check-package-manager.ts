@@ -1,4 +1,12 @@
-import { mkdir, realpath, rm, stat, symlink } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+  access,
+  mkdir,
+  realpath,
+  rm,
+  stat,
+  symlink,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 const COREPACK_SHIMS = Object.freeze([
@@ -41,6 +49,37 @@ export async function linkPackageManagerShims(
     await symlink(target, link);
   }
   return binDirectory;
+}
+
+async function isExecutableFile(path: string): Promise<boolean> {
+  if (!await isFile(path)) return false;
+  return await access(path, constants.X_OK).then(() => true, () => false);
+}
+
+export async function findInstalledPnpm(
+  nodePath: string,
+  inherited: string | undefined,
+  excluded: string | undefined = undefined,
+): Promise<string | undefined> {
+  const directories = [
+    dirname(nodePath),
+    ...(inherited ?? "").split(":").filter((entry) => entry !== ""),
+  ].filter((directory) => directory !== excluded);
+  for (const directory of directories) {
+    const candidate = join(directory, "pnpm");
+    if (await isExecutableFile(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+export async function linkInstalledPnpm(
+  binDirectory: string,
+  installed: string,
+): Promise<void> {
+  await mkdir(binDirectory, { recursive: true, mode: 0o700 });
+  const link = join(binDirectory, "pnpm");
+  await rm(link, { force: true });
+  await symlink(await realpath(installed), link);
 }
 
 export function pathWithToolBin(

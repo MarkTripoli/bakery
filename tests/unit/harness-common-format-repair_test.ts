@@ -19,10 +19,11 @@ import {
   mkdir,
   readFile,
   readlink,
+  realpath,
   rm,
   writeFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 function failedCheck(
@@ -612,15 +613,69 @@ test("a formatter run reports output returned by an injected runner", async () =
   assert(formatting.failure?.includes("bad quote"));
 });
 
-test("the formatter runs with the same package manager shims as the checks", async () => {
-  const home = await makeTempDir({ prefix: "format-env-" });
+async function withPath<T>(
+  path: string,
+  action: () => Promise<T>,
+): Promise<T> {
+  const inherited = process.env.PATH;
+  process.env.PATH = path;
   try {
-    const environment = await formatterEnvironment(home);
+    return await action();
+  } finally {
+    if (inherited === undefined) delete process.env.PATH;
+    else process.env.PATH = inherited;
+  }
+}
+
+test("the formatter resolves an already-installed pnpm without a download", async () => {
+  const home = await makeTempDir({ prefix: "format-env-" });
+  const installedBin = await makeTempDir({ prefix: "format-installed-" });
+  const installed = join(installedBin, "pnpm");
+  await writeFile(installed, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  try {
+    const environment = await withPath(
+      installedBin,
+      () => formatterEnvironment(home),
+    );
     assertEquals(environment.HOME, home);
+    assertEquals(environment.COREPACK_ENABLE_NETWORK, "0");
     const bin = join(home, "bin");
     assert(environment.PATH?.split(":").includes(bin));
-    assert((await readlink(join(bin, "pnpm"))).endsWith("pnpm.js"));
+    assertEquals(await readlink(join(bin, "pnpm")), await realpath(installed));
   } finally {
     await rm(home, { recursive: true, force: true });
+    await rm(installedBin, { recursive: true, force: true });
   }
+});
+
+test("a missing pnpm fails the format repair with a plain setup error naming pnpm", async () => {
+  const repository = await prepareScratchRepository("format-no-pnpm-");
+  const emptyBin = await makeTempDir({ prefix: "format-no-pnpm-bin-" });
+  const nodeBin = dirname(process.execPath);
+  const hasPnpmBesideNode = await present(join(nodeBin, "pnpm"));
+  if (hasPnpmBesideNode) return;
+  const scope = await cacheScope();
+  const formatting = await withPath(
+    emptyBin,
+    () =>
+      formatRepairWorktree(
+        request([failedCheck("format", ["pnpm", "fmt:check"])]),
+        repository.dir,
+        new AbortController().signal,
+        undefined,
+        scope,
+      ),
+  );
+  assertFalse(formatting.formatted);
+  assertEquals(
+    formatting.failure,
+    "pnpm is not installed on this worker, so the formatter cannot run.",
+  );
+  const outcome = await publishFormatterOnlyRepair(
+    formatting,
+    publication(repository.dir, repository.baseSha),
+  );
+  assert(outcome?.status === "failed");
+  assertEquals(outcome.fault.code, "TEST_HARNESS_FORMAT_FAILED");
+  assert(outcome.fault.detail.includes("pnpm"));
 });
