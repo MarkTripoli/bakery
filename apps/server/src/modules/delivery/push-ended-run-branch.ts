@@ -1,7 +1,4 @@
-import {
-  type PgDatabase,
-  withPgTransaction,
-} from "../../platform/database.ts";
+import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import {
   type DeliveryStepFact,
   lastChangedHeadSha,
@@ -82,8 +79,39 @@ export async function pushEndedRunBranch(
   const request = endedRunPushRequest(ended.run, ended.steps);
   if (request === null) return;
   try {
-    await push(request);
+    const result = await push(request);
+    if (result.kind !== "completed") return;
+    await recordEndedRunPush(database, request, result.output);
   } catch {
     return;
   }
+}
+
+async function recordEndedRunPush(
+  database: PgDatabase,
+  request: EngineStepRequest,
+  output: unknown,
+): Promise<void> {
+  await withPgTransaction(database, async (transaction) => {
+    await transaction.query(
+      `insert into bakery.run_steps (
+         organization_id, run_id, step_key, position, iteration, status,
+         input, output, dispatch, started_at, finished_at
+       )
+       select $1, $2, $3, coalesce(max(position), 0) + 1, 0, 'completed',
+              $4::jsonb, $5::jsonb, $6::jsonb,
+              clock_timestamp(), clock_timestamp()
+         from bakery.run_steps
+        where organization_id = $1 and run_id = $2
+       on conflict (run_id, step_key, iteration) do nothing`,
+      [
+        request.organizationId,
+        request.runId,
+        request.stepKey,
+        JSON.stringify(request.input),
+        JSON.stringify(output),
+        JSON.stringify({ action: request.action }),
+      ],
+    );
+  });
 }
