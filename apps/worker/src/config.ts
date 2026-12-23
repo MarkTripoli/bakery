@@ -33,6 +33,11 @@ import {
   SENTRY_WORKER_ENVIRONMENT_NAMES,
   type SentryConfig,
 } from "@bakery/config/sentry";
+import {
+  DEVELOPMENT_WORKER_VERSION,
+  isFullCommit,
+  workerBuildVersionOf,
+} from "@bakery/config/worker-build";
 
 export const AGENTS_CHANGED_EXIT_CODE = 75;
 
@@ -611,6 +616,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_RELEASE_SOURCE_DIR",
   "BAKERY_SERVER_URL",
   "BAKERY_VERSION",
+  "BAKERY_WORKER_CHECKOUT_COMMIT",
   "BAKERY_WORKER_STARTUP_MARKER",
   "BAKERY_WORKER_NATIVE_SMOKE",
   "BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE",
@@ -1056,6 +1062,19 @@ export function readMaintenanceRelease(
   };
 }
 
+export function readWorkerVersion(
+  env: Record<string, string | undefined>,
+): string {
+  const declared = env.BAKERY_VERSION?.trim();
+  if (declared && declared !== DEVELOPMENT_WORKER_VERSION) return declared;
+  const commit = env.BAKERY_WORKER_CHECKOUT_COMMIT?.trim().toLowerCase();
+  if (!commit) return DEVELOPMENT_WORKER_VERSION;
+  if (!isFullCommit(commit)) {
+    throw new Error("BAKERY_WORKER_CHECKOUT_COMMIT_INVALID");
+  }
+  return workerBuildVersionOf(commit);
+}
+
 export function readWorkerConfig(
   env: Record<string, string | undefined> = readWorkerEnvironment(),
 ): WorkerConfig {
@@ -1188,7 +1207,7 @@ export function readWorkerConfig(
     sentry: readSentryConfig(env, "worker", environment),
     environment,
     serverUrl,
-    version: env.BAKERY_VERSION?.trim() || "0.0.0-dev",
+    version: readWorkerVersion(env),
     name: env.BAKERY_WORKER_NAME?.trim() || "bakery-worker",
     os,
     architecture: normalizedArchitecture(),
