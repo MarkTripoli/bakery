@@ -30,6 +30,7 @@ import {
 import type { TrustedRepositorySource } from "../knowledge/trusted-repositories.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { isPackageFilePath, type PackageFile } from "./check-host-rules.ts";
+import { detectCiLaneCommands } from "./ci-check-lanes.ts";
 import { PREVIEW_LOCKFILE_NAME } from "./preview-command-rules.ts";
 import {
   encodedByteLength,
@@ -918,17 +919,29 @@ export function deriveRepositoryInspectionConfig(
     basePolicy.commands,
     objects.get("package.json"),
   );
+  const detectedCommands = [
+    ...(detectedUnit === undefined ? [] : [detectedUnit]),
+  ];
+  detectedCommands.push(
+    ...detectCiLaneCommands(
+      [...basePolicy.commands, ...detectedCommands],
+      objects.get("package.json"),
+    ),
+  );
   const fixedPolicy = config.fixedPolicy === undefined &&
-      detectedUnit === undefined
+      detectedCommands.length === 0
     ? undefined
     : {
       ...basePolicy,
-      ...(detectedUnit === undefined ? {} : {
-        commands: [...basePolicy.commands, detectedUnit],
-        decisions: [...basePolicy.decisions, {
-          commandId: detectedUnit.id,
-          mode: "require" as const,
-        }],
+      ...(detectedCommands.length === 0 ? {} : {
+        commands: [...basePolicy.commands, ...detectedCommands],
+        decisions: [
+          ...basePolicy.decisions,
+          ...detectedCommands.map((command) => ({
+            commandId: command.id,
+            mode: "require" as const,
+          })),
+        ],
       }),
       trustedChecker: {
         kind: "repository-inspection" as const,
