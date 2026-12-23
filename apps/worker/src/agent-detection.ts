@@ -436,12 +436,16 @@ export class AgentDetector {
     const last = this.#probes.get(agentKey);
     if (this.#isBusy()) return last?.state ?? "signed_in";
     const now = this.#monotonicNow();
-    if (last !== undefined && now - last.checkedAt < HARNESS_PROBE_INTERVAL_MS) {
+    if (
+      last !== undefined && now - last.checkedAt < HARNESS_PROBE_INTERVAL_MS
+    ) {
       return last.state;
     }
-    const state = probeStateFrom(
-      await this.#realSignInResults(target, agentKey),
-    );
+    const results = await this.#realSignInResults(target, agentKey);
+    if (results.every((result) => result.kind === "missing")) {
+      return "signed_in";
+    }
+    const state = probeStateFrom(results);
     if (state === "signed_out") {
       this.#probes.delete(agentKey);
       this.markCredentialRejected(agentKey);
