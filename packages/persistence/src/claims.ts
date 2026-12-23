@@ -203,12 +203,14 @@ export function runHolderHostSql(
     )
   }
        and holder_host.archived_at is null
-       and holder_host.desired_mode = 'accepting'
-       and ${machineHeardSql("holder_host")}
        and (
          ${jobAlias}.action = '${COMMIT_BOUND_ACTION}'
-         or ${jobAlias}.available_at >
-           clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+         or (
+           holder_host.desired_mode = 'accepting'
+           and ${machineHeardSql("holder_host")}
+           and ${jobAlias}.available_at >
+             clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+         )
        )
   )`;
 }
@@ -1043,17 +1045,18 @@ export function createClaimsRepository(
         }
         if (
           row.run_holder_host_id !== null &&
-          await runHolderCanTake(
-            transaction,
-            organizationId,
-            row.run_holder_host_id,
-            {
-              action: row.action,
-              requirements: row.requirements,
-              agentConfig: row.agent_config,
-              input: row.input,
-            },
-          )
+          (row.action === COMMIT_BOUND_ACTION ||
+            await runHolderCanTake(
+              transaction,
+              organizationId,
+              row.run_holder_host_id,
+              {
+                action: row.action,
+                requirements: row.requirements,
+                agentConfig: row.agent_config,
+                input: row.input,
+              },
+            ))
         ) {
           await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");

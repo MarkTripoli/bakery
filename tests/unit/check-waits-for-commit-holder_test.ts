@@ -11,6 +11,7 @@ import {
   COMMIT_WRITING_ACTIONS,
   runHolderHostSql,
 } from "../../packages/persistence/src/claims.ts";
+import { PLACEMENT_FAULT_CODES } from "../../packages/persistence/src/attempts.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const runId = "00000000-0000-4000-8000-000000000002";
@@ -47,34 +48,43 @@ test("a check is held for the run's commit holder with no time limit", () => {
 test("a check does not stop waiting for its holder while other steps still time out", () => {
   const sql = holderSql();
   const windowTest = sql.slice(sql.indexOf("jobs.action = 'quality.check'"));
-  assertEquals(windowTest.includes("jobs.available_at >"), true);
-  assertEquals(windowTest.includes("or jobs.available_at >"), true);
+  assertEquals(windowTest.includes("and jobs.available_at >"), true);
+});
+
+test("a check stays held for a holder that is draining or silent", () => {
+  const sql = holderSql();
+  const afterCheck = sql.slice(sql.indexOf("jobs.action = 'quality.check'"));
+  const [checkBranch, otherBranch] = afterCheck.split("or (");
+  assertEquals(checkBranch?.includes("desired_mode"), false);
+  assertEquals(otherBranch?.includes("desired_mode = 'accepting'"), true);
+  assertEquals(otherBranch?.includes("last_heartbeat_at"), true);
 });
 
 test("a check job is never held for a machine that already failed it for a missing commit", () => {
   assertEquals(holderSql().includes("faulted_attempt"), true);
 });
 
-test("a queued check whose holder machine has no free slot reads as waiting for that machine", async () => {
+test("a queued check held for its holder reads as waiting for that machine with no place in line", async () => {
   const fixture = transactionAnswering([
     [],
-    [{ run_id: runId, machine: "mini1-build", place: 1 }],
+    [{ run_id: runId, machine: "mini1-build" }],
   ]);
   const waits = await readRunSlotWaits(fixture.transaction, organizationId, [
     runId,
   ]);
-  assertEquals(waits.get(runId), { machine: "mini1-build", place: 1 });
+  assertEquals(waits.get(runId), { machine: "mini1-build" });
   assertEquals(fixture.params[1], [
     organizationId,
     [runId],
     [...COMMIT_WRITING_ACTIONS],
+    [...PLACEMENT_FAULT_CODES],
   ]);
 });
 
 test("a run already waiting on a pinned machine keeps that wait over the holder wait", async () => {
   const fixture = transactionAnswering([
     [{ run_id: runId, machine: "agx32g-build", place: 2 }],
-    [{ run_id: runId, machine: "mini1-build", place: 1 }],
+    [{ run_id: runId, machine: "mini1-build" }],
   ]);
   const waits = await readRunSlotWaits(fixture.transaction, organizationId, [
     runId,
@@ -82,13 +92,19 @@ test("a run already waiting on a pinned machine keeps that wait over the holder 
   assertEquals(waits.get(runId), { machine: "agx32g-build", place: 2 });
 });
 
-test("the holder wait reads only unpinned queued checks while the holder's slots are full", () => {
+test("the holder wait reads queued checks through the same holder rule as the claim", () => {
   const sql = RUN_COMMIT_HOLDER_WAITS_SQL;
   assertEquals(sql.includes("slot_job.action = 'quality.check'"), true);
   assertEquals(
-    sql.includes("slot_job.requirements->>'workerHostId' is null"),
+    sql.includes(
+      runHolderHostSql(
+        "slot_job",
+        "'00000000-0000-0000-0000-000000000000'::uuid",
+        "$3::text[]",
+        "$4::text[]",
+      ),
+    ),
     true,
   );
-  assertEquals(sql.includes("earlier_job.action = any($3::text[])"), true);
-  assertEquals(sql.includes(MACHINE_SLOTS_FULL_SQL), true);
+  assertEquals(sql.includes(MACHINE_SLOTS_FULL_SQL), false);
 });
