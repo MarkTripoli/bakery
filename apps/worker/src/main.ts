@@ -783,6 +783,7 @@ export async function main(
     }, {
       isIdle: () => supervisor.isIdleForUpdate(),
       beginRestart: () => supervisor.beginRestartForUpdate(),
+      endRestart: () => supervisor.endRestartForUpdate(),
       restart: () => supervisor.restartForUpdate(),
     });
     const supervisor: WorkerSupervisor = new WorkerSupervisor({
