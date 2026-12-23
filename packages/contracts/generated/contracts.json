@@ -96771,6 +96771,7 @@
               "description": "Full lowercase 40-character commit SHA of the candidate to review; the server requires it to equal the run's current candidate head and the review is bound to exactly this revision. ReviewInput.revision must contain at least 40 characters. ReviewInput.revision must contain at most 40 characters."
             },
             "evidence": {
+              "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items.",
               "minItems": 1,
               "maxItems": 32,
               "type": "array",
@@ -96779,8 +96780,7 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
-              },
-              "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+              }
             },
             "phase": {
               "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -244248,6 +244248,7 @@
                       "description": "Full lowercase 40-character commit SHA of the candidate to review; the server requires it to equal the run's current candidate head and the review is bound to exactly this revision. ReviewInput.revision must contain at least 40 characters. ReviewInput.revision must contain at most 40 characters."
                     },
                     "evidence": {
+                      "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items.",
                       "minItems": 1,
                       "maxItems": 32,
                       "type": "array",
@@ -244256,8 +244257,7 @@
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                         "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
-                      },
-                      "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+                      }
                     },
                     "phase": {
                       "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -383946,6 +383946,7 @@
           "description": "Full lowercase 40-character commit SHA of the candidate to review; the server requires it to equal the run's current candidate head and the review is bound to exactly this revision. ReviewInput.revision must contain at least 40 characters. ReviewInput.revision must contain at most 40 characters."
         },
         "evidence": {
+          "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items.",
           "minItems": 1,
           "maxItems": 32,
           "type": "array",
@@ -383954,8 +383955,7 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
-          },
-          "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+          }
         },
         "phase": {
           "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -531777,6 +531777,7 @@
                   "description": "Full lowercase 40-character commit SHA of the candidate to review; the server requires it to equal the run's current candidate head and the review is bound to exactly this revision. ReviewInput.revision must contain at least 40 characters. ReviewInput.revision must contain at most 40 characters."
                 },
                 "evidence": {
+                  "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items.",
                   "minItems": 1,
                   "maxItems": 32,
                   "type": "array",
@@ -531785,8 +531786,7 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
-                  },
-                  "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+                  }
                 },
                 "phase": {
                   "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
