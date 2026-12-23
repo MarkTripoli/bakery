@@ -10422,6 +10422,15 @@ const transportSchemas = {
           "description": "Full 40-character head commit SHA of the open pull request this run updates, added by the server when the run continues that pull request. The harness starts the build from this commit so the new work lands on the same branch."
         },
         {
+          "name": "stepTimeLimitMs",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1
+          },
+          "description": "Time limit of this step in milliseconds, added by the server from the plan's step timeout. The harness stops its own work a minute before it so it can publish what it built before the step times out."
+        },
+        {
           "name": "bakeryRunId",
           "type": "uuid",
           "required": false,

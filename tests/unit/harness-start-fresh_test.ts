@@ -664,6 +664,25 @@ test("a queued repository harness job that carries its run id passes the assignm
   }
 });
 
+test("a queued build job that carries its step time limit passes the assignment schema", () => {
+  const assignment = {
+    ...queuedAssignment("harness.implement", {}),
+    input: withRunIdentity({
+      repositoryId: "77777777-7777-4777-8777-777777777777",
+      planArtifact: "66666666-6666-4666-8666-666666666666",
+    }, {
+      action: "harness.implement",
+      startFresh: false,
+      stepTimeLimitMs: 1_800_000,
+      repository: true,
+      runId: RUN_ID,
+    }),
+  };
+  assertEquals(assignment.input.stepTimeLimitMs, 1_800_000);
+  const parsed = unfundedJobAssignmentPayloadSchema.safeParse(assignment);
+  assertEquals(parsed.success, true, JSON.stringify(parsed.error?.issues));
+});
+
 test("the assignment schema refuses a run id that is not a uuid", () => {
   const assignment = queuedAssignment("harness.implement", {
     repositoryId: "77777777-7777-4777-8777-777777777777",
