@@ -22,7 +22,9 @@ const StepQuestionAsk = z.object({
   options: z.array(
     z.object({
       id: z.string().min(1).max(100).describe("Stable option identifier."),
-      label: z.string().min(1).max(200).describe("Option text shown to the person."),
+      label: z.string().min(1).max(200).describe(
+        "Option text shown to the person.",
+      ),
     }).strict().describe("One answer the person can choose."),
   ).min(1).max(10).optional().describe("Closed set of answers."),
   allowFreeText: z.boolean().optional().describe(
