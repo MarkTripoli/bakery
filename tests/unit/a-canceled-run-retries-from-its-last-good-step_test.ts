@@ -63,13 +63,14 @@ function scriptedTransaction(run: RunState, target: StepState) {
 
 async function retry(
   transaction: Parameters<typeof retryFailedStep>[0],
+  stepId: string = IMPLEMENT_STEP,
 ): Promise<unknown> {
   try {
     await retryFailedStep(transaction, {
       organizationId: ORGANIZATION,
       principalId: "55555555-5555-4555-8555-555555555555",
       runId: RUN,
-      stepId: IMPLEMENT_STEP,
+      stepId,
       requestId: "66666666-6666-4666-8666-666666666666",
       traceId: "77777777777777777777777777777777",
     });
@@ -182,6 +183,21 @@ test("retrying the finished check of a canceled run is refused and changes nothi
   );
   assertEquals(refusalReason(await retry(transaction)), "step_not_failed");
   assertEquals(retirements, []);
+});
+
+test("retrying a failed publish step retires only that step and reopens the run", async () => {
+  const publishStep = "88888888-8888-4888-8888-888888888888";
+  const { transaction, retirements } = scriptedTransaction(
+    { status: "failed", stopped: false, snapshot: { runtime: {} } },
+    { step_key: "pr_description", status: "failed", iteration: 0 },
+  );
+  const error = await retry(transaction, publishStep);
+  assert(error instanceof Error && error.message === REOPEN_REACHED);
+  assertEquals(retirements, [[ORGANIZATION, RUN, publishStep, -1]]);
+  assert(
+    retirements.every((retired) => retired[2] === publishStep),
+    "only the publish step is retired; build and review keep their iteration",
+  );
 });
 
 test("a canceled run the plan stopped is not reopened by a retry", async () => {

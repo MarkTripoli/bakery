@@ -36,6 +36,8 @@ export const EvidenceInputSchema = z.object({
 export type EvidenceCheck = z.output<typeof EvidenceCheckSchema>;
 export type EvidenceInput = z.output<typeof EvidenceInputSchema>;
 
+export const BASE_COMMIT_CHECK_SUFFIX = " on the base commit";
+
 export const EVIDENCE_TABLE_HEADER = "| Check | Command | Exit code | Result |";
 export const EVIDENCE_TABLE_DIVIDER = "| --- | --- | --- | --- |";
 
@@ -128,8 +130,11 @@ export function evidenceRefusal(
   const lines = body.split(/\r?\n/);
   const section = evidenceSection(lines);
   const outside = lines.filter((line) => !line.trim().startsWith("|"));
-  const everyCheckPassed = input.checks.length > 0 &&
-    input.checks.every((check) => check.result === "passed");
+  const headChecks = input.checks.filter((check) =>
+    !check.checkId.endsWith(BASE_COMMIT_CHECK_SUFFIX)
+  );
+  const everyCheckPassed = headChecks.length > 0 &&
+    headChecks.every((check) => check.result === "passed");
   const approved = input.review !== null &&
     input.review.verdict.toLowerCase() === "approved";
   for (const line of outside) {
