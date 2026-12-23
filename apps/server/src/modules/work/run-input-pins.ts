@@ -472,6 +472,14 @@ export async function defaultTaskAttachmentVersionIds(
   return versionIds;
 }
 
+export async function runAttachmentVersionIds(
+  transaction: PgTransactionClient,
+  options: Parameters<typeof defaultTaskAttachmentVersionIds>[1],
+  requested: readonly string[] | undefined,
+): Promise<readonly string[]> {
+  return requested ?? await defaultTaskAttachmentVersionIds(transaction, options);
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {

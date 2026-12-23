@@ -65,7 +65,7 @@ import {
   recordInputPaths,
   recordRunAttachments,
   resolveInputPaths,
-  defaultTaskAttachmentVersionIds,
+  runAttachmentVersionIds,
   resolveRunAttachments,
 } from "./run-input-pins.ts";
 import { requestRunStart } from "./run-start.ts";
@@ -1772,8 +1772,11 @@ export async function createRunCommand(
   };
   const uploaded = await resolveRunAttachments(transaction, {
     ...attachmentReader,
-    versionIds: input.attachmentVersionIds ??
-      await defaultTaskAttachmentVersionIds(transaction, attachmentReader),
+    versionIds: await runAttachmentVersionIds(
+      transaction,
+      attachmentReader,
+      input.attachmentVersionIds,
+    ),
   });
 
   const pinBeforeAdmission = {
