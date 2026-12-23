@@ -2,7 +2,10 @@ import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import { readAppCredentials } from "../integrations/callbacks.ts";
-import { forgetFailedToken, mintReadToken } from "../integrations/fact-reads.ts";
+import {
+  forgetFailedToken,
+  mintReadToken,
+} from "../integrations/fact-reads.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
 import type {
   EngineStepRequest,

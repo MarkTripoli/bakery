@@ -26419,6 +26419,8 @@
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.open_pull_request",
+                  "delivery.checkout_pull_request",
+                  "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
@@ -78547,6 +78549,7 @@
               "enum": [
                 "fixed-coding",
                 "fixed-coding-reviewed",
+                "review-pull-request",
                 "deliver-oneshot",
                 "deliver-lean",
                 "deliver-full",
@@ -96002,6 +96005,8 @@
                 "delivery.candidate_evidence",
                 "delivery.prepare",
                 "delivery.open_pull_request",
+                "delivery.checkout_pull_request",
+                "delivery.post_pull_request_review",
                 "delivery.push_run_branch",
                 "delivery.merge",
                 "delivery.deploy",
@@ -96652,9 +96657,9 @@
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
+                "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
               },
-              "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+              "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
             },
             "phase": {
               "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -96689,8 +96694,7 @@
           },
           "required": [
             "repositoryId",
-            "revision",
-            "evidence"
+            "revision"
           ],
           "additionalProperties": false,
           "description": "Input to the review.independent workflow action: the repository and exact candidate revision a fresh reviewer session must judge, and the recorded check runs of that same candidate the reviewer may cite as evidence."
@@ -176338,6 +176342,7 @@
                     "enum": [
                       "fixed-coding",
                       "fixed-coding-reviewed",
+                      "review-pull-request",
                       "deliver-oneshot",
                       "deliver-lean",
                       "deliver-full",
@@ -204912,6 +204917,7 @@
               "enum": [
                 "fixed-coding",
                 "fixed-coding-reviewed",
+                "review-pull-request",
                 "deliver-oneshot",
                 "deliver-lean",
                 "deliver-full",
@@ -216601,6 +216607,8 @@
                 "delivery.candidate_evidence",
                 "delivery.prepare",
                 "delivery.open_pull_request",
+                "delivery.checkout_pull_request",
+                "delivery.post_pull_request_review",
                 "delivery.push_run_branch",
                 "delivery.merge",
                 "delivery.deploy",
@@ -216775,6 +216783,8 @@
                       "delivery.candidate_evidence",
                       "delivery.prepare",
                       "delivery.open_pull_request",
+                      "delivery.checkout_pull_request",
+                      "delivery.post_pull_request_review",
                       "delivery.push_run_branch",
                       "delivery.merge",
                       "delivery.deploy",
@@ -217002,6 +217012,8 @@
                 "delivery.candidate_evidence",
                 "delivery.prepare",
                 "delivery.open_pull_request",
+                "delivery.checkout_pull_request",
+                "delivery.post_pull_request_review",
                 "delivery.push_run_branch",
                 "delivery.merge",
                 "delivery.deploy",
@@ -217288,6 +217300,8 @@
                       "delivery.candidate_evidence",
                       "delivery.prepare",
                       "delivery.open_pull_request",
+                      "delivery.checkout_pull_request",
+                      "delivery.post_pull_request_review",
                       "delivery.push_run_branch",
                       "delivery.merge",
                       "delivery.deploy",
@@ -217766,6 +217780,8 @@
                           "delivery.candidate_evidence",
                           "delivery.prepare",
                           "delivery.open_pull_request",
+                          "delivery.checkout_pull_request",
+                          "delivery.post_pull_request_review",
                           "delivery.push_run_branch",
                           "delivery.merge",
                           "delivery.deploy",
@@ -244118,9 +244134,9 @@
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                        "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
+                        "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
                       },
-                      "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+                      "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
                     },
                     "phase": {
                       "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -246534,8 +246550,7 @@
                   },
                   "required": [
                     "repositoryId",
-                    "revision",
-                    "evidence"
+                    "revision"
                   ],
                   "additionalProperties": false,
                   "description": "Input to the review.independent workflow action: the repository and exact candidate revision a fresh reviewer session must judge, and the recorded check runs of that same candidate the reviewer may cite as evidence."
@@ -296351,6 +296366,7 @@
               "enum": [
                 "fixed-coding",
                 "fixed-coding-reviewed",
+                "review-pull-request",
                 "deliver-oneshot",
                 "deliver-lean",
                 "deliver-full",
@@ -296757,6 +296773,7 @@
                     "enum": [
                       "fixed-coding",
                       "fixed-coding-reviewed",
+                      "review-pull-request",
                       "deliver-oneshot",
                       "deliver-lean",
                       "deliver-full",
@@ -365444,6 +365461,7 @@
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
+            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
@@ -382965,6 +382983,8 @@
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.open_pull_request",
+            "delivery.checkout_pull_request",
+            "delivery.post_pull_request_review",
             "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
@@ -383615,9 +383635,9 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
+            "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
           },
-          "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+          "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
         },
         "phase": {
           "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -383652,8 +383672,7 @@
       },
       "required": [
         "repositoryId",
-        "revision",
-        "evidence"
+        "revision"
       ],
       "additionalProperties": false,
       "description": "Input to the review.independent workflow action: the repository and exact candidate revision a fresh reviewer session must judge, and the recorded check runs of that same candidate the reviewer may cite as evidence."
@@ -463553,6 +463572,7 @@
                 "enum": [
                   "fixed-coding",
                   "fixed-coding-reviewed",
+                  "review-pull-request",
                   "deliver-oneshot",
                   "deliver-lean",
                   "deliver-full",
@@ -492179,6 +492199,7 @@
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
+            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
@@ -503890,6 +503911,8 @@
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.open_pull_request",
+            "delivery.checkout_pull_request",
+            "delivery.post_pull_request_review",
             "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
@@ -504064,6 +504087,8 @@
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.open_pull_request",
+                  "delivery.checkout_pull_request",
+                  "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
@@ -504291,6 +504316,8 @@
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.open_pull_request",
+            "delivery.checkout_pull_request",
+            "delivery.post_pull_request_review",
             "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
@@ -504577,6 +504604,8 @@
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.open_pull_request",
+                  "delivery.checkout_pull_request",
+                  "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
@@ -505057,6 +505086,8 @@
                       "delivery.candidate_evidence",
                       "delivery.prepare",
                       "delivery.open_pull_request",
+                      "delivery.checkout_pull_request",
+                      "delivery.post_pull_request_review",
                       "delivery.push_run_branch",
                       "delivery.merge",
                       "delivery.deploy",
@@ -531435,9 +531466,9 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                    "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
+                    "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. Each array item follows this format."
                   },
-                  "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+                  "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
                 },
                 "phase": {
                   "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
@@ -533851,8 +533882,7 @@
               },
               "required": [
                 "repositoryId",
-                "revision",
-                "evidence"
+                "revision"
               ],
               "additionalProperties": false,
               "description": "Input to the review.independent workflow action: the repository and exact candidate revision a fresh reviewer session must judge, and the recorded check runs of that same candidate the reviewer may cite as evidence."
@@ -583716,6 +583746,7 @@
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
+            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
@@ -584124,6 +584155,7 @@
                 "enum": [
                   "fixed-coding",
                   "fixed-coding-reviewed",
+                  "review-pull-request",
                   "deliver-oneshot",
                   "deliver-lean",
                   "deliver-full",

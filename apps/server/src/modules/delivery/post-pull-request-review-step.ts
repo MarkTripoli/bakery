@@ -26,7 +26,8 @@ import {
   tokenAuthorityOf,
 } from "./pull-request-registration.ts";
 
-export const POST_PULL_REQUEST_REVIEW_STEP = "delivery.post_pull_request_review";
+export const POST_PULL_REQUEST_REVIEW_STEP =
+  "delivery.post_pull_request_review";
 
 const POST_STEP_DEADLINE_MS = 60_000;
 
@@ -164,11 +165,15 @@ export async function postReviewOnce(
   );
 }
 
-export function postgresReviewPostLedger(database: PgDatabase): ReviewPostLedger {
+export function postgresReviewPostLedger(
+  database: PgDatabase,
+): ReviewPostLedger {
   return {
     record: (key) =>
-      withPgTransaction(database, (transaction) =>
-        recordReviewPost(transaction, key)),
+      withPgTransaction(
+        database,
+        (transaction) => recordReviewPost(transaction, key),
+      ),
     settle: (key, providerReviewId) =>
       withPgTransaction(database, async (transaction) => {
         await transaction.query(

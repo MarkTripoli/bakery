@@ -4147,6 +4147,7 @@ const transportSchemas = {
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
+            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
@@ -10406,7 +10407,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -27402,7 +27403,7 @@ const transportSchemas = {
         "agentWaitMachines": "AgentWaitMachine[]",
         "parentRun": "RunParentRun|null",
         "placementReason": "enum(no_machine_online|no_permitted_account)",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|review-pull-request|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
         "workflowName": "string",
         "workflowId": "uuid",
         "startPoint": "enum(continues_branch|start_fresh|no_earlier_run|earlier_run_pushed_no_branch|earlier_branch_delivered)",
@@ -30641,7 +30642,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -30686,7 +30687,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",
@@ -36266,7 +36267,7 @@ const transportSchemas = {
         "acceptsTarget"
       ],
       "fieldTypes": {
-        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
+        "id": "enum(fixed-coding|fixed-coding-reviewed|review-pull-request|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
         "revision": "integer",
         "digest": "sha256",
         "nameKey": "string",

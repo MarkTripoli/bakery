@@ -3,6 +3,8 @@ import { assertEquals } from "../helpers/assert.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 
 const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
+  "review-pull-request@1":
+    "ad1717733cf89a65f5f1ebc663116b3ab97d3e4aacaf59cef9ba16a46127b450",
   "fixed-coding@4":
     "88f436e6a6fb34e0038cc33591016d1464242fd5b3608af184d9f4783f269748",
   "fixed-coding@3":
