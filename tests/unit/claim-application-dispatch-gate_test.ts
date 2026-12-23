@@ -208,6 +208,22 @@ test("a draining host with runs going claims nothing, and resumes with its slot 
   assertEquals(resumed.calls.jobLookups, 1);
 });
 
+test("a paused host with a run going claims nothing, and resumes with its slot count", async () => {
+  const running = {
+    status: "online",
+    heartbeatAgeSeconds: 5,
+    slots: 3,
+    activeAttempts: 1n,
+  };
+  const paused = claimWith({ ...running, desiredMode: "paused" });
+  assertEquals(await paused.result, { status: 204, replayed: false });
+  assertEquals(paused.calls.jobLookups, 0);
+  assertEquals(paused.gateOf()?.reason, "paused");
+  const resumed = claimWith({ ...running, desiredMode: "accepting" });
+  assertEquals(await resumed.result, { status: 204, replayed: false });
+  assertEquals(resumed.calls.jobLookups, 1);
+});
+
 const ACCEPTING: FakeHost = {
   status: "online",
   desiredMode: "accepting",
