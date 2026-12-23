@@ -311,7 +311,7 @@ function sameAuthority(
     expected.displayName === current.displayName;
 }
 
-function providerFailure(error: unknown): StandardError {
+export function providerFailure(error: unknown): StandardError {
   if (error instanceof GitHubReadFailure) {
     if (error.kind === "rate_limited") {
       return new StandardError({

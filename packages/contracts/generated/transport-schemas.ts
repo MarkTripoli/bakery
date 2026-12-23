@@ -10034,6 +10034,67 @@ const transportSchemas = {
         }
       ]
     },
+    "CheckoutPullRequestInput": {
+      "description": "Input to the delivery.checkout_pull_request workflow action: the existing pull request whose head a review-only run checks out. The step reads the pull request and answers its head commit; it changes no file and pushes nothing.",
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": false,
+          "description": "Repository the pull request belongs to; omitted, the step's own repository."
+        },
+        {
+          "name": "pullRequest",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "The pull request to review, as its number or its GitHub URL."
+        }
+      ]
+    },
+    "PostPullRequestReviewInput": {
+      "description": "Input to the delivery.post_pull_request_review workflow action: the findings of an independent review, posted once as a review on the pull request they judged. A retried step finds the review already recorded and posts nothing again.",
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": false,
+          "description": "Repository the pull request belongs to; omitted, the step's own repository."
+        },
+        {
+          "name": "number",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1
+          },
+          "description": "Number of the pull request the review is posted on."
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40,
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "description": "Full 40-character commit SHA the review judged; GitHub attaches the review to exactly this commit."
+        },
+        {
+          "name": "findings",
+          "type": "Finding[]",
+          "required": true,
+          "bounds": {
+            "maxItems": 25
+          },
+          "description": "Findings of the independent review, blocker first, written into the review body; empty when the review found nothing."
+        }
+      ]
+    },
     "PushRunBranchInput": {
       "description": "Input to the delivery.push_run_branch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository.",
       "fields": [
@@ -10779,12 +10840,12 @@ const transportSchemas = {
         {
           "name": "evidence",
           "type": "uuid[]",
-          "required": true,
+          "required": false,
           "bounds": {
             "minItems": 1,
             "maxItems": 32
           },
-          "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified."
+          "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Absent when the review judges a pull request head that no check ran against."
         },
         {
           "name": "phase",
