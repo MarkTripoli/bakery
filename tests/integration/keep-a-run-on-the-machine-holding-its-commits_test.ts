@@ -220,6 +220,43 @@ test("a later step goes to another machine while the holder is draining (#2005)"
     assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
 
+const makeQueuedStepACheck = (fixture: WorkerFixture, jobId: string) =>
+  fixture.pgDatabase.query(
+    `update bakery.jobs set action = 'quality.check'
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId],
+  );
+
+test("a check is not offered to a machine without the run's commit, and the holder gets it (#2390)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    await makeQueuedStepACheck(fixture, waiting.lookJobId);
+    assertEquals(await other.claim(), null);
+    const check = await waiting.claimOnHolder("quality.check");
+    assertEquals(check.assignment.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
+test("a check stays held for a silent holder and is released once the holder is archived (#2390)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(
+      fixture,
+      waiting.holderHostId,
+      "clock_timestamp() - interval '1 hour'",
+    );
+    await makeQueuedStepACheck(fixture, waiting.lookJobId);
+    assertEquals(await other.claim(), null);
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts set archived_at = clock_timestamp()
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
 const blockJobRouteUntil = (
   fixture: WorkerFixture,
   jobId: string,

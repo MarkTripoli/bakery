@@ -60,6 +60,13 @@ test("a check stays held for a holder that is draining or silent", () => {
   assertEquals(otherBranch?.includes("last_heartbeat_at"), true);
 });
 
+test("a check is held only for a holder that is not the claimant and is not archived", () => {
+  const sql = holderSql();
+  assertEquals(sql.includes("holder_host.id <> $6::uuid"), true);
+  assertEquals(sql.includes("holder_host.archived_at is null"), true);
+  assertEquals(sql.includes("holder_attempt.status = 'completed'"), true);
+});
+
 test("a check job is never held for a machine that already failed it for a missing commit", () => {
   assertEquals(holderSql().includes("faulted_attempt"), true);
 });
