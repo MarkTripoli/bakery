@@ -51,27 +51,18 @@ export function WaitLine(
         </div>
       );
     case "slot":
-      if (wait.place === undefined) {
-        return (
-          <p
-            data-placement="line"
-            data-ui-region="run-slot-wait"
-            className="text-sm"
-          >
-            {t("tasks.run.line.commitHolderWait", { machine: wait.machine })}
-          </p>
-        );
-      }
       return (
         <p
           data-placement="line"
           data-ui-region="run-slot-wait"
           className="text-sm"
         >
-          {t("tasks.run.line.slotWait", {
-            machine: wait.machine,
-            place: wait.place,
-          })}
+          {wait.place === undefined
+            ? t("tasks.run.line.commitHolderWait", { machine: wait.machine })
+            : t("tasks.run.line.slotWait", {
+              machine: wait.machine,
+              place: wait.place,
+            })}
         </p>
       );
     case "noSignIn":

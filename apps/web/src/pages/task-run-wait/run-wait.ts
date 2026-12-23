@@ -158,9 +158,7 @@ export type SlotWait = Readonly<{ machine: string; place?: number }>;
 export function slotWaitStatusOf(
   wait: SlotWait,
 ): "waitingForSlot" | "waitingForCommitHolder" {
-  return wait.place === undefined
-    ? "waitingForCommitHolder"
-    : "waitingForSlot";
+  return wait.place === undefined ? "waitingForCommitHolder" : "waitingForSlot";
 }
 
 export type RunWait =

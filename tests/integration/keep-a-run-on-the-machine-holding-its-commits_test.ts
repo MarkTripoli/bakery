@@ -121,6 +121,7 @@ async function buildThenReviewWaiting(fixture: WorkerFixture) {
   );
   assertEquals(hostOf.rows.length, 1, "the build attempt completed");
   return {
+    runId: run.id,
     holderHostId: hostOf.rows[0].worker_host_id,
     lookJobId: admitted.jobId,
     claimOnHolder: build.claim,
@@ -241,7 +242,42 @@ test("a check is not offered to a machine without the run's commit, and the hold
     assertEquals(check.assignment.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
 
-test("a check is released once the holder stops heartbeating (#2389)", () =>
+async function slotWaitOfRun(fixture: WorkerFixture, runId: string) {
+  const run = await expectJson<
+    { slotWaitMachine?: string; slotWaitPlace?: number }
+  >(
+    await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+    200,
+  );
+  return { machine: run.slotWaitMachine, place: run.slotWaitPlace };
+}
+
+test("the run read names the machine a held check waits for, with no place in line (#2389)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+    await makeQueuedStepACheck(fixture, waiting.lookJobId);
+    const holder = await fixture.pgDatabase.query<{ name: string }>(
+      `select name from bakery.worker_hosts
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals(await slotWaitOfRun(fixture, waiting.runId), {
+      machine: holder.rows[0]!.name,
+      place: undefined,
+    });
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts set status = 'draining'
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals(await slotWaitOfRun(fixture, waiting.runId), {
+      machine: undefined,
+      place: undefined,
+    });
+  }, { env: presetBudgetEnv }));
+
+test("a check is released once the holder stops heartbeating (#2389)",() =>
   withWorkerFixture(async (fixture) => {
     const waiting = await buildThenReviewWaiting(fixture);
     const other = await otherMachine(fixture);
