@@ -585,7 +585,7 @@ async function withStdin(
   }
 }
 
-type PermissionSnapshot = {
+export type PermissionSnapshot = {
   readonly path: string;
   readonly mode: string;
   readonly acl: string;
@@ -611,6 +611,14 @@ async function permissionSnapshot(path: string): Promise<PermissionSnapshot> {
   };
 }
 
+const OTHER_READ_EXECUTE = 0o5;
+
+export function lacksOtherReadExecute(snapshot: PermissionSnapshot): boolean {
+  const mode = Number.parseInt(snapshot.mode, 8);
+  return Number.isNaN(mode) ||
+    (mode & OTHER_READ_EXECUTE) !== OTHER_READ_EXECUTE;
+}
+
 /**
  * The checkout's init path is intentionally mode-700. Compose needs a reversible
  * read/execute grant while PostgreSQL initializes, and no permission change is
@@ -619,14 +627,15 @@ async function permissionSnapshot(path: string): Promise<PermissionSnapshot> {
 export async function withPostgresInitAccess<T>(
   work: () => Promise<T>,
 ): Promise<T> {
-  const snapshots = await Promise.all(
+  const allSnapshots = await Promise.all(
     POSTGRES_INIT_PATHS.map(permissionSnapshot),
   );
+  const snapshots = allSnapshots.filter(lacksOtherReadExecute);
   let result!: T;
   let failed = false;
   let failure: unknown;
   try {
-    for (const path of POSTGRES_INIT_PATHS) {
+    for (const { path } of snapshots) {
       const grant = await commandOutput("chmod", {
         args: ["o+rx", path],
       });

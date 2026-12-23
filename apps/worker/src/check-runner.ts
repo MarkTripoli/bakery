@@ -126,6 +126,10 @@ import {
   isGonePnpmScript,
 } from "./check-script-presence.ts";
 import {
+  CHECK_SETUP_FAILURE_CODE,
+  findSetupFailure,
+} from "./check-setup-failure.ts";
+import {
   enforceWorkerFixedPolicy,
   type ExecutionOutcome,
   NativeExecutorError,
@@ -158,6 +162,28 @@ const CHECK_ATTEMPT_SCOPE: AttemptScope = Object.freeze({
   unsafeRootCode: "CHECK_ATTEMPT_ROOT_UNSAFE",
 });
 const CHECK_FAULT_TITLE = "The check executor could not run the checks";
+
+export function setupFailureOutcome(failure: string): ExecutionOutcome {
+  return harnessFault(
+    CHECK_SETUP_FAILURE_CODE,
+    `The check worktree failed during environment setup (${failure}), not in the code under test. Another attempt can run.`,
+    503,
+    true,
+    CHECK_FAULT_TITLE,
+  );
+}
+
+function setupFailureOf(run: CommandRun): string | undefined {
+  if (
+    run.kind !== "finished" || run.breach !== null || run.signal !== null ||
+    run.code === 0
+  ) return undefined;
+  const decoder = new TextDecoder();
+  const decoded = [run.stdout, run.stderr].map((tail) =>
+    decoder.decode(tail.bytes())
+  ).join("\n");
+  return findSetupFailure(decoded);
+}
 /**
  * What a check attempt's context index says the step is for.
  *
@@ -884,7 +910,10 @@ async function executeCheck(
         500,
       );
     }
-    throw error;
+    if (signal.aborted) return provenCanceledOutcome();
+    return setupFailureOutcome(
+      error instanceof Error ? error.message : String(error),
+    );
   }
   // Before the worktree and before any process: a step that starts with some of
   // its inputs cannot tell which ones are missing, so seeding either completes
@@ -1233,6 +1262,10 @@ async function executeCheck(
               run.kind === "finished" && run.breach !== null &&
               run.teardown.status === "unconfirmed"
             ) return harnessTeardownFault("CHECK", run.teardown);
+            const setupFailure = setupFailureOf(run);
+            if (setupFailure !== undefined) {
+              return setupFailureOutcome(setupFailure);
+            }
             observed = run.kind === "finished"
               ? withBlockedHosts(observedFrom(run), hosts)
               : notRun("command_not_started");
@@ -1259,6 +1292,10 @@ async function executeCheck(
                 extra.kind === "finished" && extra.breach !== null &&
                 extra.teardown.status === "unconfirmed"
               ) return harnessTeardownFault("CHECK", extra.teardown);
+              const extraSetupFailure = setupFailureOf(extra);
+              if (extraSetupFailure !== undefined) {
+                return setupFailureOutcome(extraSetupFailure);
+              }
               if (extra.kind === "not_started") {
                 observed = notRun("command_not_started");
               }
