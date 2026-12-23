@@ -153,7 +153,7 @@ test("a run start waiting on a running check is refused with the time left on th
     RUN_START_BASE_EXPECTED_CHECK_SECONDS - elapsedSeconds,
   );
   const error = await assertRejects(
-    () => refreshBaseForRun(async () => result, scope, live()),
+    () => refreshBaseForRun(() => Promise.resolve(result), scope, live()),
     StandardError,
   );
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");

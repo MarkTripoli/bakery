@@ -217,7 +217,10 @@ test("a full host claims a queued repository check", () =>
       name: "full-host",
       capabilities: workerFixtureCapabilities,
     });
-    const identity = await identityOf(fixture, worker.registration.workerHostId);
+    const identity = await identityOf(
+      fixture,
+      worker.registration.workerHostId,
+    );
     const inspectId = await queueInspectJob(fixture, repository, true);
     assertEquals(
       await pickedJob(fixture.runtimePgDatabase, identity, [
@@ -234,7 +237,10 @@ test("a full host with only a build step claims nothing", () =>
       name: "full-host-build",
       capabilities: workerFixtureCapabilities,
     });
-    const identity = await identityOf(fixture, worker.registration.workerHostId);
+    const identity = await identityOf(
+      fixture,
+      worker.registration.workerHostId,
+    );
     await queueBuildJob(fixture, repository);
     assertEquals(
       await pickedJob(fixture.runtimePgDatabase, identity, [
@@ -251,7 +257,10 @@ test("a host already running a repository check gets no second one", () =>
       name: "full-host-inspecting",
       capabilities: workerFixtureCapabilities,
     });
-    const identity = await identityOf(fixture, worker.registration.workerHostId);
+    const identity = await identityOf(
+      fixture,
+      worker.registration.workerHostId,
+    );
     await runInspectAttempt(fixture, repository, identity);
     await queueInspectJob(fixture, repository, true);
     assertEquals(
