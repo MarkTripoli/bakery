@@ -847,6 +847,26 @@ function recordValue(value: unknown, key: string): unknown {
     : undefined;
 }
 
+export const STEP_LIMIT_PUBLISH_MARGIN_MS = 60_000;
+const MIN_STEP_BOUND_TIME_LIMIT_MS = 1_000;
+
+export function stepBoundTimeLimitMs(
+  configuredMs: number,
+  input: unknown,
+): number {
+  const stepLimit = recordValue(input, "stepTimeLimitMs");
+  if (typeof stepLimit !== "number" || !Number.isSafeInteger(stepLimit)) {
+    return configuredMs;
+  }
+  return Math.min(
+    configuredMs,
+    Math.max(
+      MIN_STEP_BOUND_TIME_LIMIT_MS,
+      stepLimit - STEP_LIMIT_PUBLISH_MARGIN_MS,
+    ),
+  );
+}
+
 const RUN_OWNER_REFS = "refs/bakery/owner/";
 const RUN_PARKED_REFS = "refs/bakery/parked/";
 const RUN_SETTLED_REFS = "refs/bakery/settled/";
@@ -2942,7 +2962,9 @@ export async function keepTimedOutWork(
     ...timeout,
     fault: {
       ...fault,
-      detail: `${fault.detail} ${TIMED_OUT_WORK_KEPT_DETAIL} ${publication.headSha}.`,
+      detail:
+        `${fault.detail} ${TIMED_OUT_WORK_KEPT_DETAIL} ${publication.headSha}.`,
+      keptWork: { headSha: publication.headSha },
     },
   };
 }

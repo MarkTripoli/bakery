@@ -45,7 +45,12 @@ export async function keptWorkHead(
         and step.step_key = $3
       order by attempt.created_at desc, attempt.id desc
       limit 1`,
-    [step.organizationId, step.runId, step.stepKey, KEPT_WORK_BUNDLE_MEDIA_TYPE],
+    [
+      step.organizationId,
+      step.runId,
+      step.stepKey,
+      KEPT_WORK_BUNDLE_MEDIA_TYPE,
+    ],
   );
   const row = latest.rows[0];
   if (row === undefined || row.timed_out !== true) return null;

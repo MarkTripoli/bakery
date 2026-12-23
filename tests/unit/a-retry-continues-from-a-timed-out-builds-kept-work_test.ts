@@ -4,6 +4,7 @@ import {
   attemptProducedCandidateSql,
   keptWorkHead,
 } from "../../apps/server/src/modules/execution/kept-work.ts";
+import { stepBoundTimeLimitMs } from "../../apps/worker/src/harness-common.ts";
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 
 const HEAD = "e".repeat(40);
@@ -56,6 +57,32 @@ test("an attempt that did not time out never supplies a kept head", async () => 
 test("a step with no earlier attempt supplies no kept head", async () => {
   const { transaction } = answering([]);
   assertEquals(await keptWorkHead(transaction, STEP), null);
+});
+
+test("a step's time limit reaches a build as a limit that ends before the server's", () => {
+  const input = withRunIdentity({}, {
+    action: "harness.implement",
+    startFresh: false,
+    stepTimeLimitMs: 600_000,
+    repository: true,
+    runId: STEP.runId,
+  });
+  assertEquals(input.stepTimeLimitMs, 600_000);
+  assertEquals(stepBoundTimeLimitMs(3_600_000, input), 540_000);
+  assertEquals(stepBoundTimeLimitMs(60_000, input), 60_000);
+  assertEquals(stepBoundTimeLimitMs(3_600_000, { stepTimeLimitMs: 1 }), 1_000);
+  assertEquals(stepBoundTimeLimitMs(3_600_000, {}), 3_600_000);
+});
+
+test("only a build step carries the step time limit", () => {
+  const input = withRunIdentity({}, {
+    action: "harness.review",
+    startFresh: false,
+    stepTimeLimitMs: 600_000,
+    repository: true,
+    runId: STEP.runId,
+  });
+  assertEquals(input.stepTimeLimitMs, undefined);
 });
 
 test("the candidate filter admits completed attempts and timed-out ones", () => {

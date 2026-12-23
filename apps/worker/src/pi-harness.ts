@@ -92,6 +92,7 @@ import {
   prepareHarnessHome,
   probeHarnessVersion,
   keepTimedOutWork,
+  stepBoundTimeLimitMs,
   publishHarnessPatch,
   pumpHarnessOutput,
   readRepairInput,
@@ -2089,7 +2090,10 @@ async function executePiHarness(
       () => {
         void rpc?.close("timeout");
       },
-      options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+      stepBoundTimeLimitMs(
+        options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        assignment.input,
+      ),
     ) as unknown as number;
     try {
       const stateResponse = await rpc.send(

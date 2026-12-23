@@ -3812,6 +3812,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,
           ...continueFromOf(row.runSnapshot),
           ...(keptHead === null ? {} : { continueFrom: keptHead }),
+          stepTimeLimitMs: planDispatch?.timeoutMs,
           repository: profileContext.success,
           runId: row.runId,
         });

@@ -88,6 +88,7 @@ import {
   prepareHarnessHome,
   probeHarnessVersion,
   keepTimedOutWork,
+  stepBoundTimeLimitMs,
   publishHarnessPatch,
   readRepairInput,
   adoptRescuedWork,
@@ -556,7 +557,10 @@ async function executeCodexHarness(
           if (channel === "stderr") errorLines.feed(chunk);
         },
         prompt: turnPrompt,
-        timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        timeLimitMs: stepBoundTimeLimitMs(
+          options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+          assignment.input,
+        ),
         signal,
         output,
         groupKillExecutable: options.groupKillExecutable,

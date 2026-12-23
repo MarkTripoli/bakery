@@ -104,7 +104,9 @@ async function readRunBundle(
       where version.organization_id = $1 and version.run_id = $2
         and version.subject_revision = $3 and version.media_type = $4
         and version.publication_status = 'current'
-        and version.purged_at is null and ${attemptProducedCandidateSql("attempt")}
+        and version.purged_at is null and ${
+      attemptProducedCandidateSql("attempt")
+    }
       order by version.created_at desc, version.id desc
       limit 1`,
     [organizationId, runId, headSha, RUN_BUNDLE_MEDIA_TYPE],

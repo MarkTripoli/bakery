@@ -1001,6 +1001,7 @@ test("Claude keeps a timed-out run's changes as the step's candidate", async () 
   assert(typeof head === "string" && head.length === 40);
   assert(String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL));
   assert(String(fault.detail).includes(head));
+  assertEquals(fault.keptWork, { headSha: head });
   assertEquals(
     (await gitText(scratch.dir, ["show", `${head}:notes.txt`])).includes(
       "half done",
@@ -1018,7 +1019,10 @@ test("Claude records no candidate when a timed-out run changed nothing", async (
   const fault = claudeFault(outcome);
   assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
   assertEquals(requests.length, 0);
-  assertEquals(String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL), false);
+  assertEquals(
+    String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL),
+    false,
+  );
 });
 
 test("Claude harness passes model and effort as pinned flags", async () => {
