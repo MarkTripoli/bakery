@@ -160,8 +160,12 @@ export type IntegrationSelection = {
   readonly overflow: number;
 };
 
+function isServerOrMigrationPath(path: string): boolean {
+  return SERVER_PATH.test(path) || isMigrationPath(path);
+}
+
 export function changesServerCode(changed: readonly string[]): boolean {
-  return codeChanges(changed).some((path) => SERVER_PATH.test(path));
+  return codeChanges(changed).some(isServerOrMigrationPath);
 }
 
 export function laneOwnsIntegration(lane: ChangedTestLane): boolean {
@@ -177,7 +181,7 @@ export function selectIntegrationTests(input: {
 }): IntegrationSelection {
   if (!changesServerCode(input.changed)) return { files: [], overflow: 0 };
   const selection = selectAffectedTests({
-    changed: input.changed.filter((path) => SERVER_PATH.test(path)),
+    changed: input.changed.filter(isServerOrMigrationPath),
     tests: input.tests.filter((source) => INTEGRATION_LANE.owns(source.path)),
   });
   return selection.kind === "tests"

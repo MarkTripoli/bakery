@@ -38,7 +38,10 @@ export function reviewedBrowserSpecVerdicts(
       }
     }
   }
-  return changedBrowserSpecs(changedPaths).map((spec) => ({
+  const specs = [
+    ...new Set([...changedBrowserSpecs(changedPaths), ...reported.keys()]),
+  ].sort();
+  return specs.map((spec) => ({
     spec,
     status: reported.get(spec) ?? "not run",
   }));
