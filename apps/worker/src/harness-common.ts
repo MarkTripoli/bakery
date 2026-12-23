@@ -2818,8 +2818,7 @@ export async function publishHarnessPatch(
     }
     return harnessFault(
       `${prefix}_NO_CHANGES`,
-      options.noChangesDetail ??
-        "The agent finished without changing any file. Read its transcript.",
+      options.noChangesDetail ?? NO_CHANGE_MADE,
       422,
       false,
       options.faultTitle,
@@ -3551,6 +3550,8 @@ export function repairMustChangeFiles(
   return repair.failedChecks.length > 0;
 }
 
+const NO_CHANGE_MADE = "no change made";
+
 const FORMAT_CHECK_ID = /^(?:format|fmt)(?:[._:-].*)?$/;
 const FORMAT_FIX_WAIT_MS = 300_000;
 
@@ -3975,8 +3976,11 @@ export function repairNoChangesDetail(
   agentMessage = "",
   secrets: readonly string[] = [],
 ): string | undefined {
-  if (repair === undefined || repair.failedChecks.length === 0) {
+  if (repair === undefined) {
     return undefined;
+  }
+  if (repair.failedChecks.length === 0) {
+    return NO_CHANGE_MADE;
   }
   const checks = repair.failedChecks.map(({ checkId }) => checkId).join(", ");
   const parts = [
