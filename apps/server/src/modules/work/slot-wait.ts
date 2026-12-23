@@ -1,6 +1,12 @@
+import {
+  COMMIT_BOUND_ACTION,
+  COMMIT_WRITING_ACTIONS,
+  PLACEMENT_FAULT_CODES,
+  runHolderHostSql,
+} from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 
-export type SlotWait = Readonly<{ machine: string; place: number }>;
+export type SlotWait = Readonly<{ machine: string; place?: number }>;
 
 const LIVE_ATTEMPT_STATUSES = "('leased', 'running', 'canceling')";
 const CLAIMED_JOB_STATUSES = "('leased', 'running', 'awaiting_reconciliation')";
@@ -68,11 +74,52 @@ export const RUN_SLOT_WAITS_SQL =
       order by slot_run.id, slot_job.priority desc,
                slot_job.available_at asc, slot_job.id asc`;
 
+const NO_REQUESTING_MACHINE_SQL =
+  "'00000000-0000-0000-0000-000000000000'::uuid";
+
+export const RUN_COMMIT_HOLDER_WAITS_SQL =
+  `select distinct on (slot_run.id) slot_run.id as run_id,
+            slot_host.name as machine
+       from bakery.workflow_runs slot_run
+       join bakery.run_steps slot_step
+         on slot_step.organization_id = slot_run.organization_id
+        and slot_step.run_id = slot_run.id
+       join bakery.jobs slot_job
+         on slot_job.organization_id = slot_step.organization_id
+        and slot_job.run_step_id = slot_step.id
+       join bakery.worker_hosts slot_host
+         on slot_host.organization_id = slot_job.organization_id
+        and slot_host.id = ${
+    runHolderHostSql(
+      "slot_job",
+      NO_REQUESTING_MACHINE_SQL,
+      "$3::text[]",
+      "$4::text[]",
+    )
+  }
+      where slot_run.organization_id = $1 and slot_run.id = any($2::uuid[])
+        and slot_step.status = 'running'
+        and slot_job.status = 'queued'
+        and slot_job.action = '${COMMIT_BOUND_ACTION}'
+        and not exists (
+          select 1 from bakery.jobs claimed
+           where claimed.organization_id = slot_step.organization_id
+             and claimed.run_step_id = slot_step.id
+             and claimed.status in ${CLAIMED_JOB_STATUSES})
+      order by slot_run.id, slot_job.priority desc,
+               slot_job.available_at asc, slot_job.id asc`;
+
 type SlotWaitRow = { run_id: string; machine: string; place: number | string };
 
 function isSlotWaitRow(row: Partial<SlotWaitRow>): row is SlotWaitRow {
   return typeof row.run_id === "string" && typeof row.machine === "string" &&
     Number.isInteger(Number(row.place));
+}
+
+type HolderWaitRow = { run_id: string; machine: string };
+
+function isHolderWaitRow(row: Partial<HolderWaitRow>): row is HolderWaitRow {
+  return typeof row.run_id === "string" && typeof row.machine === "string";
 }
 
 export async function readRunSlotWaits(
@@ -85,8 +132,25 @@ export async function readRunSlotWaits(
     RUN_SLOT_WAITS_SQL,
     [organizationId, [...runIds]],
   );
+  const waits = waitsOf(result.rows);
+  const holderWaits = await transaction.query<Partial<HolderWaitRow>>(
+    RUN_COMMIT_HOLDER_WAITS_SQL,
+    [
+      organizationId,
+      [...runIds],
+      [...COMMIT_WRITING_ACTIONS],
+      [...PLACEMENT_FAULT_CODES],
+    ],
+  );
+  for (const row of holderWaits.rows.filter(isHolderWaitRow)) {
+    if (!waits.has(row.run_id)) waits.set(row.run_id, { machine: row.machine });
+  }
+  return waits;
+}
+
+function waitsOf(rows: readonly Partial<SlotWaitRow>[]): Map<string, SlotWait> {
   return new Map(
-    result.rows.filter(isSlotWaitRow).map((row) => [row.run_id, {
+    rows.filter(isSlotWaitRow).map((row) => [row.run_id, {
       machine: row.machine,
       place: Number(row.place),
     }]),
@@ -98,5 +162,7 @@ export function slotWaitFields(
 ): { slotWaitMachine?: string; slotWaitPlace?: number } {
   return wait === undefined
     ? {}
+    : wait.place === undefined
+    ? { slotWaitMachine: wait.machine }
     : { slotWaitMachine: wait.machine, slotWaitPlace: wait.place };
 }

@@ -1112,6 +1112,7 @@
   "tasks.run.line.stalled": "No machine has picked this up in {minutes} min. Bakery may be stuck.",
   "tasks.run.line.noCapableMachine": "No machine that can run this task's agent is online.",
   "tasks.run.line.noSignIn": "No online machine has a sign-in for this task's coding agent.",
+  "tasks.run.line.commitHolderWait": "Waiting for {machine}, the machine that holds this run's commit. The check starts when it can take the job.",
   "tasks.run.line.slotWait": "Waiting for a slot on {machine}: {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} in line. It starts when a slot frees up.",
   "tasks.run.line.failedWhile": "This step failed while {kind}.",
   "tasks.run.failureKind.skills": "preparing skills",

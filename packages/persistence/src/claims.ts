@@ -114,6 +114,9 @@ export function claimableRunStepSql(jobAlias: string): string {
 }
 export const RUN_HOLDER_WAIT_SECONDS = 600;
 
+export const COMMIT_BOUND_HOLDER_WAIT_SECONDS = 6 * 60 * 60;
+export const COMMIT_BOUND_ACTION = "quality.check";
+
 export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
   [
     ...Object.entries(WORKFLOW_ACTION_METADATA)
@@ -201,10 +204,21 @@ export function runHolderHostSql(
     )
   }
        and holder_host.archived_at is null
-       and holder_host.desired_mode = 'accepting'
-       and ${machineHeardSql("holder_host")}
-       and ${jobAlias}.available_at >
-         clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+       and (
+         (
+           ${jobAlias}.action = '${COMMIT_BOUND_ACTION}'
+           and holder_host.desired_mode = 'accepting'
+           and ${jobAlias}.available_at >
+             clock_timestamp() - make_interval(secs => ${COMMIT_BOUND_HOLDER_WAIT_SECONDS})
+         )
+         or (
+           ${jobAlias}.action <> '${COMMIT_BOUND_ACTION}'
+           and holder_host.desired_mode = 'accepting'
+           and ${machineHeardSql("holder_host")}
+           and ${jobAlias}.available_at >
+             clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+         )
+       )
   )`;
 }
 
@@ -1056,17 +1070,18 @@ export function createClaimsRepository(
         }
         if (
           row.run_holder_host_id !== null &&
-          await runHolderCanTake(
-            transaction,
-            organizationId,
-            row.run_holder_host_id,
-            {
-              action: row.action,
-              requirements: row.requirements,
-              agentConfig: row.agent_config,
-              input: row.input,
-            },
-          )
+          (row.action === COMMIT_BOUND_ACTION ||
+            await runHolderCanTake(
+              transaction,
+              organizationId,
+              row.run_holder_host_id,
+              {
+                action: row.action,
+                requirements: row.requirements,
+                agentConfig: row.agent_config,
+                input: row.input,
+              },
+            ))
         ) {
           await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");
