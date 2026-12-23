@@ -277,7 +277,7 @@ test("the run read names the machine a held check waits for, with no place in li
     });
   }, { env: presetBudgetEnv }));
 
-test("a check is released once the holder stops heartbeating (#2389)",() =>
+test("a check is released once the holder stops heartbeating (#2389)", () =>
   withWorkerFixture(async (fixture) => {
     const waiting = await buildThenReviewWaiting(fixture);
     const other = await otherMachine(fixture);
