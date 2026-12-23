@@ -11,7 +11,8 @@ import {
   type SeededRun,
 } from "../helpers/deterministic-checks/run-fixture.ts";
 
-const FAILING_OUTPUT = "lint: 3 problems found\nsrc/index.ts:1:1 no-unused-vars";
+const FAILING_OUTPUT =
+  "lint: 3 problems found\nsrc/index.ts:1:1 no-unused-vars";
 
 async function seedEvidence(
   checks: ChecksFixture,
