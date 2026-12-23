@@ -27568,8 +27568,8 @@ const transportSchemas = {
         "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read.",
         "workflowId": "workflow_versions.workflow_id of the run's version, read in the same join as workflowName. Served on the run read.",
         "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get.",
-        "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed. Absent otherwise. Served on the run read.",
-        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent. Served on the run read."
+        "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed; otherwise worker_hosts.name of the machine holding the run's commit while a queued quality.check job of a running step is held for it, that machine can take the job and no job of the step is claimed. Absent otherwise. Served on the run read.",
+        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Present only for the full-slot wait; absent for the commit-holder wait and when slotWaitMachine is absent. Served on the run read."
       },
       "fieldDescriptions": {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
@@ -27617,8 +27617,8 @@ const transportSchemas = {
         "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
         "workflowId": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
         "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
-        "slotWaitMachine": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
-        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses."
+        "slotWaitMachine": "The machine this run waits on before its queued step starts: either the machine it is pinned to while every slot of that machine is busy, or the machine holding the run's commit while a check is held for it and that machine can take the job. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
+        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Present only while the run waits for a free slot; absent while it waits for the machine holding its commit and when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
