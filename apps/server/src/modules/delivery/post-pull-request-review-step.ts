@@ -137,17 +137,11 @@ export async function postReviewOnce(
       "An earlier attempt to post this review was recorded but never confirmed. Check the pull request before running the step again.",
     );
   }
-  let outcome: GitHubReviewOutcome;
-  try {
-    outcome = await ports.post({
-      number: key.number,
-      headSha: key.headSha,
-      body: review.body,
-    }, signal);
-  } catch (error) {
-    await ports.ledger.release(key);
-    throw error;
-  }
+  const outcome: GitHubReviewOutcome = await ports.post({
+    number: key.number,
+    headSha: key.headSha,
+    body: review.body,
+  }, signal);
   if (outcome.kind === "posted") {
     await ports.ledger.settle(key, outcome.reviewId);
     return { kind: "completed", output: output(outcome.reviewId) };
