@@ -70,9 +70,7 @@ test("a delivery.checkout_pull_request step answers the head of an open pull req
       },
     });
     const named = await attempt(
-      `https://github.com/${
-        resource.display_name.toUpperCase()
-      }/pull/${open.number}`,
+      `https://github.com/${resource.display_name.toUpperCase()}/pull/${open.number}`,
     );
     assertEquals(named, completed);
 

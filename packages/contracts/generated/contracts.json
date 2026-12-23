@@ -95278,6 +95278,127 @@
           "additionalProperties": false,
           "description": "Input to the delivery.open_pull_request workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
         },
+        "CheckoutPullRequestInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "description": "Repository the pull request belongs to; omitted, the step's own repository.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "pullRequest": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "The pull request to review, as its number or its GitHub URL. CheckoutPullRequestInput.pullRequest must contain at least 1 characters. CheckoutPullRequestInput.pullRequest must contain at most 500 characters."
+            }
+          },
+          "required": [
+            "pullRequest"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the delivery.checkout_pull_request workflow action: the existing pull request whose head a review-only run checks out. The step reads the pull request and answers its head commit; it changes no file and pushes nothing."
+        },
+        "PostPullRequestReviewInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "description": "Repository the pull request belongs to; omitted, the step's own repository.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Number of the pull request the review is posted on. PostPullRequestReviewInput.number must be at least 1."
+            },
+            "headSha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Full 40-character commit SHA the review judged; GitHub attaches the review to exactly this commit. PostPullRequestReviewInput.headSha must contain at least 40 characters. PostPullRequestReviewInput.headSha must contain at most 40 characters. PostPullRequestReviewInput.headSha must match the pattern ^[0-9a-f]{40}$."
+            },
+            "findings": {
+              "maxItems": 25,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fingerprint": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "description": "Stable lowercase SHA-256 over the normalized path, category and title of the issue, with no line number; the worker computes it so a repeated fingerprint across repair cycles is deduplicated and recognized as an unchanged blocker."
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "blocker",
+                      "major",
+                      "minor",
+                      "note"
+                    ],
+                    "description": "How serious the finding is; blocker and major block delivery, minor and note are advisory."
+                  },
+                  "blocking": {
+                    "type": "boolean",
+                    "description": "Whether this finding must be resolved before delivery can proceed; true exactly when severity is blocker or major, and the server rejects a report where the two disagree."
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Repository-relative path of the file the finding concerns. Finding.path must contain at least 1 characters. Finding.path must contain at most 200 characters."
+                  },
+                  "line": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                        "description": "One-based line the finding points at, or null when it concerns the whole file. Finding.line must be at least 1. Finding.line must be at most 2147483647."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "Finding.line may be null in this transport value."
+                  },
+                  "detail": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Bounded human-readable explanation of the finding, shown to the repair step and to reviewers. Finding.detail must contain at least 1 characters. Finding.detail must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "fingerprint",
+                  "severity",
+                  "blocking",
+                  "path",
+                  "line",
+                  "detail"
+                ],
+                "additionalProperties": false,
+                "description": "Findings of the independent review, blocker first, written into the review body; empty when the review found nothing. Each array item follows this format."
+              },
+              "description": "Findings of the independent review, blocker first, written into the review body; empty when the review found nothing. PostPullRequestReviewInput.findings must contain at most 25 items."
+            }
+          },
+          "required": [
+            "number",
+            "headSha",
+            "findings"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the delivery.post_pull_request_review workflow action: the findings of an independent review, posted once as a review on the pull request they judged. A retried step finds the review already recorded and posts nothing again."
+        },
         "PushRunBranchInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -350908,6 +351029,82 @@
           "additionalProperties": false,
           "description": "PushRunBranchOutput is the pinned worker action output contract."
         },
+        "CheckoutPullRequestOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Repository the pull request belongs to."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Number of the open pull request that was read. CheckoutPullRequestOutput.number must be at least 1."
+            },
+            "headSha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "description": "Full commit SHA of the pull request's head; the review step judges exactly this revision. CheckoutPullRequestOutput.headSha must contain at least 40 characters. CheckoutPullRequestOutput.headSha must contain at most 40 characters."
+            }
+          },
+          "required": [
+            "repositoryId",
+            "number",
+            "headSha"
+          ],
+          "additionalProperties": false,
+          "description": "CheckoutPullRequestOutput is the pinned worker action output contract."
+        },
+        "PostPullRequestReviewOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "repositoryId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Repository the review was posted in."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Pull request the review was posted on. PostPullRequestReviewOutput.number must be at least 1."
+            },
+            "headSha": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 40,
+              "description": "Commit the posted review is attached to. PostPullRequestReviewOutput.headSha must contain at least 40 characters. PostPullRequestReviewOutput.headSha must contain at most 40 characters."
+            },
+            "providerReviewId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 65536,
+              "description": "Identifier GitHub gave the posted review. PostPullRequestReviewOutput.providerReviewId must contain at least 1 characters."
+            },
+            "findingCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "How many findings the posted review lists. PostPullRequestReviewOutput.findingCount must be at least 0."
+            }
+          },
+          "required": [
+            "repositoryId",
+            "number",
+            "headSha",
+            "providerReviewId",
+            "findingCount"
+          ],
+          "additionalProperties": false,
+          "description": "PostPullRequestReviewOutput is the pinned worker action output contract."
+        },
         "MergeOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -382253,6 +382450,127 @@
       ],
       "additionalProperties": false,
       "description": "Input to the delivery.open_pull_request workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another."
+    },
+    "CheckoutPullRequestInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "description": "Repository the pull request belongs to; omitted, the step's own repository.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "pullRequest": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "The pull request to review, as its number or its GitHub URL. CheckoutPullRequestInput.pullRequest must contain at least 1 characters. CheckoutPullRequestInput.pullRequest must contain at most 500 characters."
+        }
+      },
+      "required": [
+        "pullRequest"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the delivery.checkout_pull_request workflow action: the existing pull request whose head a review-only run checks out. The step reads the pull request and answers its head commit; it changes no file and pushes nothing."
+    },
+    "PostPullRequestReviewInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "description": "Repository the pull request belongs to; omitted, the step's own repository.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Number of the pull request the review is posted on. PostPullRequestReviewInput.number must be at least 1."
+        },
+        "headSha": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Full 40-character commit SHA the review judged; GitHub attaches the review to exactly this commit. PostPullRequestReviewInput.headSha must contain at least 40 characters. PostPullRequestReviewInput.headSha must contain at most 40 characters. PostPullRequestReviewInput.headSha must match the pattern ^[0-9a-f]{40}$."
+        },
+        "findings": {
+          "maxItems": 25,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Stable lowercase SHA-256 over the normalized path, category and title of the issue, with no line number; the worker computes it so a repeated fingerprint across repair cycles is deduplicated and recognized as an unchanged blocker."
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "blocker",
+                  "major",
+                  "minor",
+                  "note"
+                ],
+                "description": "How serious the finding is; blocker and major block delivery, minor and note are advisory."
+              },
+              "blocking": {
+                "type": "boolean",
+                "description": "Whether this finding must be resolved before delivery can proceed; true exactly when severity is blocker or major, and the server rejects a report where the two disagree."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Repository-relative path of the file the finding concerns. Finding.path must contain at least 1 characters. Finding.path must contain at most 200 characters."
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647,
+                    "description": "One-based line the finding points at, or null when it concerns the whole file. Finding.line must be at least 1. Finding.line must be at most 2147483647."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Finding.line may be null in this transport value."
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Bounded human-readable explanation of the finding, shown to the repair step and to reviewers. Finding.detail must contain at least 1 characters. Finding.detail must contain at most 500 characters."
+              }
+            },
+            "required": [
+              "fingerprint",
+              "severity",
+              "blocking",
+              "path",
+              "line",
+              "detail"
+            ],
+            "additionalProperties": false,
+            "description": "Findings of the independent review, blocker first, written into the review body; empty when the review found nothing. Each array item follows this format."
+          },
+          "description": "Findings of the independent review, blocker first, written into the review body; empty when the review found nothing. PostPullRequestReviewInput.findings must contain at most 25 items."
+        }
+      },
+      "required": [
+        "number",
+        "headSha",
+        "findings"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the delivery.post_pull_request_review workflow action: the findings of an independent review, posted once as a review on the pull request they judged. A retried step finds the review already recorded and posts nothing again."
     },
     "PushRunBranchInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -638365,6 +638683,82 @@
       ],
       "additionalProperties": false,
       "description": "PushRunBranchOutput is the pinned worker action output contract."
+    },
+    "CheckoutPullRequestOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the pull request belongs to."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Number of the open pull request that was read. CheckoutPullRequestOutput.number must be at least 1."
+        },
+        "headSha": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "description": "Full commit SHA of the pull request's head; the review step judges exactly this revision. CheckoutPullRequestOutput.headSha must contain at least 40 characters. CheckoutPullRequestOutput.headSha must contain at most 40 characters."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "number",
+        "headSha"
+      ],
+      "additionalProperties": false,
+      "description": "CheckoutPullRequestOutput is the pinned worker action output contract."
+    },
+    "PostPullRequestReviewOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the review was posted in."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Pull request the review was posted on. PostPullRequestReviewOutput.number must be at least 1."
+        },
+        "headSha": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "description": "Commit the posted review is attached to. PostPullRequestReviewOutput.headSha must contain at least 40 characters. PostPullRequestReviewOutput.headSha must contain at most 40 characters."
+        },
+        "providerReviewId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "description": "Identifier GitHub gave the posted review. PostPullRequestReviewOutput.providerReviewId must contain at least 1 characters."
+        },
+        "findingCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many findings the posted review lists. PostPullRequestReviewOutput.findingCount must be at least 0."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "number",
+        "headSha",
+        "providerReviewId",
+        "findingCount"
+      ],
+      "additionalProperties": false,
+      "description": "PostPullRequestReviewOutput is the pinned worker action output contract."
     },
     "MergeOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

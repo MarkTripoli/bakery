@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
-import { contractSchemas } from "@bakery/contracts/contracts";
+import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   REVIEW_PULL_REQUEST_PRESET,
   WORKFLOW_PRESETS,
@@ -378,7 +378,9 @@ test("the ledger records a new key with an insert that does nothing on conflict"
     insert!.sql.includes("insert into bakery.pull_request_review_posts"),
   );
   assert(
-    insert!.sql.includes("on conflict (organization_id, effect_key) do nothing"),
+    insert!.sql.includes(
+      "on conflict (organization_id, effect_key) do nothing",
+    ),
   );
   assertEquals(insert!.values, [
     "org",
@@ -457,7 +459,9 @@ function reviewClient(answer: (calls: ReviewCall[]) => Promise<Response>) {
       url: String(input),
       method: init?.method,
       authorization: headers?.Authorization,
-      body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
+      body: init?.body === undefined
+        ? undefined
+        : JSON.parse(String(init.body)),
     });
     return answer(calls);
   });
