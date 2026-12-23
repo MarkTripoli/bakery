@@ -77,7 +77,11 @@ export async function readRunEndReason(
   run: Readonly<{ id: string; status: string }>,
 ): Promise<RunEndReason | null> {
   if (run.status !== "failed" && run.status !== "canceled") return null;
-  const reason = await readAuditedEndReason(transaction, organizationId, run.id);
+  const reason = await readAuditedEndReason(
+    transaction,
+    organizationId,
+    run.id,
+  );
   if (run.status !== "failed") return reason;
   const branch = await readUnfinishedRunBranch(
     transaction,
