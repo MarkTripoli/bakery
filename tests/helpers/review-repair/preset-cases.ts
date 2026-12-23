@@ -375,6 +375,7 @@ function registerPresetShapeCases(): void {
     const ids = [
       "fixed-coding",
       "fixed-coding-reviewed",
+      "review-pull-request",
       "deliver-oneshot",
       "deliver-lean",
       "deliver-full",
