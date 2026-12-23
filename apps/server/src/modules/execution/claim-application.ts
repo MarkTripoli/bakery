@@ -257,10 +257,24 @@ export async function executeClaim(
         input.workerSessionId,
         input.workerSessionGeneration,
       );
-      const replay = await persistence.loadReplay(
+      let replay = await persistence.loadReplay(
         identity.host.id,
         input.claimKey,
       );
+      let storedAssignment: Assignment | null = null;
+      if (
+        replay !== null && replay.requestDigest === digest &&
+        replay.responseStatus === 200 && replay.responseCiphertext !== null
+      ) {
+        storedAssignment = contractSchemas.JobAssignment.parse(
+          await unprotect(options.secret, replay.responseCiphertext),
+        ) as Assignment;
+        if (new Date(storedAssignment.leaseExpiresAt).getTime() <= Date.now()) {
+          await persistence.discardReplay(identity.host.id, input.claimKey);
+          replay = null;
+          storedAssignment = null;
+        }
+      }
       if (replay) {
         if (replay.requestDigest !== digest) {
           throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
@@ -284,7 +298,7 @@ export async function executeClaim(
         }
         if (replay.responseStatus === 200) {
           if (
-            replay.responseCiphertext === null ||
+            storedAssignment === null ||
             replay.attemptId === null
           ) {
             throw new Error("WORKER_CLAIM_REPLAY_INVALID");
@@ -298,9 +312,7 @@ export async function executeClaim(
           }
           await persistence.rebindLiveAttempt(replay.attemptId);
           await persistence.rebindPreparedIdentityOperation(replay.attemptId);
-          const replayed = contractSchemas.JobAssignment.parse(
-            await unprotect(options.secret, replay.responseCiphertext),
-          ) as Assignment;
+          const replayed = storedAssignment;
           // The stored ciphertext carries the token the first claim minted, so
           // re-serving it would make "returned once" false. The old credential
           // is revoked and a fresh one minted for the response alone: a worker
@@ -325,8 +337,7 @@ export async function executeClaim(
           );
           if (
             priorPrincipal !== null && replayed.workerSessionId != null &&
-            replayed.sessionCredential !== undefined &&
-            new Date(replayed.leaseExpiresAt).getTime() > Date.now()
+            replayed.sessionCredential !== undefined
           ) {
             const fresh = await issueCredentialForAttempt(context.transaction, {
               organizationId: identity.host.organizationId,

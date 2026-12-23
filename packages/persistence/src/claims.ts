@@ -558,6 +558,7 @@ export type ClaimsRepository = {
     workerHostId: string,
     claimKey: string,
   ): Promise<ClaimReplay | null>;
+  discardReplay(workerHostId: string, claimKey: string): Promise<void>;
   rebindLiveAttempt(attemptId: string | null | undefined): Promise<boolean>;
   rebindPreparedIdentityOperation(
     attemptId: string,
@@ -703,6 +704,13 @@ export function createClaimsRepository(
         responseCiphertext: row.response_ciphertext,
         attemptId: row.attempt_id,
       };
+    },
+    async discardReplay(workerHostId, claimKey) {
+      await transaction.query(
+        `delete from bakery.worker_claim_replays
+         where worker_host_id = $1 and claim_key = $2`,
+        [workerHostId, claimKey],
+      );
     },
     async rebindLiveAttempt(attemptId) {
       return await rebindLiveClaimAttempt(transaction, identity, attemptId);
