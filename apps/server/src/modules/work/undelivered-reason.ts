@@ -64,6 +64,26 @@ function noRevisionChangedCode(steps: readonly DeliveryStepFact[]): boolean {
   return revisions.length > 0 && revisions.every(revisionLeftBaseUnchanged);
 }
 
+export function lastChangedHeadSha(
+  steps: readonly DeliveryStepFact[],
+): string | null {
+  const changed = completedOf(steps, (action) => REVISION_ACTIONS.has(action))
+    .filter((step) =>
+      shaField(step.output, "headSha") !== null &&
+      !revisionLeftBaseUnchanged(step)
+    );
+  const last = changed[changed.length - 1];
+  return last === undefined ? null : shaField(last.output, "headSha");
+}
+
+export function pushedHeadShas(
+  steps: readonly DeliveryStepFact[],
+): string[] {
+  return completedOf(steps, (action) => action === PUSH_ACTION)
+    .map((step) => shaField(step.output, "headSha"))
+    .filter((sha): sha is string => sha !== null);
+}
+
 function ran(steps: readonly DeliveryStepFact[], action: string): boolean {
   return completedOf(steps, (candidate) => candidate === action).length > 0;
 }
@@ -126,7 +146,8 @@ export async function readDeliveryStepFacts(
           limit 1
        ) job on true
       where step.organization_id = $1 and step.run_id = $2
-        and step.iteration >= 0`,
+        and step.iteration >= 0
+      order by step.finished_at asc nulls last, step.id asc`,
     [input.organizationId, input.runId],
   );
   return found.rows;

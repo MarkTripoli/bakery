@@ -1,0 +1,89 @@
+import {
+  type PgDatabase,
+  withPgTransaction,
+} from "../../platform/database.ts";
+import {
+  type DeliveryStepFact,
+  lastChangedHeadSha,
+  pushedHeadShas,
+  readDeliveryStepFacts,
+} from "../work/undelivered-reason.ts";
+import type {
+  EngineStepRequest,
+  EngineStepResult,
+} from "../workflow-adapter/engine-steps.ts";
+
+export const ENDED_RUN_PUSH_STEP_KEY = "keep-ended-run-work";
+
+export type EndedRun = Readonly<{
+  organizationId: string;
+  runId: string;
+  taskId: string;
+  repositoryId: string | null;
+  requestedBy: string;
+  status: string;
+}>;
+
+export type EndedRunPush = (
+  request: EngineStepRequest,
+) => Promise<EngineStepResult>;
+
+export function endedRunPushRequest(
+  run: EndedRun,
+  steps: readonly DeliveryStepFact[],
+): EngineStepRequest | null {
+  if (run.status !== "failed") return null;
+  const headSha = lastChangedHeadSha(steps);
+  if (headSha === null || pushedHeadShas(steps).includes(headSha)) return null;
+  return {
+    organizationId: run.organizationId,
+    runId: run.runId,
+    taskId: run.taskId,
+    repositoryId: run.repositoryId,
+    requestedBy: run.requestedBy,
+    traceId: crypto.randomUUID(),
+    stepKey: ENDED_RUN_PUSH_STEP_KEY,
+    iteration: 0,
+    action: "delivery.push_run_branch",
+    input: { headSha },
+  };
+}
+
+async function readEndedRun(
+  database: PgDatabase,
+  runId: string,
+): Promise<{ run: EndedRun; steps: DeliveryStepFact[] } | null> {
+  return await withPgTransaction(database, async (transaction) => {
+    const found = await transaction.query<EndedRun>(
+      `select run.organization_id as "organizationId", run.id as "runId",
+              task.id as "taskId", task.repository_id as "repositoryId",
+              run.requested_by as "requestedBy", run.status
+         from bakery.workflow_runs run
+         join bakery.tasks task
+           on task.organization_id = run.organization_id
+          and task.id = run.task_id
+        where run.id = $1`,
+      [runId],
+    );
+    const run = found.rows[0];
+    if (run === undefined) return null;
+    const steps = await readDeliveryStepFacts(transaction, run);
+    return { run, steps };
+  });
+}
+
+export async function pushEndedRunBranch(
+  database: PgDatabase,
+  push: EndedRunPush,
+  runId: string,
+): Promise<void> {
+  const ended = await readEndedRun(database, runId);
+  if (ended === null) return;
+  const request = endedRunPushRequest(ended.run, ended.steps);
+  if (request === null) return;
+  try {
+    await push(request);
+  } catch {
+    return;
+  }
+}
