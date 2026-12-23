@@ -11,12 +11,15 @@ export function endReasonLine(
 ): string | null {
   if (reason === null || reason === undefined) return null;
   if (status !== "failed" && status !== "canceled") return null;
-  return t(
+  const line = t(
     status === "failed"
       ? "tasks.run.endReason.failed"
       : "tasks.run.endReason.canceled",
     { reason: reasonText(t, reason, stepName) },
   );
+  return reason.branch === undefined
+    ? line
+    : t("tasks.run.endReason.onBranch", { line, branch: reason.branch });
 }
 
 function reasonText(

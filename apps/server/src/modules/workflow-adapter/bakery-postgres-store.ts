@@ -4259,6 +4259,10 @@ export function createBakeryPostgresWorkflowRepository(options: {
   };
 }
 
+const RUN_END_FOLLOW_UP_ATTEMPTS = 60;
+
+const RUN_END_FOLLOW_UP_RETRY_MS = 10_000;
+
 export function createBakeryFixedWorkflow(options: {
   client: Inngest;
   database: PgDatabase;
@@ -4376,6 +4380,28 @@ export function createBakeryFixedWorkflow(options: {
       const ownerToken = typeof event.id === "string" ? event.id : undefined;
       let owner: EngineOwner | undefined;
       let released = false;
+      const followRunEnd = async (endedRunId: string): Promise<void> => {
+        const runner = options.engineSteps;
+        if (runner?.afterRunEnded === undefined) return;
+        for (
+          let attempt = 0;
+          attempt < RUN_END_FOLLOW_UP_ATTEMPTS;
+          attempt += 1
+        ) {
+          const followUp = await durableStep.run(
+            `after-run-ended-${attempt}`,
+            () =>
+              runner.afterRunEnded!(endedRunId).catch(() => ({
+                retryAfterMs: RUN_END_FOLLOW_UP_RETRY_MS,
+              })),
+          );
+          if (followUp === null) return;
+          await durableStep.sleep(
+            `wait-after-run-ended-${attempt}`,
+            `${followUp.retryAfterMs}ms`,
+          );
+        }
+      };
       const releaseOwner = async (): Promise<void> => {
         if (!owner || released) return;
         const activeOwner = requireOwnerValue(owner);
@@ -4600,6 +4626,7 @@ export function createBakeryFixedWorkflow(options: {
                 () => repository.markStalled(key, reason, owner),
               );
               await releaseOwner();
+              await followRunEnd(key.runId);
               return { result: { status: "stalled" as const, reason } };
             }
             if (outcome.decision.kind === "waiting") continue;
@@ -4727,6 +4754,7 @@ export function createBakeryFixedWorkflow(options: {
                   () => repository.markStalled(key, reason, owner),
                 );
                 await releaseOwner();
+                await followRunEnd(key.runId);
                 return { result: { status: "stalled" as const, reason } };
               }
               case "state-conflict":
@@ -4800,6 +4828,7 @@ export function createBakeryFixedWorkflow(options: {
               return { status: "waiting" as const };
             }
             await releaseOwner();
+            if (status === "failed") await followRunEnd(runId);
             return { status: status ?? "completed" };
           }
           // Every job of the set is admitted before the first is waited for,
@@ -4825,8 +4854,9 @@ export function createBakeryFixedWorkflow(options: {
         }
         if (error instanceof EngineOwnerLostError) {
           if (typeof runId === "string" && runId.trim() !== "") {
+            let status: string | null | undefined;
             try {
-              const status = await step.run(
+              status = await step.run(
                 `read-terminal-run-status-${runId}`,
                 () => repository.readRunStatus(runId),
               );
@@ -4836,6 +4866,7 @@ export function createBakeryFixedWorkflow(options: {
             } catch {
               // A successor owns recovery when the authoritative read fails.
             }
+            if (status === "failed") await followRunEnd(runId);
           }
           return { status: "superseded" as const };
         }
@@ -4853,6 +4884,7 @@ export function createBakeryFixedWorkflow(options: {
             } catch {
               // onFailure retries the fenced projection after this throw.
             }
+            await followRunEnd(runId);
           }
           throw new NonRetriableError(failure, { cause: error });
         }

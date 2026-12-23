@@ -42,7 +42,10 @@ export type EngineStepPacing = Readonly<{
   waitLimitMs: number;
 }>;
 
+export type RunEndFollowUp = Readonly<{ retryAfterMs: number }>;
+
 export type EngineStepRunner = Readonly<{
+  afterRunEnded?(runId: string): Promise<RunEndFollowUp | null>;
   /** Whether this runner owns the action. */
   handles(action: string): boolean;
   pacing?(action: string): EngineStepPacing | undefined;
@@ -60,7 +63,19 @@ export type EngineStepRunner = Readonly<{
 export function composeEngineStepRunners(
   runners: readonly EngineStepRunner[],
 ): EngineStepRunner {
+  const followers = runners.filter((runner) =>
+    runner.afterRunEnded !== undefined
+  );
   return {
+    ...(followers.length === 0 ? {} : {
+      async afterRunEnded(runId: string) {
+        let followUp: RunEndFollowUp | null = null;
+        for (const runner of followers) {
+          followUp = await runner.afterRunEnded!(runId) ?? followUp;
+        }
+        return followUp;
+      },
+    }),
     handles: (action) => runners.some((runner) => runner.handles(action)),
     pacing: (action) =>
       runners.find((runner) => runner.handles(action))?.pacing?.(action),

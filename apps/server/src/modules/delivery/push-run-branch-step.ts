@@ -32,6 +32,10 @@ import {
 } from "./pull-request-registration.ts";
 import { runContinuedPullRequest } from "./continued-pull-request.ts";
 import {
+  pushUnfinishedRunBranch,
+  readHeadThisRunPushed,
+} from "./push-unfinished-run-branch.ts";
+import {
   pushRunBranch,
   type RunBranchPushDependencies,
 } from "./run-branch-push.ts";
@@ -213,6 +217,12 @@ async function runPush(
           request.runId,
           headSha,
         ),
+        pushedHead: await readHeadThisRunPushed(transaction, {
+          organizationId: request.organizationId,
+          runId: request.runId,
+          repositoryId,
+          branch,
+        }),
       }),
     );
     if (branch === read.defaultBranch) {
@@ -250,12 +260,13 @@ async function runPush(
         "provider_push_authority_missing",
       );
     }
+    const replaces = read.pushedHead ?? updates?.headSha;
     const pushed = await pushRunBranch({
       bundleBytes: head.bytes,
       headSha,
       earlierBundles,
       branch,
-      ...(updates === null ? {} : { replaces: updates.headSha }),
+      ...(replaces === undefined ? {} : { replaces }),
       remoteUrl: (deps.remoteUrl ?? githubRunBranchRemote)(
         read.authority.displayName,
       ),
@@ -308,5 +319,10 @@ export function createPushRunBranchStepRunner(
     pacing: (action) =>
       action === PUSH_RUN_BRANCH_STEP ? PUSH_STEP_PACING : undefined,
     run: (request) => runPush(deps, request),
+    afterRunEnded: (runId) =>
+      pushUnfinishedRunBranch({
+        transact: (work) => withPgTransaction(deps.database, work),
+        push: (request) => runPush(deps, request),
+      }, runId),
   };
 }

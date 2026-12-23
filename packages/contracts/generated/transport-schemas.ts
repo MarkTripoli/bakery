@@ -10719,6 +10719,16 @@ const transportSchemas = {
             "maxLength": 100
           },
           "description": "Outcome the ending step reported, such as failed or canceled, when one did."
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "Branch Bakery pushed the failed run's last changed commit to, when it did."
         }
       ]
     },

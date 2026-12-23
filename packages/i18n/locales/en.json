@@ -1092,6 +1092,7 @@
   "tasks.run.earlierStepsLabel": "Earlier run steps",
   "tasks.run.endReason.failed": "Why it failed: {reason}",
   "tasks.run.endReason.canceled": "Why it was canceled: {reason}",
+  "tasks.run.endReason.onBranch": "{line}. Its changes are on branch {branch}",
   "tasks.run.endReason.reason.limit_reached": "a repeat reached its limit of tries",
   "tasks.run.endReason.reason.step_halted": "a step stopped the run",
   "tasks.run.endReason.reason.step_failed": "a step failed and stopped the run",

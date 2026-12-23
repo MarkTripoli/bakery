@@ -50,7 +50,26 @@ export type RunEndReason = Readonly<{
   code: string;
   stepKey?: string;
   stepOutcome?: string;
+  branch?: string;
 }>;
+
+export const UNFINISHED_BRANCH_PUSHED_OPERATION =
+  "workflow.unfinished_branch_pushed";
+
+async function readUnfinishedRunBranch(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<string | null> {
+  const latest = await transaction.query<{ branch: string | null }>(
+    `select details ->> 'branch' as branch from bakery.audit_events
+      where organization_id = $1 and resource_type = 'workflow_run'
+        and resource_id = $2 and operation = $3
+      order by created_at desc, id desc limit 1`,
+    [organizationId, runId, UNFINISHED_BRANCH_PUSHED_OPERATION],
+  );
+  return latest.rows[0]?.branch || null;
+}
 
 export async function readRunEndReason(
   transaction: PgTransactionClient,
@@ -77,8 +96,12 @@ export async function readRunEndReason(
     : details?.code;
   if (!details || typeof code !== "string" || code === "") return null;
   const { stepKey, stepOutcome } = details;
+  const branch = run.status === "failed"
+    ? await readUnfinishedRunBranch(transaction, organizationId, run.id)
+    : null;
   return {
     code,
+    ...(branch === null ? {} : { branch }),
     ...(typeof stepKey === "string" && stepKey !== "" ? { stepKey } : {}),
     ...(typeof stepOutcome === "string" && stepOutcome !== ""
       ? { stepOutcome }

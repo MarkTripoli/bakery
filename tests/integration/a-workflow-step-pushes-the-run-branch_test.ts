@@ -284,6 +284,16 @@ test("a delivery.push_run_branch step pushes the run's bundle as a branch, and t
       remote.repairedSha,
     );
 
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'failed' where id = $1",
+      [runId],
+    );
+    assertEquals(await push.afterRunEnded!(runId), null);
+    assertEquals(
+      await remoteBranch(remote, `bakery/run-${runId}`),
+      remote.repairedSha,
+    );
+
     const open = createOpenPullRequestStepRunner({
       database: fixture.runtimePgDatabase!,
       registration,

@@ -49389,6 +49389,12 @@ export const clientManifest = {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 100
+                      },
+                      "branch": {
+                        "description": "Branch Bakery pushed the failed run's last changed commit to, when it did. RunEndReason.branch must contain at least 1 characters. RunEndReason.branch must contain at most 255 characters.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
                       }
                     },
                     "required": [
@@ -75229,6 +75235,12 @@ export const clientManifest = {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100
+                },
+                "branch": {
+                  "description": "Branch Bakery pushed the failed run's last changed commit to, when it did. RunEndReason.branch must contain at least 1 characters. RunEndReason.branch must contain at most 255 characters.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
                 }
               },
               "required": [
