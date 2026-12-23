@@ -71344,6 +71344,7 @@ export const clientManifest = {
             "unsupported_checker",
             "revision_unavailable",
             "blocked_host",
+            "setup_failed",
             "skipped",
             "metadata_missing",
             "metadata_too_large",
