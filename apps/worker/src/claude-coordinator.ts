@@ -30,7 +30,7 @@ export const CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS = 180_000;
 export const CLAUDE_COORDINATOR_DEFAULT_EFFORT = "low";
 
 const COORDINATOR_RETRY_DELAYS_MS: readonly number[] = [500, 1_500];
-const COORDINATOR_TOOLS ="Read,Glob,Grep";
+const COORDINATOR_TOOLS = "Read,Glob,Grep";
 const FAULT_TITLE = "The Claude Code coordinator could not complete the turn";
 
 function fault(

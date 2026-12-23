@@ -197,6 +197,19 @@ export async function runClaudeStructuredCall(
       parser.state.quota !== undefined && parser.state.terminal !== "success"
     ) return { kind: "usage_limited" };
     if (run.code !== 0) {
+      const failureText = parser.state.resultRecord?.result;
+      if (
+        parser.state.terminal !== "success" &&
+        typeof failureText === "string" &&
+        CREDENTIAL_FAILURE_PATTERN.test(failureText) &&
+        validSessionId(parser.state.sessionId) !== undefined
+      ) {
+        options.onSignInExpired?.();
+        return {
+          kind: "credential_rejected",
+          sessionId: validSessionId(parser.state.sessionId) as string,
+        };
+      }
       return {
         kind: "exit_nonzero",
         code: run.code,
