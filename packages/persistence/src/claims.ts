@@ -922,6 +922,19 @@ export function createClaimsRepository(
          )
          and not exists (
            select 1
+             from bakery.provider_routes quota_route
+             join bakery.model_provider_accounts quota_account
+               on quota_account.organization_id = quota_route.organization_id
+              and quota_account.id = quota_route.provider_account_id
+            where quota_route.organization_id = jobs.organization_id
+              and quota_route.quota_blocked_until > clock_timestamp()
+              and jsonb_typeof(jobs.agent_config) = 'object'
+              and jsonb_typeof(jobs.billing) = 'object'
+              and quota_route.harness = jobs.agent_config->>'harness'
+              and quota_account.billing_identity = jobs.billing->>'billingAccountId'
+         )
+         and not exists (
+           select 1
              from bakery.worker_agent_settings turned_off_agent
             where turned_off_agent.organization_id = jobs.organization_id
               and turned_off_agent.worker_host_id = $6::uuid

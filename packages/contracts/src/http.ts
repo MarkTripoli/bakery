@@ -279,6 +279,27 @@ function safeConflictReason(value: unknown): string | undefined {
     ? value
     : undefined;
 }
+export const PROVIDER_QUOTA_BLOCKED = "provider_quota_blocked";
+
+function safeIsoInstant(value: unknown): string | undefined {
+  return typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)
+    ? value
+    : undefined;
+}
+
+function withQuotaReset(
+  detail: string,
+  reason: string | undefined,
+  resetsAt: unknown,
+): string {
+  const instant = reason === PROVIDER_QUOTA_BLOCKED
+    ? safeIsoInstant(resetsAt)
+    : undefined;
+  return instant === undefined
+    ? detail
+    : `${detail} Provider quota resets at ${instant}.`;
+}
 const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
@@ -656,11 +677,15 @@ export function toProblem(
     ),
     status: safeStatus,
     detail: stepWriteLimitDetail(locale, translate, code, reason, limit) ??
-      resolveProblemMessage(
-        locale,
-        translate,
-        problemKey(code, "description"),
-        slug,
+      withQuotaReset(
+        resolveProblemMessage(
+          locale,
+          translate,
+          problemKey(code, "description"),
+          slug,
+        ),
+        standard?.code === "STATE_CONFLICT" ? reason : undefined,
+        rawParams?.resetsAt,
       ),
     instance: `urn:bakery:request:${options.requestId}`,
     code,
