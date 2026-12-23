@@ -272,6 +272,31 @@ test("tree removal retries on ENOTEMPTY and busy directories and clears a nested
   );
 });
 
+test("tree removal succeeds after a concurrent writer makes the first attempt hit ENOTEMPTY", async () => {
+  const dir = await makeTempDir({ prefix: "attempt-wt-busy-tree-" });
+  const writerWindowMs = TREE_REMOVAL_RETRY.retryDelay * 2;
+  const deadline = Date.now() + writerWindowMs;
+  let written = 0;
+  const writer = (async () => {
+    while (Date.now() < deadline) {
+      await writeFile(`${dir}/late-${written}.txt`, "x\n").catch(
+        () => undefined,
+      );
+      written += 1;
+    }
+  })();
+  await removeTree(dir);
+  await writer;
+  assertEquals(written > 0, true);
+  assertEquals(
+    await stat(dir).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
 test("adding the attempt worktree does not run the repository post-checkout hook", async () => {
   const f = await fixture();
   try {

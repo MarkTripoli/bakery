@@ -10525,7 +10525,7 @@
         },
         {
           "name": "reason",
-          "type": "enum(exit_nonzero|browser_spec_failed|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_not_started|command_missing|unsupported_checker|revision_unavailable|blocked_host|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
+          "type": "enum(exit_nonzero|browser_spec_failed|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_not_started|command_missing|unsupported_checker|revision_unavailable|blocked_host|setup_failed|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled)",
           "required": true,
           "description": "Machine-readable reason for the result, such as exit_nonzero, deadline or tool_missing; verified is excluded because it explains only a pass."
         },
