@@ -77,7 +77,7 @@ const task = {
 
 const pageOf = <T>(items: T[]) => ({ items, nextCursor: null });
 
-type Server = { down: number; runReads: number };
+type Server = { down: boolean; runReads: number };
 
 async function open(page: Page, server: Server) {
   await mockAuthenticatedSession(page);
@@ -128,14 +128,17 @@ async function open(page: Page, server: Server) {
     (r) => r.fulfill({ json: task }),
   );
   await page.route("**/v1/runs?*", (r) => r.fulfill({ json: pageOf([run]) }));
-  await page.route(`**/v1/runs/${RUN.runId}`, (route) => {
-    server.runReads += 1;
-    if (server.down > 0) {
-      server.down -= 1;
-      return route.fulfill({ status: 503, body: "restarting" });
-    }
-    return route.fulfill({ json: run });
-  });
+  await page.route(
+    (url) => url.pathname === `/v1/runs/${RUN.runId}`,
+    (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      server.runReads += 1;
+      if (server.down) {
+        return route.fulfill({ status: 503, body: "restarting" });
+      }
+      return route.fulfill({ json: run });
+    },
+  );
   await page.route(
     `**/v1/runs/*/controls`,
     (r) => r.fulfill({ json: { runId: RUN.runId, actions: [] } }),
@@ -160,8 +163,9 @@ const reconnecting = (page: Page) =>
   page.locator('[data-ui-region="run-reconnecting"]');
 
 test("the task page says it is reconnecting, not failed, while the server restarts", async ({ page }) => {
-  const server: Server = { down: 3, runReads: 0 };
+  const server: Server = { down: true, runReads: 0 };
   await open(page, server);
+  await expect.poll(() => server.runReads).toBeGreaterThan(0);
   await expect(reconnecting(page)).toBeVisible();
   await expect(reconnecting(page)).toContainText("Reconnecting");
   await expect(page.locator('[data-ui-region="run-load-failed"]')).toHaveCount(
@@ -171,18 +175,22 @@ test("the task page says it is reconnecting, not failed, while the server restar
 });
 
 test("the reconnecting notice clears once the server is back", async ({ page }) => {
-  const server: Server = { down: 2, runReads: 0 };
+  const server: Server = { down: true, runReads: 0 };
   await open(page, server);
+  await expect(reconnecting(page)).toBeVisible();
+  const readsWhileDown = server.runReads;
+  expect(readsWhileDown).toBeGreaterThan(0);
+  server.down = false;
   await expect(reconnecting(page)).toBeHidden({ timeout: 20_000 });
+  expect(server.runReads).toBeGreaterThan(readsWhileDown);
   await expect(page.locator('[data-ui-region="run-load-failed"]')).toHaveCount(
     0,
   );
-  expect(server.runReads).toBeGreaterThan(2);
   await still(page, "run-reconnected");
 });
 
 test("a healthy server never shows the reconnecting notice", async ({ page }) => {
-  await open(page, { down: 0, runReads: 0 });
+  await open(page, { down: false, runReads: 0 });
   await expect(page.getByText("Ship the release").first()).toBeVisible();
   await expect(reconnecting(page)).toHaveCount(0);
 });
