@@ -345,10 +345,53 @@ export async function waitForBaseCheck(
   }
 }
 
+export const RUN_START_BASE_EXPECTED_CHECK_SECONDS = 120;
+export const RUN_START_BASE_MAX_RETRY_SECONDS = 300;
+
+export function checkRetryAfterSeconds(elapsedSeconds: number): number {
+  const remaining = Math.ceil(
+    RUN_START_BASE_EXPECTED_CHECK_SECONDS - Math.max(0, elapsedSeconds),
+  );
+  return Math.min(
+    RUN_START_BASE_MAX_RETRY_SECONDS,
+    Math.max(RUN_START_BASE_RETRY_SECONDS, remaining),
+  );
+}
+
+async function runningCheckElapsedSeconds(
+  transaction: PgTransactionClient,
+  scope: RepositoryScope,
+): Promise<number | null> {
+  const result = await transaction.query<{ elapsed: string }>(
+    `select extract(epoch from (clock_timestamp() - o.created_at))::text as elapsed
+       from bakery.repository_onboardings o
+       join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
+      where o.organization_id = $1 and o.repository_id = $2
+        and j.status not in ('completed', 'failed', 'canceled')
+      order by o.created_at desc limit 1`,
+    [scope.organizationId, scope.repositoryId],
+  );
+  const elapsed = result.rows[0]?.elapsed;
+  return elapsed === undefined ? null : Number(elapsed);
+}
+
+export async function runningCheckRetryAfterSeconds(
+  transact: Transact,
+  scope: RepositoryScope,
+): Promise<number> {
+  const elapsed = await transact((transaction) =>
+    runningCheckElapsedSeconds(transaction, scope)
+  );
+  return elapsed === null
+    ? RUN_START_BASE_RETRY_SECONDS
+    : checkRetryAfterSeconds(elapsed);
+}
+
 export type RunStartBaseResult = {
   outcome: BaseRefreshOutcome;
   check: BaseCheckWait | null;
   refusal?: RepositoryCheckRefusal;
+  retryAfterSeconds?: number;
 };
 
 export type RunStartBase = (
@@ -470,8 +513,17 @@ export function createRunStartBase(
   return async (scope, signal) => {
     const startedAt = Date.now();
     const first = await settleOnce(scope, signal, startedAt);
-    if (!settledSomeoneElsesCheck(first)) return first;
-    return await settleOnce(scope, signal, startedAt);
+    const settled = settledSomeoneElsesCheck(first)
+      ? await settleOnce(scope, signal, startedAt)
+      : first;
+    if (settled.check !== "timed_out") return settled;
+    return {
+      ...settled,
+      retryAfterSeconds: await runningCheckRetryAfterSeconds(
+        dependencies.transact,
+        scope,
+      ),
+    };
   };
 }
 
