@@ -830,6 +830,7 @@ export async function runHeartbeatLoop(
                 result.result.maintenanceAssignments ?? [],
               ).catch(() => undefined);
             }
+            state.latestWorkerBuild = result.result.workerBuild ?? null;
             if (state.workerUpdate && !result.replayed) {
               void state.workerUpdate.accept(result.result.workerBuild)
                 .catch(() => undefined);
