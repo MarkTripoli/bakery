@@ -11,6 +11,9 @@ const RUN_WORKER = new URL(
   import.meta.url,
 ).pathname;
 
+const RUN_SCRIPT_FROM_NODE =
+  'process.exit(require("node:child_process").spawnSync(process.argv[1],[],{stdio:"inherit"}).status??1)';
+
 function git(cwd: string, ...args: string[]): string {
   return execFileSync(
     "git",
@@ -63,9 +66,11 @@ async function withFakeLauncher(
     );
     await writeFile(
       join(scripts, "worker-permissions.ts"),
-      `console.log(${JSON.stringify(
-        [root, state, "net", "run", "unused", "egress"].join("\n"),
-      )});\n`,
+      `console.log(${
+        JSON.stringify(
+          [root, state, "net", "run", "unused", "egress"].join("\n"),
+        )
+      });\n`,
     );
     await writeExecutable(
       join(scripts, "update-checkout.sh"),
@@ -87,7 +92,7 @@ async function withFakeLauncher(
       ].join("\n"),
     );
     const run = () =>
-      spawnSync(script, [], {
+      spawnSync("node", ["-e", RUN_SCRIPT_FROM_NODE, script], {
         encoding: "utf8",
         env: {
           PATH: process.env.PATH ?? "",
