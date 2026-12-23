@@ -173,11 +173,14 @@ test("the task page says it is reconnecting, not failed, while the server restar
 test("the reconnecting notice clears once the server is back", async ({ page }) => {
   const server: Server = { down: 2, runReads: 0 };
   await open(page, server);
+  await expect(reconnecting(page)).toBeVisible();
   await expect(reconnecting(page)).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => server.runReads).toBeGreaterThan(2);
+  expect(server.down).toBe(0);
   await expect(page.locator('[data-ui-region="run-load-failed"]')).toHaveCount(
     0,
   );
-  expect(server.runReads).toBeGreaterThan(2);
+  await expect(page.getByText("Ship the release").first()).toBeVisible();
   await still(page, "run-reconnected");
 });
 
