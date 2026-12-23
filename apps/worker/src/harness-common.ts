@@ -28,6 +28,8 @@ import {
 } from "node:path";
 import { Command, isNotFound, type SpawnedChild } from "@bakery/config/process";
 import {
+  findInstalledPnpm,
+  linkInstalledPnpm,
   linkPackageManagerShims,
   pathWithToolBin,
 } from "./check-package-manager.ts";
@@ -3554,6 +3556,8 @@ const NO_CHANGE_MADE = "no change made";
 
 const FORMAT_CHECK_ID = /^(?:format|fmt)(?:[._:-].*)?$/;
 const FORMAT_FIX_WAIT_MS = 300_000;
+const PNPM_MISSING_FAILURE =
+  "pnpm is not installed on this worker, so the formatter cannot run.";
 
 export function isFormatCheck(check: Pick<RepairFailedCheck, "checkId">) {
   return FORMAT_CHECK_ID.test(check.checkId);
@@ -3743,10 +3747,17 @@ export async function formatterEnvironment(
   home: string,
   cacheEnvironment: Readonly<Record<string, string>> = {},
 ): Promise<HarnessChildEnvironment> {
-  const shims = await linkPackageManagerShims(
-    joinPath(home, "bin"),
+  const binDirectory = joinPath(home, "bin");
+  const linked = await linkPackageManagerShims(binDirectory, process.execPath);
+  const installed = await findInstalledPnpm(
     process.execPath,
+    process.env.PATH,
+    binDirectory,
   );
+  if (installed !== undefined) {
+    await linkInstalledPnpm(binDirectory, installed);
+  }
+  const shims = installed === undefined ? linked : binDirectory;
   const toolPath = pathWithToolBin(shims, process.env.PATH);
   return {
     HOME: home,
@@ -3780,6 +3791,13 @@ export async function formatRepairWorktree(
       ? await formatterCacheEnvironment(cache)
       : { environment: {} as Readonly<Record<string, string>> };
     const cacheEnvironment = prepared.environment;
+    if (
+      run === undefined &&
+      fixes.some((argv) => argv[0] === "pnpm") &&
+      await findInstalledPnpm(process.execPath, process.env.PATH) === undefined
+    ) {
+      return await resetFailedFormatter(repair, worktree, PNPM_MISSING_FAILURE);
+    }
     const execute: RepairFormatterRun = run ?? (async (argv, cwd) => {
       const probe = await probeHarnessCommand({
         executable: argv[0]!,
