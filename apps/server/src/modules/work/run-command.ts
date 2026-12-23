@@ -65,6 +65,7 @@ import {
   recordInputPaths,
   recordRunAttachments,
   resolveInputPaths,
+  defaultTaskAttachmentVersionIds,
   resolveRunAttachments,
 } from "./run-input-pins.ts";
 import { requestRunStart } from "./run-start.ts";
@@ -1763,12 +1764,16 @@ export async function createRunCommand(
   if (input.startFresh === true && input.executionMode !== "repository") {
     throw unprocessable(["startFresh"], "start_fresh_needs_repository");
   }
-  const uploaded = await resolveRunAttachments(transaction, {
+  const attachmentReader = {
     organizationId,
     principalId,
     context,
     taskId: task.id,
-    versionIds: input.attachmentVersionIds ?? [],
+  };
+  const uploaded = await resolveRunAttachments(transaction, {
+    ...attachmentReader,
+    versionIds: input.attachmentVersionIds ??
+      await defaultTaskAttachmentVersionIds(transaction, attachmentReader),
   });
 
   const pinBeforeAdmission = {
