@@ -160,6 +160,7 @@ import {
   type StepNote,
   undeliveredStepNotes,
 } from "../execution/step-notes.ts";
+import { keptWorkHead } from "../execution/kept-work.ts";
 import { countRetiredAttempts } from "../execution/step-retry.ts";
 import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
@@ -3801,10 +3802,17 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const notedInput = stepNotes.length === 0
           ? input
           : { ...input, stepNotes: stepNotes.map((note) => note.body) };
+        const keptHead = await keptWorkHead(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          stepKey: row.stepKey,
+        });
         const jobInput = withRunIdentity(notedInput, {
           action,
           startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,
           ...continueFromOf(row.runSnapshot),
+          ...(keptHead === null ? {} : { continueFrom: keptHead }),
+          stepTimeLimitMs: planDispatch?.timeoutMs,
           repository: profileContext.success,
           runId: row.runId,
         });
