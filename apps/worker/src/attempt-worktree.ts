@@ -141,7 +141,8 @@ export async function prepareAttemptRoot(
   assertOutsideCredentials(root, options.credentialPaths ?? [], scope);
   await mkdir(base, { recursive: true, mode: 0o700 });
   await chmod(base, 0o700);
-  await rm(root, { recursive: true }).catch((error) => {
+  await makeTreeRemovable(root);
+  await removeTree(root).catch((error) => {
     if (!isNotFound(error)) throw error;
   });
   await mkdir(root, { mode: 0o700 });
@@ -158,9 +159,18 @@ export async function prepareAttemptRoot(
     await chmod(context, 0o700);
     return { root, worktree: join(root, "worktree"), context, home, tmp };
   } catch (error) {
-    await rm(root, { recursive: true }).catch(() => undefined);
+    await removeTree(root).catch(() => undefined);
     throw error;
   }
+}
+
+export const TREE_REMOVAL_RETRY = Object.freeze({
+  maxRetries: 5,
+  retryDelay: 100,
+});
+
+export function removeTree(path: string): Promise<void> {
+  return rm(path, { recursive: true, ...TREE_REMOVAL_RETRY });
 }
 
 /**
@@ -221,7 +231,7 @@ export async function sweepAttempts(
     for (const entry of await readdir(base, { withFileTypes: true })) {
       const path = join(base, entry.name);
       await makeTreeRemovable(path);
-      await rm(path, { recursive: true }).catch(() => undefined);
+      await removeTree(path).catch(() => undefined);
       await unlockAbandonedRecord(
         options.repository,
         join(path, "worktree"),
@@ -260,7 +270,7 @@ export async function removeAttempt(
       options.limits,
     ).catch(() => undefined);
   }
-  await rm(layout.root, { recursive: true }).catch(() => undefined);
+  await removeTree(layout.root).catch(() => undefined);
   // `added: false` also covers a checkout that was cut off after git had
   // already registered (and locked) the record.
   if (!worktreeAdded) {

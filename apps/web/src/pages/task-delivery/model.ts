@@ -40,6 +40,7 @@ export type CheckReason =
   | "command_missing"
   | "unsupported_checker"
   | "revision_unavailable"
+  | "setup_failed"
   | "blocked_host"
   | "skipped"
   | "metadata_missing"
