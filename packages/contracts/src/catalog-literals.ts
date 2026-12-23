@@ -126,6 +126,7 @@ export type CatalogActionName =
   | "capabilityBindings.delete"
   | "capabilityBindings.list"
   | "channelLinks.create"
+  | "checkRuns.get"
   | "checks.list"
   | "collaboration.connect"
   | "connectedClients.list"
