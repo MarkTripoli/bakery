@@ -1152,6 +1152,9 @@ registerDurableCoreTest(
         const events = eventsByRoot.get(commandOptions.cwd) ?? [];
         events.push(`${command}:${args.join(" ")}`);
         eventsByRoot.set(commandOptions.cwd, events);
+        if (command === "setfacl" && args.includes("-m")) {
+          return { success: true, code: 0, stdout: "", stderr: "" };
+        }
         if (["stat", "getfacl", "chmod", "setfacl"].includes(command)) {
           return await runExternalCommand(command, args, {
             cwd: commandOptions.cwd,
