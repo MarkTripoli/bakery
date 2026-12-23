@@ -51,6 +51,8 @@ export type EngineStepRunner = Readonly<{
    * crash: the key is the one effect key of the step end to end.
    */
   run(request: EngineStepRequest): Promise<EngineStepResult>;
+  afterRunEnded?(runId: string): Promise<void>;
+  endedRunsAwaitingFollowUp?(limit: number): Promise<string[]>;
 }>;
 
 /**
@@ -60,7 +62,23 @@ export type EngineStepRunner = Readonly<{
 export function composeEngineStepRunners(
   runners: readonly EngineStepRunner[],
 ): EngineStepRunner {
+  const followingUp = runners.filter((runner) => runner.afterRunEnded);
+  const awaiting = runners.filter((runner) => runner.endedRunsAwaitingFollowUp);
   return {
+    ...(followingUp.length === 0 ? {} : {
+      async afterRunEnded(runId: string) {
+        for (const runner of followingUp) await runner.afterRunEnded!(runId);
+      },
+    }),
+    ...(awaiting.length === 0 ? {} : {
+      async endedRunsAwaitingFollowUp(limit: number) {
+        const runIds: string[] = [];
+        for (const runner of awaiting) {
+          runIds.push(...await runner.endedRunsAwaitingFollowUp!(limit));
+        }
+        return [...new Set(runIds)];
+      },
+    }),
     handles: (action) => runners.some((runner) => runner.handles(action)),
     pacing: (action) =>
       runners.find((runner) => runner.handles(action))?.pacing?.(action),

@@ -644,7 +644,7 @@ export type BakeryPostgresWorkflowRepository = Readonly<{
   rearmExpiredEngineOwners(
     limit: number,
   ): Promise<readonly EngineOwnerCandidate[]>;
-  failStuckEngineSteps(limit: number): Promise<number>;
+  failStuckEngineSteps(limit: number): Promise<string[]>;
   findNext(
     runId: string,
     owner?: EngineOwner,
@@ -3251,9 +3251,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
             for update of run, step skip locked`,
           [limit],
         );
-        let failed = 0;
+        const failed: string[] = [];
         for (const candidate of candidates.rows) {
-          if (await failStuckEngineStep(transaction, candidate)) failed += 1;
+          if (await failStuckEngineStep(transaction, candidate)) {
+            failed.push(candidate.runId);
+          }
         }
         return failed;
       });
@@ -4353,6 +4355,7 @@ export function createBakeryFixedWorkflow(options: {
           `fallback-project-engine-failure-${runId}`,
           () => repository.markEngineFailure(runId, failure, ownerToken),
         );
+        await followUpRunEnd(step, options.engineSteps, runId);
       },
       triggers: [{ event: "bakery/run.requested.v1" }],
     },
@@ -4470,6 +4473,7 @@ export function createBakeryFixedWorkflow(options: {
                 // A decision arrived first: it stands, and this step is done.
                 return undefined;
               }
+              await followUpRunEnd(step, options.engineSteps, runId);
               return {
                 result: {
                   status: "stalled" as const,
@@ -4600,6 +4604,7 @@ export function createBakeryFixedWorkflow(options: {
                 () => repository.markStalled(key, reason, owner),
               );
               await releaseOwner();
+              await followUpRunEnd(step, options.engineSteps, runId);
               return { result: { status: "stalled" as const, reason } };
             }
             if (outcome.decision.kind === "waiting") continue;
@@ -4727,6 +4732,7 @@ export function createBakeryFixedWorkflow(options: {
                   () => repository.markStalled(key, reason, owner),
                 );
                 await releaseOwner();
+                await followUpRunEnd(step, options.engineSteps, runId);
                 return { result: { status: "stalled" as const, reason } };
               }
               case "state-conflict":
@@ -4800,6 +4806,9 @@ export function createBakeryFixedWorkflow(options: {
               return { status: "waiting" as const };
             }
             await releaseOwner();
+            if (status === "failed" || status === "canceled") {
+              await followUpRunEnd(step, options.engineSteps, runId);
+            }
             return { status: status ?? "completed" };
           }
           // Every job of the set is admitted before the first is waited for,
@@ -4833,6 +4842,9 @@ export function createBakeryFixedWorkflow(options: {
               if (status === "completed") {
                 return { status: "completed" as const };
               }
+              if (status === "failed" || status === "canceled") {
+                await followUpRunEnd(step, options.engineSteps, runId);
+              }
             } catch {
               // A successor owns recovery when the authoritative read fails.
             }
@@ -4853,6 +4865,7 @@ export function createBakeryFixedWorkflow(options: {
             } catch {
               // onFailure retries the fenced projection after this throw.
             }
+            await followUpRunEnd(step, options.engineSteps, runId);
           }
           throw new NonRetriableError(failure, { cause: error });
         }
@@ -4894,7 +4907,7 @@ export function createBakeryWorkflowRecovery(options: {
       ],
     },
     async ({ step }) => {
-      const stuck = await step.run(
+      const failedRunIds = await step.run(
         "fail-stuck-engine-steps",
         () => repository.failStuckEngineSteps(limit),
       );
@@ -4911,7 +4924,34 @@ export function createBakeryWorkflowRecovery(options: {
           },
         );
       }
-      return { rearmed: candidates.length, stuck };
+      for (const runId of failedRunIds) {
+        await followUpRunEnd(step, options.engineSteps, runId);
+      }
+      const awaiting = options.engineSteps?.endedRunsAwaitingFollowUp;
+      if (awaiting) {
+        const unfollowed = await step.run(
+          "find-ended-runs-awaiting-follow-up",
+          () => awaiting(limit),
+        );
+        for (const runId of unfollowed) {
+          await followUpRunEnd(step, options.engineSteps, runId);
+        }
+      }
+      return { rearmed: candidates.length, stuck: failedRunIds.length };
     },
   );
+}
+
+async function followUpRunEnd(
+  step: { run(id: string, work: () => Promise<void>): PromiseLike<unknown> },
+  engineSteps: EngineStepRunner | undefined,
+  runId: unknown,
+): Promise<void> {
+  const followUp = engineSteps?.afterRunEnded;
+  if (!followUp || typeof runId !== "string") return;
+  try {
+    await step.run(`after-run-ended-${runId}`, () => followUp(runId));
+  } catch {
+    return;
+  }
 }

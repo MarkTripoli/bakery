@@ -49403,6 +49403,11 @@ export const clientManifest = {
                   }
                 ]
               },
+              "unfinishedBranch": {
+                "description": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "maxLength": 65536
+              },
               "parentRun": {
                 "description": "Run.parentRun may be null in this transport value.",
                 "anyOf": [
@@ -75242,6 +75247,11 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "unfinishedBranch": {
+          "description": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "maxLength": 65536
         },
         "parentRun": {
           "description": "Run.parentRun may be null in this transport value.",
