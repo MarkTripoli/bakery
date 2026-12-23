@@ -2964,7 +2964,6 @@ export async function keepTimedOutWork(
       ...fault,
       detail:
         `${fault.detail} ${TIMED_OUT_WORK_KEPT_DETAIL} ${publication.headSha}.`,
-      keptWork: { headSha: publication.headSha },
     },
   };
 }

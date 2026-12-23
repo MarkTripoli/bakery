@@ -336,7 +336,7 @@ test("Pi keeps a timed-out run's changes as the step's candidate", async () => {
   assertEquals(requests[1].mediaType, "application/x-git-bundle");
   const kept = requests[0].subjectHeadSha;
   assert(typeof kept === "string" && kept.length === 40);
-  assertEquals(fault.keptWork, { headSha: kept });
+  assert(String(fault.detail).includes(kept));
   assertStringIncludes(
     await gitText(scratch.dir, ["show", `${kept}:notes.txt`]),
     "changed",

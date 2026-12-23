@@ -1001,7 +1001,6 @@ test("Claude keeps a timed-out run's changes as the step's candidate", async () 
   assert(typeof head === "string" && head.length === 40);
   assert(String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL));
   assert(String(fault.detail).includes(head));
-  assertEquals(fault.keptWork, { headSha: head });
   assertEquals(
     (await gitText(scratch.dir, ["show", `${head}:notes.txt`])).includes(
       "half done",
