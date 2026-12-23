@@ -1,4 +1,7 @@
-import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
+import {
+  type ClaudeHarnessEventRecorder,
+  createClaudeHarnessExecutor,
+} from "../../apps/worker/src/claude-harness.ts";
 import { prepareScratchRepository } from "./harness.ts";
 import { makeTempDir } from "./temp.ts";
 import { SYNTHETIC_CLAUDE_CREDENTIALS } from "./harness-auth.ts";
@@ -82,6 +85,7 @@ export function executorFor(
   options: {
     readonly timeLimitMs?: number;
     readonly authSourceDir?: string;
+    readonly eventRecorder?: ClaudeHarnessEventRecorder;
   } = {},
 ) {
   return createClaudeHarnessExecutor({
@@ -91,6 +95,8 @@ export function executorFor(
     stateDir: `${f.aux}/worker-state`,
     authSourceDir: options.authSourceDir ?? `${f.aux}/auth-source`,
     coordinatorTimeLimitMs: options.timeLimitMs ?? 30_000,
+    coordinatorRetryDelaysMs: [0, 0],
+    eventRecorder: options.eventRecorder,
     model: "claude-opus-5-5",
   });
 }
