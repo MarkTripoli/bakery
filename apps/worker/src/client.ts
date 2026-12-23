@@ -256,7 +256,7 @@ type RequestOptions = {
   requireNoStore?: boolean;
   maxResponseBytes?: number;
   timeoutMs?: number;
-  rideOutRestart?: boolean;
+  rideOutRestart?: boolean | "proxy-refusal-only";
 };
 /**
  * One pinned input as the attempt-context route serves it.
@@ -471,6 +471,11 @@ function isControlPlaneUnavailable(error: unknown): boolean {
   return error instanceof WorkerRequestError &&
     (error.status === 503 || error.code === "WORKER_NETWORK_ERROR" ||
       error.code === "WORKER_REQUEST_DEADLINE");
+}
+
+function isProxyRefusal(error: unknown): boolean {
+  return error instanceof WorkerRequestError &&
+    error.code === "WORKER_HTTP_503" && !error.serverProblem;
 }
 
 export const ASSIGNMENT_INVALID_CODE = "WORKER_RESPONSE_ASSIGNMENT_INVALID";
@@ -1128,11 +1133,12 @@ export class WorkerApiClient {
   private rideOutRestart<T>(
     signal: AbortSignal | undefined,
     call: () => Promise<T>,
+    isUnavailable: (error: unknown) => boolean = isControlPlaneUnavailable,
   ): Promise<T> {
     const lifecycle = this.lifecycleController.signal;
     return retryWhileUnavailable(call, {
       ...this.retryTiming,
-      isUnavailable: isControlPlaneUnavailable,
+      isUnavailable,
       signal: signal ? AbortSignal.any([lifecycle, signal]) : lifecycle,
     });
   }
@@ -1143,9 +1149,14 @@ export class WorkerApiClient {
     options: RequestOptions = {},
   ): Promise<WorkerResponse<T | null>> {
     const once = () => this.requestOnce<T>(method, path, options);
-    return options.rideOutRestart
-      ? this.rideOutRestart(options.signal, once)
-      : once();
+    if (!options.rideOutRestart) return once();
+    return this.rideOutRestart(
+      options.signal,
+      once,
+      options.rideOutRestart === "proxy-refusal-only"
+        ? isProxyRefusal
+        : isControlPlaneUnavailable,
+    );
   }
 
   private async requestOnce<T>(
@@ -1767,6 +1778,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
       },
     );
     return parseResponseEnvelope(
@@ -1871,6 +1883,7 @@ export class WorkerApiClient {
         signal,
         successStatuses: [200],
         headers: attemptProofHeaders(proof),
+        rideOutRestart: "proxy-refusal-only",
       },
     );
     const wire = parseResponseEnvelope(
@@ -2209,6 +2222,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        rideOutRestart: "proxy-refusal-only",
       },
     );
     return parseResponse(
@@ -2238,6 +2252,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        rideOutRestart: "proxy-refusal-only",
       },
     );
     return parseResponse(

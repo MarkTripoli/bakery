@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { test, type TestContext } from "node:test";
-import { assert, assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { makeTempDir } from "../helpers/temp.ts";
 import {
   ackResponse,
@@ -13,6 +13,7 @@ import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import { RegistrationStore } from "../../apps/worker/src/registration.ts";
 import type { SkillMaterializer } from "../../apps/worker/src/skill-materializer.ts";
 import { EventSpool } from "../../apps/worker/src/spool.ts";
+import { createAskPerson } from "../../apps/worker/src/step-question.ts";
 import { runLeaseRenewalLoop } from "../../apps/worker/src/supervisor-claims.ts";
 import {
   executeAssignment,
@@ -282,6 +283,97 @@ test("retrying stops after 120 s of 503 and the fault is retryable (#2296)", asy
   assertEquals(run.opens.at(-1)!.at - run.opens[0]!.at, 120_000);
   assertEquals(run.posted?.status, "failed");
   assertEquals(run.posted?.fault?.retryable, true);
+});
+
+const PROOF = {
+  leaseToken: "synthetic-lease",
+  fence: "1",
+  workerSessionId: crypto.randomUUID(),
+  workerSessionGeneration: "1",
+};
+
+function clientOnAFakeClock(answer: (path: string, now: number) => Response) {
+  let clock = 0;
+  return new WorkerApiClient({
+    baseUrl: "http://127.0.0.1:8788",
+    credential: "synthetic",
+    logger: () => {},
+    now: () => clock,
+    sleep: (milliseconds) => {
+      clock += milliseconds;
+      return Promise.resolve();
+    },
+    fetcher: (input) =>
+      Promise.resolve(answer(new URL(String(input)).pathname, clock)),
+  });
+}
+
+test("a question wait survives a 60 s restart and reads the reply (#2296)", async () => {
+  const questionId = crypto.randomUUID();
+  let asks = 0;
+  let takes = 0;
+  const client = clientOnAFakeClock((path, now) => {
+    if (!path.endsWith("/reply-takes")) {
+      asks++;
+      return protocolResponse({ questionId });
+    }
+    takes++;
+    if (takes === 1) {
+      return protocolResponse({
+        state: "pending",
+        answer: null,
+        reason: null,
+      });
+    }
+    if (now < RESTART_MS) return restarting();
+    return protocolResponse({
+      state: "answered",
+      answer: { text: "carry on" },
+      reason: null,
+    });
+  });
+  const attemptId = crypto.randomUUID();
+  const askPerson = createAskPerson({
+    ask: (question, signal) =>
+      client.askStepQuestion(
+        attemptId,
+        PROOF,
+        { stepKey: "harness", ...question },
+        signal,
+      ),
+    takeReply: (id, signal) =>
+      client.takeStepQuestionReply(attemptId, PROOF, id, signal),
+  }, 0);
+
+  const outcome = await askPerson({
+    question: { prompt: "Continue?" },
+    sessionId: crypto.randomUUID(),
+    signal: new AbortController().signal,
+  });
+
+  assertEquals(outcome, { state: "answered", reply: "carry on" });
+  assertEquals(asks, 1);
+  assert(takes > 2);
+});
+
+test("a reply take whose response is lost is not sent again (#2296)", async () => {
+  let takes = 0;
+  const client = clientOnAFakeClock(() => {
+    takes++;
+    throw new TypeError("connection reset");
+  });
+
+  await assertRejects(
+    () =>
+      client.takeStepQuestionReply(
+        crypto.randomUUID(),
+        PROOF,
+        crypto.randomUUID(),
+      ),
+    Error,
+    "WORKER_NETWORK_ERROR",
+  );
+  assertEquals(takes, 1);
 });
 
 test("a lease renewal succeeds within 5 s of the server coming back (#2296)", async (t) => {
