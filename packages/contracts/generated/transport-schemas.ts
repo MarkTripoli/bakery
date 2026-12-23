@@ -4147,7 +4147,6 @@ const transportSchemas = {
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
-            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
