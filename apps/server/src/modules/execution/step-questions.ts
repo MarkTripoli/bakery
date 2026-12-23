@@ -13,19 +13,27 @@ import { UUID } from "./plugin-attempt.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 
 const StepQuestionAsk = z.object({
-  stepKey: z.string().min(1).max(200),
-  prompt: z.string().trim().min(1).max(4000),
+  stepKey: z.string().min(1).max(200).describe(
+    "The workflow step asking the question.",
+  ),
+  prompt: z.string().trim().min(1).max(4000).describe(
+    "Question text shown in the task chat.",
+  ),
   options: z.array(
     z.object({
-      id: z.string().min(1).max(100),
-      label: z.string().min(1).max(200),
-    }).strict(),
-  ).min(1).max(10).optional(),
-  allowFreeText: z.boolean().optional(),
-  harnessSessionId: z.string().regex(UUID).nullable().optional(),
+      id: z.string().min(1).max(100).describe("Stable option identifier."),
+      label: z.string().min(1).max(200).describe("Option text shown to the person."),
+    }).strict().describe("One answer the person can choose."),
+  ).min(1).max(10).optional().describe("Closed set of answers."),
+  allowFreeText: z.boolean().optional().describe(
+    "Whether a free-text reply is accepted besides the options.",
+  ),
+  harnessSessionId: z.string().regex(UUID).nullable().optional().describe(
+    "The harness session that asked.",
+  ),
   expiresInSeconds: z.number().int().min(1).max(DEFAULT_QUESTION_TTL_SECONDS)
-    .optional(),
-}).strict();
+    .optional().describe("Seconds until the question expires."),
+}).strict().describe("A workflow step's question for a person.");
 
 type AttemptTask = {
   run_id: string;
