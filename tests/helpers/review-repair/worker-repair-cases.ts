@@ -1535,6 +1535,54 @@ export function registerWorkerRepairCases(): void {
   );
 
   repairTest(
+    "the repair prompt carries each open finding as a constraint and keeps removed code removed",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const request = readRepairInput(
+          repairAssignment(
+            profile,
+            inputFor(repository, {
+              findings: [
+                finding({
+                  detail: "Remove the legacy fallback.",
+                  fingerprint: fingerprintOf(1),
+                }),
+                finding({
+                  detail: "Delete the unused cache.",
+                  fingerprint: fingerprintOf(2),
+                }),
+              ],
+              failedChecks: [],
+            }),
+          ),
+          { prefix: "TEST_HARNESS" },
+        );
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        const prompt = buildRepairPrompt(request);
+        assertStringIncludes(
+          prompt,
+          "Code that a finding asked to remove stays removed",
+        );
+        assertStringIncludes(prompt, "change the check or test instead");
+        assertStringIncludes(prompt, '"findingId": "F1"');
+        assertStringIncludes(
+          prompt,
+          '"mustNotUndo": "Remove the legacy fallback."',
+        );
+        assertStringIncludes(prompt, '"findingId": "F2"');
+        assertStringIncludes(
+          prompt,
+          '"mustNotUndo": "Delete the unused cache."',
+        );
+      } finally {
+        await disposeRepository(repository);
+      }
+    },
+  );
+
+  repairTest(
     "text a reviewer wrote cannot forge the prompt's data boundary",
     async () => {
       const repository = await candidateRepository();
