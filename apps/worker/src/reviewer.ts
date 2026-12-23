@@ -64,8 +64,11 @@ import {
   findingIdsIn,
   ReviewerModelOutputSchema,
   reviewerOutputJsonSchema,
+  PLAN_QUESTION_CATEGORY,
+  PLAN_QUESTION_TITLE,
   reviewPinsFromProfile,
   type ReviewerFinding,
+  withPlanQuestionsNonBlocking,
 } from "./review-report.ts";
 import { provenCanceledOutcome } from "./task-brief.ts";
 import {
@@ -438,6 +441,9 @@ export async function resolveReviewDiffRange(
 export const REPORTED_CAUSE_RULE =
   `When the brief reports the cause of a bug, compare the change with that cause: where it lives (which app, package, module or file) and what it does wrong. When the change leaves that cause unfixed, for example a change only to the server when the brief reports the cause in the worker, or a change that hides the symptom while the reported cause stays, report a blocker finding with the category "${UNFIXED_CAUSE_CATEGORY}" and the title "${UNFIXED_CAUSE_TITLE}", naming the reported cause in the detail.`;
 
+export const PLAN_QUESTION_RULE =
+  `When a finding asks for something that contradicts the accepted plan, or for something the plan or the schema rules out, do not report it as a required fix. Report it with the category "${PLAN_QUESTION_CATEGORY}", the title "${PLAN_QUESTION_TITLE}" and severity note, naming the plan passage and the conflict in the detail. A finding that stays inside the plan keeps its normal severity.`;
+
 /**
  * Prompt of one review. The untrusted candidate text sits behind a boundary
  * with a fresh random id, so the diff cannot forge a closing marker.
@@ -489,6 +495,7 @@ export function reviewPrompt(input: {
     "Judge only the change between the base commit and the candidate revision, using the surrounding code for context. Report real defects the author must fix: wrong behavior, security problems, missing error handling at boundaries, broken or missing tests, violated repository rules. Do not report style preferences or hypothetical improvements.",
     "Check the change against every acceptance criterion in the brief and the plan, the same criteria the final verification checks. Report as a major finding each acceptance criterion that no test in the change covers, and each one the change does not meet, with the criterion named in the detail.",
     REPORTED_CAUSE_RULE,
+    PLAN_QUESTION_RULE,
     ...(input.unfixedCause === undefined || input.unfixedCause.length === 0
       ? []
       : [
@@ -1047,15 +1054,17 @@ async function executeReview(
         baseSha: pins.baseSha,
         policyDigest: pins.policyDigest,
       },
-      withBrowserSpecFindings(
-        withCommentFindings(
-          withUnwiredExportFindings(
-            withUnfixedCauseFindings(answer.data.findings, unfixedCause),
-            unwiredExports,
+      withPlanQuestionsNonBlocking(
+        withBrowserSpecFindings(
+          withCommentFindings(
+            withUnwiredExportFindings(
+              withUnfixedCauseFindings(answer.data.findings, unfixedCause),
+              unwiredExports,
+            ),
+            addedComments,
           ),
-          addedComments,
+          browserSpecs,
         ),
-        browserSpecs,
       ),
       givenFindingIds,
     );
