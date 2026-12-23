@@ -78,7 +78,7 @@ export function supportedActions(
 export async function handUnreadableAssignment(
   state: SupervisorState,
   error: WorkerAssignmentUnreadableError,
-): Promise<void> {
+): Promise<boolean> {
   console.warn(JSON.stringify({
     component: "worker-supervisor",
     event: "assignment_unreadable",
@@ -87,11 +87,60 @@ export async function handUnreadableAssignment(
     workerVersion: state.config.version,
     serverBuild: state.latestWorkerBuild?.version ?? null,
   }));
+  await returnUnreadableAssignment(state, error);
   state.registration = await state.registrationStore.savePendingClaimKey(
     undefined,
   );
+  if (state.latestWorkerBuild === null) {
+    state.lastFailure = "ASSIGNMENT_UNREADABLE_SERVER_BUILD_UNKNOWN";
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "assignment_unreadable_build_unknown",
+      workerVersion: state.config.version,
+    }));
+    return false;
+  }
   await state.workerUpdate?.accept(state.latestWorkerBuild)
     .catch(() => undefined);
+  return true;
+}
+
+async function returnUnreadableAssignment(
+  state: SupervisorState,
+  error: WorkerAssignmentUnreadableError,
+): Promise<void> {
+  if (error.attemptId === undefined || error.lease === undefined) return;
+  try {
+    await state.client.postResult(
+      error.attemptId,
+      {
+        leaseToken: error.lease.leaseToken,
+        fence: error.lease.fence,
+        localSeq: state.spool.journalState(error.attemptId).nextLocalSeq,
+        workerSessionId: state.processSessionId,
+        workerSessionGeneration: state.processSessionGeneration,
+        status: "failed",
+        fault: {
+          type: "about:blank",
+          title: "Worker cannot read the assignment",
+          status: 500,
+          detail: "The worker is out of date and cannot read this assignment.",
+          code: error.code,
+          requestId: crypto.randomUUID(),
+          retryable: true,
+        },
+      },
+      crypto.randomUUID(),
+      state.lifecycleController.signal,
+    );
+  } catch (failure) {
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "assignment_hand_back_failed",
+      attemptId: error.attemptId,
+      code: failure instanceof WorkerRequestError ? failure.code : null,
+    }));
+  }
 }
 
 export async function runClaimLoop(
@@ -293,9 +342,11 @@ export async function runClaimLoop(
         ? error.message
         : "CLAIM_FAILED";
       if (error instanceof WorkerAssignmentUnreadableError) {
-        await handUnreadableAssignment(state, error);
+        const buildKnown = await handUnreadableAssignment(state, error);
         await state.sleep(
-          state.config.claimBackoffBaseMs,
+          buildKnown
+            ? state.config.claimBackoffBaseMs
+            : state.config.claimBackoffMaxMs,
           state.lifecycleController.signal,
         );
         continue;
