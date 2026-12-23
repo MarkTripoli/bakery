@@ -182,13 +182,12 @@ export async function resolveBaseBundle(
 }
 
 function continuedHead(input: unknown): string | null {
-  const continueFrom = input !== null && typeof input === "object" &&
+  const record = input !== null && typeof input === "object" &&
       !Array.isArray(input)
-    ? (input as Record<string, unknown>).continueFrom
-    : undefined;
-  return typeof continueFrom === "string" && /^[0-9a-f]{40}$/.test(continueFrom)
-    ? continueFrom
-    : null;
+    ? input as Record<string, unknown>
+    : {};
+  const head = record.continueFrom ?? record.startRevision;
+  return typeof head === "string" && /^[0-9a-f]{40}$/.test(head) ? head : null;
 }
 
 async function mergeBaseOf(

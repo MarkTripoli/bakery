@@ -30,7 +30,7 @@ import {
   runActor,
   tokenAuthorityOf,
 } from "./pull-request-registration.ts";
-import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import { runPushTarget } from "./continued-pull-request.ts";
 import {
   pushRunBranch,
   type RunBranchPushDependencies,
@@ -153,7 +153,7 @@ async function runPush(
     : await withPgTransaction(
       deps.database,
       async (transaction) =>
-        await runContinuedPullRequest(
+        await runPushTarget(
           transaction,
           request.organizationId,
           request.runId,

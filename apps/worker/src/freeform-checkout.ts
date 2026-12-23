@@ -308,6 +308,7 @@ export async function withFreeformWorkspace(
     );
   }
   const revision = field(assignment.input, "revision") ??
+    field(assignment.input, "startRevision") ??
     field(field(assignment.input, "repositoryProfile"), "baseSha");
   if (typeof revision !== "string" || !CHECK_REVISION_PATTERN.test(revision)) {
     return fault(
