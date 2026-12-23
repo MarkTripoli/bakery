@@ -965,6 +965,15 @@ export function isStreamFault(code: unknown): boolean {
   return typeof code === "string" && STREAM_FAULT_CODES.includes(code);
 }
 export const STEP_FAULT_BACKOFF_SECONDS = 30;
+const UNANSWERED_QUESTION_FAULT_CODE = "CLAUDE_HARNESS_QUESTION_UNANSWERED";
+
+function usageForbidsStepRetry(options: {
+  usageRecorded?: boolean;
+  faultCode?: string;
+}): boolean {
+  return options.usageRecorded === true &&
+    options.faultCode !== UNANSWERED_QUESTION_FAULT_CODE;
+}
 
 export function isStepFaultRetryAction(action: unknown): boolean {
   return typeof action === "string" &&
@@ -1061,7 +1070,7 @@ async function extraAttemptAllowed(
     ) <= DOCUMENT_REPAIR_LIMIT;
   }
   if (
-    options.usageRecorded !== true && isStepFaultRetryAction(options.action)
+    !usageForbidsStepRetry(options) && isStepFaultRetryAction(options.action)
   ) {
     return await failedRetryableAttempts(
       transaction,

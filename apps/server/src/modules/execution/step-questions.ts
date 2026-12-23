@@ -40,7 +40,16 @@ const StepQuestionAsk = z.object({
 type AttemptTask = {
   run_id: string;
   conversation_id: string;
+  step_replies: boolean;
 };
+
+function assertRunTakesStepReplies(task: AttemptTask): void {
+  if (task.step_replies) return;
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "run_predates_step_replies" },
+  });
+}
 
 async function attemptTask(
   transaction: PgTransactionClient,
@@ -48,7 +57,7 @@ async function attemptTask(
   jobId: string,
 ): Promise<AttemptTask> {
   const result = await transaction.query<AttemptTask>(
-    `select step.run_id, task.conversation_id
+    `select step.run_id, task.conversation_id, run.step_replies
        from bakery.jobs job
        join bakery.run_steps step
          on step.organization_id = job.organization_id
@@ -107,6 +116,7 @@ export async function workerStepQuestionRoute(
         attempt.organization_id,
         attempt.job_id,
       );
+      assertRunTakesStepReplies(task);
       const harnessSessionId = input.harnessSessionId ?? null;
       if (harnessSessionId !== null) {
         await assertSessionOfRun(
