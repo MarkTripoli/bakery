@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
+import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import type { PgTransactionClient } from "@bakery/persistence";
 import type { ClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import {
@@ -79,6 +80,7 @@ async function replayClaim(leaseExpiresAt: Date) {
   } as Parameters<typeof executeClaim>[0]["input"];
   const requestDigest = await claimRequestDigest(input);
   const inserts: string[] = [];
+  const calls = { discarded: 0, noAssignmentReplays: 0, rebinds: 0 };
   const persistence = {
     acquireClaimLock: () => Promise.resolve(),
     loadReplay: () =>
@@ -88,7 +90,19 @@ async function replayClaim(leaseExpiresAt: Date) {
         responseCiphertext: ciphertext,
         attemptId: ATTEMPT,
       }),
-    rebindLiveAttempt: () => Promise.resolve(false),
+    discardReplay: () => {
+      calls.discarded += 1;
+      return Promise.resolve();
+    },
+    reclaimAndCountCapacity: () => Promise.resolve(1n),
+    saveNoAssignmentReplay: () => {
+      calls.noAssignmentReplays += 1;
+      return Promise.resolve();
+    },
+    rebindLiveAttempt: () => {
+      calls.rebinds += 1;
+      return Promise.resolve(false);
+    },
     rebindPreparedIdentityOperation: () => Promise.resolve(),
   } as unknown as ClaimsRepository;
   const transaction = {
@@ -134,18 +148,18 @@ async function replayClaim(leaseExpiresAt: Date) {
         } as never),
     },
   } as never);
-  return { result, inserts };
+  return { result, inserts, calls };
 }
 
-test("a claim replayed after its lease expired answers instead of failing", async () => {
-  const { result, inserts } = await replayClaim(
+test("a claim replayed after its lease expired spends the key and claims afresh", async () => {
+  const { result, inserts, calls } = await replayClaim(
     new Date(Date.now() - 60_000),
   );
-  assertEquals(result.status, 200);
-  assertEquals(result.replayed, true);
-  const response = (result as { response: { sessionCredential?: string } })
-    .response;
-  assertEquals(response.sessionCredential, undefined);
+  assertEquals(result.status, 204);
+  assertEquals(result.replayed, false);
+  assertEquals(calls.discarded, 1);
+  assertEquals(calls.rebinds, 0);
+  assertEquals(calls.noAssignmentReplays, 1);
   assertEquals(inserts.length, 0);
 });
 
@@ -158,4 +172,8 @@ test("a claim replayed inside its lease still gets a fresh credential", async ()
     typeof response.sessionCredential === "string",
     "a live replay lost its credential",
   );
+  const parsed = contractSchemas.JobAssignment.safeParse(
+    JSON.parse(JSON.stringify(response)),
+  );
+  assert(parsed.success, "the worker's assignment schema rejects the replay");
 });
