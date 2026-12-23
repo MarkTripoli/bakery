@@ -460,6 +460,24 @@ export class WorkerRequestError extends Error {
   }
 }
 
+export const ASSIGNMENT_INVALID_CODE = "WORKER_RESPONSE_ASSIGNMENT_INVALID";
+
+export class WorkerAssignmentUnreadableError extends WorkerRequestError {
+  readonly attemptId: string | undefined;
+
+  constructor(attemptId: string | undefined) {
+    super(ASSIGNMENT_INVALID_CODE, null, false);
+    this.name = "WorkerAssignmentUnreadableError";
+    this.attemptId = attemptId;
+  }
+}
+
+function attemptIdOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const attemptId = (value as { attemptId?: unknown }).attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
+}
+
 function requireOutputBinding(
   response: WorkerResponse<WorkerOutputBinding>,
   attemptId: string,
@@ -1639,14 +1657,24 @@ export class WorkerApiClient {
       signal,
       successStatuses: [200, 204],
     });
-    return {
-      value: response.value === null ? null : parseResponse(
-        contractSchemas.JobAssignment,
-        response.value,
-        "WORKER_RESPONSE_ASSIGNMENT_INVALID",
-      ),
-      replayed: response.replayed,
-    };
+    if (response.value === null) {
+      return { value: null, replayed: response.replayed };
+    }
+    try {
+      return {
+        value: parseResponse(
+          contractSchemas.JobAssignment,
+          response.value,
+          ASSIGNMENT_INVALID_CODE,
+        ),
+        replayed: response.replayed,
+      };
+    } catch (error) {
+      if (error instanceof WorkerRequestError) {
+        throw new WorkerAssignmentUnreadableError(attemptIdOf(response.value));
+      }
+      throw error;
+    }
   }
 
   /**

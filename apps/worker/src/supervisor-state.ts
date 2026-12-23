@@ -12,7 +12,7 @@ import type {
   Sleep,
 } from "./supervisor-support.ts";
 import type { ControlPlaneState } from "./supervisor-control-plane.ts";
-import type { WorkerUpdater } from "./worker-update.ts";
+import type { ServerWorkerBuild, WorkerUpdater } from "./worker-update.ts";
 import {
   type ControlState,
   createControlState,
@@ -63,6 +63,7 @@ export type SupervisorState = {
   skillRecoveryComplete: boolean;
   maintenance: SupervisorMaintenance | null;
   workerUpdate: WorkerUpdater | null;
+  latestWorkerBuild: ServerWorkerBuild | null;
   agentDetection: SupervisorAgentDetection | null;
   toolchain: SupervisorToolchain | null;
   accountFolders: SupervisorAccountFolders | null;
@@ -149,6 +150,7 @@ export function createSupervisorState(options: {
     skillRecoveryComplete: false,
     maintenance: options.maintenance ?? null,
     workerUpdate: options.workerUpdate ?? null,
+    latestWorkerBuild: null,
     agentDetection: options.agentDetection ?? null,
     toolchain: options.toolchain ?? null,
     accountFolders: options.accountFolders ?? null,

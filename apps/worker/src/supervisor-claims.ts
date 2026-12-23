@@ -1,4 +1,7 @@
-import { WorkerRequestError } from "./client.ts";
+import {
+  WorkerAssignmentUnreadableError,
+  WorkerRequestError,
+} from "./client.ts";
 import { isHarnessEditAction } from "./harness-common.ts";
 import { RPI_RESEARCH_ACTION } from "./harness-rpi.ts";
 import { publicationAuthorityForAssignment } from "./supervisor-recovery.ts";
@@ -70,6 +73,25 @@ export function supportedActions(
   }
   const open = [...actions].filter((action) => !usesSharedWorkspace(action));
   return open.length > 0 ? open : null;
+}
+
+export async function handUnreadableAssignment(
+  state: SupervisorState,
+  error: WorkerAssignmentUnreadableError,
+): Promise<void> {
+  console.warn(JSON.stringify({
+    component: "worker-supervisor",
+    event: "assignment_unreadable",
+    code: error.code,
+    attemptId: error.attemptId ?? null,
+    workerVersion: state.config.version,
+    serverBuild: state.latestWorkerBuild?.version ?? null,
+  }));
+  state.registration = await state.registrationStore.savePendingClaimKey(
+    undefined,
+  );
+  await state.workerUpdate?.accept(state.latestWorkerBuild)
+    .catch(() => undefined);
 }
 
 export async function runClaimLoop(
@@ -270,6 +292,14 @@ export async function runClaimLoop(
       state.lastFailure = error instanceof Error
         ? error.message
         : "CLAIM_FAILED";
+      if (error instanceof WorkerAssignmentUnreadableError) {
+        await handUnreadableAssignment(state, error);
+        await state.sleep(
+          state.config.claimBackoffBaseMs,
+          state.lifecycleController.signal,
+        );
+        continue;
+      }
       if (
         error instanceof WorkerRequestError &&
         !isTransientControlPlaneFailure(error)
