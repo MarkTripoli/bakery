@@ -96,24 +96,24 @@ async function twoTurnClaude(
     `${authSource}/.credentials.json`,
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
-  await writeFile(`${dir}/turn-1.jsonl`, turns[0]);
-  await writeFile(`${dir}/turn-2.jsonl`, turns[1]);
-  const log = `${dir}/runs.log`;
+  await writeFile(`${dir}/fake-turn-1.jsonl`, turns[0]);
+  await writeFile(`${dir}/fake-turn-2.jsonl`, turns[1]);
+  const log = `${dir}/fake-runs.log`;
   const executable = `${dir}/fake-claude`;
   await writeFile(
     executable,
     `#!/bin/sh
 ${FAKE_CLAUDE_VERSION_PRELUDE}
-count=$(cat '${dir}/count' 2>/dev/null || echo 0)
+count=$(cat '${dir}/fake-count' 2>/dev/null || echo 0)
 count=$((count + 1))
-echo "$count" > '${dir}/count'
+echo "$count" > '${dir}/fake-count'
 {
   echo "run $count"
   printf 'arg:%s\\n' "$@"
   echo "prompt:$(cat)"
 } >> '${log}'
 if [ "$count" -ge 2 ]; then printf 'changed\\n' >> "$PWD/notes.txt"; fi
-cat '${dir}/turn-'"$count"'.jsonl'
+cat '${dir}/fake-turn-'"$count"'.jsonl'
 `,
   );
   await chmod(executable, 0o755);
@@ -259,7 +259,9 @@ test("an abort while waiting for the reply cancels the step", async () => {
 });
 
 test("a resumed run on another session id fails the step", async () => {
-  const scratch = await prepareScratchRepository("bakery-claude-other-session-");
+  const scratch = await prepareScratchRepository(
+    "bakery-claude-other-session-",
+  );
   const fake = await twoTurnClaude(scratch.dir, [
     streamLines(SESSION_ID, QUESTION_TEXT),
     streamLines(OTHER_SESSION_ID, "Done."),
