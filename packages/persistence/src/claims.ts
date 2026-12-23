@@ -578,6 +578,7 @@ export type ClaimsRepository = {
     principalId: string | null;
     meteredModelOnly?: boolean;
     blockedHarnesses?: readonly string[];
+    reservedForInspect?: boolean;
   }): Promise<ClaimableJob | null>;
   nextAttemptNumber(jobId: string): Promise<number | undefined>;
   createLeasedAttempt(options: {
@@ -754,6 +755,7 @@ export function createClaimsRepository(
       principalId,
       meteredModelOnly,
       blockedHarnesses = [],
+      reservedForInspect = false,
     }) {
       const enrolled = hostAllowedCapabilities(
         Array.isArray(identity.host.capabilities)
@@ -922,6 +924,21 @@ export function createClaimsRepository(
          )
          and ($3::text[] is null or action = any($3::text[]))
          and (
+           not $10::boolean
+           or not exists (
+             select 1
+               from bakery.job_attempts inspect_attempt
+               join bakery.jobs inspect_job
+                 on inspect_job.organization_id = inspect_attempt.organization_id
+                and inspect_job.id = inspect_attempt.job_id
+              where inspect_attempt.organization_id = jobs.organization_id
+                and inspect_attempt.worker_host_id = $6::uuid
+                and inspect_job.action = 'repository.inspect'
+                and inspect_attempt.status in ('leased', 'running', 'canceling')
+                and inspect_attempt.lease_expires_at > clock_timestamp()
+           )
+         )
+         and (
            case
              when jsonb_typeof(requirements) = 'array' then requirements
              when jsonb_typeof(requirements) = 'object' then
@@ -993,6 +1010,7 @@ export function createClaimsRepository(
           COMMIT_WRITING_ACTIONS,
           PLACEMENT_FAULT_CODES,
           [...blockedHarnesses],
+          reservedForInspect,
         ],
       );
       // Bound durable writes and retained locks without starving valid work
