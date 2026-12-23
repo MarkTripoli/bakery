@@ -53,6 +53,7 @@ import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import { assertNoQuotaBlock } from "../execution/quota-block.ts";
 import { auditAgentSessionId } from "../auth/application/agent-power-grants.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import type {
@@ -1850,6 +1851,14 @@ export async function createRunCommand(
       agentId: input.agentId,
     },
   );
+  await assertNoQuotaBlock(transaction, {
+    organizationId,
+    agents: Object.values(planAdmission.agents).map((agent) => ({
+      harness: agent.config.harness,
+      billingAccountId: agent.config.billing?.billingAccountId ?? null,
+    })),
+    now: new Date(),
+  });
   const attachments = withTargetFirst(
     await resolveRunTarget(context, {
       taskId: task.id,

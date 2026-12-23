@@ -41,6 +41,7 @@ export async function assertDescriptionEvidence(
         and job.run_step_id = step.id
       where step.organization_id = $1 and step.id = $2
         and job.input ? 'revision'
+      order by job.created_at desc, job.id desc
       limit 1`,
     [input.organizationId, input.runStepId],
   );
