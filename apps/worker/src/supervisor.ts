@@ -141,6 +141,13 @@ export class WorkerSupervisor {
     });
   }
 
+  async endRestartForUpdate(): Promise<void> {
+    await this.withControlPlane(() => {
+      this.state.draining = false;
+      return Promise.resolve();
+    });
+  }
+
   restartForUpdate(): void {
     this.updateRestart = true;
     void this.drain();

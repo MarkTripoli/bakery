@@ -21,7 +21,7 @@ async function withUpdater(
   work: (setup: {
     stateDir: string;
     clock: { at: number };
-    restarts: { count: number };
+    restarts: { count: number; ended: number };
     idle: { value: boolean };
     make: (
       overrides?: Partial<WorkerUpdateEnvironment>,
@@ -32,7 +32,7 @@ async function withUpdater(
   const stateDir = join(directory, "state");
   await mkdir(stateDir);
   const clock = { at: Date.parse("2026-12-22T00:00:00Z") };
-  const restarts = { count: 0 };
+  const restarts = { count: 0, ended: 0 };
   const idle = { value: false };
   const make = (overrides: Partial<WorkerUpdateEnvironment> = {}) =>
     createWorkerUpdater({
@@ -51,6 +51,10 @@ async function withUpdater(
     }, {
       isIdle: () => idle.value,
       beginRestart: () => Promise.resolve(idle.value),
+      endRestart: () => {
+        restarts.ended += 1;
+        return Promise.resolve();
+      },
       restart: () => {
         restarts.count += 1;
       },
@@ -86,6 +90,19 @@ test("a checkout worker requests the server's build and restarts once when idle"
     assertEquals(restarts.count, 1);
     const request = await readFile(join(stateDir, UPDATE_REQUEST_FILE), "utf8");
     assertEquals(JSON.parse(request), { checkout: "bbbbbbbbbbbb" });
+  }));
+
+test("a checkout worker whose request cannot be written keeps running and ends the restart", () =>
+  withUpdater(async ({ stateDir, restarts, idle, make }) => {
+    idle.value = true;
+    const updater = (await make())!;
+    await rm(stateDir, { recursive: true });
+    await updater.accept(serverBuild(SERVER));
+    assertEquals(updater.report().state, "failed");
+    assertEquals(updater.report().targetVersion, SERVER);
+    assertEquals(updater.claimsClosed(), false);
+    assertEquals(restarts.count, 0);
+    assertEquals(restarts.ended, 1);
   }));
 
 test("a checkout worker on the server's build is current", () =>

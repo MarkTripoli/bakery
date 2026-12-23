@@ -104,6 +104,7 @@ export type WorkerUpdateEnvironment = Readonly<{
 export type WorkerUpdateHost = Readonly<{
   isIdle: () => boolean;
   beginRestart: () => Promise<boolean>;
+  endRestart: () => Promise<void>;
   restart: () => void;
 }>;
 
@@ -474,13 +475,14 @@ function createCheckoutUpdater(
         requestPath,
         JSON.stringify({ checkout: commit }) + "\n",
       );
-      settle({ state: "restarting", targetVersion: target });
     } catch (error) {
       await rm(requestPath, { force: true });
       fail(target, failureDetail(error).slice(0, 200));
-    } finally {
-      host.restart();
+      await host.endRestart();
+      return;
     }
+    settle({ state: "restarting", targetVersion: target });
+    host.restart();
   };
 
   return {
