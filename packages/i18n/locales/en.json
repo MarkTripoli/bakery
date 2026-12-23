@@ -5871,6 +5871,7 @@
   "tasks.delivery.check.reason.command_missing": "This check's command is gone from the repository. Update the check in Settings > Repository rules.",
   "tasks.delivery.check.reason.not_configured": "The repository's rules do not say how to run it.",
   "tasks.delivery.check.reason.revision_unavailable": "The commit could not be fetched.",
+  "tasks.delivery.check.reason.setup_failed": "The check environment failed during setup, not the code under test.",
   "tasks.delivery.check.reason.metadata_unreadable": "Bakery could not read the pull request's title or description.",
   "tasks.delivery.check.reason.skipped": "Was skipped.",
   "tasks.delivery.check.reason.awaiting_result": "Waiting for a result.",

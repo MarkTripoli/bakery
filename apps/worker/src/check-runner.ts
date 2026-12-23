@@ -126,6 +126,10 @@ import {
   isGonePnpmScript,
 } from "./check-script-presence.ts";
 import {
+  CHECK_SETUP_FAILURE_CODE,
+  findSetupFailure,
+} from "./check-setup-failure.ts";
+import {
   enforceWorkerFixedPolicy,
   type ExecutionOutcome,
   NativeExecutorError,
@@ -158,6 +162,28 @@ const CHECK_ATTEMPT_SCOPE: AttemptScope = Object.freeze({
   unsafeRootCode: "CHECK_ATTEMPT_ROOT_UNSAFE",
 });
 const CHECK_FAULT_TITLE = "The check executor could not run the checks";
+
+export function setupFailureOutcome(failure: string): ExecutionOutcome {
+  return harnessFault(
+    CHECK_SETUP_FAILURE_CODE,
+    `The check worktree failed during environment setup (${failure}), not in the code under test. Another attempt can run.`,
+    503,
+    true,
+    CHECK_FAULT_TITLE,
+  );
+}
+
+function setupFailureOf(run: CommandRun): string | undefined {
+  if (
+    run.kind !== "finished" || run.breach !== null || run.signal !== null ||
+    run.code === 0
+  ) return undefined;
+  const decoder = new TextDecoder();
+  const decoded = [run.stdout, run.stderr].map((tail) =>
+    decoder.decode(tail.bytes())
+  ).join("\n");
+  return findSetupFailure(decoded);
+}
 /**
  * What a check attempt's context index says the step is for.
  *
@@ -440,7 +466,7 @@ function safeSegment(value: string | undefined): value is string {
 }
 
 /** The last bytes of a stream, bounded; the head is dropped as new bytes arrive. */
-class TailBuffer {
+export class TailBuffer {
   #chunks: Uint8Array[] = [];
   #size = 0;
   #truncated = false;
@@ -479,7 +505,7 @@ class TailBuffer {
   }
 }
 
-type CommandRun =
+export type CommandRun =
   | { readonly kind: "not_started" }
   | {
     readonly kind: "aborted";
@@ -705,7 +731,7 @@ function evidenceJson(value: unknown): string {
   );
 }
 
-type Observed = {
+export type Observed = {
   readonly result: CheckResult;
   readonly reason: CheckReason;
   readonly exitCode: number | null;
@@ -753,6 +779,22 @@ function observedFrom(
     result: "failed",
     reason: "exit_nonzero",
     exitCode: run.code >= 1 && run.code <= 255 ? run.code : null,
+  };
+}
+
+export function observedWithSetup(
+  run: Extract<CommandRun, { kind: "finished" }>,
+  allowed: readonly string[],
+): Observed {
+  const observed = observedFrom(run);
+  if (setupFailureOf(run) === undefined) {
+    return withBlockedHosts(observed, allowed);
+  }
+  return {
+    ...observed,
+    result: "unavailable",
+    reason: "setup_failed",
+    exitCode: null,
   };
 }
 
@@ -884,7 +926,10 @@ async function executeCheck(
         500,
       );
     }
-    throw error;
+    if (signal.aborted) return provenCanceledOutcome();
+    return setupFailureOutcome(
+      error instanceof Error ? error.message : String(error),
+    );
   }
   // Before the worktree and before any process: a step that starts with some of
   // its inputs cannot tell which ones are missing, so seeding either completes
@@ -1234,7 +1279,7 @@ async function executeCheck(
               run.teardown.status === "unconfirmed"
             ) return harnessTeardownFault("CHECK", run.teardown);
             observed = run.kind === "finished"
-              ? withBlockedHosts(observedFrom(run), hosts)
+              ? observedWithSetup(run, hosts)
               : notRun("command_not_started");
             if (
               followUpArgv !== null && run.kind === "finished" &&
@@ -1263,10 +1308,7 @@ async function executeCheck(
                 observed = notRun("command_not_started");
               }
               if (extra.kind === "finished") {
-                const extraObserved = withBlockedHosts(
-                  observedFrom(extra),
-                  hosts,
-                );
+                const extraObserved = observedWithSetup(extra, hosts);
                 observed = {
                   ...extraObserved,
                   durationMs: observed.durationMs + extraObserved.durationMs,

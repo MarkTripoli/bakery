@@ -58,6 +58,7 @@ export const COMMAND_CHECK_REASONS: readonly CheckReason[] = Object.freeze([
   "command_missing",
   "unsupported_checker",
   "revision_unavailable",
+  "setup_failed",
   "blocked_host",
   "rule_binding_ambiguous",
   "skipped",
