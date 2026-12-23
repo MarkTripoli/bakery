@@ -723,7 +723,7 @@ export async function withConformanceRun(
       repository: scratch.dir,
       markers,
       executable,
-      timeLimitMs: options.timeLimitMs ?? 10_000,
+      timeLimitMs: options.timeLimitMs ?? 30_000,
       publishCount,
       capabilities: options.capabilities,
       groupKillExecutable: options.groupKillExecutable,

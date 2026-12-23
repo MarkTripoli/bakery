@@ -113,12 +113,10 @@ test("the run read and its page name the branch a limit_reached run was pushed t
   const transaction = {
     query: (sql: string) =>
       Promise.resolve({
-        rows: sql.includes("as branch")
-          ? [{ branch: "bakery/run-x" }]
-          : [{
-            operation: "workflow.plan_failed",
-            details: { code: "limit_reached" },
-          }],
+        rows: sql.includes("as branch") ? [{ branch: "bakery/run-x" }] : [{
+          operation: "workflow.plan_failed",
+          details: { code: "limit_reached" },
+        }],
         rowCount: 1,
       }),
   } as unknown as PgTransactionClient;

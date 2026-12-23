@@ -99,6 +99,21 @@ async function runToTheLimit(
   await publishBundles(fixture, seeded, revisions);
   await setRow(fixture, seeded, seeded.firstKey, "completed", { next: 1 });
   await seeded.repository.releaseEngineOwner(seeded.owner);
+  const { pushes } = await driveWorkflow(fixture, seeded);
+  const reason = await withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      readRunEndReason(transaction, fixture.organizationId, {
+        id: seeded.job.runId,
+        status: "failed",
+      }),
+  );
+  assertEquals((await state(fixture, seeded)).run.status, "failed");
+  assertEquals(await audit(fixture, seeded), ["limit_reached"]);
+  return { seeded, pushes, reason };
+}
+
+async function driveWorkflow(fixture: WorkerFixture, seeded: Seeded) {
   const pushes: EngineStepRequest[] = [];
   const captured: { handler?: Handler } = {};
   createBakeryFixedWorkflow({
@@ -130,9 +145,9 @@ async function runToTheLimit(
     },
   });
   assert(captured.handler !== undefined);
-  await captured.handler({
+  const result = await captured.handler({
     event: {
-      id: `limit-${crypto.randomUUID()}`,
+      id: `run-${crypto.randomUUID()}`,
       data: { payload: { runId: seeded.job.runId } },
     },
     step: {
@@ -143,18 +158,42 @@ async function runToTheLimit(
       sendEvent: () => Promise.resolve(),
     },
   });
-  const reason = await withPgTransaction(
-    fixture.pgDatabase,
-    (transaction) =>
-      readRunEndReason(transaction, fixture.organizationId, {
-        id: seeded.job.runId,
-        status: "failed",
-      }),
-  );
-  assertEquals((await state(fixture, seeded)).run.status, "failed");
-  assertEquals(await audit(fixture, seeded), ["limit_reached"]);
-  return { seeded, pushes, reason };
+  return { pushes, result };
 }
+
+test("the workflow loop pushes the last changed commit of a run that fails on an expired approval (#2383)", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedPlanRun(
+      fixture,
+      await compiled([
+        noop("first"),
+        {
+          id: "signoff",
+          needs: ["first"],
+          uses: "human.approval",
+          with: { prompt: "Ship it?" },
+        },
+      ]),
+    );
+    await publishBundles(fixture, seeded, [{ head: lastSha, base: baseSha }]);
+    await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
+    const owner = { ...seeded.owner, leaseMs: 600_000 };
+    assert(await seeded.repository.renewEngineOwner(owner));
+    await seeded.repository.findNext(seeded.job.runId, owner);
+    await fixture.pgDatabase.query(
+      `update bakery.run_steps
+          set started_at = clock_timestamp() - interval '8 days'
+        where run_id = $1 and step_key = 'signoff'`,
+      [seeded.job.runId],
+    );
+    await seeded.repository.releaseEngineOwner(owner);
+
+    const { pushes, result } = await driveWorkflow(fixture, seeded);
+
+    assertEquals(result, { status: "stalled", reason: "approval_expired" });
+    assertEquals((await state(fixture, seeded)).run.status, "failed");
+    assertEquals(pushes.map((push) => push.input), [{ headSha: lastSha }]);
+  }));
 
 test("the workflow loop pushes the last changed commit of a run that ends limit_reached, and the run read names the branch (#2383)", () =>
   withWorkerFixture(async (fixture) => {
