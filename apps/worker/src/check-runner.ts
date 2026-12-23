@@ -158,6 +158,7 @@ const CHECK_ATTEMPT_SCOPE: AttemptScope = Object.freeze({
   unsafeRootCode: "CHECK_ATTEMPT_ROOT_UNSAFE",
 });
 const CHECK_FAULT_TITLE = "The check executor could not run the checks";
+const CHECK_SETUP_FAULT_TITLE = "Check setup failed";
 /**
  * What a check attempt's context index says the step is for.
  *
@@ -375,6 +376,16 @@ function checkFault(
   status = 422,
 ): ExecutionOutcome {
   return harnessFault(code, detail, status, false, CHECK_FAULT_TITLE);
+}
+
+export function setupFault(): ExecutionOutcome {
+  return harnessFault(
+    "CHECK_SETUP_FAILED",
+    "The check setup failed: the worker could not prepare the attempt temp folder; no check process started.",
+    500,
+    false,
+    CHECK_SETUP_FAULT_TITLE,
+  );
 }
 
 function networkFetchFailure(
@@ -884,7 +895,7 @@ async function executeCheck(
         500,
       );
     }
-    throw error;
+    return setupFault();
   }
   // Before the worktree and before any process: a step that starts with some of
   // its inputs cannot tell which ones are missing, so seeding either completes
