@@ -164,6 +164,28 @@
         "contains": "/model-key"
       }
     },
+    "worker.askStepQuestion": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/step-questions"
+      },
+      "test": {
+        "file": "tests/unit/step-question-reply-server_test.ts",
+        "contains": "askStepQuestion"
+      }
+    },
+    "worker.takeStepReply": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/step-replies"
+      },
+      "test": {
+        "file": "tests/unit/step-question-reply-server_test.ts",
+        "contains": "takeStepReply"
+      }
+    },
     "worker.context": {
       "state": "served-outside-registry",
       "route": {

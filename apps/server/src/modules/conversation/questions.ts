@@ -492,6 +492,12 @@ export function describeAnswer(
   return [label, answer.text].filter((part) => part !== undefined).join(": ");
 }
 
+export function queuesCoordinatorFollowUp(
+  question: Pick<QuestionRow, "step_key">,
+): boolean {
+  return question.step_key === null;
+}
+
 /**
  * First-answer compare-and-swap. The first valid answer from an eligible
  * principal wins; an identical replay returns the stored answer; a different
@@ -579,7 +585,7 @@ export async function answerQuestion(
     payload: { questionId: answered.id, runId: answered.run_id },
     traceId: context.traceId,
   });
-  const resumed = answered.step_key !== null
+  const resumed = !queuesCoordinatorFollowUp(answered)
     ? false
     : await resumeCurrentGeneration(transaction, {
       organizationId,

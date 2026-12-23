@@ -12,9 +12,13 @@ import { withLiveAttemptLease } from "./model-key.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 
 const StepQuestionAsk = z.object({
-  prompt: z.string().min(1).max(4000),
-  harnessSessionId: z.string().min(1).max(200),
-}).strict();
+  prompt: z.string().min(1).max(4000).describe(
+    "The question as the agent asked it.",
+  ),
+  harnessSessionId: z.string().min(1).max(200).describe(
+    "The harness session the agent runs in.",
+  ),
+}).strict().describe("A question a running step's agent asks in the task chat.");
 
 type StepOfAttempt = {
   run_id: string;

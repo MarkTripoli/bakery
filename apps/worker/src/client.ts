@@ -136,12 +136,18 @@ function attemptProofHeaders(proof: AttemptProof): Record<string, string> {
   };
 }
 
-const StepQuestionAskedSchema = z.object({ questionId: z.string() });
+const StepQuestionAskedSchema = z.object({
+  questionId: z.string().describe("The stored task-chat question."),
+}).describe("The question the server stored for the step.");
 
 const StepReplySchema = z.object({
-  questionId: z.string().nullable(),
-  text: z.string().nullable(),
-});
+  questionId: z.string().nullable().describe(
+    "The answered question, or null when there is no reply.",
+  ),
+  text: z.string().nullable().describe(
+    "The reply to hand to the agent session, or null when there is none.",
+  ),
+}).describe("The reply taken for a waiting step, if any.");
 
 const PluginJobFilesSchema = z.object({
   bundleDigest: z.string().regex(/^[0-9a-f]{64}$/).describe(

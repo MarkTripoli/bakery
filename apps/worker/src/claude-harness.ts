@@ -2470,31 +2470,32 @@ async function runClaudeFreeform(
       signal.addEventListener("abort", relay, { once: true });
       try {
         return await runBoundedHarness({
-        executable: claudeExecutable,
-        cwd: workDir,
-        prompt: turnPrompt,
-        timeLimitMs: Math.min(
-          request.timeoutMs,
-          options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
-        ),
-        signal: stopper.signal,
-        output,
-        groupKillExecutable: options.groupKillExecutable,
-        environment: childEnvironment,
-        onOutput: (channel, chunk) => {
-          if (channel !== "stdout") return;
-          parser.feed(chunk);
-          if (
-            stop === undefined && parser.state.assistantTurns > request.maxTurns
-          ) {
-            stop = "max_turns";
-            stopper.abort();
-          }
-        },
-        args: resumeSession === undefined
-          ? args
-          : [...args, "--resume", resumeSession],
-      });
+          executable: claudeExecutable,
+          cwd: workDir,
+          prompt: turnPrompt,
+          timeLimitMs: Math.min(
+            request.timeoutMs,
+            options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
+          ),
+          signal: stopper.signal,
+          output,
+          groupKillExecutable: options.groupKillExecutable,
+          environment: childEnvironment,
+          onOutput: (channel, chunk) => {
+            if (channel !== "stdout") return;
+            parser.feed(chunk);
+            if (
+              stop === undefined &&
+              parser.state.assistantTurns > request.maxTurns
+            ) {
+              stop = "max_turns";
+              stopper.abort();
+            }
+          },
+          args: resumeSession === undefined
+            ? args
+            : [...args, "--resume", resumeSession],
+        });
       } finally {
         signal.removeEventListener("abort", relay);
       }
