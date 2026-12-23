@@ -30,6 +30,7 @@ import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { endReasonLine, endReasonStep } from "./task-run-end-reason.ts";
 import { runStartPointLines } from "./run-start-point.ts";
 import { useBakeryApi } from "../api/context.tsx";
+import { useReconnecting } from "../api/retrying-fetch.ts";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
   artifactsListQueryOptions,
@@ -406,6 +407,7 @@ export function TaskRunSection(
   const scope = useProtectedScope();
   const { translate: t, locale, timeZone } = useI18n();
   const online = useConnectivity() === "online";
+  const reconnecting = useReconnecting();
   const guest = useGuestRole();
   const refuses = useAccessRefusal();
   const outputsRead = useQuery({
@@ -1872,6 +1874,17 @@ export function TaskRunSection(
         </RunStepRows>
       )}
       {lineFollowsSteps && !lineDocked ? runLine : null}
+      {reconnecting
+        ? (
+          <Notice
+            tone="information"
+            role="status"
+            data-ui-region="run-reconnecting"
+          >
+            {t("tasks.live.reconnecting")}
+          </Notice>
+        )
+        : null}
       {run.isPending
         ? (
           <LoadingArea>

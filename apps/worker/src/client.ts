@@ -240,6 +240,70 @@ const LocalToolCallOpenResponseSchema = z.object({
   ),
 }).describe("The server's answer to opening one local tool call.");
 
+type TransientFailure = "refused" | "dropped" | "unavailable";
+
+const DEFAULT_RETRY_BUDGET_MS = 60_000;
+const RETRY_BACKOFF_BASE_MS = 500;
+const RETRY_BACKOFF_MAX_MS = 8_000;
+const IDEMPOTENT_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+const transientFailures = new WeakMap<WorkerRequestError, TransientFailure>();
+
+function errorChain(error: unknown): unknown[] {
+  const chain: unknown[] = [];
+  let current: unknown = error;
+  while (current !== undefined && current !== null && chain.length < 5) {
+    chain.push(current);
+    current = typeof current === "object"
+      ? (current as { cause?: unknown }).cause
+      : undefined;
+  }
+  return chain;
+}
+
+function classifyTransientNetworkError(
+  error: unknown,
+): TransientFailure | undefined {
+  const chain = errorChain(error);
+  const codes = chain.map((entry) =>
+    typeof entry === "object"
+      ? String((entry as { code?: unknown }).code ?? "")
+      : ""
+  );
+  if (codes.includes("ECONNREFUSED")) return "refused";
+  if (codes.includes("ECONNRESET")) return "dropped";
+  const messages = chain.map((entry) =>
+    entry instanceof Error ? entry.message : String(entry)
+  );
+  if (messages.some((message) => message.includes("ECONNREFUSED"))) {
+    return "refused";
+  }
+  if (messages.some((message) => message.includes("ECONNRESET"))) {
+    return "dropped";
+  }
+  if (messages.some((message) => message.includes("fetch failed"))) {
+    return "dropped";
+  }
+  return undefined;
+}
+
+function abortableSleep(
+  delayMs: number,
+  signals: AbortSignal[],
+): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      for (const signal of signals) signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, delayMs);
+    for (const signal of signals) {
+      if (signal.aborted) finish();
+      else signal.addEventListener("abort", finish, { once: true });
+    }
+  });
+}
+
 type RequestOptions = {
   body?: unknown;
   idempotencyKey?: string;
@@ -1041,6 +1105,12 @@ export class WorkerApiClient {
   private readonly baseUrl: string;
   private readonly fetcher: Fetcher;
   private readonly requestTimeoutMs: number;
+  private readonly retryBudgetMs: number;
+  private readonly random: () => number;
+  private readonly sleep: (
+    delayMs: number,
+    signals: AbortSignal[],
+  ) => Promise<void>;
   private readonly logProblem: (message: string) => void;
   private readonly lifecycleController = new AbortController();
 
@@ -1049,8 +1119,14 @@ export class WorkerApiClient {
     credential?: string;
     fetcher?: Fetcher;
     requestTimeoutMs?: number;
+    retryBudgetMs?: number;
+    random?: () => number;
+    sleep?: (delayMs: number, signals: AbortSignal[]) => Promise<void>;
     logger?: (message: string) => void;
   }) {
+    this.retryBudgetMs = options.retryBudgetMs ?? DEFAULT_RETRY_BUDGET_MS;
+    this.random = options.random ?? Math.random;
+    this.sleep = options.sleep ?? abortableSleep;
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.credential = options.credential;
     this.fetcher = options.fetcher || fetch;
@@ -1067,6 +1143,65 @@ export class WorkerApiClient {
   }
 
   private async request<T>(
+    method: string,
+    path: string,
+    options: RequestOptions = {},
+  ): Promise<WorkerResponse<T | null>> {
+    let waitedMs = 0;
+    for (let attempt = 0;; attempt += 1) {
+      try {
+        return await this.requestOnce<T>(method, path, options);
+      } catch (error) {
+        const delayMs = this.retryDelayMs(
+          error,
+          method,
+          options,
+          attempt,
+          waitedMs,
+        );
+        if (delayMs === null) throw error;
+        waitedMs += delayMs;
+        await this.sleepBetweenAttempts(delayMs, options.signal);
+      }
+    }
+  }
+
+  private retryDelayMs(
+    error: unknown,
+    method: string,
+    options: RequestOptions,
+    attempt: number,
+    waitedMs: number,
+  ): number | null {
+    if (!(error instanceof WorkerRequestError)) return null;
+    if (this.lifecycleController.signal.aborted) return null;
+    if (options.signal?.aborted) return null;
+    const failure = transientFailures.get(error) ??
+      (error.status === 503 ? "unavailable" : undefined);
+    if (failure === undefined) return null;
+    const replaySafe = IDEMPOTENT_METHODS.has(method) ||
+      options.idempotencyKey !== undefined;
+    if (!replaySafe && failure !== "refused") return null;
+    const base = Math.min(
+      RETRY_BACKOFF_BASE_MS * 2 ** attempt,
+      RETRY_BACKOFF_MAX_MS,
+    );
+    const delayMs = Math.round(base * (0.5 + this.random() / 2));
+    if (waitedMs + delayMs > this.retryBudgetMs) return null;
+    return delayMs;
+  }
+
+  private sleepBetweenAttempts(
+    delayMs: number,
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
+    const signals = [this.lifecycleController.signal, signal].filter(
+      (value): value is AbortSignal => value !== undefined,
+    );
+    return this.sleep(delayMs, signals);
+  }
+
+  private async requestOnce<T>(
     method: string,
     path: string,
     options: RequestOptions = {},
@@ -1128,7 +1263,14 @@ export class WorkerApiClient {
       } catch (error) {
         if (controller.signal.aborted) throw abortError();
         if (error instanceof WorkerRequestError) throw error;
-        throw new WorkerRequestError("WORKER_NETWORK_ERROR", null, true);
+        const networkError = new WorkerRequestError(
+          "WORKER_NETWORK_ERROR",
+          null,
+          true,
+        );
+        const failure = classifyTransientNetworkError(error);
+        if (failure !== undefined) transientFailures.set(networkError, failure);
+        throw networkError;
       }
       const problemSecrets = [
         ...(this.credential ? [this.credential] : []),

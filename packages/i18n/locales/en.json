@@ -980,6 +980,7 @@
   "tasks.live.status": "Task status",
   "tasks.live.all": "All statuses",
   "tasks.live.error": "Tasks could not be loaded. Try again.",
+  "tasks.live.reconnecting": "Reconnecting to Bakery. This page will update once it is back.",
   "tasks.error.title": "Tasks could not be loaded",
   "tasks.live.retrying": "Trying…",
   "tasks.error.forbidden.title": "You do not have access to Tasks",

@@ -167,6 +167,7 @@ export async function main(
     const client = options.client ?? new WorkerApiClient({
       baseUrl: config.serverUrl,
       requestTimeoutMs: config.requestTimeoutMs,
+      retryBudgetMs: config.requestRetryBudgetMs,
     });
     const registrationStore = options.registrationStore ??
       new RegistrationStore(config.registrationPath);

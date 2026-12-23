@@ -117,6 +117,7 @@ export type WorkerConfig = {
   claimBackoffBaseMs: number;
   claimBackoffMaxMs: number;
   requestTimeoutMs: number;
+  requestRetryBudgetMs: number;
   drainTimeoutMs: number;
   terminationGraceMs: number;
   spoolMaxRecords: number;
@@ -1126,6 +1127,13 @@ export function readWorkerConfig(
     100,
     120_000,
   );
+  const requestRetryBudgetMs = boundedInteger(
+    env,
+    "BAKERY_WORKER_REQUEST_RETRY_BUDGET_MS",
+    60_000,
+    0,
+    300_000,
+  );
   const drainTimeoutMs = boundedInteger(
     env,
     "BAKERY_WORKER_DRAIN_MS",
@@ -1239,6 +1247,7 @@ export function readWorkerConfig(
     claimBackoffBaseMs,
     claimBackoffMaxMs,
     requestTimeoutMs,
+    requestRetryBudgetMs,
     drainTimeoutMs,
     terminationGraceMs,
     spoolMaxRecords,

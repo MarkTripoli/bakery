@@ -1,4 +1,5 @@
 import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
+import { createRetryingFetch } from "./retrying-fetch.ts";
 import {
   REPOSITORY_CHECK_IN_PROGRESS,
   REPOSITORY_CHECK_REFUSAL_REASONS,
@@ -4231,11 +4232,12 @@ async function getArtifactContentResponse(
 
 export function createBakeryApiClient({
   baseUrl = "",
-  fetchImpl = globalThis.fetch,
+  fetchImpl: baseFetchImpl = globalThis.fetch,
 }: {
   readonly baseUrl?: string;
   readonly fetchImpl?: typeof fetch;
 } = {}): BakeryApiClient {
+  const fetchImpl = createRetryingFetch(baseFetchImpl);
   let organizationId: string | undefined;
   const client = createBakeryClient({
     baseUrl,
