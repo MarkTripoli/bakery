@@ -40,6 +40,8 @@ export function stepRetryRefusal(
   },
 ): RetryRefusal | null {
   if (step.iteration !== 0) return "step_not_current";
-  if (step.status !== runEnding) return "step_not_failed";
+  if (step.status !== runEnding && step.status !== "failed") {
+    return "step_not_failed";
+  }
   return null;
 }

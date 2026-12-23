@@ -858,8 +858,19 @@ test("Other Claude failures keep their code (#425)", async () => {
     );
     const fault = claudeFault(outcome);
     assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO", label);
-    assertEquals(fault.retryable, true, label);
+    assertEquals(fault.retryable, false, label);
   }
+});
+
+test("Claude reports a nonzero exit with no result record as retryable (#2351)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-nonzero-no-result-",
+    [QUOTA_INIT].join("\n"),
+    1,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  assertEquals(fault.retryable, true);
 });
 
 test("Claude reports a stream that ended early with a zero exit as retryable (#2351)", async () => {

@@ -133,6 +133,10 @@ test("only the current step that ended the way the run ended is retried", () => 
     "step_not_failed",
   );
   assertEquals(
+    stepRetryRefusal("canceled", { status: "failed", iteration: 0 }),
+    null,
+  );
+  assertEquals(
     stepRetryRefusal("canceled", { status: "canceled", iteration: -1 }),
     "step_not_current",
   );

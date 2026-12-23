@@ -958,6 +958,11 @@ const CLAUDE_ERROR_SUBTYPES: ReadonlySet<unknown> = new Set([
   "error_max_turns",
 ]);
 
+function brokenStreamBeforeResult(state: ClaudeStreamState): boolean {
+  return state.oversizedLine !== true &&
+    (state.truncated || state.terminalRecords === 0);
+}
+
 function claudeStreamFaultDetail(
   state: ClaudeStreamState,
   runProblems: readonly (string | false)[],
@@ -2022,7 +2027,7 @@ async function executeClaudeHarness(
             ? `claude exited with code ${run.code} after writing a line over the ${STREAM_LINE_LIMIT_TEXT}.`
             : `claude exited with code ${run.code}.`,
           502,
-          parser.state.oversizedLine !== true,
+          brokenStreamBeforeResult(parser.state),
           parser.state.apiRetryEvents,
         );
       }

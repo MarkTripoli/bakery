@@ -955,6 +955,8 @@ export const STEP_FAULT_RETRY_ACTIONS: readonly string[] = Object.freeze([
   "quality.check",
 ]);
 export const STEP_FAULT_RETRY_LIMIT = 2;
+export const STREAM_FAULT_CODE = "CLAUDE_HARNESS_EXIT_NONZERO";
+export const STREAM_FAULT_RETRY_LIMIT = 1;
 export const STEP_FAULT_BACKOFF_SECONDS = 30;
 
 export function isStepFaultRetryAction(action: unknown): boolean {
@@ -1032,6 +1034,7 @@ async function extraAttemptAllowed(
     placementFault?: boolean;
     documentRefusal?: boolean;
     usageRecorded?: boolean;
+    faultCode?: string;
   },
 ): Promise<boolean> {
   if (options.placementFault === true) {
@@ -1057,7 +1060,9 @@ async function extraAttemptAllowed(
       transaction,
       options.organizationId,
       options.jobId,
-    ) <= STEP_FAULT_RETRY_LIMIT;
+    ) <= (options.faultCode === STREAM_FAULT_CODE
+      ? STREAM_FAULT_RETRY_LIMIT
+      : STEP_FAULT_RETRY_LIMIT);
   }
   return false;
 }
@@ -1086,6 +1091,7 @@ export async function requeueRetryableAttemptFailure(
     busyFault?: boolean;
     documentRefusal?: boolean;
     usageRecorded?: boolean;
+    faultCode?: string;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
