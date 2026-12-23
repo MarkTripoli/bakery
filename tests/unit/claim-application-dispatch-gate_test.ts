@@ -3,8 +3,10 @@
 // without a database. The repository is a recording fake whose
 // readinessGate runs the real pure dispatchGate over the fake host.
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "@bakery/persistence";
+import { StandardError } from "../../packages/contracts/src/http.ts";
+import { resolveWorkerDesiredMode } from "../../apps/server/src/modules/execution/machines.ts";
 import type { ClaimsRepository } from "../../packages/persistence/src/claims.ts";
 import {
   connectivityState,
@@ -222,6 +224,59 @@ test("a paused host with a run going claims nothing, and resumes with its slot c
   const resumed = claimWith({ ...running, desiredMode: "accepting" });
   assertEquals(await resumed.result, { status: 204, replayed: false });
   assertEquals(resumed.calls.jobLookups, 1);
+});
+
+test("PATCH desiredMode paused then accepting drives the claim gate", async () => {
+  const running = {
+    status: "online",
+    heartbeatAgeSeconds: 5,
+    slots: 3,
+    activeAttempts: 1n,
+  };
+  const pausedMode = resolveWorkerDesiredMode(
+    { desiredMode: "paused" },
+    "online",
+  );
+  assertEquals(pausedMode, "paused");
+  const paused = claimWith({ ...running, desiredMode: pausedMode ?? "" });
+  assertEquals(await paused.result, { status: 204, replayed: false });
+  assertEquals(paused.calls.jobLookups, 0);
+  const resumedMode = resolveWorkerDesiredMode(
+    { desiredMode: "accepting" },
+    "online",
+  );
+  assertEquals(resumedMode, "accepting");
+  const resumed = claimWith({ ...running, desiredMode: resumedMode ?? "" });
+  assertEquals(await resumed.result, { status: 204, replayed: false });
+  assertEquals(resumed.calls.jobLookups, 1);
+});
+
+test("PATCH status still maps to a desired mode and an empty patch changes none", () => {
+  assertEquals(resolveWorkerDesiredMode({ status: "offline" }, "online"), "paused");
+  assertEquals(resolveWorkerDesiredMode({ status: "online" }, "online"), "accepting");
+  assertEquals(resolveWorkerDesiredMode({}, "online"), undefined);
+});
+
+test("PATCH with both status and desiredMode is unprocessable", () => {
+  const refused = assertThrows(
+    () =>
+      resolveWorkerDesiredMode(
+        { status: "online", desiredMode: "paused" },
+        "online",
+      ),
+    StandardError,
+  );
+  assertEquals(refused.code, "UNPROCESSABLE");
+});
+
+test("a revoked host cannot be resumed or paused through desiredMode", () => {
+  for (const desiredMode of ["accepting", "paused"]) {
+    const refused = assertThrows(
+      () => resolveWorkerDesiredMode({ desiredMode }, "revoked"),
+      StandardError,
+    );
+    assertEquals(refused.code, "STATE_CONFLICT");
+  }
 });
 
 const ACCEPTING: FakeHost = {

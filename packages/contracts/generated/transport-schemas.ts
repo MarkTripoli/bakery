@@ -6797,6 +6797,16 @@ const transportSchemas = {
             "revoked"
           ],
           "description": "Desired operating mode for this worker: online accepts new claims, offline stops them, draining finishes active attempts before stopping, and revoked permanently invalidates its credential generation."
+        },
+        {
+          "name": "desiredMode",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "accepting",
+            "paused"
+          ],
+          "description": "Explicit pause or resume for this worker: paused stops new claims while keeping active leases, accepting resumes claiming; it cannot be combined with status and cannot resume a revoked worker."
         }
       ],
       "description": "Admin update to one worker's declared capabilities, slot ceiling and desired mode; the server never accepts a client-written liveness or check-result value through this route."

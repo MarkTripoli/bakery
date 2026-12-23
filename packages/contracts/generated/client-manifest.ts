@@ -28515,6 +28515,14 @@ export const clientManifest = {
             "draining",
             "revoked"
           ]
+        },
+        "desiredMode": {
+          "description": "Explicit pause or resume for this worker: paused stops new claims while keeping active leases, accepting resumes claiming; it cannot be combined with status and cannot resume a revoked worker.",
+          "type": "string",
+          "enum": [
+            "accepting",
+            "paused"
+          ]
         }
       },
       "additionalProperties": false,
