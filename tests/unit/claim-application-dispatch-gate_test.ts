@@ -252,8 +252,14 @@ test("PATCH desiredMode paused then accepting drives the claim gate", async () =
 });
 
 test("PATCH status still maps to a desired mode and an empty patch changes none", () => {
-  assertEquals(resolveWorkerDesiredMode({ status: "offline" }, "online"), "paused");
-  assertEquals(resolveWorkerDesiredMode({ status: "online" }, "online"), "accepting");
+  assertEquals(
+    resolveWorkerDesiredMode({ status: "offline" }, "online"),
+    "paused",
+  );
+  assertEquals(
+    resolveWorkerDesiredMode({ status: "online" }, "online"),
+    "accepting",
+  );
   assertEquals(resolveWorkerDesiredMode({}, "online"), undefined);
 });
 
