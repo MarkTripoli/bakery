@@ -149276,14 +149276,14 @@
               "description": "Always 1 because check run rows are immutable. CheckRun.version must be at least 1."
             },
             "failingCommand": {
+              "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
               "type": "string",
-              "maxLength": 65536,
-              "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check."
+              "maxLength": 65536
             },
             "failingOutput": {
+              "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check.",
               "type": "string",
-              "maxLength": 65536,
-              "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check."
+              "maxLength": 65536
             }
           },
           "required": [
@@ -195642,14 +195642,14 @@
                     "description": "Always 1 because check run rows are immutable. CheckRun.version must be at least 1."
                   },
                   "failingCommand": {
+                    "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
                     "type": "string",
-                    "maxLength": 65536,
-                    "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check."
+                    "maxLength": 65536
                   },
                   "failingOutput": {
+                    "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check.",
                     "type": "string",
-                    "maxLength": 65536,
-                    "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check."
+                    "maxLength": 65536
                   }
                 },
                 "required": [
@@ -436838,14 +436838,14 @@
           "description": "Always 1 because check run rows are immutable. CheckRun.version must be at least 1."
         },
         "failingCommand": {
+          "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
           "type": "string",
-          "maxLength": 65536,
-          "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check."
+          "maxLength": 65536
         },
         "failingOutput": {
+          "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check.",
           "type": "string",
-          "maxLength": 65536,
-          "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check."
+          "maxLength": 65536
         }
       },
       "required": [
@@ -483340,14 +483340,14 @@
                 "description": "Always 1 because check run rows are immutable. CheckRun.version must be at least 1."
               },
               "failingCommand": {
+                "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check."
+                "maxLength": 65536
               },
               "failingOutput": {
+                "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check.",
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check."
+                "maxLength": 65536
               }
             },
             "required": [
