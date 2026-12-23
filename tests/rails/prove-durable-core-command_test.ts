@@ -1,4 +1,4 @@
-import { test as nodeTest, type TestContext } from "node:test";
+import { test as nodeTest } from "node:test";
 import {
   chmod,
   lstat,
@@ -52,7 +52,7 @@ const DURABLE_CORE_TEMP_DIRECTORY = process.env.TMPDIR ??
 
 function registerDurableCoreTest(
   name: string,
-  test: (context: TestContext) => void | Promise<void>,
+  test: () => void | Promise<void>,
 ): void {
   if (IS_DURABLE_CORE_CHILD) nodeTest(name, test);
 }
@@ -1056,26 +1056,12 @@ async function snapshotActualAcl(path: string): Promise<string> {
   return result.stdout;
 }
 
-async function filesystemSupportsAcl(directory: string): Promise<boolean> {
-  const result = await runExternalCommand(
-    "setfacl",
-    ["-m", "u:65534:x", directory],
-    { cwd: "/tmp" },
-  );
-  return result.success;
-}
-
 registerDurableCoreTest(
   "ordinary and linked worktrees serialize the common Git lock and restore source ACLs",
-  async (context) => {
+  async () => {
     const fixtureDirectory = await mkdtemp(
       join(tmpdir(), "bakery-durable-core-linked-worktrees-"),
     );
-    if (!await filesystemSupportsAcl(fixtureDirectory)) {
-      await rm(fixtureDirectory, { recursive: true });
-      context.skip("temporary directory filesystem does not support ACLs");
-      return;
-    }
     const sourceDirectory = `${fixtureDirectory}/source`;
     const firstRoot = `${fixtureDirectory}/worktree-a`;
     const secondRoot = `${fixtureDirectory}/worktree-b`;
