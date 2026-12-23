@@ -809,6 +809,181 @@ test("a description refused in pr_description is rewritten, and open_pull_reques
   }
 });
 
+const CLAIMING_DESCRIPTION = [
+  "Title: fix(retry): wait before retrying",
+  "",
+  "Ticket: [#60](https://github.com/MarkTripoli/bakery/issues/60) | Task: [#60](https://github.com/MarkTripoli/bakery/issues/60) | Walkthrough: not requested",
+  "",
+  "## Purpose",
+  "",
+  "The retry now waits.",
+  "",
+  "## Risk",
+  "",
+  "Level: Low",
+  "",
+  "- A retry starts later; revert the commit to roll back.",
+  "",
+  "## Special things to note",
+  "",
+  "- None.",
+  "",
+  "## Change outline",
+  "",
+  "No structural change: the retry reads one more delay from its input.",
+  "",
+  "## Decisions",
+  "",
+  "- None.",
+  "",
+  "## Evidence @ 0123456",
+  "",
+  "- Required checks passed.",
+  "",
+  "## Verification",
+  "",
+  "- [ ] Backend verified (reviewer): contracts and errors behave as described.",
+  "- [ ] UI verified (design-ux): no visible change.",
+  "- [ ] Implementation clean (reviewer): follows existing patterns.",
+  "- [ ] Tests cover the change (qa): new behavior has tests.",
+  "",
+].join("\n");
+
+async function publishDescriptionJudgedByNewestJob(
+  fixture: Fixture,
+  seed: Seed,
+  revisions: { older: string; newer: string },
+): Promise<unknown> {
+  const runId = await seedRun(fixture, seed);
+  const stepId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.run_steps (id, organization_id, run_id, step_key,
+       position, iteration, status, input)
+     values ($1, $2, $3, 'pr_description', 1, 0, 'running', '{}')`,
+    [stepId, seed.organizationId, runId],
+  );
+  for (
+    const [revision, age] of [[revisions.older, "2 hours"], [
+      revisions.newer,
+      "1 hour",
+    ]]
+  ) {
+    await fixture.pgDatabase.query(
+      `insert into bakery.jobs (id, organization_id, run_step_id, action,
+         status, current_fence, input, created_at)
+       values ($1, $2, $3, 'harness.write', 'running', 1, $4,
+         now() - $5::interval)`,
+      [
+        crypto.randomUUID(),
+        seed.organizationId,
+        stepId,
+        JSON.stringify({ revision }),
+        age,
+      ],
+    );
+  }
+  const artifact = await fixture.pgDatabase.query<{
+    id: string;
+    revision: number;
+    version: number;
+    current_version_id: string | null;
+  }>(
+    `insert into bakery.artifacts (organization_id, task_id, artifact_type,
+       name)
+     values ($1, $2, 'bakery-pr-description-repository-rules', $3)
+     returning id, revision, version, current_version_id`,
+    [seed.organizationId, seed.taskId, `pr-${crypto.randomUUID()}`],
+  );
+  const parent = artifact.rows[0]!;
+  const content = new TextEncoder().encode(CLAIMING_DESCRIPTION);
+  const sha256 = await sha256Bytes(content);
+  return await withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      commitArtifactVersion(transaction, {
+        scope: {
+          organizationId: seed.organizationId,
+          taskId: seed.taskId,
+          applicationId: null,
+          repositoryId: seed.repositoryId,
+          conversationId: null,
+        },
+        parent: {
+          id: parent.id,
+          revision: parent.revision,
+          version: parent.version,
+          currentVersionId: parent.current_version_id,
+        },
+        version: {
+          parentVersionId: null,
+          runStepId: stepId,
+          authorId: fixture.adminId,
+          subjectHeadSha: null,
+          subjectBaseSha: null,
+          stepKey: "pr_description",
+          metadata: {},
+          content,
+          sha256,
+          mediaType: "text/markdown",
+        },
+        promotion: { kind: "human" },
+      }),
+  ).then(() => "published", (error: unknown) => error);
+}
+
+test("a description is judged against the evidence of the step's newest job, and a refused one stores nothing", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const newestJudged = await publishDescriptionJudgedByNewestJob(
+      fixture,
+      seed,
+      { older: "", newer: JUDGED_HEAD },
+    );
+    assertEquals(
+      (newestJudged as { code?: string }).code,
+      "UNPROCESSABLE",
+      JSON.stringify(newestJudged),
+    );
+    assertEquals(
+      JSON.stringify(newestJudged).includes(
+        "description_claims_pass_without_result",
+      ),
+      true,
+      JSON.stringify(newestJudged),
+    );
+    const stored = await fixture.pgDatabase.query(
+      "select 1 from bakery.artifact_versions where organization_id = $1",
+      [seed.organizationId],
+    );
+    assertEquals(stored.rows.length, 0);
+    const olderIgnored = await publishDescriptionJudgedByNewestJob(
+      fixture,
+      seed,
+      { older: JUDGED_HEAD, newer: "" },
+    );
+    assertEquals(olderIgnored, "published");
+  } finally {
+    if (seed) {
+      await fixture.pgDatabase.query(
+        `delete from bakery.jobs where organization_id = $1
+           and run_step_id in (select id from bakery.run_steps
+                                where organization_id = $1)`,
+        [seed.organizationId],
+      );
+      await fixture.pgDatabase.query(
+        "delete from bakery.run_steps where organization_id = $1",
+        [seed.organizationId],
+      );
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
 test("the real open step completes for a run that continues an earlier run's pull request, takes the row over, and completes again on retry", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;

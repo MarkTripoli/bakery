@@ -80,14 +80,36 @@ test("a description is published without a run step to judge it against", async 
   assertEquals(queries, []);
 });
 
+const STEP = "33333333-3333-4333-8333-333333333333";
+
 test("a description is published when its step has no judged revision", async () => {
   const { transaction, queries } = transactionFinding([]);
-  await assertDescriptionEvidence(
-    transaction,
-    publication("33333333-3333-4333-8333-333333333333"),
-  );
+  await assertDescriptionEvidence(transaction, publication(STEP));
   assertEquals(queries.length, 1);
-  assertEquals(queries[0].includes("order by job.created_at desc"), true);
+});
+
+test("a description is published when the step's newest job names no revision", async () => {
+  for (const revision of [null, ""]) {
+    const { transaction, queries } = transactionFinding([
+      { runId: "run", revision },
+    ]);
+    await assertDescriptionEvidence(transaction, publication(STEP));
+    assertEquals(queries.length, 1);
+  }
+});
+
+test("a description whose table differs from the recorded evidence is refused", () => {
+  const refusal = descriptionEvidenceRefusalOf(
+    description("Nothing is claimed here."),
+    {
+      ...recorded,
+      checks: [{ ...recorded.checks[0], exitCode: 2, result: "failed" }],
+    },
+  );
+  assertEquals(
+    refusal?.startsWith("description_evidence_table_mismatch"),
+    true,
+  );
 });
 
 test("a pass claim is still refused when a head check failed", () => {
