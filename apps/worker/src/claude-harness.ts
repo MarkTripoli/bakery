@@ -292,6 +292,7 @@ export type ClaudeHarnessOptions = {
   readonly coordinatorTimeLimitMs?: number;
   /** Reasoning effort of coordinator turns; defaults to `low`. */
   readonly coordinatorEffort?: string;
+  readonly coordinatorRetryDelaysMs?: readonly number[];
   readonly claudeExecutable?: string;
   /** Model selector passed as --model; validated against the CLI's vocabulary. */
   readonly model?: string;

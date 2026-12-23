@@ -263,8 +263,8 @@ async function bothUsersHaveADocker(root: string) {
     const made = await commandOutput("python3", {
       args: [
         "-c",
-        "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])",
-        join(root, "run", uid, "docker.sock"),
+        "import os,socket,sys; os.chdir(sys.argv[1]); s=socket.socket(socket.AF_UNIX); s.bind('docker.sock')",
+        join(root, "run", uid),
       ],
     });
     if (!made.success) throw new Error(decoder.decode(made.stderr));

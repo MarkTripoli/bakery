@@ -41,9 +41,11 @@ function realPnpm(
   args: readonly string[],
   environment: Readonly<Record<string, string>>,
 ): string {
+  const { pnpm_config_network_concurrency: _inherited, ...ambient } =
+    process.env;
   return execFileSync("pnpm", [...args], {
     cwd,
-    env: { ...process.env, ...environment },
+    env: { ...ambient, ...environment },
     encoding: "utf8",
   }).trim();
 }
