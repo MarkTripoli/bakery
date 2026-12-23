@@ -6,6 +6,7 @@ import {
   CI_CHECK_LANES,
   detectCiLaneCommands,
 } from "../../apps/server/src/modules/projects/ci-check-lanes.ts";
+import { deriveRepositoryInspectionConfig } from "../../apps/server/src/modules/projects/repository-inspect.ts";
 import {
   committedScratch,
   completedResult,
@@ -89,6 +90,72 @@ test("every lane script is one that PR CI runs and the repository defines", asyn
       `package.json must define ${lane.script}`,
     );
   }
+});
+
+function baselineWith(commandIds: readonly string[]) {
+  return {
+    schemaVersion: 1 as const,
+    workflow: { kind: "fixed" as const },
+    branches: { base: "main", allowedPatterns: ["feature/*"] },
+    worktree: { root: ".bakery/worktrees" },
+    fixedPolicy: {
+      schemaVersion: 1 as const,
+      commands: commandIds.map((id) => ({ id, argv: ["true"] })),
+      allowedEffects: ["evidence_only"] as const,
+      lockedConfiguration: { branches: true, worktree: true, checker: true },
+      decisions: commandIds.map((commandId) => ({
+        commandId,
+        mode: "require" as const,
+      })),
+    },
+  };
+}
+
+function envelopeWithManifest(manifest: unknown) {
+  return {
+    source: { skipped: { count: 0, entries: [] } },
+    entries: [{
+      path: "package.json",
+      mode: "100644",
+      contentBase64: btoa(JSON.stringify(manifest)),
+    }],
+  } as unknown as Parameters<typeof deriveRepositoryInspectionConfig>[1];
+}
+
+test("a manifest with test:rails yields the rails command as a required decision", () => {
+  const policy = deriveRepositoryInspectionConfig(
+    baselineWith(["lint"]),
+    envelopeWithManifest(ALL_SCRIPTS),
+  ).fixedPolicy!;
+  assertEquals(policy.commands.map((command) => command.id), [
+    "lint",
+    "rails",
+    "rails-integration-boundaries",
+    "rails-provider-literals",
+    "provider-conformance",
+  ]);
+  assertEquals(
+    policy.commands.find((command) => command.id === "rails")?.argv,
+    ["pnpm", "test:rails"],
+  );
+  assertEquals(
+    policy.decisions.map((decision) => [decision.commandId, decision.mode]),
+    policy.commands.map((command) => [command.id, "require"]),
+  );
+});
+
+test("the derived policy stops adding lanes at the policy command limit", () => {
+  const filler = Array.from(
+    { length: CHECK_POLICY_COMMAND_LIMIT - 1 },
+    (_, index) => `c${index}`,
+  );
+  const policy = deriveRepositoryInspectionConfig(
+    baselineWith(filler),
+    envelopeWithManifest(ALL_SCRIPTS),
+  ).fixedPolicy!;
+  assertEquals(policy.commands.length, CHECK_POLICY_COMMAND_LIMIT);
+  assertEquals(policy.commands.at(-1)?.id, "rails");
+  assertEquals(policy.decisions.length, CHECK_POLICY_COMMAND_LIMIT);
 });
 
 test(
