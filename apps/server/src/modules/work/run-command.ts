@@ -65,6 +65,7 @@ import {
   recordInputPaths,
   recordRunAttachments,
   resolveInputPaths,
+  readTaskAttachmentVersionIds,
   resolveRunAttachments,
 } from "./run-input-pins.ts";
 import { requestRunStart } from "./run-start.ts";
@@ -1768,7 +1769,11 @@ export async function createRunCommand(
     principalId,
     context,
     taskId: task.id,
-    versionIds: input.attachmentVersionIds ?? [],
+    versionIds: input.attachmentVersionIds ??
+      await readTaskAttachmentVersionIds(transaction, {
+        organizationId,
+        taskId: task.id,
+      }),
   });
 
   const pinBeforeAdmission = {

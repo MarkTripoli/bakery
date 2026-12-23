@@ -444,6 +444,28 @@ export async function attachmentByteLimit(
   return (await readStorageLimits(transaction, organizationId)).maxFileBytes;
 }
 
+export const maxTaskAttachmentsPerRun = 10;
+
+export async function readTaskAttachmentVersionIds(
+  transaction: PgTransactionClient,
+  options: { organizationId: string; taskId: string },
+): Promise<string[]> {
+  const found = await transaction.query<{ id: string }>(
+    `select version.id
+       from bakery.artifact_versions version
+       join bakery.artifacts artifact
+         on artifact.organization_id = version.organization_id
+        and artifact.id = version.artifact_id
+      where version.organization_id = $1 and artifact.task_id = $2
+        and artifact.artifact_type = 'attachment'
+        and version.publication_status = 'current'
+      order by artifact.created_at asc, artifact.id asc
+      limit ${maxTaskAttachmentsPerRun}`,
+    [options.organizationId, options.taskId],
+  );
+  return found.rows.map((row) => row.id);
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {

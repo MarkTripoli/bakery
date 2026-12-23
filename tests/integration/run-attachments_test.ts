@@ -10,6 +10,7 @@ import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { withRunAttachmentSlots } from "../../apps/server/src/modules/workflow-adapter/step-context-inputs.ts";
+import { readRunInputPins } from "../../apps/server/src/modules/work/run-input-pins.ts";
 import { readRunReferences } from "../../apps/server/src/modules/work/task-references.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
@@ -109,7 +110,7 @@ async function desk(fixture: WorkerFixture) {
       }),
       201,
     )).id;
-  const startRun = (taskId: string, attachmentVersionIds: string[]) =>
+  const startRun = (taskId: string, attachmentVersionIds?: string[]) =>
     apiCall(fixture, fixture, "POST", `/v1/tasks/${taskId}/runs`, {
       body: {
         workflowVersionId: versionId,
@@ -284,6 +285,48 @@ test("a run's first step is given the attached file versions it started with (#4
         }),
     );
     assertEquals(nearlyFull.length, 32);
+  }));
+
+test("a run started without attachment ids still gives its first step the task's attachment (#2352)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const notes = new TextEncoder().encode("Ship the retry on Friday.");
+    const artifact = await createArtifact(fixture, taskId, "meeting notes.txt");
+    const versionId = await publish(
+      fixture,
+      artifact.id,
+      await uploadBlob(fixture, notes),
+    );
+    const other = await createArtifact(fixture, taskId, "plan.md", "other");
+    await publish(
+      fixture,
+      other.id,
+      await uploadBlob(fixture, new TextEncoder().encode("Not an attachment.")),
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId),
+      201,
+    );
+
+    const { assignment } = await admitAndClaim(fixture, run.id);
+    assertEquals(
+      assignment.contextInputs?.map((pin) => [pin.slot, pin.path, pin.digest]),
+      [[
+        "attachment-1",
+        "attachment-1/meeting notes.txt",
+        await sha256Bytes(notes),
+      ]],
+    );
+    const pins = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        readRunInputPins(transaction, fixture.organizationId, run.id),
+    );
+    assertEquals(
+      pins.map((pin) => [pin.artifactId, pin.artifactVersionId]),
+      [[artifact.id, versionId]],
+    );
   }));
 
 test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
