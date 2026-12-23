@@ -464,7 +464,7 @@ function createCheckoutUpdater(
       if (env.now().getTime() - failedAt < UPDATE_RETRY_AFTER_MS) return;
       failedVersion = null;
     }
-    if (!host.isIdle() ||!(await host.beginRestart())) {
+    if (!host.isIdle() || !(await host.beginRestart())) {
       settle({ state: "waiting_for_idle", targetVersion: target });
       return;
     }

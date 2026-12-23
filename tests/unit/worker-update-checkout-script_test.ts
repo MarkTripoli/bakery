@@ -1,6 +1,6 @@
 import { assertEquals } from "../helpers/assert.ts";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,7 +42,7 @@ async function withFakeCheckout(
     first: string;
     second: string;
     run: (prefix: string) => ReturnType<typeof spawnSync>;
-  }) => Promise<void>,
+  }) => void | Promise<void>,
 ) {
   const directory = await makeTempDir({ prefix: "bakery-checkout-script-" });
   try {
@@ -56,16 +56,8 @@ async function withFakeCheckout(
     const second = await commitFile(upstream, "b.txt", "two");
     const request = join(state, "update-request.json");
     const run = (prefix: string) => {
-      execFileSync("bash", [
-        "-c",
-        `printf '{"checkout":"%s"}\\n' "$1" > "$2"`,
-        "write",
-        prefix,
-        request,
-      ]);
-      return spawnSync("bash", [SCRIPT, checkout, request], {
-        encoding: "utf8",
-      });
+      writeFileSync(request, `{"checkout":"${prefix}"}\n`);
+      return spawnSync(SCRIPT, [checkout, request], { encoding: "utf8" });
     };
     await work({ checkout, state, request, first, second, run });
   } finally {
@@ -74,7 +66,7 @@ async function withFakeCheckout(
 }
 
 test("the checkout moves to the server's build and the request is removed", () =>
-  withFakeCheckout(async ({ checkout, request, second, run }) => {
+  withFakeCheckout(({ checkout, request, second, run }) => {
     const result = run(second.slice(0, 12));
     assertEquals(result.status, 0);
     assertEquals(git(checkout, "rev-parse", "HEAD"), second);
@@ -92,7 +84,7 @@ test("a dirty checkout is refused and keeps its commit", () =>
   }));
 
 test("a build the repository does not have is refused and keeps its commit", () =>
-  withFakeCheckout(async ({ checkout, request, first, run }) => {
+  withFakeCheckout(({ checkout, request, first, run }) => {
     const result = run("0123456789ab");
     assertEquals(result.status, 1);
     assertEquals(git(checkout, "rev-parse", "HEAD"), first);
