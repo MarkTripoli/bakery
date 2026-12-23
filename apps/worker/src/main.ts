@@ -61,6 +61,7 @@ import { createEvaluationExecutor } from "./evaluation-executor.ts";
 import { createPiHarnessExecutor } from "./pi-harness.ts";
 import { designToolAvailableFrom } from "./harness-rpi.ts";
 import { createClaudeHarnessExecutor } from "./claude-harness.ts";
+import { createAskPerson, STEP_QUESTION_STEP_KEY } from "./step-question.ts";
 import { createToolGatewayFactory } from "./tool-gateway.ts";
 import { BROWSER_CAPABILITY, playwrightBrowserRunner } from "./mock-render.ts";
 import {
@@ -611,6 +612,24 @@ export async function main(
         accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
         readModelKey,
+        askPersonFor: (assignment) => {
+          const proof = attemptProofOf(assignment);
+          if (proof === null) return undefined;
+          return createAskPerson({
+            ask: (question, signal) =>
+              client.askStepQuestion(assignment.attemptId, proof, {
+                stepKey: STEP_QUESTION_STEP_KEY,
+                ...question,
+              }, signal),
+            takeReply: (questionId, signal) =>
+              client.takeStepQuestionReply(
+                assignment.attemptId,
+                proof,
+                questionId,
+                signal,
+              ),
+          });
+        },
         onSignInExpired: claudeSignInRejected,
         // The design tool is a capability binding (#436): a Paper connection
         // bound to the step, its seat or its agent reaches the session through

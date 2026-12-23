@@ -2087,6 +2087,69 @@ export class WorkerApiClient {
     );
   }
 
+  async askStepQuestion(
+    attemptId: string,
+    proof: AttemptProof,
+    question: {
+      readonly stepKey: string;
+      readonly prompt: string;
+      readonly options?: readonly { id: string; label: string }[];
+      readonly allowFreeText?: boolean;
+      readonly harnessSessionId: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ questionId: string }> {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/step-questions`,
+      {
+        body: question,
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      contractSchemas.WorkerStepQuestionAsked,
+      response.value,
+      "WORKER_RESPONSE_STEP_QUESTION_INVALID",
+    ) as { questionId: string };
+  }
+
+  async takeStepQuestionReply(
+    attemptId: string,
+    proof: AttemptProof,
+    questionId: string,
+    signal?: AbortSignal,
+  ): Promise<{
+    state: "pending" | "answered" | "taken" | "terminal";
+    answer: { optionId?: string; text?: string } | null;
+    reason: string | null;
+  }> {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/step-questions/${
+        encodeURIComponent(questionId)
+      }/reply-takes`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      contractSchemas.WorkerStepQuestionReply,
+      response.value,
+      "WORKER_RESPONSE_STEP_QUESTION_REPLY_INVALID",
+    ) as {
+      state: "pending" | "answered" | "taken" | "terminal";
+      answer: { optionId?: string; text?: string } | null;
+      reason: string | null;
+    };
+  }
+
   async renewLease(
     attemptId: string,
     body: LeaseRenewalRequest,

@@ -104,6 +104,11 @@ import {
 } from "./harness-common.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {
+  type AskPerson,
+  parseStepQuestion,
+  STEP_QUESTION_INSTRUCTION,
+} from "./step-question.ts";
+import {
   CHECKPOINT_EDIT_TOOLS,
   checkpointWhile,
   harnessCheckpoints,
@@ -277,6 +282,7 @@ export type ClaudeHarnessOptions = {
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
   readonly readModelKey?: ReadModelKey;
+  readonly askPersonFor?: (assignment: JobAssignment) => AskPerson | undefined;
   readonly onSignInExpired?: () => void;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
@@ -1930,7 +1936,10 @@ async function executeClaudeHarness(
     }
     const model = claudeModelFor(assignment, options.model);
     let retried = false;
-    let turnPrompt = `${prompt}${context.promptSection}`;
+    const askPerson = options.askPersonFor?.(assignment);
+    let turnPrompt = `${prompt}${context.promptSection}${
+      askPerson === undefined ? "" : `\n\n${STEP_QUESTION_INSTRUCTION}`
+    }`;
     let patchSecrets: string[] = [];
     for (;;) {
       const args = [
@@ -2125,6 +2134,38 @@ async function executeClaudeHarness(
         ...refreshedSecrets,
       ];
       restore.secrets = patchSecrets;
+      const question = askPerson === undefined
+        ? undefined
+        : parseStepQuestion(claudeFinalText(parser.state));
+      if (askPerson !== undefined && question !== undefined) {
+        let outcome: Awaited<ReturnType<AskPerson>>;
+        try {
+          outcome = await askPerson({ question, sessionId, signal });
+        } catch {
+          outcome = signal.aborted
+            ? { state: "canceled" }
+            : { state: "terminal", reason: "unreachable" };
+        }
+        if (outcome.state === "canceled" || signal.aborted) {
+          return harnessCanceledOutcome("not-needed");
+        }
+        if (outcome.state === "terminal") {
+          return claudeHarnessFault(
+            "CLAUDE_HARNESS_QUESTION_UNANSWERED",
+            `The question to the person ended without a reply (${outcome.reason}).`,
+            409,
+            false,
+            parser.state.apiRetryEvents,
+          );
+        }
+        turnPrompt = outcome.reply;
+        resumeSession = sessionId;
+        parser = new ClaudeStreamParser(
+          options.eventRecorder,
+          checkpoints.request,
+        );
+        continue;
+      }
       if (repair !== undefined) {
         const stale = await applyRepairMoves(
           worktree,
