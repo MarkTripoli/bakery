@@ -1,5 +1,4 @@
 alter table bakery.questions
-  add column step_key text,
   add column harness_session_id uuid,
   add column answer_taken_at timestamptz,
   add constraint questions_harness_session_fk

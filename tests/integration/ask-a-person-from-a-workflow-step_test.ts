@@ -134,7 +134,7 @@ async function askStepQuestion(
     worker,
     assignment,
     "step-questions",
-    { stepKey: "deploy", prompt: PROMPT },
+    { stepKey: "deploy", prompt: PROMPT, allowFreeText: true },
   );
   assertEquals(response.status, 200, await response.clone().text());
   const body = await response.json() as { questionId: string };
@@ -228,12 +228,52 @@ test("a reply to a step question is taken exactly once", async () => {
     assertEquals(answered.status, 200, await answered.clone().text());
     await answered.body?.cancel();
 
+    const audit = await fixture.pgDatabase.query<
+      { step_key: string | null; resumed: string | null }
+    >(
+      `select details->>'stepKey' as step_key, details->>'resumed' as resumed
+         from bakery.audit_events
+        where resource_id = $1 and details ? 'resumed'`,
+      [questionId],
+    );
+    assertEquals(audit.rows, [{ step_key: "deploy", resumed: "false" }]);
+
     const first = await takeReply(fixture, worker, assignment, questionId);
     assertEquals(first.state, "answered");
     assertEquals(first.answer, { text: "staging" });
     const second = await takeReply(fixture, worker, assignment, questionId);
     assertEquals(second.state, "taken");
     assertEquals(second.answer, null);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a step question naming a session outside its run is refused", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const { fixture, worker, assignment } = await openStepScenario(
+      f,
+      "step-question-foreign-session",
+    );
+    const response = await attemptRequest(
+      fixture,
+      worker,
+      assignment,
+      "step-questions",
+      {
+        stepKey: "deploy",
+        prompt: PROMPT,
+        harnessSessionId: crypto.randomUUID(),
+      },
+    );
+    assertEquals(response.status, 404, await response.clone().text());
+    await response.body?.cancel();
+    const stored = await fixture.pgDatabase.query(
+      `select 1 from bakery.questions where prompt = $1`,
+      [PROMPT],
+    );
+    assertEquals(stored.rows.length, 0);
   } finally {
     await f.cleanup();
   }

@@ -67,6 +67,27 @@ async function attemptTask(
   return row;
 }
 
+async function assertSessionOfRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: AttemptTask,
+  harnessSessionId: string,
+): Promise<void> {
+  const result = await transaction.query(
+    `select 1
+       from bakery.agent_sessions session
+       left join bakery.run_steps step
+         on step.organization_id = session.organization_id
+        and step.id = session.run_step_id
+      where session.organization_id = $1 and session.id = $2
+        and (step.run_id = $3 or session.conversation_id = $4)`,
+    [organizationId, harnessSessionId, task.run_id, task.conversation_id],
+  );
+  if (result.rows.length === 0) {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+}
+
 function noStore(response: Response): Response {
   response.headers.set("Cache-Control", "no-store");
   return response;
@@ -86,6 +107,15 @@ export async function workerStepQuestionRoute(
         attempt.organization_id,
         attempt.job_id,
       );
+      const harnessSessionId = input.harnessSessionId ?? null;
+      if (harnessSessionId !== null) {
+        await assertSessionOfRun(
+          transaction,
+          attempt.organization_id,
+          task,
+          harnessSessionId,
+        );
+      }
       const [id] = await createQuestionsForTurn(transaction, {
         organizationId: attempt.organization_id,
         conversationId: task.conversation_id,
@@ -100,7 +130,7 @@ export async function workerStepQuestionRoute(
         step: {
           runId: task.run_id,
           stepKey: input.stepKey,
-          harnessSessionId: input.harnessSessionId ?? null,
+          harnessSessionId,
         },
       });
       if (id === undefined) throw new StandardError({ code: "INTERNAL" });

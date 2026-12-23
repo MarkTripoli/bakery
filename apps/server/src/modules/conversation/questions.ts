@@ -620,11 +620,7 @@ export async function answerQuestion(
     eventType: "question.answered",
     aggregateId: answered.id,
     aggregateVersion: answered.version,
-    payload: {
-      questionId: answered.id,
-      runId: answered.run_id,
-      ...stepKeyDetail(answered),
-    },
+    payload: { questionId: answered.id, runId: answered.run_id },
     traceId: context.traceId,
   });
   const resumed = answered.step_key === null
