@@ -8,6 +8,12 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  type AffectedTestSource,
+  readLaneTests,
+  selectAffectedTests,
+} from "./check-affected-tests.ts";
+import type { ChangedTestLane } from "./check-changed-tests.ts";
 import type { CheckLaunch } from "./check-network.ts";
 import { tryLockExclusive } from "./os-file-lock.ts";
 import {
@@ -153,6 +159,54 @@ export function selectChangedBrowserSpecs(
     run: specs.slice(0, BROWSER_SPEC_FILE_LIMIT),
     skipped: Math.max(0, specs.length - BROWSER_SPEC_FILE_LIMIT),
   };
+}
+
+const BROWSER_SPEC_LANE: ChangedTestLane = {
+  prefixes: [`${WEB_DIRECTORY}tests/`],
+  owns: isBrowserSpecPath,
+};
+
+export function selectBrowserSpecs(
+  changed: readonly string[],
+  sources: readonly AffectedTestSource[],
+): BrowserSpecSelection {
+  const covering = selectAffectedTests({
+    changed: changed.filter((path) => path.startsWith(WEB_DIRECTORY)),
+    tests: sources.filter((source) => isBrowserSpecPath(source.path)),
+  });
+  const coveringFiles = covering.kind === "tests" ? covering.files : [];
+  const coveringOverflow = covering.kind === "tests" ? covering.overflow : 0;
+  const specs = [
+    ...new Set([...changedBrowserSpecs(changed), ...coveringFiles]),
+  ].sort();
+  return {
+    run: specs.slice(0, BROWSER_SPEC_FILE_LIMIT),
+    skipped: Math.max(0, specs.length - BROWSER_SPEC_FILE_LIMIT) +
+      coveringOverflow,
+  };
+}
+
+export async function planBrowserSpecs(input: {
+  readonly worktree: string;
+  readonly changed: readonly string[];
+  readonly gitMs: number;
+  readonly signal: AbortSignal;
+}): Promise<BrowserSpecSelection | "aborted"> {
+  const touchesWeb = input.changed.some((path) =>
+    path.startsWith(WEB_DIRECTORY)
+  );
+  if (!touchesWeb) return selectChangedBrowserSpecs(input.changed);
+  const sources = await readLaneTests(
+    input.worktree,
+    BROWSER_SPEC_LANE,
+    input.gitMs,
+    input.signal,
+  );
+  if (sources === "aborted") return "aborted";
+  return selectBrowserSpecs(
+    input.changed,
+    sources === "unavailable" ? [] : sources,
+  );
 }
 
 export function browserSpecArgv(specs: readonly string[]): string[] {

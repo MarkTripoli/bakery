@@ -103,7 +103,7 @@ import {
   type BrowserSpecRunner,
   browserSpecStatusReport,
   browserSpecVerdicts,
-  selectChangedBrowserSpecs,
+  planBrowserSpecs,
 } from "./check-browser-specs.ts";
 import {
   type CheckLaunch,
@@ -1494,11 +1494,20 @@ async function executeCheck(
                 }
               }
             }
-            const browserSelection = lane === undefined ||
+            const plannedBrowserSpecs = lane === undefined ||
                 browserSpecsHandled || typeof changed !== "object" ||
                 changed === null
               ? null
-              : selectChangedBrowserSpecs(changed);
+              : await planBrowserSpecs({
+                worktree: layout.worktree,
+                changed,
+                gitMs: limits.gitMs,
+                signal,
+              });
+            if (plannedBrowserSpecs === "aborted") {
+              return provenCanceledOutcome();
+            }
+            const browserSelection = plannedBrowserSpecs;
             const browserSpecs = browserSelection?.run ?? [];
             if (browserSpecs.length > 0) browserSpecsHandled = true;
             const browser = browserSpecs.length === 0 ||
@@ -1566,7 +1575,10 @@ async function executeCheck(
                 }${
                   browserSpecStatusReport(
                     browserSpecVerdicts(
-                      Array.isArray(changed) ? changed : [],
+                      [
+                        ...(Array.isArray(changed) ? changed : []),
+                        ...browserSpecs,
+                      ],
                       browser,
                     ),
                   )

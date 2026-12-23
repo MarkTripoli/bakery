@@ -144,6 +144,26 @@ test("the review counts a changed spec no check reported as not run and the wors
   ]);
 });
 
+test("a covering spec a check reported failed is a checks finding although the spec is unchanged", () => {
+  const verdicts = reviewedBrowserSpecVerdicts(
+    ["apps/web/src/pages/Tasks.tsx"],
+    [browserSpecStatusReport([{ spec: TASKS, status: "failed" }])],
+  );
+  assertEquals(verdicts, [{ spec: TASKS, status: "failed" }]);
+  assertEquals(
+    browserSpecFindings(verdicts).map(({ category, title, path }) => ({
+      category,
+      title,
+      path,
+    })),
+    [{
+      category: "checks",
+      title: BROWSER_SPEC_FAILED_TITLE,
+      path: TASKS,
+    }],
+  );
+});
+
 test("a changed spec that did not run or failed is a blocking finding and fails the review", async () => {
   const verdicts = [
     { spec: MENU, status: "failed" },
