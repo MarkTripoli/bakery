@@ -466,7 +466,7 @@ function safeSegment(value: string | undefined): value is string {
 }
 
 /** The last bytes of a stream, bounded; the head is dropped as new bytes arrive. */
-class TailBuffer {
+export class TailBuffer {
   #chunks: Uint8Array[] = [];
   #size = 0;
   #truncated = false;
@@ -505,7 +505,7 @@ class TailBuffer {
   }
 }
 
-type CommandRun =
+export type CommandRun =
   | { readonly kind: "not_started" }
   | {
     readonly kind: "aborted";
@@ -731,7 +731,7 @@ function evidenceJson(value: unknown): string {
   );
 }
 
-type Observed = {
+export type Observed = {
   readonly result: CheckResult;
   readonly reason: CheckReason;
   readonly exitCode: number | null;
@@ -779,6 +779,22 @@ function observedFrom(
     result: "failed",
     reason: "exit_nonzero",
     exitCode: run.code >= 1 && run.code <= 255 ? run.code : null,
+  };
+}
+
+export function observedWithSetup(
+  run: Extract<CommandRun, { kind: "finished" }>,
+  allowed: readonly string[],
+): Observed {
+  const observed = observedFrom(run);
+  if (setupFailureOf(run) === undefined) {
+    return withBlockedHosts(observed, allowed);
+  }
+  return {
+    ...observed,
+    result: "unavailable",
+    reason: "setup_failed",
+    exitCode: null,
   };
 }
 
@@ -1262,12 +1278,8 @@ async function executeCheck(
               run.kind === "finished" && run.breach !== null &&
               run.teardown.status === "unconfirmed"
             ) return harnessTeardownFault("CHECK", run.teardown);
-            const setupFailure = setupFailureOf(run);
-            if (setupFailure !== undefined) {
-              return setupFailureOutcome(setupFailure);
-            }
             observed = run.kind === "finished"
-              ? withBlockedHosts(observedFrom(run), hosts)
+              ? observedWithSetup(run, hosts)
               : notRun("command_not_started");
             if (
               followUpArgv !== null && run.kind === "finished" &&
@@ -1292,18 +1304,11 @@ async function executeCheck(
                 extra.kind === "finished" && extra.breach !== null &&
                 extra.teardown.status === "unconfirmed"
               ) return harnessTeardownFault("CHECK", extra.teardown);
-              const extraSetupFailure = setupFailureOf(extra);
-              if (extraSetupFailure !== undefined) {
-                return setupFailureOutcome(extraSetupFailure);
-              }
               if (extra.kind === "not_started") {
                 observed = notRun("command_not_started");
               }
               if (extra.kind === "finished") {
-                const extraObserved = withBlockedHosts(
-                  observedFrom(extra),
-                  hosts,
-                );
+                const extraObserved = observedWithSetup(extra, hosts);
                 observed = {
                   ...extraObserved,
                   durationMs: observed.durationMs + extraObserved.durationMs,
