@@ -487,6 +487,7 @@ export async function inspectTrustedRepositorySource(
     const skipped = new SkippedEntries();
     let treeCount = 0;
     let treeBytes = 0;
+    const treeReads = new Map<string, Promise<Uint8Array>>();
     const visitTree = async (
       treeId: string,
       prefix: string,
@@ -494,13 +495,19 @@ export async function inspectTrustedRepositorySource(
     ): Promise<void> => {
       controller.signal.throwIfAborted();
       if (++treeCount > LIMITS.trees) fail("source_limit");
-      const bytes = await readObject(
-        path,
-        treeId,
-        "tree",
-        LIMITS.treeBytes - treeBytes,
-        controller.signal,
-      );
+      let treeRead = treeReads.get(treeId);
+      if (!treeRead) {
+        treeRead = readObject(
+          path,
+          treeId,
+          "tree",
+          LIMITS.treeBytes,
+          controller.signal,
+        );
+        treeReads.set(treeId, treeRead);
+      }
+      const bytes = await treeRead;
+      if (treeBytes + bytes.length > LIMITS.treeBytes) fail("source_limit");
       treeBytes += bytes.length;
       let offset = 0;
       const names = new Set<string>();
