@@ -44,7 +44,7 @@ import {
   NoticeButton,
 } from "../components/new-task/new-task-form.tsx";
 import { Notice } from "./task-conversation/Notice.tsx";
-import type { RunCreate, TaskCreate } from "../api/client.ts";
+import type { ApiFailure, RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   agentDefaultOptionsQueryOptions,
@@ -140,6 +140,11 @@ import { savesTo, useTargetFile } from "./task-targets/use-task-target.ts";
 import { PageWithRail } from "@/components/page-rail/page-rail";
 import { NewTaskRail } from "./page-rails.tsx";
 import { useEarlierBrief } from "./task-targets/use-earlier-brief.ts";
+import {
+  RepositoryCheckNextStep,
+  type RepositoryCheckReason,
+  repositoryCheckReasonOf,
+} from "./repository-check-reason.tsx";
 
 type Values = TaskComposerValues;
 
@@ -182,6 +187,20 @@ type RefusedTask = Readonly<{
   formKey: string;
   attachmentVersionIds: readonly string[];
 }>;
+
+type NotStartedReason = RepositoryCheckReason | "unavailable";
+
+type NotStartedRun = Readonly<{
+  taskId: string;
+  conversationId: string;
+  repositoryId: string | null;
+  published?: readonly string[];
+  reason: NotStartedReason;
+}>;
+
+function notStartedReasonOf(failure: ApiFailure): NotStartedReason {
+  return repositoryCheckReasonOf(failure) ?? "unavailable";
+}
 
 function refusalFormKey(submission: ComposerSubmission): string {
   return JSON.stringify({
@@ -326,6 +345,7 @@ export function NewTaskComposer(
   >(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const refusedTask = useRef<RefusedTask | null>(null);
+  const [notStarted, setNotStarted] = useState<NotStartedRun | null>(null);
   const [uploads] = useState(() =>
     draft.current?.uploads ??
       attachmentUploads(api.files, organizationId ?? "")
@@ -713,6 +733,20 @@ export function NewTaskComposer(
   ) => {
     if (organizationId === null) return;
     const { brief, run, attachments = [] } = current.submission;
+    const holdSavedTask = (
+      failure: ApiFailure,
+      published?: readonly string[],
+    ) => {
+      if (failure.kind !== "problem") return setPhase("unknown");
+      setNotStarted({
+        taskId,
+        conversationId,
+        repositoryId: current.submission.task.repositoryId ?? null,
+        reason: notStartedReasonOf(failure),
+        ...(published === undefined ? {} : { published }),
+      });
+      setPhase("notStarted");
+    };
     const published: Awaited<ReturnType<typeof publishAttachments>> =
       alreadyPublished === undefined
         ? await publishAttachments(api.files, {
@@ -724,7 +758,7 @@ export function NewTaskComposer(
         : { ok: true, data: alreadyPublished };
     if (!alive.current) return;
     if (!published.ok && classifyFailure(published.error) === "unknown") {
-      return setPhase("unknown");
+      return holdSavedTask(published.error);
     }
     const started = run !== null && published.ok
       ? await api.createRun({
@@ -751,7 +785,10 @@ export function NewTaskComposer(
     if (
       started && !started.ok && classifyFailure(started.error) === "unknown"
     ) {
-      return setPhase("unknown");
+      return holdSavedTask(
+        started.error,
+        published.ok ? published.data : undefined,
+      );
     }
     const refusedTools = started && !started.ok && media !== undefined
       ? mediaRefusal(started.error)
@@ -992,12 +1029,31 @@ export function NewTaskComposer(
 
   const retry = () => {
     const current = record.current;
-    // A frozen submission replays with its own keys and bodies; after a
-    // definitive error there is none, and the current fields start afresh.
+    const saved = notStarted;
+    setNotStarted(null);
+    if (current?.submission && saved !== null) {
+      setPhase("submitting");
+      return void start(
+        { ...current, submission: current.submission },
+        saved.taskId,
+        saved.conversationId,
+        saved.published,
+      );
+    }
     if (current?.submission) {
       return void send({ ...current, submission: current.submission });
     }
     submit();
+  };
+
+  const openSavedTask = () => {
+    if (notStarted === null) return;
+    if (intentKey !== null) clearIntent(store, intentKey);
+    record.current = null;
+    void navigate({
+      to: "/tasks/$taskId",
+      params: { taskId: notStarted.taskId },
+    });
   };
 
   const addFiles = (files: readonly File[]) => {
@@ -1005,7 +1061,8 @@ export function NewTaskComposer(
     setOverflowed(files.length > room);
     uploads.add(files.slice(0, Math.max(room, 0)), { kind: "attachment" });
   };
-  const sent = phase === "submitting" || phase === "unknown"
+  const sent = phase === "submitting" || phase === "unknown" ||
+      phase === "notStarted"
     ? record.current?.submission?.attachments ?? attachedFiles(uploads)
     : null;
   const adding = view === "ready" && sent === null && phase !== "forbidden"
@@ -1599,6 +1656,24 @@ export function NewTaskComposer(
           setupReasons={firstStep === undefined ? setupReasons : []}
           submitBlock={submitBlock}
           submitState={phase}
+          notStarted={notStarted === null ? undefined : {
+            reason: (
+              <span data-ui-region="run-not-started">
+                {t("tasks.composer.notStarted")}{" "}
+                {notStarted.reason === "unavailable"
+                  ? t("tasks.composer.notStarted.unavailable")
+                  : (
+                    <RepositoryCheckNextStep
+                      reason={notStarted.reason}
+                      repositoryId={notStarted.repositoryId}
+                    />
+                  )}
+              </span>
+            ),
+            retryLabel: t("tasks.composer.notStarted.retry"),
+            openLabel: t("tasks.composer.notStarted.open"),
+            onOpen: openSavedTask,
+          }}
           descriptionError={descriptionCount === null
             ? undefined
             : t("tasks.composer.descriptionTooLong", {

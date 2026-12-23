@@ -1468,7 +1468,10 @@ export async function refreshBaseForRun(
   if (result.outcome === "check_refused" && result.check === null) {
     throw new StandardError({
       code: "DEPENDENCY_UNAVAILABLE",
-      params: { reason: "base_refresh_failed", outcome: result.outcome },
+      params: {
+        reason: result.refusal ?? "repository_check_refused",
+        outcome: result.outcome,
+      },
     });
   }
   return result;
