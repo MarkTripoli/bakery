@@ -965,8 +965,7 @@ export function isStreamFault(code: unknown): boolean {
   return typeof code === "string" && STREAM_FAULT_CODES.includes(code);
 }
 export const STEP_FAULT_BACKOFF_SECONDS = 30;
-const UNANSWERED_QUESTION_FAULT_CODE =
-  "CLAUDE_HARNESS_QUESTION_UNANSWERED";
+const UNANSWERED_QUESTION_FAULT_CODE = "CLAUDE_HARNESS_QUESTION_UNANSWERED";
 
 function usageForbidsStepRetry(options: {
   usageRecorded?: boolean;
