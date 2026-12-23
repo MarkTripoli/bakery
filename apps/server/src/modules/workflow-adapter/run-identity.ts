@@ -4,10 +4,16 @@ export function withRunIdentity<T extends object>(
     action: string;
     startFresh: boolean;
     continueFrom?: string;
+    stepTimeLimitMs?: number;
     repository: boolean;
     runId: string;
   },
-): T & { startFresh?: true; continueFrom?: string; bakeryRunId?: string } {
+): T & {
+  startFresh?: true;
+  continueFrom?: string;
+  stepTimeLimitMs?: number;
+  bakeryRunId?: string;
+} {
   const implement = run.action === "harness.implement";
   const fresh = implement && run.startFresh
     ? { ...input, startFresh: true as const }
@@ -16,7 +22,10 @@ export function withRunIdentity<T extends object>(
       run.continueFrom !== undefined
     ? { ...fresh, continueFrom: run.continueFrom }
     : fresh;
-  return run.action.startsWith("harness.") && run.repository
-    ? { ...continued, bakeryRunId: run.runId }
+  const limited = implement && run.stepTimeLimitMs !== undefined
+    ? { ...continued, stepTimeLimitMs: run.stepTimeLimitMs }
     : continued;
+  return run.action.startsWith("harness.") && run.repository
+    ? { ...limited, bakeryRunId: run.runId }
+    : limited;
 }

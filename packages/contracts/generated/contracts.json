@@ -8445,6 +8445,56 @@
     },
     {
       "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/step-questions",
+      "action": "worker.stepQuestion",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WorkerStepQuestion",
+      "output": "WorkerStepQuestionAsked",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Each call stores a new question in the task's conversation",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": false
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/step-questions/{questionId}/reply-takes",
+      "action": "worker.stepQuestionReply",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerStepQuestionReply",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Compare-and-set: the first take returns the reply, later takes return taken",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": false
+    },
+    {
+      "group": "Worker protocol",
       "method": "GET",
       "path": "/v1/worker/attempts/{id}/model-key",
       "action": "worker.modelKey",
@@ -41924,6 +41974,142 @@
           }
         }
       },
+      "/v1/worker/attempts/{id}/step-questions": {
+        "post": {
+          "operationId": "worker.stepQuestion",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerStepQuestionAsked"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, LEASE_EXPIRED, LEASE_FENCED)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerStepQuestion"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/worker/attempts/{id}/step-questions/{questionId}/reply-takes": {
+        "post": {
+          "operationId": "worker.stepQuestionReply",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "questionId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerStepQuestionReply"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, LEASE_EXPIRED, LEASE_FENCED)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdPath"
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/worker/attempts/{id}/model-key": {
         "get": {
           "operationId": "worker.modelKey",
@@ -75147,6 +75333,8 @@
                 "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
+                "worker.stepQuestion",
+                "worker.stepQuestionReply",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -98619,6 +98807,197 @@
           ],
           "additionalProperties": false,
           "description": "Recover one stored execution-owned transcript publication after lease expiry; only the authenticated worker host bound to the grant may request it."
+        },
+        "WorkerStepQuestion": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "stepKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The workflow step asking the question; the person's reply is recorded against it. WorkerStepQuestion.stepKey must contain at least 1 characters. WorkerStepQuestion.stepKey must contain at most 200 characters."
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "Question text shown in the task chat. WorkerStepQuestion.prompt must contain at least 1 characters. WorkerStepQuestion.prompt must contain at most 4000 characters."
+            },
+            "options": {
+              "description": "Optional closed set of answers: one to ten objects with id and label. WorkerStepQuestion.options must contain at most 8000 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkerStepQuestion____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/WorkerStepQuestion____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 8000
+            },
+            "allowFreeText": {
+              "description": "Whether a free-text reply is accepted besides the options.",
+              "type": "boolean"
+            },
+            "harnessSessionId": {
+              "description": "The harness session that asked, kept with the question.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "expiresInSeconds": {
+              "description": "Seconds until the question expires; defaults to seven days. WorkerStepQuestion.expiresInSeconds must be at least 1. WorkerStepQuestion.expiresInSeconds must be at most 604800.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 604800
+            }
+          },
+          "required": [
+            "stepKey",
+            "prompt"
+          ],
+          "additionalProperties": false,
+          "description": "A running workflow step's question for a person, stored in the conversation of the task the attempt belongs to. The run, task and conversation come from the leased attempt, never from this body."
+        },
+        "WorkerStepQuestion____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkerStepQuestion____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkerStepQuestion____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkerStepQuestion____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkerStepQuestion____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
         },
         "WorkerOutputRevoke": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -135186,6 +135565,8 @@
                 "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
+                "worker.stepQuestion",
+                "worker.stepQuestionReply",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -135988,6 +136369,8 @@
                 "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
+                "worker.stepQuestion",
+                "worker.stepQuestionReply",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -136790,6 +137173,8 @@
                 "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
+                "worker.stepQuestion",
+                "worker.stepQuestionReply",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -187392,6 +187777,8 @@
                       "worker.repositoryBaseBundle",
                       "worker.tools.secrets",
                       "worker.attemptAccountPlacement",
+                      "worker.stepQuestion",
+                      "worker.stepQuestionReply",
                       "worker.modelKey",
                       "worker.context",
                       "worker.plugin.broker",
@@ -336920,6 +337307,219 @@
           "additionalProperties": false,
           "description": "Acknowledgment of a startup report: recorded for the first report with a setup code, already_recorded for any later one."
         },
+        "WorkerStepQuestionAsked": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "questionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The stored question; the worker polls its reply with this id."
+            }
+          },
+          "required": [
+            "questionId"
+          ],
+          "additionalProperties": false,
+          "description": "Acknowledgment that a workflow step's question was stored in the task's conversation."
+        },
+        "WorkerStepQuestionReply": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "answered",
+                "taken",
+                "terminal"
+              ],
+              "description": "pending while the question is open, answered for the first take, taken afterwards, terminal when it can never be answered."
+            },
+            "answer": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "JSON string value."
+                    },
+                    {
+                      "type": "number",
+                      "description": "JSON number value."
+                    },
+                    {
+                      "type": "boolean",
+                      "description": "JSON boolean value."
+                    },
+                    {
+                      "type": "null",
+                      "description": "JSON null value."
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkerStepQuestionReply____schema0"
+                      },
+                      "description": "JSON array value."
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "description": "JSON object key."
+                      },
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/WorkerStepQuestionReply____schema0"
+                      },
+                      "description": "JSON object value."
+                    }
+                  ],
+                  "description": "The person's reply, present only with state answered."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "WorkerStepQuestionReply.answer may be null in this transport value."
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The question's final status, present only with state terminal."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "WorkerStepQuestionReply.reason may be null in this transport value."
+            }
+          },
+          "required": [
+            "state",
+            "answer",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "The result of taking a step question's reply: pending until a person answers, answered once with the reply, taken for every later call, terminal when the question expired or was withdrawn."
+        },
+        "WorkerStepQuestionReply____schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkerStepQuestionReply____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkerStepQuestionReply____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkerStepQuestionReply____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkerStepQuestionReply____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
         "WorkerLinkRequestPollResult": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -362252,6 +362852,8 @@
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.stepQuestion",
+            "worker.stepQuestionReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -385794,6 +386396,199 @@
       ],
       "additionalProperties": false,
       "description": "Recover one stored execution-owned transcript publication after lease expiry; only the authenticated worker host bound to the grant may request it."
+    },
+    "WorkerStepQuestion": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "stepKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The workflow step asking the question; the person's reply is recorded against it. WorkerStepQuestion.stepKey must contain at least 1 characters. WorkerStepQuestion.stepKey must contain at most 200 characters."
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Question text shown in the task chat. WorkerStepQuestion.prompt must contain at least 1 characters. WorkerStepQuestion.prompt must contain at most 4000 characters."
+        },
+        "options": {
+          "description": "Optional closed set of answers: one to ten objects with id and label. WorkerStepQuestion.options must contain at most 8000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 8000
+        },
+        "allowFreeText": {
+          "description": "Whether a free-text reply is accepted besides the options.",
+          "type": "boolean"
+        },
+        "harnessSessionId": {
+          "description": "The harness session that asked, kept with the question.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "expiresInSeconds": {
+          "description": "Seconds until the question expires; defaults to seven days. WorkerStepQuestion.expiresInSeconds must be at least 1. WorkerStepQuestion.expiresInSeconds must be at most 604800.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800
+        }
+      },
+      "required": [
+        "stepKey",
+        "prompt"
+      ],
+      "additionalProperties": false,
+      "description": "A running workflow step's question for a person, stored in the conversation of the task the attempt belongs to. The run, task and conversation come from the leased attempt, never from this body.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
     },
     "WorkerOutputRevoke": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -422489,6 +423284,8 @@
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.stepQuestion",
+            "worker.stepQuestionReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -423291,6 +424088,8 @@
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.stepQuestion",
+            "worker.stepQuestionReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -424093,6 +424892,8 @@
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.stepQuestion",
+            "worker.stepQuestionReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -474845,6 +475646,8 @@
                   "worker.repositoryBaseBundle",
                   "worker.tools.secrets",
                   "worker.attemptAccountPlacement",
+                  "worker.stepQuestion",
+                  "worker.stepQuestionReply",
                   "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
@@ -624554,6 +625357,221 @@
       ],
       "additionalProperties": false,
       "description": "Acknowledgment of a startup report: recorded for the first report with a setup code, already_recorded for any later one."
+    },
+    "WorkerStepQuestionAsked": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The stored question; the worker polls its reply with this id."
+        }
+      },
+      "required": [
+        "questionId"
+      ],
+      "additionalProperties": false,
+      "description": "Acknowledgment that a workflow step's question was stored in the task's conversation."
+    },
+    "WorkerStepQuestionReply": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "answered",
+            "taken",
+            "terminal"
+          ],
+          "description": "pending while the question is open, answered for the first take, taken afterwards, terminal when it can never be answered."
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "The person's reply, present only with state answered."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerStepQuestionReply.answer may be null in this transport value."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The question's final status, present only with state terminal."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerStepQuestionReply.reason may be null in this transport value."
+        }
+      },
+      "required": [
+        "state",
+        "answer",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "The result of taking a step question's reply: pending until a person answers, answered once with the reply, taken for every later call, terminal when the question expired or was withdrawn.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
     },
     "WorkerLinkRequestPollResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
