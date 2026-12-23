@@ -123,6 +123,22 @@ export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
   ].sort(),
 );
 
+export function providerQuotaBlockedSql(jobAlias: string): string {
+  return `exists (
+           select 1
+             from bakery.provider_routes quota_route
+             join bakery.model_provider_accounts quota_account
+               on quota_account.organization_id = quota_route.organization_id
+              and quota_account.id = quota_route.provider_account_id
+            where quota_route.organization_id = ${jobAlias}.organization_id
+              and quota_route.quota_blocked_until > clock_timestamp()
+              and jsonb_typeof(${jobAlias}.agent_config) = 'object'
+              and jsonb_typeof(${jobAlias}.billing) = 'object'
+              and quota_route.harness = ${jobAlias}.agent_config->>'harness'
+              and quota_account.billing_identity = ${jobAlias}.billing->>'billingAccountId'
+         )`;
+}
+
 export function placementFaultedOnHostSql(
   jobAlias: string,
   hostExpression: string,
@@ -920,19 +936,7 @@ export function createClaimsRepository(
            jsonb_typeof(agent_config) = 'object'
            and coalesce(agent_config->>'harness' = any($9::text[]), false)
          )
-         and not exists (
-           select 1
-             from bakery.provider_routes quota_route
-             join bakery.model_provider_accounts quota_account
-               on quota_account.organization_id = quota_route.organization_id
-              and quota_account.id = quota_route.provider_account_id
-            where quota_route.organization_id = jobs.organization_id
-              and quota_route.quota_blocked_until > clock_timestamp()
-              and jsonb_typeof(jobs.agent_config) = 'object'
-              and jsonb_typeof(jobs.billing) = 'object'
-              and quota_route.harness = jobs.agent_config->>'harness'
-              and quota_account.billing_identity = jobs.billing->>'billingAccountId'
-         )
+         and not ${providerQuotaBlockedSql("jobs")}
          and not exists (
            select 1
              from bakery.worker_agent_settings turned_off_agent

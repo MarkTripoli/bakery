@@ -220,6 +220,51 @@ test("a later step goes to another machine while the holder is draining (#2005)"
     assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
 
+const blockJobRouteUntil = (
+  fixture: WorkerFixture,
+  jobId: string,
+  untilSql: string,
+) =>
+  fixture.pgDatabase.query(
+    `update bakery.provider_routes as pr
+        set quota_blocked_until = ${untilSql}
+       from bakery.jobs j, bakery.model_provider_accounts a
+      where j.organization_id = $1 and j.id = $2
+        and a.organization_id = j.organization_id
+        and a.billing_identity = j.billing->>'billingAccountId'
+        and pr.organization_id = a.organization_id
+        and pr.provider_account_id = a.id
+        and pr.harness = j.agent_config->>'harness'`,
+    [fixture.organizationId, jobId],
+  );
+
+test("a queued job whose harness and account are quota blocked is not claimed until the reset time passes (#2339)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await buildThenReviewWaiting(fixture);
+    const other = await otherMachine(fixture);
+    await heardAt(
+      fixture,
+      waiting.holderHostId,
+      "clock_timestamp() - interval '1 hour'",
+    );
+    const blocked = await blockJobRouteUntil(
+      fixture,
+      waiting.lookJobId,
+      "clock_timestamp() + interval '1 hour'",
+    );
+    assert(
+      (blocked.rowCount ?? 0) > 0,
+      "the job's route carries the quota block",
+    );
+    assertEquals(await other.claim(), null);
+    await blockJobRouteUntil(
+      fixture,
+      waiting.lookJobId,
+      "clock_timestamp() - interval '1 second'",
+    );
+    assertEquals((await other.claim())?.jobId, waiting.lookJobId);
+  }, { env: presetBudgetEnv }));
+
 test("a placement-fault retry is not held for, or handed back to, the holder that faulted (#2044)", () =>
   withWorkerFixture(async (fixture) => {
     const waiting = await buildThenReviewWaiting(fixture);

@@ -1,8 +1,5 @@
 import { quotaResetTime } from "@bakery/contracts/quota-reset";
-import {
-  PROVIDER_QUOTA_BLOCKED,
-  StandardError,
-} from "@bakery/contracts/http";
+import { PROVIDER_QUOTA_BLOCKED, StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 
 export const DEFAULT_QUOTA_BLOCK_MS = 60 * 60 * 1000;
