@@ -1,12 +1,5 @@
 import { constants } from "node:fs";
-import {
-  access,
-  mkdir,
-  realpath,
-  rm,
-  stat,
-  symlink,
-} from "node:fs/promises";
+import { access, mkdir, realpath, rm, stat, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 const COREPACK_SHIMS = Object.freeze([
