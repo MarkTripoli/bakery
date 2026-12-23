@@ -6,7 +6,7 @@ import {
   requeueRetryableAttemptFailure,
   STEP_FAULT_BACKOFF_SECONDS,
   STEP_FAULT_RETRY_LIMIT,
-  STREAM_FAULT_CODE,
+  STREAM_FAULT_CODES,
   STREAM_FAULT_RETRY_LIMIT,
 } from "../../packages/persistence/src/attempts.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
@@ -92,26 +92,23 @@ test("a check job that keeps failing at a placement fault stops after the retry 
   assertEquals(spent.updates.length, 0);
 });
 
-test("a step whose stream faults once is requeued on the same job and the run continues (#2351)", async () => {
-  const job = checkJob({ failedAttempts: 1 });
-  assertEquals(await requeue(job, "1", false, STREAM_FAULT_CODE), true);
-  assertEquals(job.updates.map((update) => update.slice(3, 5)), [[1, true]]);
-});
+for (const code of STREAM_FAULT_CODES) {
+  test(`a step whose ${code} stream faults once is requeued on the same job and the run continues (#2351)`, async () => {
+    const job = checkJob({ failedAttempts: 1 });
+    assertEquals(await requeue(job, "1", false, code), true);
+    assertEquals(job.updates.map((update) => update.slice(3, 5)), [[1, true]]);
+  });
 
-test("a step whose stream faults twice is not requeued, so it fails with its retryable error (#2351)", async () => {
-  assertEquals(STREAM_FAULT_RETRY_LIMIT, 1);
-  const job = checkJob({ failedAttempts: STREAM_FAULT_RETRY_LIMIT + 1 });
-  assertEquals(
-    await requeue(
-      job,
-      String(STREAM_FAULT_RETRY_LIMIT + 1),
+  test(`a step whose ${code} stream faults twice is not requeued, so it fails with its retryable error (#2351)`, async () => {
+    assertEquals(STREAM_FAULT_RETRY_LIMIT, 1);
+    const job = checkJob({ failedAttempts: STREAM_FAULT_RETRY_LIMIT + 1 });
+    assertEquals(
+      await requeue(job, String(STREAM_FAULT_RETRY_LIMIT + 1), false, code),
       false,
-      STREAM_FAULT_CODE,
-    ),
-    false,
-  );
-  assertEquals(job.updates.length, 0);
-});
+    );
+    assertEquals(job.updates.length, 0);
+  });
+}
 
 test(`another retryable check fault gets ${STEP_FAULT_RETRY_LIMIT} more attempts ${STEP_FAULT_BACKOFF_SECONDS} s apart, then the step fails (#2147)`, async () => {
   const retried = checkJob({ failedAttempts: STEP_FAULT_RETRY_LIMIT });
