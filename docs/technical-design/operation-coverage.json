@@ -153,6 +153,28 @@
         "contains": "worker/claims"
       }
     },
+    "worker.stepQuestion": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/step-questions"
+      },
+      "test": {
+        "file": "tests/integration/ask-a-person-from-a-workflow-step_test.ts",
+        "contains": "step-questions"
+      }
+    },
+    "worker.stepQuestionReply": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/step-questions/:questionId/reply-takes"
+      },
+      "test": {
+        "file": "tests/integration/ask-a-person-from-a-workflow-step_test.ts",
+        "contains": "reply-takes"
+      }
+    },
     "worker.modelKey": {
       "state": "served-outside-registry",
       "route": {
