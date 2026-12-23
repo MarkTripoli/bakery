@@ -58,6 +58,10 @@ export type DeliveryActionHandlers = {
     context: ActionContext,
     input: CursorQuery,
   ) => Promise<z.output<typeof contractSchemas["Page<CheckRun>"]>>;
+  checkRunsGet: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.CheckRun>>;
   runReviewsAccept: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.ReviewAccept>,
@@ -156,6 +160,16 @@ export function createDeliveryActionRegistry(
     policy: queryPolicy,
     transactionIsolation: TransactionIsolation.RepeatableRead,
     handler: handlers.checksList,
+  });
+  registry.register({
+    name: DeliveryImplementedAction.CheckRunsGet,
+    method: HttpMethod.Get,
+    path: "/v1/check-runs/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.CheckRun,
+    policy: queryPolicy,
+    transactionIsolation: TransactionIsolation.RepeatableRead,
+    handler: handlers.checkRunsGet,
   });
 
   registry.register({

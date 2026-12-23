@@ -461,6 +461,7 @@ export const integrationsImplementedActions = Object.freeze(
 export const DeliveryImplementedAction = Object.freeze(
   {
     ChecksList: "checks.list",
+    CheckRunsGet: "checkRuns.get",
     RunReviewsList: "runReviews.list",
     RunReviewsAccept: "runReviews.accept",
     ReviewFindingsList: "reviewFindings.list",
