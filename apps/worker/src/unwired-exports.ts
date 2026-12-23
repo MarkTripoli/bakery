@@ -138,7 +138,10 @@ async function readSource(root: string, path: string): Promise<string> {
 }
 
 function wordPattern(symbol: string): RegExp {
-  return new RegExp(`(?<![\\w$])${symbol.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+  return new RegExp(
+    `(?<![\\w$])${symbol.replace(/\$/g, "\\$")}(?![\\w$])`,
+    "g",
+  );
 }
 
 function withoutExportLists(text: string): string {
@@ -182,8 +185,9 @@ export function unwiredExportFindings(
       title: UNWIRED_EXPORT_TITLE,
       path: file,
       line,
-      detail: `${file} exports ${symbol}, which nothing in the change imports or calls. Wire it into the code path that needs it, or delete it.`
-        .slice(0, UNWIRED_EXPORT_DETAIL_MAX),
+      detail:
+        `${file} exports ${symbol}, which nothing in the change imports or calls. Wire it into the code path that needs it, or delete it.`
+          .slice(0, UNWIRED_EXPORT_DETAIL_MAX),
     });
   }
   return findings;
