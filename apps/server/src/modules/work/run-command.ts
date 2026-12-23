@@ -1463,7 +1463,8 @@ export async function refreshBaseForRun(
       code: "DEPENDENCY_UNAVAILABLE",
       params: {
         reason: REPOSITORY_CHECK_IN_PROGRESS,
-        retryAfterSeconds: RUN_START_BASE_RETRY_SECONDS,
+        retryAfterSeconds: result.retryAfterSeconds ??
+          RUN_START_BASE_RETRY_SECONDS,
       },
     });
   }

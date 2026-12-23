@@ -460,6 +460,43 @@ export class WorkerRequestError extends Error {
   }
 }
 
+export const ASSIGNMENT_INVALID_CODE = "WORKER_RESPONSE_ASSIGNMENT_INVALID";
+
+export class WorkerAssignmentUnreadableError extends WorkerRequestError {
+  readonly attemptId: string | undefined;
+  readonly lease: { leaseToken: string; fence: string } | undefined;
+
+  constructor(
+    attemptId: string | undefined,
+    lease?: { leaseToken: string; fence: string },
+  ) {
+    super(ASSIGNMENT_INVALID_CODE, null, false);
+    this.name = "WorkerAssignmentUnreadableError";
+    this.attemptId = attemptId;
+    this.lease = lease;
+  }
+}
+
+function leaseOf(
+  value: unknown,
+): { leaseToken: string; fence: string } | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { leaseToken, fence } = value as {
+    leaseToken?: unknown;
+    fence?: unknown;
+  };
+  if (typeof leaseToken !== "string" || typeof fence !== "string") {
+    return undefined;
+  }
+  return { leaseToken, fence };
+}
+
+function attemptIdOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const attemptId = (value as { attemptId?: unknown }).attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
+}
+
 function requireOutputBinding(
   response: WorkerResponse<WorkerOutputBinding>,
   attemptId: string,
@@ -1639,14 +1676,27 @@ export class WorkerApiClient {
       signal,
       successStatuses: [200, 204],
     });
-    return {
-      value: response.value === null ? null : parseResponse(
-        contractSchemas.JobAssignment,
-        response.value,
-        "WORKER_RESPONSE_ASSIGNMENT_INVALID",
-      ),
-      replayed: response.replayed,
-    };
+    if (response.value === null) {
+      return { value: null, replayed: response.replayed };
+    }
+    try {
+      return {
+        value: parseResponse(
+          contractSchemas.JobAssignment,
+          response.value,
+          ASSIGNMENT_INVALID_CODE,
+        ),
+        replayed: response.replayed,
+      };
+    } catch (error) {
+      if (error instanceof WorkerRequestError) {
+        throw new WorkerAssignmentUnreadableError(
+          attemptIdOf(response.value),
+          leaseOf(response.value),
+        );
+      }
+      throw error;
+    }
   }
 
   /**
