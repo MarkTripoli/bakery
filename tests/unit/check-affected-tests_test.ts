@@ -203,6 +203,20 @@ test("a server module change selects the integration tests that import it", () =
   );
 });
 
+test("a migration-only change selects the integration tests that pin migrations", () => {
+  const pinning = {
+    path: "tests/integration/migrations_test.ts",
+    text: 'expect("0001_platform_bootstrap")',
+  };
+  assertEquals(
+    selectIntegrationTests({
+      changed: ["packages/persistence/migrations/0479_notice.sql"],
+      tests: [pinning, ...INTEGRATION_TESTS],
+    }),
+    { files: [pinning.path], overflow: 0 },
+  );
+});
+
 test("a docs-only or non-server change selects no integration tests", () => {
   assertEquals(
     selectIntegrationTests({
