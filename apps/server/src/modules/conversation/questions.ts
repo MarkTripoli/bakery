@@ -230,72 +230,154 @@ export async function createQuestionsForTurn(
     facts.turnId,
   );
   for (const question of questions) {
-    const options = question.options ?? null;
-    const feedSequence = await allocateConversationFeedSequence(
-      transaction,
-      facts.organizationId,
-      facts.conversationId,
-    );
-    const inserted = await transaction.query<{ id: string; version: number }>(
-      `insert into bakery.questions (
-         organization_id, kind, conversation_id, task_id, turn_id, generation,
-         prompt, options, allow_free_text, audience, expires_at, feed_sequence
-       ) values ($1, 'question', $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb,
-         now() + ($10 || ' seconds')::interval, $11)
-       returning id, version`,
-      [
-        facts.organizationId,
-        facts.conversationId,
-        scope.task_id,
-        facts.turnId,
-        asked,
-        question.prompt,
-        options === null ? null : JSON.stringify(options),
-        question.allowFreeText ?? options === null,
-        JSON.stringify(question.audience ?? { type: "task_participants" }),
-        String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
-        feedSequence,
-      ],
-    );
-    const row = inserted.rows[0];
-    if (row === undefined) throw new Error("QUESTION_INSERT_FAILED");
-    const id = row.id;
-    await queueSlackThreadCopy(transaction, {
+    await openQuestion(transaction, {
       organizationId: facts.organizationId,
       conversationId: facts.conversationId,
-      kind: SlackOutboundKind.Question,
-      sourceId: id,
-      body: question.prompt,
-      blocks: slackQuestionBlocks({
-        id,
-        version: row.version,
-        prompt: question.prompt,
-        options: options ?? [],
-      }),
-    });
-    await appendDomainEvent(transaction, {
-      organizationId: facts.organizationId,
-      applicationId: scope.application_id,
-      repositoryId: scope.repository_id,
       taskId: scope.task_id,
-      conversationId: facts.conversationId,
-      eventType: "question.opened",
-      aggregateId: id,
-      aggregateVersion: 1,
-      payload: { questionId: id, conversationId: facts.conversationId },
-      traceId: crypto.randomUUID(),
-    });
-    await appendAudit(transaction, {
-      organizationId: facts.organizationId,
-      principalId: null,
-      operation: "questions.create",
-      resourceType: "question",
-      resourceId: id,
-      requestId: crypto.randomUUID(),
-      traceId: crypto.randomUUID(),
-      details: { conversationId: facts.conversationId, turnId: facts.turnId },
+      scope,
+      turnId: facts.turnId,
+      runId: null,
+      stepKey: null,
+      harnessSessionId: null,
+      generation: asked,
+      question,
     });
   }
+}
+
+type OpenQuestionFacts = {
+  organizationId: string;
+  conversationId: string;
+  taskId: string;
+  scope: ScopeFacts;
+  turnId: string | null;
+  runId: string | null;
+  stepKey: string | null;
+  harnessSessionId: string | null;
+  generation: number;
+  question: Pick<
+    QuestionEffect,
+    "prompt" | "options" | "allowFreeText" | "audience" | "expiresInSeconds"
+  >;
+};
+
+async function openQuestion(
+  transaction: PgTransactionClient,
+  facts: OpenQuestionFacts,
+): Promise<string> {
+  const { question, scope } = facts;
+  const options = question.options ?? null;
+  const feedSequence = await allocateConversationFeedSequence(
+    transaction,
+    facts.organizationId,
+    facts.conversationId,
+  );
+  const inserted = await transaction.query<{ id: string; version: number }>(
+    `insert into bakery.questions (
+       organization_id, kind, conversation_id, task_id, run_id, turn_id,
+       generation, prompt, options, allow_free_text, audience, expires_at,
+       feed_sequence, step_key, harness_session_id
+     ) values ($1, 'question', $2, $3, $4, $5, $6, $7, $8::jsonb, $9,
+       $10::jsonb, now() + ($11 || ' seconds')::interval, $12, $13, $14)
+     returning id, version`,
+    [
+      facts.organizationId,
+      facts.conversationId,
+      facts.taskId,
+      facts.runId,
+      facts.turnId,
+      facts.generation,
+      question.prompt,
+      options === null ? null : JSON.stringify(options),
+      question.allowFreeText ?? options === null,
+      JSON.stringify(question.audience ?? { type: "task_participants" }),
+      String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
+      feedSequence,
+      facts.stepKey,
+      facts.harnessSessionId,
+    ],
+  );
+  const row = inserted.rows[0];
+  if (row === undefined) throw new Error("QUESTION_INSERT_FAILED");
+  const id = row.id;
+  await queueSlackThreadCopy(transaction, {
+    organizationId: facts.organizationId,
+    conversationId: facts.conversationId,
+    kind: SlackOutboundKind.Question,
+    sourceId: id,
+    body: question.prompt,
+    blocks: slackQuestionBlocks({
+      id,
+      version: row.version,
+      prompt: question.prompt,
+      options: options ?? [],
+    }),
+  });
+  await appendDomainEvent(transaction, {
+    organizationId: facts.organizationId,
+    applicationId: scope.application_id,
+    repositoryId: scope.repository_id,
+    taskId: facts.taskId,
+    conversationId: facts.conversationId,
+    eventType: "question.opened",
+    aggregateId: id,
+    aggregateVersion: 1,
+    payload: { questionId: id, conversationId: facts.conversationId },
+    traceId: crypto.randomUUID(),
+  });
+  await appendAudit(transaction, {
+    organizationId: facts.organizationId,
+    principalId: null,
+    operation: "questions.create",
+    resourceType: "question",
+    resourceId: id,
+    requestId: crypto.randomUUID(),
+    traceId: crypto.randomUUID(),
+    details: {
+      conversationId: facts.conversationId,
+      turnId: facts.turnId,
+      runId: facts.runId,
+    },
+  });
+  return id;
+}
+
+export type StepQuestionFacts = Readonly<{
+  organizationId: string;
+  conversationId: string;
+  runId: string;
+  stepKey: string;
+  harnessSessionId: string;
+  prompt: string;
+}>;
+
+export async function createQuestionForStep(
+  transaction: PgTransactionClient,
+  facts: StepQuestionFacts,
+): Promise<string> {
+  const scope = await scopeOf(
+    transaction,
+    facts.organizationId,
+    facts.conversationId,
+  );
+  if (scope.task_id === null) throw new Error("QUESTION_TASK_REQUIRED");
+  const turns = await transaction.query<{ count: number }>(
+    `select count(*)::int as count from bakery.conversation_turns
+      where organization_id = $1 and conversation_id = $2`,
+    [facts.organizationId, facts.conversationId],
+  );
+  return await openQuestion(transaction, {
+    organizationId: facts.organizationId,
+    conversationId: facts.conversationId,
+    taskId: scope.task_id,
+    scope,
+    turnId: null,
+    runId: facts.runId,
+    stepKey: facts.stepKey,
+    harnessSessionId: facts.harnessSessionId,
+    generation: Math.max(turns.rows[0]?.count ?? 0, 1),
+    question: { prompt: facts.prompt, allowFreeText: true },
+  });
 }
 
 /** Open questions still awaiting an answer, for the coordinator's context. */
