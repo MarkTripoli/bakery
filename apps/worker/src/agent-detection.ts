@@ -44,6 +44,10 @@ const SIGN_IN_STATUS_ARGS: Readonly<
 });
 
 export const REAL_SIGN_IN_CHECK_INTERVAL_MS = 5 * 60_000;
+export const HARNESS_PROBE_INTERVAL_MS = 10 * 60_000;
+const PROBED_AGENT_KEYS: ReadonlySet<CodingAgentKey> = new Set([
+  "claude_code",
+]);
 const REAL_SIGN_IN_CHECK_TIMEOUT_MS = 90_000;
 export const REAL_SIGN_IN_CHECK_ARGS: readonly string[] = Object.freeze([
   "-p",
@@ -96,6 +100,18 @@ function runRealSignInCheck(
 
 type RejectedCredential = { fingerprint: string | null; checkedAt: number };
 
+type HarnessProbe = { state: AgentSignInState; checkedAt: number };
+
+function probeStateFrom(
+  results: readonly AgentProgramResult[],
+): AgentSignInState {
+  if (results.some(realSignInPassed)) return "signed_in";
+  return results.length > 0 &&
+      results.every((result) => result.kind === "exited")
+    ? "signed_out"
+    : "unknown";
+}
+
 export type AgentProbeTarget = Readonly<{
   agentKey: MachineAgentKey;
   executable: string;
@@ -142,6 +158,7 @@ export type AgentDetectorOptions = {
   placementTargets?: PlacementSignInTargets;
   credentialFingerprint?: CredentialFingerprint;
   realSignInRun?: AgentProgramRunner;
+  isBusy?: () => boolean;
   acpAgents?: readonly AcpKnownAgent[];
   acpLocations?: AcpAgentLocations;
   handshake?: AcpHandshake;
@@ -287,6 +304,8 @@ export class AgentDetector {
   readonly #credentialFingerprint: CredentialFingerprint;
   readonly #realSignInRun: AgentProgramRunner;
   readonly #rejected = new Map<CodingAgentKey, RejectedCredential>();
+  readonly #probes = new Map<CodingAgentKey, HarnessProbe>();
+  readonly #isBusy: () => boolean;
   readonly #now: () => Date;
   readonly #monotonicNow: () => number;
   readonly #random: () => number;
@@ -307,6 +326,7 @@ export class AgentDetector {
     this.#placementTargets = options.placementTargets ?? (() => null);
     this.#credentialFingerprint = options.credentialFingerprint ?? (() => null);
     this.#realSignInRun = options.realSignInRun ?? runRealSignInCheck;
+    this.#isBusy = options.isBusy ?? (() => false);
     this.#now = options.now ?? (() => new Date());
     this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
     this.#random = options.random ?? Math.random;
@@ -373,20 +393,22 @@ export class AgentDetector {
     }
     const now = this.#monotonicNow();
     if (now - rejected.checkedAt < REAL_SIGN_IN_CHECK_INTERVAL_MS) return true;
+    if (this.#isBusy()) return true;
     rejected.checkedAt = now;
     if (await this.#realSignInPasses(target, agentKey)) {
       this.#rejected.delete(agentKey);
+      this.#probes.set(agentKey, { state: "signed_in", checkedAt: now });
       return false;
     }
     return true;
   }
 
-  async #realSignInPasses(
+  async #realSignInResults(
     target: AgentProbeTarget,
     agentKey: CodingAgentKey,
-  ): Promise<boolean> {
+  ): Promise<AgentProgramResult[]> {
     const targets = this.#placementTargets(agentKey) ?? [target];
-    const results = await Promise.all(
+    return await Promise.all(
       targets.map((candidate) =>
         this.#realSignInRun(
           candidate,
@@ -396,7 +418,59 @@ export class AgentDetector {
         )
       ),
     );
-    return results.some(realSignInPassed);
+  }
+
+  async #realSignInPasses(
+    target: AgentProbeTarget,
+    agentKey: CodingAgentKey,
+  ): Promise<boolean> {
+    return (await this.#realSignInResults(target, agentKey)).some(
+      realSignInPassed,
+    );
+  }
+
+  async #probeSignedIn(
+    target: AgentProbeTarget,
+    agentKey: CodingAgentKey,
+  ): Promise<AgentSignInState> {
+    const last = this.#probes.get(agentKey);
+    if (this.#isBusy()) return last?.state ?? "signed_in";
+    const now = this.#monotonicNow();
+    if (last !== undefined && now - last.checkedAt < HARNESS_PROBE_INTERVAL_MS) {
+      return last.state;
+    }
+    const state = probeStateFrom(
+      await this.#realSignInResults(target, agentKey),
+    );
+    if (state === "signed_out") {
+      this.#probes.delete(agentKey);
+      this.markCredentialRejected(agentKey);
+      return state;
+    }
+    this.#probes.set(agentKey, { state, checkedAt: now });
+    return state;
+  }
+
+  async #statusSignIn(
+    target: AgentProbeTarget,
+    args: readonly string[],
+    agentKey: CodingAgentKey,
+  ): Promise<AgentSignInState> {
+    const placements = this.#placementTargets(agentKey);
+    if (placements === null) {
+      return signInFrom(
+        await this.#run(target, args, false, this.#stopped.signal),
+      );
+    }
+    const states = await Promise.all(
+      placements.map(async (placement) =>
+        signInFrom(
+          await this.#run(placement, args, false, this.#stopped.signal),
+        )
+      ),
+    );
+    if (states.includes("signed_in")) return "signed_in";
+    return states.includes("unknown") ? "unknown" : "signed_out";
   }
 
   async stop(): Promise<void> {
@@ -532,20 +606,10 @@ export class AgentDetector {
     if (await this.#credentialStillRejected(target, target.agentKey)) {
       return "signed_out";
     }
-    const placements = this.#placementTargets(target.agentKey);
-    if (placements === null) {
-      return signInFrom(
-        await this.#run(target, args, false, this.#stopped.signal),
-      );
+    const status = await this.#statusSignIn(target, args, target.agentKey);
+    if (status !== "signed_in" || !PROBED_AGENT_KEYS.has(target.agentKey)) {
+      return status;
     }
-    const states = await Promise.all(
-      placements.map(async (placement) =>
-        signInFrom(
-          await this.#run(placement, args, false, this.#stopped.signal),
-        )
-      ),
-    );
-    if (states.includes("signed_in")) return "signed_in";
-    return states.includes("unknown") ? "unknown" : "signed_out";
+    return await this.#probeSignedIn(target, target.agentKey);
   }
 }

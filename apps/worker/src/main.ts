@@ -3,7 +3,11 @@ import { join } from "node:path";
 import process from "node:process";
 import { isNotFound, isPermissionDenied } from "@bakery/config/process";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
-import type { BaseBundleReader, MergeBaseReader } from "./harness-common.ts";
+import {
+  type BaseBundleReader,
+  createHarnessBusyLatch,
+  type MergeBaseReader,
+} from "./harness-common.ts";
 import {
   AgentDetector,
   agentProbeTargets,
@@ -741,6 +745,10 @@ export async function main(
     }
     const agentDetection = new AgentDetector({
       targets: probeTargets,
+      isBusy: () =>
+        codingHarnesses.some((harness) =>
+          createHarnessBusyLatch(harness.repository).isBusy()
+        ),
       placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
       credentialFingerprint: (agentKey) =>
         agentKey === "claude_code"
