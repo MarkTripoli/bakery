@@ -249,6 +249,16 @@ test("only a document kind's refusal reads as a refused document", async () => {
   assertStringIncludes(refused.detail, reason);
 });
 
+test("a description whose evidence the server refuses reads as a refused document", async () => {
+  const reason =
+    "description_claims_pass_without_result: the unit tests did not pass.";
+  const refused = faultOf(
+    await finish("Answer", { refusal: unprocessable(reason) }),
+  );
+  assertEquals(refused.code, "FREEFORM_DOCUMENT_REFUSED");
+  assertStringIncludes(refused.detail, reason);
+});
+
 const handoffIn = (outcome: ExecutionOutcome) => {
   assert(outcome.status === "completed", JSON.stringify(outcome));
   return (outcome.result as { handoff?: unknown }).handoff;
