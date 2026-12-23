@@ -1,3 +1,10 @@
+import {
+  type AttemptProof,
+  type WorkerApiClient,
+  WorkerRequestError,
+} from "./client.ts";
+import type { JobAssignment } from "./types.ts";
+
 export const STEP_QUESTION_OPEN_TAG = "<bakery-question>";
 export const STEP_QUESTION_CLOSE_TAG = "</bakery-question>";
 export const STEP_QUESTION_POLL_MS = 2_000;
@@ -57,21 +64,61 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+export function createStepQuestionTransport(
+  client: Pick<WorkerApiClient, "askStepQuestion" | "takeStepQuestionReply">,
+  assignment: Pick<JobAssignment, "attemptId" | "agentSessionId">,
+  proof: AttemptProof,
+): StepQuestionTransport {
+  const { attemptId, agentSessionId } = assignment;
+  return {
+    ask: ({ harnessSessionId: _nativeSessionId, ...question }, signal) =>
+      client.askStepQuestion(attemptId, proof, {
+        stepKey: STEP_QUESTION_STEP_KEY,
+        ...question,
+        ...(agentSessionId === undefined
+          ? {}
+          : { harnessSessionId: agentSessionId }),
+      }, signal),
+    takeReply: (questionId, signal) =>
+      client.takeStepQuestionReply(attemptId, proof, questionId, signal),
+  };
+}
+
+async function takeReplyUnlessUnavailable(
+  transport: StepQuestionTransport,
+  questionId: string,
+  signal: AbortSignal,
+) {
+  try {
+    return await transport.takeReply(questionId, signal);
+  } catch (error) {
+    if (error instanceof WorkerRequestError && error.retryable) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 export function createAskPerson(
   transport: StepQuestionTransport,
   pollMs: number = STEP_QUESTION_POLL_MS,
 ): AskPerson {
   return async ({ question, sessionId, signal }) => {
-    const { questionId } = await transport.ask({
-      ...question,
-      harnessSessionId: sessionId,
-    }, signal);
+    const ask = () =>
+      transport.ask({ ...question, harnessSessionId: sessionId }, signal);
+    let { questionId } = await ask();
     while (!signal.aborted) {
-      const reply = await transport.takeReply(questionId, signal);
-      if (reply.state === "answered") {
+      const reply = await takeReplyUnlessUnavailable(
+        transport,
+        questionId,
+        signal,
+      );
+      if (reply?.state === "answered") {
         return { state: "answered", reply: replyText(question, reply.answer) };
       }
-      if (reply.state === "terminal" || reply.state === "taken") {
+      if (reply?.state === "terminal" && reply.reason === "expired") {
+        ({ questionId } = await ask());
+      } else if (reply?.state === "terminal" || reply?.state === "taken") {
         return { state: "terminal", reason: reply.reason ?? reply.state };
       }
       await pause(pollMs, signal);

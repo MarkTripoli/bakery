@@ -8,7 +8,11 @@ import {
   workerFixtureCapabilities,
   workerRequest,
 } from "../helpers/worker-execution.ts";
-import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
+import {
+  postWorkerResult,
+  resultBody,
+  type WorkerAssignment,
+} from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { seedConversation } from "../helpers/coordinator-turn-jobs.ts";
 
@@ -274,6 +278,125 @@ test("a step question naming a session outside its run is refused", async () => 
       [PROMPT],
     );
     assertEquals(stored.rows.length, 0);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a step question naming the attempt's own session is accepted", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const { fixture, worker, assignment } = await openStepScenario(
+      f,
+      "step-question-own-session",
+    );
+    assert(typeof assignment.agentSessionId === "string");
+    const response = await attemptRequest(
+      fixture,
+      worker,
+      assignment,
+      "step-questions",
+      {
+        stepKey: "deploy",
+        prompt: PROMPT,
+        harnessSessionId: assignment.agentSessionId,
+      },
+    );
+    assertEquals(response.status, 200, await response.clone().text());
+    await response.body?.cancel();
+    const stored = await fixture.pgDatabase.query<
+      { harness_session_id: string }
+    >(
+      `select harness_session_id from bakery.questions where prompt = $1`,
+      [PROMPT],
+    );
+    assertEquals(stored.rows, [{
+      harness_session_id: assignment.agentSessionId,
+    }]);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a run that predates step replies is refused and its step is retried", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const { fixture, worker, assignment } = await openStepScenario(
+      f,
+      "step-question-old-run",
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs run
+          set step_replies = false
+         from bakery.run_steps step, bakery.jobs job
+        where job.id = $1 and step.id = job.run_step_id
+          and run.id = step.run_id`,
+      [assignment.jobId],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set action = 'harness.implement', max_attempts = 1
+        where id = $1`,
+      [assignment.jobId],
+    );
+    const refused = await attemptRequest(
+      fixture,
+      worker,
+      assignment,
+      "step-questions",
+      { stepKey: "deploy", prompt: PROMPT },
+    );
+    assertEquals(refused.status, 409, await refused.clone().text());
+    await refused.body?.cancel();
+
+    const reported = await postWorkerResult(
+      fixture,
+      worker,
+      assignment,
+      {
+        ...resultBody(assignment, {
+          status: "failed",
+          fault: {
+            type: "about:blank",
+            title: "Step failed",
+            status: 409,
+            detail: "The question to the person ended without a reply.",
+            code: "CLAUDE_HARNESS_QUESTION_UNANSWERED",
+            requestId: crypto.randomUUID(),
+            retryable: true,
+          },
+        }),
+        workerSessionId: worker.registration.workerSessionId,
+        workerSessionGeneration: worker.registration.workerSessionGeneration,
+        usage: {
+          usageFactId: `harness.implement:${assignment.attemptId}`,
+          providerCallId: `harness.implement:${assignment.attemptId}`,
+          provider: "anthropic",
+          billingAccountId: "unbilled",
+          model: "claude",
+          billingRoute: "subscription",
+          pricingMetadataSnapshot: "unpriced",
+          measurement: "unknown",
+          occurredAt: new Date().toISOString(),
+        },
+      },
+      crypto.randomUUID(),
+    );
+    assertEquals(reported.status, 200, await reported.clone().text());
+    await reported.body?.cancel();
+
+    const after = await fixture.pgDatabase.query<
+      { job_status: string; run_status: string }
+    >(
+      `select job.status as job_status, run.status as run_status
+         from bakery.jobs job
+         join bakery.run_steps step on step.id = job.run_step_id
+         join bakery.workflow_runs run on run.id = step.run_id
+        where job.id = $1`,
+      [assignment.jobId],
+    );
+    assertEquals(after.rows[0]?.job_status, "queued");
+    assert(after.rows[0]?.run_status !== "canceled");
   } finally {
     await f.cleanup();
   }

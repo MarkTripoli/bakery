@@ -2145,7 +2145,7 @@ export class WorkerApiClient {
       readonly prompt: string;
       readonly options?: readonly { id: string; label: string }[];
       readonly allowFreeText?: boolean;
-      readonly harnessSessionId: string;
+      readonly harnessSessionId?: string;
     },
     signal?: AbortSignal,
   ): Promise<{ questionId: string }> {

@@ -7,8 +7,13 @@ import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harnes
 import {
   type AskPerson,
   createAskPerson,
+  createStepQuestionTransport,
   parseStepQuestion,
 } from "../../apps/worker/src/step-question.ts";
+import {
+  attemptProofOf,
+  WorkerRequestError,
+} from "../../apps/worker/src/client.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
@@ -286,6 +291,121 @@ test("the question marker parses options, free text and ignores malformed ones",
     parseStepQuestion("<bakery-question>{nope</bakery-question>"),
     undefined,
   );
+});
+
+test("a question nobody has answered keeps the run paused", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-paused-");
+  const fake = await twoTurnClaude(scratch.dir, [
+    streamLines(SESSION_ID, QUESTION_TEXT),
+    streamLines(SESSION_ID, "Done."),
+  ]);
+  const assignment = await assignmentFor(scratch.dir);
+  let polls = 0;
+  let polledRepeatedly: () => void = () => {};
+  const repeatedPolls = new Promise<void>((resolve) => {
+    polledRepeatedly = resolve;
+  });
+  const askPerson = createAskPerson(
+    createStepQuestionTransport(
+      {
+        askStepQuestion: (_attemptId, _proof, question) =>
+          question.harnessSessionId === assignment.agentSessionId
+            ? Promise.resolve({ questionId: crypto.randomUUID() })
+            : Promise.reject(
+              new WorkerRequestError("RESOURCE_NOT_FOUND", 404, false),
+            ),
+        takeStepQuestionReply: () => {
+          if (++polls === 3) polledRepeatedly();
+          return Promise.resolve({
+            state: "pending",
+            answer: null,
+            reason: null,
+          });
+        },
+      },
+      assignment,
+      attemptProofOf(assignment)!,
+    ),
+    1,
+  );
+  const published = { count: 0 };
+  const controller = new AbortController();
+  const running = executorWith(
+    scratch.dir,
+    fake.executable,
+    askPerson,
+    published,
+  ).execute(assignment, controller.signal);
+  let settled = false;
+  void running.then(() => {
+    settled = true;
+  });
+  await Promise.race([repeatedPolls, running]);
+  assertFalse(settled);
+  assertEquals(published.count, 0);
+  controller.abort();
+  assertEquals((await running).status, "canceled");
+});
+
+test("a run that predates step replies fails the step as retryable", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-predates-");
+  const fake = await twoTurnClaude(scratch.dir, [
+    streamLines(SESSION_ID, QUESTION_TEXT),
+    streamLines(SESSION_ID, "Done."),
+  ]);
+  const askPerson = createAskPerson({
+    ask: () =>
+      Promise.reject(new WorkerRequestError("STATE_CONFLICT", 409, false)),
+    takeReply: () => Promise.reject(new Error("nothing was asked")),
+  }, 1);
+  const outcome = await executorWith(
+    scratch.dir,
+    fake.executable,
+    askPerson,
+    { count: 0 },
+  ).execute(await assignmentFor(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  const fault = outcome.fault as Record<string, unknown>;
+  assertEquals(fault.code, "CLAUDE_HARNESS_QUESTION_UNANSWERED");
+  assertEquals(fault.retryable, true);
+});
+
+test("asking a person outlasts an unavailable server and an expired question", async () => {
+  let asks = 0;
+  const polled: string[] = [];
+  const replies = [
+    () =>
+      Promise.reject(
+        new WorkerRequestError("WORKER_NETWORK_ERROR", null, true),
+      ),
+    () =>
+      Promise.resolve({
+        state: "terminal" as const,
+        answer: null,
+        reason: "expired",
+      }),
+    () =>
+      Promise.resolve({
+        state: "answered" as const,
+        answer: { text: "Grid." },
+        reason: null,
+      }),
+  ];
+  const askPerson = createAskPerson({
+    ask: () => Promise.resolve({ questionId: `question-${++asks}` }),
+    takeReply: (questionId) => {
+      polled.push(questionId);
+      return replies[polled.length - 1]!();
+    },
+  }, 1);
+  const outcome = await askPerson({
+    question: { prompt: "Which?" },
+    sessionId: SESSION_ID,
+    signal: new AbortController().signal,
+  });
+  assertEquals(outcome, { state: "answered", reply: "Grid." });
+  assertEquals(polled, ["question-1", "question-1", "question-2"]);
 });
 
 test("asking a person polls until the reply is answered and maps an option to its label", async () => {
