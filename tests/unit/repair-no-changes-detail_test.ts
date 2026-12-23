@@ -3,6 +3,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   firstFailingCheckLines,
   type RepairRequest,
+  repairMustChangeFiles,
   repairNoChangesDetail,
 } from "../../apps/worker/src/harness-common.ts";
 
@@ -73,6 +74,19 @@ test("a secret is redacted from the agent message and the check lines", () => {
   assertEquals(detail.split("[redacted]").length - 1, 2);
 });
 
-test("a repair without failed checks has no no-change detail", () => {
+test("a build step has no repair-specific no-change detail", () => {
   assert(repairNoChangesDetail(undefined, "x") === undefined);
+});
+
+test("a repair without failed checks fails with the plain reason", () => {
+  assertEquals(
+    repairNoChangesDetail({ ...repair, failedChecks: [] }, "x"),
+    "no change made",
+  );
+});
+
+test("every build or fix step must change files", () => {
+  assert(repairMustChangeFiles(undefined, { phase: "build" }));
+  assert(repairMustChangeFiles({ ...repair, failedChecks: [] }, null));
+  assert(repairMustChangeFiles(repair, null));
 });

@@ -334,10 +334,7 @@ test("a step that must change something fails when the agent changed nothing", a
     assert("status" in result);
     assert(result.status === "failed");
     assertEquals(result.fault.code, "HARNESS_NO_CHANGES");
-    assert(
-      result.fault.detail.includes("finished without changing any file"),
-    );
-    assert(result.fault.detail.includes("Read its transcript"));
+    assertEquals(result.fault.detail, "no change made");
     assertEquals(published.length, 0);
   } finally {
     await rm(repo.dir, { recursive: true });
