@@ -96308,6 +96308,12 @@
               "minLength": 40,
               "maxLength": 40
             },
+            "stepTimeLimitMs": {
+              "description": "Time limit of this step in milliseconds, added by the server from the plan's step timeout. The harness stops its own work a minute before it so it can publish what it built before the step times out. ImplementInput.stepTimeLimitMs must be at least 1.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
             "bakeryRunId": {
               "description": "Run this implement step belongs to, added by the server for a repository run. The harness uses it to tell whether the machine's copy of the repository already holds this run's own work, and otherwise starts the run's first build from the commit the run is pinned to.",
               "type": "string",
@@ -237106,6 +237112,12 @@
                       "type": "string",
                       "minLength": 40,
                       "maxLength": 40
+                    },
+                    "stepTimeLimitMs": {
+                      "description": "Time limit of this step in milliseconds, added by the server from the plan's step timeout. The harness stops its own work a minute before it so it can publish what it built before the step times out. ImplementInput.stepTimeLimitMs must be at least 1.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "bakeryRunId": {
                       "description": "Run this implement step belongs to, added by the server for a repository run. The harness uses it to tell whether the machine's copy of the repository already holds this run's own work, and otherwise starts the run's first build from the commit the run is pinned to.",
@@ -383685,6 +383697,12 @@
           "minLength": 40,
           "maxLength": 40
         },
+        "stepTimeLimitMs": {
+          "description": "Time limit of this step in milliseconds, added by the server from the plan's step timeout. The harness stops its own work a minute before it so it can publish what it built before the step times out. ImplementInput.stepTimeLimitMs must be at least 1.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
         "bakeryRunId": {
           "description": "Run this implement step belongs to, added by the server for a repository run. The harness uses it to tell whether the machine's copy of the repository already holds this run's own work, and otherwise starts the run's first build from the commit the run is pinned to.",
           "type": "string",
@@ -524839,6 +524857,12 @@
                   "type": "string",
                   "minLength": 40,
                   "maxLength": 40
+                },
+                "stepTimeLimitMs": {
+                  "description": "Time limit of this step in milliseconds, added by the server from the plan's step timeout. The harness stops its own work a minute before it so it can publish what it built before the step times out. ImplementInput.stepTimeLimitMs must be at least 1.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
                 },
                 "bakeryRunId": {
                   "description": "Run this implement step belongs to, added by the server for a repository run. The harness uses it to tell whether the machine's copy of the repository already holds this run's own work, and otherwise starts the run's first build from the commit the run is pinned to.",
