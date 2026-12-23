@@ -670,41 +670,47 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
   }
 }
 
-/**
- * Script that answers whether an argv0 names something runnable, run through
- * the same launcher as the command. The worker's file grants are an exact list,
- * so a file lookup from the worker would throw PermissionDenied for every tool.
- */
-const RESOLVE_SCRIPT = [
+const TEMP_UNUSABLE_EXIT_CODE = 73;
+
+const PREFLIGHT_SCRIPT = [
   'case "$1" in',
-  '  */*) [ -f "$1" ] && [ -x "$1" ] ;;',
-  '  *) found=$(command -v "$1") && [ "${found#/}" != "$found" ] ;;',
+  '  */*) [ -f "$1" ] && [ -x "$1" ] || exit 1 ;;',
+  '  *) found=$(command -v "$1") && [ "${found#/}" != "$found" ] || exit 1 ;;',
   "esac",
+  'probe=$(/usr/bin/mktemp -d "$TMPDIR/bakery-probe.XXXXXX") &&',
+  '  : > "$probe/file" &&',
+  '  /bin/rm -rf "$probe" ||',
+  `  exit ${TEMP_UNUSABLE_EXIT_CODE}`,
 ].join("\n");
 
-/**
- * Asks the launcher whether `argv0` names a runnable tool on the child's PATH
- * or worktree. Returns the abort teardown when the attempt was canceled.
- */
-async function toolResolves(
+type Preflight =
+  | "ready"
+  | "tool_missing"
+  | "temp_unusable"
+  | { readonly teardown: HarnessGroupTeardown | "not-needed" };
+
+async function preflightCommand(
   argv0: string,
   command: Omit<CommandOptions, "argv" | "outputLimitBytes" | "tailBytes">,
   limits: CheckRunnerLimits,
-): Promise<
-  boolean | { readonly teardown: HarnessGroupTeardown | "not-needed" }
-> {
-  if (argv0.startsWith("-")) return false;
+): Promise<Preflight> {
+  if (argv0.startsWith("-")) return "tool_missing";
   const probe = await runCommand({
     ...command,
-    argv: ["/bin/sh", "-c", RESOLVE_SCRIPT, "sh", argv0],
+    argv: ["/bin/sh", "-c", PREFLIGHT_SCRIPT, "sh", argv0],
     deadlineMs: limits.probeMs,
     outputLimitBytes: 4_096,
     tailBytes: 1,
     output: undefined,
   });
   if (probe.kind === "aborted") return { teardown: probe.teardown };
-  return probe.kind === "finished" && probe.code === 0 &&
-    probe.signal === null && probe.breach === null;
+  if (
+    probe.kind !== "finished" || probe.signal !== null || probe.breach !== null
+  ) return "tool_missing";
+  if (probe.code === 0) return "ready";
+  return probe.code === TEMP_UNUSABLE_EXIT_CODE
+    ? "temp_unusable"
+    : "tool_missing";
 }
 
 function redactText(text: string, secrets: readonly string[]): string {
@@ -1162,7 +1168,7 @@ async function executeCheck(
         }
         try {
           const probe = () =>
-            toolResolves(argv[0]!, {
+            preflightCommand(argv[0]!, {
               cwd: layout.worktree,
               launch: session?.launch,
               environment,
@@ -1178,19 +1184,23 @@ async function executeCheck(
                 Math.max(1, Math.floor(remainingMs())),
               ),
             });
-          let resolved = await probe();
-          if (resolved === false && !signal.aborted && remainingMs() > 0) {
+          let preflight = await probe();
+          if (
+            preflight === "tool_missing" && !signal.aborted && remainingMs() > 0
+          ) {
             await markStartRetry(
               output,
               `the ${planned.checkId} tool was not found`,
             );
-            resolved = await probe();
+            preflight = await probe();
           }
-          if (typeof resolved === "object") {
-            return harnessCanceledOutcome(resolved.teardown);
+          if (typeof preflight === "object") {
+            return harnessCanceledOutcome(preflight.teardown);
           }
-          if (!resolved) {
+          if (preflight === "tool_missing") {
             observed = notRun("tool_missing");
+          } else if (preflight === "temp_unusable") {
+            observed = notRun("setup_failed");
           } else {
             const ruleEnvironment: Record<string, string> =
               planned.ruleKey !== null && planned.ruleOptions !== null

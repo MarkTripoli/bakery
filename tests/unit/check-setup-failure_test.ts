@@ -35,13 +35,20 @@ function snapshot(mode: string): PermissionSnapshot {
   return { path: "infra", mode, acl: "" };
 }
 
-test("a permission grant failure is a setup failure", () => {
+test("a permission grant failure in command output is not a setup failure", () => {
   assertEquals(
     findSetupFailure(
       "Error: DURABLE_CORE_PERMISSION_GRANT_FAILED:infra/postgres",
     ),
-    "DURABLE_CORE_PERMISSION_GRANT_FAILED",
+    undefined,
   );
+  const observed = observedWithSetup(
+    finished(1, "Error: DURABLE_CORE_PERMISSION_GRANT_FAILED:infra"),
+    [],
+  );
+  assertEquals(observed.result, "failed");
+  assertEquals(observed.reason, "exit_nonzero");
+  assertEquals(observed.exitCode, 1);
 });
 
 test("an ENOTEMPTY rmdir failure is a setup failure", () => {
@@ -67,7 +74,7 @@ test("an ordinary test failure is not a setup failure", () => {
 
 test("a setup error in a finished command is reported as setup_failed", () => {
   const observed = observedWithSetup(
-    finished(1, "Error: DURABLE_CORE_PERMISSION_GRANT_FAILED:infra"),
+    finished(1, "Error: DURABLE_CORE_PERMISSION_RESTORE_FAILED:infra"),
     [],
   );
   assertEquals(observed.result, "unavailable");
