@@ -55,6 +55,14 @@ const REASON_KEYS = {
   PULL_REQUEST_DESCRIPTION_REFUSED:
     "tasks.run.stepReason.pullRequestDescriptionRefused",
   PULL_REQUEST_BODY_MISMATCH: "tasks.run.stepReason.pullRequestBodyMismatch",
+  PULL_REQUEST_REPOSITORY_MISMATCH:
+    "tasks.run.stepReason.pullRequestOtherRepository",
+  PULL_REQUEST_READ_AUTHORITY_MISSING:
+    "tasks.run.stepReason.pullRequestNoReadAccess",
+  PULL_REQUEST_NOT_FOUND: "tasks.run.stepReason.pullRequestNotFound",
+  PULL_REQUEST_NOT_OPEN: "tasks.run.stepReason.pullRequestNotOpen",
+  REVIEW_POST_UNCONFIRMED: "tasks.run.stepReason.reviewPostUnconfirmed",
+  PULL_REQUEST_REVIEW_REFUSED: "tasks.run.stepReason.reviewPostRefused",
   DELIVERY_PUSH_AUTHORITY_MISSING: "tasks.run.stepReason.pushNotAllowed",
   MEMORY_SOURCE_NOT_APPROVED_BY_PERSON:
     "tasks.run.stepReason.memoryNotApproved",

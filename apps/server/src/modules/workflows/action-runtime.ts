@@ -149,7 +149,9 @@ function handlerFor(
   }
   if (
     action === WorkflowRuntimeImplementedAction.DeliveryPushRunBranch ||
-    action === WorkflowRuntimeImplementedAction.DeliveryOpenPullRequest
+    action === WorkflowRuntimeImplementedAction.DeliveryOpenPullRequest ||
+    action === WorkflowRuntimeImplementedAction.DeliveryCheckoutPullRequest ||
+    action === WorkflowRuntimeImplementedAction.DeliveryPostPullRequestReview
   ) {
     const { input } = WORKFLOW_ACTION_METADATA[action];
     return (value) => {

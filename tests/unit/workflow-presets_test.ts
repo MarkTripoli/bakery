@@ -106,6 +106,7 @@ test("the fixed coding preset digest pins its canonical specification", async ()
   assertEquals(WORKFLOW_PRESET_IDS, [
     "fixed-coding",
     "fixed-coding-reviewed",
+    "review-pull-request",
     "deliver-oneshot",
     "deliver-lean",
     "deliver-full",

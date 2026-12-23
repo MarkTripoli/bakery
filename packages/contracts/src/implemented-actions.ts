@@ -1251,6 +1251,8 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     DeliveryHealth: "delivery.health",
     DeliveryPushRunBranch: "delivery.push_run_branch",
     DeliveryOpenPullRequest: "delivery.open_pull_request",
+    DeliveryCheckoutPullRequest: "delivery.checkout_pull_request",
+    DeliveryPostPullRequestReview: "delivery.post_pull_request_review",
     // A deterministic call of one pinned tool on a connection, run by the server
     // for the person who started the run (docs/technical-design/25-one-engine.md 15.4).
     ToolCall: "tool.call",
@@ -1285,6 +1287,8 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.DeliveryHealth,
     WorkflowRuntimeImplementedAction.DeliveryPushRunBranch,
     WorkflowRuntimeImplementedAction.DeliveryOpenPullRequest,
+    WorkflowRuntimeImplementedAction.DeliveryCheckoutPullRequest,
+    WorkflowRuntimeImplementedAction.DeliveryPostPullRequestReview,
     WorkflowRuntimeImplementedAction.ToolCall,
     WorkflowRuntimeImplementedAction.CoordinationSplit,
     WorkflowRuntimeImplementedAction.PeopleTag,

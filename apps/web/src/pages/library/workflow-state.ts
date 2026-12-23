@@ -238,6 +238,8 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "delivery.merge": "integration",
   "delivery.push_run_branch": "integration",
   "delivery.open_pull_request": "integration",
+  "delivery.checkout_pull_request": "integration",
+  "delivery.post_pull_request_review": "integration",
   "agent.freeform": "document",
   "artifact.publish": "file",
   "human.approval": "person",

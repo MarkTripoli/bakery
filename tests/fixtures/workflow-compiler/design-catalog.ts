@@ -154,7 +154,7 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
   ReviewInput: obj({
     revision: nonEmpty(),
     evidence: arr(uuid(), { minItems: 1 }),
-  }),
+  }, ["revision"]),
   ReviewOutput: obj({
     reviewId: uuid(),
     headSha: nonEmpty(),
@@ -198,6 +198,28 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     repositoryId: uuid(),
     branch: nonEmpty({ maxLength: 250 }),
     headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+  }),
+  CheckoutPullRequestInput: obj({
+    repositoryId: uuid(),
+    pullRequest: nonEmpty({ maxLength: 500 }),
+  }, ["pullRequest"]),
+  CheckoutPullRequestOutput: obj({
+    repositoryId: uuid(),
+    number: int({ minimum: 1 }),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+  }),
+  PostPullRequestReviewInput: obj({
+    repositoryId: uuid(),
+    number: int({ minimum: 1 }),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+    findings: arr(finding(), { maxItems: 25 }),
+  }, ["number", "headSha", "findings"]),
+  PostPullRequestReviewOutput: obj({
+    repositoryId: uuid(),
+    number: int({ minimum: 1 }),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+    providerReviewId: nonEmpty(),
+    findingCount: int({ minimum: 0 }),
   }),
   PullRequest: obj({
     id: uuid(),
