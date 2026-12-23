@@ -109,6 +109,40 @@ test("a push that cannot be made yet is asked again, and a refused one is record
   }]);
 });
 
+test("the run read names the pushed branch of a failure that recorded no end audit (#2383)", async () => {
+  for (const latest of [[], [{ operation: "runs.reopen", details: null }]]) {
+    const transaction = {
+      query: (sql: string) =>
+        Promise.resolve({
+          rows: sql.includes("as branch")
+            ? [{ branch: "bakery/run-x" }]
+            : latest,
+          rowCount: 1,
+        }),
+    } as unknown as PgTransactionClient;
+    assertEquals(
+      await readRunEndReason(transaction, organizationId, {
+        id: runId,
+        status: "failed",
+      }),
+      { code: "run_failed", branch: "bakery/run-x" },
+    );
+  }
+});
+
+test("a failed run with no end audit and no pushed branch has no end reason (#2383)", async () => {
+  const transaction = {
+    query: () => Promise.resolve({ rows: [], rowCount: 0 }),
+  } as unknown as PgTransactionClient;
+  assertEquals(
+    await readRunEndReason(transaction, organizationId, {
+      id: runId,
+      status: "failed",
+    }),
+    null,
+  );
+});
+
 test("the run read and its page name the branch a limit_reached run was pushed to (#2383)", async () => {
   const transaction = {
     query: (sql: string) =>

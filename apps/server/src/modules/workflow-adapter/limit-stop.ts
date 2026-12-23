@@ -77,6 +77,22 @@ export async function readRunEndReason(
   run: Readonly<{ id: string; status: string }>,
 ): Promise<RunEndReason | null> {
   if (run.status !== "failed" && run.status !== "canceled") return null;
+  const reason = await readAuditedEndReason(transaction, organizationId, run.id);
+  if (run.status !== "failed") return reason;
+  const branch = await readUnfinishedRunBranch(
+    transaction,
+    organizationId,
+    run.id,
+  );
+  if (branch === null) return reason;
+  return { ...(reason ?? { code: "run_failed" }), branch };
+}
+
+async function readAuditedEndReason(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<RunEndReason | null> {
   const latest = await transaction.query<
     { operation: string; details: Record<string, unknown> | null }
   >(
@@ -86,7 +102,7 @@ export async function readRunEndReason(
         and operation in ('workflow.plan_failed', 'workflow.plan_canceled',
                           'runs.dependency_cancel', 'runs.reopen')
       order by created_at desc, id desc limit 1`,
-    [organizationId, run.id],
+    [organizationId, runId],
   );
   const event = latest.rows[0];
   if (event === undefined || event.operation === "runs.reopen") return null;
@@ -96,12 +112,8 @@ export async function readRunEndReason(
     : details?.code;
   if (!details || typeof code !== "string" || code === "") return null;
   const { stepKey, stepOutcome } = details;
-  const branch = run.status === "failed"
-    ? await readUnfinishedRunBranch(transaction, organizationId, run.id)
-    : null;
   return {
     code,
-    ...(branch === null ? {} : { branch }),
     ...(typeof stepKey === "string" && stepKey !== "" ? { stepKey } : {}),
     ...(typeof stepOutcome === "string" && stepOutcome !== ""
       ? { stepOutcome }
