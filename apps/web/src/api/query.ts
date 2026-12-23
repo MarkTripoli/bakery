@@ -186,6 +186,7 @@ import type {
   SyncResponse,
   TaskCursorQuery,
   TaskListResponse,
+  TaskModelListResponse,
   TaskResponse,
   TaskTarget,
   TelemetryDestinationDetail,
@@ -218,6 +219,8 @@ import type {
   WorkflowStartAddressResponse,
   WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
+  WorkflowTestRunInput,
+  WorkflowTestRunResponse,
   WorkflowValidationInput,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
@@ -4991,6 +4994,30 @@ export function workflowDefinitionCheckQueryOptions(
   });
 }
 
+export function workflowStepOutputsQueryOptions(
+  client: Pick<BakeryApiClient, "testRunWorkflow">,
+  scope: ApiScope,
+  definitionKey: string,
+  definition: WorkflowTestRunInput["definition"],
+) {
+  return queryOptions<WorkflowTestRunResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowTestRuns.outputs", {
+      definitionKey,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.testRunWorkflow({
+          organizationId: requireOrganization(scope),
+          input: { definition },
+          idempotencyKey: crypto.randomUUID(),
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
+    retry: retryNetworkOnce,
+  });
+}
+
 export function planRevisionsQueryOptions(
   client: Pick<BakeryApiClient, "listPlanRevisions">,
   scope: ApiScope,
@@ -5261,6 +5288,25 @@ export function conversationParticipantsQueryOptions(
         await client.listConversationParticipants({
           organizationId: requireOrganization(scope),
           conversationId,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function taskModelsQueryOptions(
+  client: Pick<BakeryApiClient, "listTaskModels">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<TaskModelListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskModels.list", { taskId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listTaskModels({
+          organizationId: requireOrganization(scope),
+          taskId,
           signal,
         }),
       ),

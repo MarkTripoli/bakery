@@ -94,6 +94,7 @@ import {
   targetNote as composerTargetNote,
 } from "./task-composer-labels.ts";
 import { CONTENT_TASK_TYPE } from "./content-task.ts";
+import { planGateChoice, planGatePolicy } from "./plan-gate-choice.ts";
 import { useSpendLimits } from "./use-spend-limits.ts";
 import {
   admissionRefusal,
@@ -224,6 +225,7 @@ function valuesFrom(submission: ComposerSubmission): Values {
   return {
     repositoryId: submission.task.repositoryId ?? "",
     presetId: submission.run?.presetId ??
+      planGateChoice(submission.task.approvalPolicy).presetId ??
       (submission.brief === undefined ? NO_RUN_PRESET_ID : ""),
     taskType: submission.task.taskType,
     description: briefOf(submission.task, submission.chips),
@@ -860,7 +862,11 @@ export function NewTaskComposer(
       ? { gates: approval ? "plan" as const : "none" as const }
       : undefined;
     const stagePolicy = planning
-      ? { plan: "human_approval" }
+      ? planGatePolicy({
+        presetId: preset?.id ?? "",
+        agentId: agentPick,
+        workerHostId: machinePick,
+      })
       : signOff && { plan: "automatic", ...signOff };
     const sent = sendable(values.description, promptChips);
     const task: TaskCreate = {
@@ -1226,7 +1232,7 @@ export function NewTaskComposer(
       )
       ? branchChoice
       : "";
-  const picking = !planning && !repositoryFree && preset !== undefined;
+  const picking = !repositoryFree && preset !== undefined;
   const agentPick = picking &&
       agentChoices.some((item) => item.value === agentChoice && !item.disabled)
     ? agentChoice

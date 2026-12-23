@@ -45,6 +45,7 @@ const PACKAGES = [
   instructionsOnly("bakery-write-the-plan", "Write the plan"),
   instructionsOnly("bakery-review-the-plan", "Review the plan"),
   instructionsOnly("bakery-verify-the-build", "Verify the build"),
+  instructionsOnly("frontend-design", "Design the front end"),
   instructionsOnly("bakery-authoring", "Writing a Bakery skill"),
 ] as const;
 

@@ -58,6 +58,7 @@ import { createPiHarnessExecutor } from "./pi-harness.ts";
 import { designToolAvailableFrom } from "./harness-rpi.ts";
 import { createClaudeHarnessExecutor } from "./claude-harness.ts";
 import { createToolGatewayFactory } from "./tool-gateway.ts";
+import { BROWSER_CAPABILITY, playwrightBrowserRunner } from "./mock-render.ts";
 import {
   discoverLocalMcpServers,
   LOCAL_MCP_DISCOVERY_INTERVAL_MS,
@@ -107,6 +108,7 @@ import {
   WorkerShutdownQuiescenceError,
   WorkerSupervisor,
 } from "./supervisor.ts";
+import { createToolchainInventory } from "./toolchain-inventory.ts";
 import {
   forgetModelKeyWhenAttemptEnds,
   readOncePerAttempt,
@@ -392,6 +394,14 @@ export async function main(
     const claudeHarness = harnessNamed("claude");
     const piHarness = harnessNamed("pi");
     const codexHarness = harnessNamed("codex");
+    const browserRunner = playwrightBrowserRunner();
+    if (
+      claudeHarness && !options.executor &&
+      !config.capabilities.includes(BROWSER_CAPABILITY) &&
+      await browserRunner.available()
+    ) {
+      config.capabilities.push(BROWSER_CAPABILITY);
+    }
     // Real coding harnesses are opt-in; every other action stays on the
     // deterministic/native executor.
     const home = optionalEnvironmentValue("HOME");
@@ -603,6 +613,7 @@ export async function main(
         // the tool gateway, so the worker's own capability list no longer
         // decides it for the Claude harness.
         toolGateway,
+        browserRunner,
         inner: checkedExecutor,
       })
       : undefined;
@@ -776,6 +787,7 @@ export async function main(
       maintenance,
       workerUpdate,
       agentDetection,
+      toolchain: createToolchainInventory(),
       accountFolders,
       config,
       client,

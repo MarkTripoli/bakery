@@ -114,6 +114,8 @@ export type WorkflowVersionCreate = ClientInputMap["WorkflowVersionCreate"];
 export type WorkflowValidationInput = ClientInputMap["WorkflowValidation"];
 export type WorkflowDraftUpdate = ClientInputMap["WorkflowDraftUpdate"];
 export type ValidationReportResponse = ClientOutputMap["ValidationReport"];
+export type WorkflowTestRunInput = ClientInputMap["WorkflowTestRunCreate"];
+export type WorkflowTestRunResponse = ClientOutputMap["WorkflowTestRun"];
 export type TaskResponse = ClientOutputMap["Task"];
 export type RunListResponse = ClientOutputMap["Page<Run>"];
 export type RunRequestsResponse = ClientOutputMap["RunRequests"];
@@ -675,6 +677,7 @@ export type QuestionListResponse = ClientOutputMap["Page<Question>"];
 export type QuestionAnswer = ClientInputMap["QuestionAnswer"];
 export type ConversationParticipantListResponse =
   ClientOutputMap["Page<ConversationParticipant>"];
+export type TaskModelListResponse = ClientOutputMap["TaskModelList"];
 export type CoordinationPlanResponse = ClientOutputMap["CoordinationPlan"];
 export type CoordinationPlanListResponse =
   ClientOutputMap["Page<CoordinationPlan>"];
@@ -3177,6 +3180,12 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ValidationReportResponse>>;
+  readonly testRunWorkflow: (options: {
+    readonly organizationId: string;
+    readonly input: WorkflowTestRunInput;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowTestRunResponse>>;
   /** The versions of one agent, one page of a cursor list. */
   readonly listAgentVersions: (options: {
     readonly organizationId: string;
@@ -3728,6 +3737,11 @@ export type BakeryApiClient = {
     readonly conversationId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ConversationParticipantListResponse>>;
+  readonly listTaskModels: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<TaskModelListResponse>>;
   readonly listCoordinationPlans: (options: {
     readonly organizationId: string;
     readonly parentTaskId: string;
@@ -8162,6 +8176,21 @@ export function createBakeryApiClient({
       }
     },
 
+    async listTaskModels(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskModels.list"](
+          { id: options.taskId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async listCoordinationPlans(options) {
       organizationId = options.organizationId;
       try {
@@ -10214,6 +10243,24 @@ export function createBakeryApiClient({
           idempotencyKey: options.idempotencyKey,
           signal: options.signal,
         });
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async testRunWorkflow(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowTestRuns.create"](
+          options.input,
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);

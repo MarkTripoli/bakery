@@ -103,6 +103,9 @@
       "@bakery/contracts/freeform-tools": [
         "./packages/contracts/src/freeform-tools.ts"
       ],
+      "@bakery/contracts/design-files": [
+        "./packages/contracts/src/design-files.ts"
+      ],
       "@bakery/contracts/source-reasons": [
         "./packages/contracts/src/source-reasons.ts"
       ],

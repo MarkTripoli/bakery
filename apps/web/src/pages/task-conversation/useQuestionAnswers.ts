@@ -24,6 +24,7 @@ export const TASK_READS = new Set([
   "workflowDefinitionProposals.list",
   "tasks.get",
   "tasks.list",
+  "taskModels.list",
 ]);
 
 type PendingAnswer = {
