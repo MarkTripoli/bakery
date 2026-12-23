@@ -544,7 +544,15 @@ export async function inspectTrustedRepositorySource(
     const entries: RepositoryInspectionSourceEnvelope["entries"] = [];
     let total = 0;
     let unreadable = 0;
-    const blobSize = async (blobSha: string): Promise<number | null> => {
+    const measuredSizes = new Map<string, Promise<number | null>>();
+    const blobSize = (blobSha: string): Promise<number | null> => {
+      const known = measuredSizes.get(blobSha);
+      if (known) return known;
+      const measured = measureBlob(blobSha);
+      measuredSizes.set(blobSha, measured);
+      return measured;
+    };
+    const measureBlob = async (blobSha: string): Promise<number | null> => {
       try {
         return await objectSize(
           path,
@@ -623,19 +631,25 @@ export async function inspectTrustedRepositorySource(
       for (const record of packageRecords.slice(REGISTRY_FILE_LIMIT)) {
         registryFiles.push({ path: record.path, text: null });
       }
+      const registryReads = new Map<string, Promise<Uint8Array>>();
       for (const record of packageRecords.slice(0, REGISTRY_FILE_LIMIT)) {
         const size = await blobSize(record.blobSha);
         if (size === null || size > REGISTRY_FILE_BYTES) {
           registryFiles.push({ path: record.path, text: null });
           continue;
         }
-        const bytes = await readObject(
-          path,
-          record.blobSha,
-          "blob",
-          size,
-          controller.signal,
-        );
+        let read = registryReads.get(record.blobSha);
+        if (!read) {
+          read = readObject(
+            path,
+            record.blobSha,
+            "blob",
+            size,
+            controller.signal,
+          );
+          registryReads.set(record.blobSha, read);
+        }
+        const bytes = await read;
         let text: string | null;
         try {
           text = decoder.decode(bytes);
