@@ -10023,6 +10023,69 @@
         }
       ]
     },
+    "PostPullRequestReviewInput": {
+      "description": "Input to the delivery.post_pull_request_review workflow action: the open pull request to review, the commit the review judged and the findings to post as one pull request review.",
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": false,
+          "description": "Repository the pull request belongs to; omitted, the step's own repository."
+        },
+        {
+          "name": "pullRequestNumber",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1
+          },
+          "description": "Number of the open pull request the review is posted on."
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40,
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "description": "Full 40-character commit SHA the review judged; the review is anchored to exactly this commit."
+        },
+        {
+          "name": "findings",
+          "type": "ReviewFinding[]",
+          "required": true,
+          "bounds": {
+            "maxItems": 100
+          },
+          "description": "Findings of the independent review to post."
+        }
+      ]
+    },
+    "PostPullRequestReviewOutput": {
+      "description": "Output of the delivery.post_pull_request_review workflow action: the review GitHub recorded.",
+      "fields": [
+        {
+          "name": "pullRequestNumber",
+          "type": "integer",
+          "required": true,
+          "description": "Number of the pull request the review was posted on."
+        },
+        {
+          "name": "reviewId",
+          "type": "string",
+          "required": true,
+          "description": "GitHub's identifier of the posted review."
+        },
+        {
+          "name": "findingCount",
+          "type": "integer",
+          "required": true,
+          "description": "Number of findings the posted review carries."
+        }
+      ]
+    },
     "PushRunBranchInput": {
       "description": "Input to the delivery.push_run_branch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository.",
       "fields": [

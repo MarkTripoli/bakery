@@ -1,6 +1,7 @@
 import type { ExecutionTelemetry } from "./modules/execution/telemetry.ts";
 import { createDeliveryStepRunner } from "./modules/delivery/delivery-steps.ts";
 import { createOpenPullRequestStepRunner } from "./modules/delivery/open-pull-request-step.ts";
+import { createPostPullRequestReviewStepRunner } from "./modules/delivery/post-pull-request-review-step.ts";
 import { createPushRunBranchStepRunner } from "./modules/delivery/push-run-branch-step.ts";
 import { createToolCallStepRunner } from "./modules/tool-call/tool-call-step.ts";
 import {
@@ -992,6 +993,10 @@ export function createApp(options: {
               ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
               : {}),
           },
+        }),
+        createPostPullRequestReviewStepRunner({
+          database: options.pgDatabase,
+          registration: { database: options.pgDatabase, ...integrations },
         }),
         createPushRunBranchStepRunner({
           database: options.pgDatabase,

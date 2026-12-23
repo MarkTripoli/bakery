@@ -1264,6 +1264,8 @@ export type ContractInputName =
   | "PluginPagePath"
   | "PluginStatePut"
   | "PluginVersionCreate"
+  | "PostPullRequestReviewInput"
+  | "PostPullRequestReviewOutput"
   | "PrepareInput"
   | "PreviewAccess"
   | "PreviewQuery"

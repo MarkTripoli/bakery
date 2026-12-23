@@ -711,6 +711,14 @@ export type GitHubOpenOutcome =
   | { kind: "refused"; status: number }
   | { kind: "unknown" };
 
+export type GitHubReviewOutcome =
+  | { kind: "posted"; reviewId: string }
+  | { kind: "refused"; status: number };
+
+const GitHubPostedReviewSchema = z.object({
+  id: z.union([z.number().int(), z.string()]),
+});
+
 export type GitHubUpdateOutcome =
   | { kind: "updated" }
   | { kind: "refused"; status: number };
@@ -1709,6 +1717,16 @@ export type GitHubAppClient = {
     },
     signal: AbortSignal,
   ): Promise<GitHubUpdateOutcome>;
+  postPullRequestReview(
+    request: {
+      token: string;
+      fullName: string;
+      number: number;
+      commitSha: string;
+      body: string;
+    },
+    signal: AbortSignal,
+  ): Promise<GitHubReviewOutcome>;
   /**
    * One page of 50 check runs on a commit
    * (`GET /repos/{owner}/{repo}/commits/{sha}/check-runs`). `headSha` is a
@@ -2842,6 +2860,36 @@ export function createFetchGitHubAppClient(
         signal,
       );
       return status === 200 ? { kind: "updated" } : { kind: "refused", status };
+    },
+    async postPullRequestReview(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      const number = positiveInteger(request.number);
+      if (!GitHubCommitShaSchema.safeParse(request.commitSha).success) {
+        throw refused();
+      }
+      const { status, body } = await readJson(
+        transport,
+        `${GITHUB_API_ORIGIN}${path}/pulls/${number}/reviews`,
+        {
+          method: "POST",
+          expectedStatus: 200,
+          absentStatuses: [403, 404, 422],
+          classify: "token",
+          authorization,
+          body: {
+            commit_id: request.commitSha,
+            body: request.body,
+            event: "COMMENT",
+          },
+          maxBytes: MAX_SINGLE_READ_BYTES,
+        },
+        signal,
+      );
+      if (status !== 200) return { kind: "refused", status };
+      const posted = GitHubPostedReviewSchema.safeParse(body);
+      if (!posted.success) throw refused();
+      return { kind: "posted", reviewId: String(posted.data.id) };
     },
     async listCommitPullRequests(request, signal) {
       const authorization = bearer(request.token);
