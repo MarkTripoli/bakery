@@ -119,23 +119,20 @@ async function open(page: Page, server: Server) {
     `**/v1/runs/${RUN.runId}/requests/mine*`,
     (r) => r.fulfill({ json: { requests: [] } }),
   );
-  await page.route(
-    `**/v1/tasks/${RUN.taskId}/runs*`,
-    (r) => r.fulfill({ json: pageOf([run]) }),
-  );
-  await page.route(
-    `**/v1/tasks/${RUN.taskId}`,
-    (r) => r.fulfill({ json: task }),
-  );
-  await page.route("**/v1/runs?*", (r) => r.fulfill({ json: pageOf([run]) }));
-  await page.route(`**/v1/runs/${RUN.runId}`, (route) => {
+  await page.route(`**/v1/tasks/${RUN.taskId}/runs*`, (route) => {
     server.runReads += 1;
     if (server.down > 0) {
       server.down -= 1;
       return route.fulfill({ status: 503, body: "restarting" });
     }
-    return route.fulfill({ json: run });
+    return route.fulfill({ json: pageOf([run]) });
   });
+  await page.route(
+    `**/v1/tasks/${RUN.taskId}`,
+    (r) => r.fulfill({ json: task }),
+  );
+  await page.route("**/v1/runs?*", (r) => r.fulfill({ json: pageOf([run]) }));
+  await page.route(`**/v1/runs/${RUN.runId}`, (r) => r.fulfill({ json: run }));
   await page.route(
     `**/v1/runs/*/controls`,
     (r) => r.fulfill({ json: { runId: RUN.runId, actions: [] } }),
@@ -173,11 +170,14 @@ test("the task page says it is reconnecting, not failed, while the server restar
 test("the reconnecting notice clears once the server is back", async ({ page }) => {
   const server: Server = { down: 2, runReads: 0 };
   await open(page, server);
+  await expect(reconnecting(page)).toBeVisible();
   await expect(reconnecting(page)).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => server.runReads).toBeGreaterThan(2);
+  expect(server.down).toBe(0);
   await expect(page.locator('[data-ui-region="run-load-failed"]')).toHaveCount(
     0,
   );
-  expect(server.runReads).toBeGreaterThan(2);
+  await expect(page.getByText("Ship the release").first()).toBeVisible();
   await still(page, "run-reconnected");
 });
 
