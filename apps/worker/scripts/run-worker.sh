@@ -175,4 +175,25 @@ if [[ "${1:-}" == --probe ]]; then
   exec "${egress_command[@]}" "${common[@]}" -- "${node_command}" "${node_flags[@]}" scripts/probe-native.ts
 fi
 
-exec "${egress_command[@]}" "${common[@]}" -- "${node_command}" "${node_flags[@]}" src/main.ts
+worker_command=("${egress_command[@]}" "${common[@]}" -- "${node_command}" "${node_flags[@]}" src/main.ts)
+
+if [[ "${BAKERY_WORKER_AUTO_UPDATE:-}" == off || -z "${BAKERY_WORKER_CHECKOUT_COMMIT:-}" ]]; then
+  exec "${worker_command[@]}"
+fi
+
+update_request="${write_paths[0]}/update-request.json"
+worker_status=0
+"${worker_command[@]}" <&0 &
+worker_pid=$!
+trap 'kill -TERM "${worker_pid}" 2>/dev/null || true' TERM INT
+while true; do
+  wait "${worker_pid}" && worker_status=0 || worker_status=$?
+  kill -0 "${worker_pid}" 2>/dev/null || break
+done
+trap - TERM INT
+
+if [[ "${worker_status}" -eq 75 && -f "${update_request}" ]]; then
+  bash "${script_directory}/update-checkout.sh" "${repository_root}" "${update_request}" || true
+  exec "$0" "$@"
+fi
+exit "${worker_status}"
