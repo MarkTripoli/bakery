@@ -77,6 +77,7 @@ import { finalizeOutputTranscript } from "./output-transcript.ts";
 import { withServerWrittenDocument } from "./step-record.ts";
 import { recordAttemptRouteEvidence } from "./attempt-route-evidence.ts";
 import { applyAccountSwitchingRules } from "./account-switch.ts";
+import { markHarnessSignedOutOnLoginExpiry } from "./attempt-sign-in-expiry.ts";
 
 export async function renewLease(
   context: Context,
@@ -587,6 +588,13 @@ export async function resultRoute(
             resultInput.fence,
           );
         }
+        await markHarnessSignedOutOnLoginExpiry(transaction, {
+          organizationId: attempt.organization_id,
+          jobId: attempt.job_id,
+          workerHostId: identity.host.id,
+          status: resultInput.status,
+          fault: faultPayload,
+        });
         const routeEvidence = await recordAttemptRouteEvidence(transaction, {
           organizationId: attempt.organization_id,
           jobId: attempt.job_id,
