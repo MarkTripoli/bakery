@@ -477,7 +477,8 @@ export async function runAttachmentVersionIds(
   options: Parameters<typeof defaultTaskAttachmentVersionIds>[1],
   requested: readonly string[] | undefined,
 ): Promise<readonly string[]> {
-  return requested ?? await defaultTaskAttachmentVersionIds(transaction, options);
+  return requested ??
+    await defaultTaskAttachmentVersionIds(transaction, options);
 }
 
 export async function resolveRunAttachments(
