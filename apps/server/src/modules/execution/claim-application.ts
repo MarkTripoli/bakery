@@ -325,7 +325,8 @@ export async function executeClaim(
           );
           if (
             priorPrincipal !== null && replayed.workerSessionId != null &&
-            replayed.sessionCredential !== undefined
+            replayed.sessionCredential !== undefined &&
+            new Date(replayed.leaseExpiresAt).getTime() > Date.now()
           ) {
             const fresh = await issueCredentialForAttempt(context.transaction, {
               organizationId: identity.host.organizationId,
