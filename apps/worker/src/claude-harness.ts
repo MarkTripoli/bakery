@@ -2154,7 +2154,7 @@ async function executeClaudeHarness(
             "CLAUDE_HARNESS_QUESTION_UNANSWERED",
             `The question to the person ended without a reply (${outcome.reason}).`,
             409,
-            false,
+            true,
             parser.state.apiRetryEvents,
           );
         }
