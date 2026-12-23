@@ -2022,7 +2022,7 @@ async function executeClaudeHarness(
             ? `claude exited with code ${run.code} after writing a line over the ${STREAM_LINE_LIMIT_TEXT}.`
             : `claude exited with code ${run.code}.`,
           502,
-          false,
+          parser.state.oversizedLine !== true,
           parser.state.apiRetryEvents,
         );
       }
@@ -2046,7 +2046,7 @@ async function executeClaudeHarness(
             "a session other than the resumed one",
           ]),
           502,
-          false,
+          true,
           parser.state.apiRetryEvents,
         );
       }

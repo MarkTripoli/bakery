@@ -858,8 +858,19 @@ test("Other Claude failures keep their code (#425)", async () => {
     );
     const fault = claudeFault(outcome);
     assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO", label);
-    assertEquals(fault.retryable, false, label);
+    assertEquals(fault.retryable, true, label);
   }
+});
+
+test("Claude reports a stream that ended early with a zero exit as retryable (#2351)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-short-stream-",
+    [QUOTA_INIT].join("\n"),
+    0,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  assertEquals(fault.retryable, true);
 });
 
 test("Claude reports an authentication_failed stream as login_expired (#1962)", async () => {
