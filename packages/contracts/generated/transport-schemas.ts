@@ -29677,6 +29677,7 @@ const transportSchemas = {
         "serverWorkerVersion",
         "workerUpdate",
         "waitingRunNames",
+        "signedOutAgentKeys",
         "createdAt",
         "updatedAt",
         "version"
@@ -29710,7 +29711,8 @@ const transportSchemas = {
         "workerVersion": "string|null",
         "serverWorkerVersion": "string|null",
         "workerUpdate": "WorkerHostUpdate|null",
-        "waitingRunNames": "json"
+        "waitingRunNames": "json",
+        "signedOutAgentKeys": "json"
       },
       "nullableFields": [
         "lastHeartbeatAt",
@@ -29751,7 +29753,8 @@ const transportSchemas = {
         "workerVersion": "Worker release version the machine last reported in a heartbeat; null before it reports one.",
         "serverWorkerVersion": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot.",
         "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one.",
-        "waitingRunNames": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
+        "waitingRunNames": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it.",
+        "signedOutAgentKeys": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
       },
       "optionalFields": [
         "desiredMode",
@@ -29765,7 +29768,8 @@ const transportSchemas = {
         "workerVersion",
         "serverWorkerVersion",
         "workerUpdate",
-        "waitingRunNames"
+        "waitingRunNames",
+        "signedOutAgentKeys"
       ]
     },
     "Preview": {

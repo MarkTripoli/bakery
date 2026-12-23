@@ -210,6 +210,22 @@ export function noStoreJsonResponse(
   });
 }
 
+export async function signedOutAgentKeysOf(
+  transaction: MachineTransactionClient,
+  hostId: string,
+): Promise<string[]> {
+  const signedOut = await transaction.query<{ agent_key: string }>(
+    `select distinct agent_key
+       from bakery.worker_components
+      where worker_host_id = $1
+        and agent_key is not null
+        and sign_in_state = 'signed_out'
+      order by agent_key`,
+    [hostId],
+  );
+  return signedOut.rows.map((row) => row.agent_key);
+}
+
 export async function safeWorkerProjection(
   transaction: MachineTransactionClient,
   hostId: string,
@@ -422,6 +438,7 @@ export async function safeWorkerProjection(
       }
       : null,
     waitingRunNames: waitingRuns.rows.map((row) => row.title),
+    signedOutAgentKeys: await signedOutAgentKeysOf(transaction, host.id),
     createdAt: iso(host.created_at),
     updatedAt: iso(host.updated_at),
     version: host.version,
