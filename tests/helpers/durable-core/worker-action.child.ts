@@ -264,6 +264,7 @@ function createConfig(options: {
     claimBackoffBaseMs: 100,
     claimBackoffMaxMs: 1_000,
     requestTimeoutMs: 5_000,
+    requestRetryBudgetMs: 0,
     drainTimeoutMs: 5_000,
     terminationGraceMs: 5_000,
     spoolMaxRecords: 1_000,

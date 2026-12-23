@@ -23,6 +23,7 @@ function scripted(outcomes: Outcome[]) {
   const client = new WorkerApiClient({
     baseUrl: "http://127.0.0.1:8788",
     credential: "credential",
+    retryBudgetMs: 60_000,
     random: () => 1,
     sleep: (delayMs) => {
       delays.push(delayMs);
@@ -129,7 +130,10 @@ test("a write with an idempotency key is retried with the same key", async () =>
 });
 
 test("a write without a key is not retried after a dropped connection", async () => {
-  const { call, seen } = scripted([withCode("fetch failed", "ECONNRESET"), ok()]);
+  const { call, seen } = scripted([
+    withCode("fetch failed", "ECONNRESET"),
+    ok(),
+  ]);
   await assertRejects(() => call("POST", { body: {} }), WorkerRequestError);
   assertEquals(seen.length, 1);
 });

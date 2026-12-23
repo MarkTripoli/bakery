@@ -242,7 +242,6 @@ const LocalToolCallOpenResponseSchema = z.object({
 
 type TransientFailure = "refused" | "dropped" | "unavailable";
 
-const DEFAULT_RETRY_BUDGET_MS = 60_000;
 const RETRY_BACKOFF_BASE_MS = 500;
 const RETRY_BACKOFF_MAX_MS = 8_000;
 const IDEMPOTENT_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
@@ -1124,7 +1123,7 @@ export class WorkerApiClient {
     sleep?: (delayMs: number, signals: AbortSignal[]) => Promise<void>;
     logger?: (message: string) => void;
   }) {
-    this.retryBudgetMs = options.retryBudgetMs ?? DEFAULT_RETRY_BUDGET_MS;
+    this.retryBudgetMs = options.retryBudgetMs ?? 0;
     this.random = options.random ?? Math.random;
     this.sleep = options.sleep ?? abortableSleep;
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");

@@ -172,6 +172,7 @@ export function supervisorConfig(stateDir: string): WorkerConfig {
     claimBackoffBaseMs: 10,
     claimBackoffMaxMs: 20,
     requestTimeoutMs: 1_000,
+    requestRetryBudgetMs: 0,
     drainTimeoutMs: 1_000,
     terminationGraceMs: 1_000,
     spoolMaxRecords: 100,

@@ -40,7 +40,11 @@ const unavailable = () => new Response("down", { status: 503 });
 const ok = () => new Response("fine", { status: 200 });
 
 test("a GET answered 503 is retried until the server is back", async () => {
-  const { fetcher, calls, delays } = setup([unavailable(), unavailable(), ok()]);
+  const { fetcher, calls, delays } = setup([
+    unavailable(),
+    unavailable(),
+    ok(),
+  ]);
   const response = await fetcher("/v1/tasks");
   assertEquals(response.status, 200);
   assertEquals(calls.length, 3);
