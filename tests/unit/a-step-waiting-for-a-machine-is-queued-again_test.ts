@@ -13,14 +13,17 @@ type Scripted = {
   readonly runStatus: string;
   readonly stepStatus: string;
   readonly jobStatuses: readonly string[];
+  readonly requeuedRows?: number;
 };
 
 function scriptedTransaction(state: Scripted) {
   const requeues: unknown[][] = [];
   const audits: unknown[][] = [];
   const retirements: unknown[][] = [];
+  const statements: string[] = [];
   const transaction = {
     query: (sql: string, params: unknown[] = []) => {
+      statements.push(sql);
       if (sql.includes("as stopped")) {
         return Promise.resolve({
           rows: [{
@@ -46,7 +49,8 @@ function scriptedTransaction(state: Scripted) {
       }
       if (sql.includes("update bakery.jobs")) {
         requeues.push(params);
-        return Promise.resolve({ rows: [], rowCount: 1 });
+        return Promise.resolve({ rows: [], rowCount: state.requeuedRows ?? 1,
+        });
       }
       if (sql.includes("set iteration = $4")) {
         retirements.push(params);
@@ -66,6 +70,7 @@ function scriptedTransaction(state: Scripted) {
     requeues,
     audits,
     retirements,
+    statements,
   };
 }
 
@@ -145,15 +150,57 @@ test("a run that is not running is not re-queued by this path", () => {
 });
 
 test("a running run's waiting step gets its queued job made claimable again and the run keeps running", async () => {
-  const { transaction, requeues, audits, retirements } = scriptedTransaction({
+  const { transaction, requeues, audits, retirements, statements } =
+    scriptedTransaction({
+      runStatus: "running",
+      stepStatus: "running",
+      jobStatuses: ["queued"],
+    });
+  assertEquals(await retry(transaction), undefined);
+  assertEquals(requeues, [[ORGANIZATION, [JOB]]]);
+  const requeueSql = statements.find((sql) =>
+    sql.includes("update bakery.jobs")
+  );
+  assert(requeueSql !== undefined, "expected the job update");
+  assert(
+    requeueSql.includes("current_fence = current_fence + 1"),
+    "the fence must advance",
+  );
+  assert(
+    requeueSql.includes("available_at = clock_timestamp()"),
+    "the job must be available now",
+  );
+  assert(
+    requeueSql.includes("and status = 'queued'"),
+    "only a still-queued job may be re-queued",
+  );
+  assertEquals(
+    statements.filter((sql) =>
+      sql.includes("insert into bakery.jobs") ||
+      sql.includes("status = 'canceled'") ||
+      sql.includes("budget_reservations")
+    ),
+    [],
+  );
+  assertEquals(retirements, []);
+  assertEquals(audits.length, 1);
+  assert(
+    JSON.stringify(audits[0]).includes("waiting_for_machine"),
+    "the audit must carry the requeue marker",
+  );
+});
+
+test("a job claimed while the re-queue ran is a conflict and no audit is written", async () => {
+  const { transaction, audits } = scriptedTransaction({
     runStatus: "running",
     stepStatus: "running",
     jobStatuses: ["queued"],
+    requeuedRows: 0,
   });
-  assertEquals(await retry(transaction), undefined);
-  assertEquals(requeues, [[ORGANIZATION, [JOB]]]);
-  assertEquals(retirements, []);
-  assertEquals(audits.length, 1);
+  const error = await retry(transaction);
+  assert(error instanceof StandardError, "expected a StandardError");
+  assertEquals(error.code, "STATE_CONFLICT");
+  assertEquals(audits, []);
 });
 
 test("a running run's step with a leased job is refused and nothing changes", async () => {
