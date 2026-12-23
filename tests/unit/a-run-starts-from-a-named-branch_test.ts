@@ -26,6 +26,7 @@ import {
 import { assertStartBranchRequest } from "../../apps/server/src/modules/projects/start-branch.ts";
 
 const REPOSITORY = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+const SESSION = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const PINNED = "c".repeat(40);
 const HEAD = "d".repeat(40);
 const OLDER = "e".repeat(40);
@@ -128,7 +129,7 @@ test("the base bundle route serves a planning job the starting commit of its nam
     organizationId: "org",
     jobId: "job",
     workerHostId: "host",
-    workerSessionId: "session",
+    workerSessionId: SESSION,
     workerSessionGeneration: "3",
     fence: "7",
     leaseTokenHash: await sha256Hex("lease"),
@@ -170,7 +171,7 @@ test("the base bundle route serves a planning job the starting commit of its nam
         id: "host",
         organization_id: "org",
         protocol_version: 2,
-        worker_session_id: "session",
+        worker_session_id: SESSION,
         worker_session_generation: "3",
       } as HostRow,
     },
@@ -178,7 +179,7 @@ test("the base bundle route serves a planning job the starting commit of its nam
     {
       leaseToken: "lease",
       fence: "7",
-      workerSessionId: "session",
+      workerSessionId: SESSION,
       workerSessionGeneration: "3",
     },
     connected,

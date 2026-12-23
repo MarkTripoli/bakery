@@ -206,7 +206,10 @@ test("a run starts on an existing branch, its candidate holds the branch's commi
       assertEquals(snapshot.startBranch, { branch: BRANCH, pushes: true });
       assertEquals(runContinuesFrom(snapshot), origin.headSha);
 
-      await admitPresetRun(fixture.pgDatabase, fixture, run);
+      await admitPresetRun(fixture.pgDatabase, fixture, {
+        id: run.id,
+        workflowVersionId: run.workflowVersionId!,
+      });
       const job = (await fixture.pgDatabase.query<{
         input: Record<string, unknown>;
       }>(
