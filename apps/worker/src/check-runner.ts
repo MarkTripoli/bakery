@@ -1,4 +1,5 @@
-import { readFile, stat } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   isNotFound,
@@ -386,6 +387,24 @@ export function setupFault(): ExecutionOutcome {
     false,
     CHECK_SETUP_FAULT_TITLE,
   );
+}
+
+const PERMISSION_GRANT_FAILURE = /DURABLE_CORE_PERMISSION_GRANT_FAILED/;
+
+export function permissionGrantRefused(run: CommandRun): boolean {
+  if (run.kind !== "finished" || run.breach !== null || run.code === 0) {
+    return false;
+  }
+  const decoder = new TextDecoder();
+  return [run.stdout, run.stderr].some((tail) =>
+    PERMISSION_GRANT_FAILURE.test(decoder.decode(tail.bytes()))
+  );
+}
+
+export async function prepareGrantableTemp(): Promise<string> {
+  const path = await mkdtemp(join(tmpdir(), "bakery-check-"));
+  await chmod(path, 0o700);
+  return path;
 }
 
 function networkFetchFailure(
@@ -965,7 +984,13 @@ async function executeCheck(
     pinned = seeding.document;
   }
   let worktreeAdded = false;
+  let grantableTemp: string | undefined;
   try {
+    try {
+      grantableTemp = await prepareGrantableTemp();
+    } catch {
+      return setupFault();
+    }
     const worktree = await addStandaloneCheckout(
       options,
       layout,
@@ -996,7 +1021,7 @@ async function executeCheck(
     );
     const environment = {
       HOME: layout.home,
-      TMPDIR: layout.tmp,
+      TMPDIR: grantableTemp,
       ...(toolPath === undefined ? {} : { PATH: toolPath }),
       ...cache.environment,
       ...CHECK_INSTALL_ENVIRONMENT,
@@ -1244,6 +1269,7 @@ async function executeCheck(
               run.kind === "finished" && run.breach !== null &&
               run.teardown.status === "unconfirmed"
             ) return harnessTeardownFault("CHECK", run.teardown);
+            if (permissionGrantRefused(run)) return setupFault();
             observed = run.kind === "finished"
               ? withBlockedHosts(observedFrom(run), hosts)
               : notRun("command_not_started");
@@ -1723,6 +1749,9 @@ async function executeCheck(
     return { status: "completed", result: result as unknown as JsonValue };
   } finally {
     await removeAttempt(options, layout, worktreeAdded);
+    if (grantableTemp !== undefined) {
+      await rm(grantableTemp, { recursive: true, force: true });
+    }
   }
 }
 
