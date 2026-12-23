@@ -210,7 +210,7 @@ export function noStoreJsonResponse(
   });
 }
 
-async function signedOutAgentKeysOf(
+export async function signedOutAgentKeysOf(
   transaction: MachineTransactionClient,
   hostId: string,
 ): Promise<string[]> {
