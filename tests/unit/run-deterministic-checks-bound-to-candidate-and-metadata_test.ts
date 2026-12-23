@@ -316,6 +316,47 @@ test("check schemas carry meaningful descriptions on every node", () => {
   }
 });
 
+test("CheckRun keeps the failing command and output through the schema parse", () => {
+  const row = {
+    id: "00000000-0000-4000-8000-000000000001",
+    runId: "00000000-0000-4000-8000-000000000002",
+    runStepId: null,
+    pullRequestId: null,
+    checkId: "lint",
+    checkName: "lint",
+    kind: "command",
+    ruleKey: null,
+    headSha: "a".repeat(40),
+    baseSha: null,
+    profileDigest: null,
+    policyDigest: SHA256_A,
+    subjectDigest: SHA256_A,
+    checkerDigest: null,
+    titleDigest: null,
+    bodyDigest: null,
+    mergeMessageDigest: null,
+    commitSelectionDigest: null,
+    result: "failed",
+    reason: "exit_nonzero",
+    exitCode: 1,
+    durationMs: 10,
+    outputDigest: null,
+    evidenceVersionId: null,
+    providerRunId: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    version: 1,
+  };
+  const parsed = contractSchemas.CheckRun.parse({
+    ...row,
+    failingCommand: "lint",
+    failingOutput: "lint failed",
+  });
+  assertEquals(parsed.failingCommand, "lint");
+  assertEquals(parsed.failingOutput, "lint failed");
+  assertEquals(contractSchemas.CheckRun.parse(row).failingCommand, undefined);
+});
+
 test("CheckOutput carries observations and the failed ids, and rejects anything else", () => {
   const schema = workerActionOutputSchema("quality.check");
   const passed = observation();

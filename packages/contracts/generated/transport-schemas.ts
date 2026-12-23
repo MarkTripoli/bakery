@@ -25737,7 +25737,9 @@ const transportSchemas = {
         "providerRunId",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "failingCommand",
+        "failingOutput"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25768,7 +25770,9 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "blockedHosts": "string[]"
+        "blockedHosts": "string[]",
+        "failingCommand": "string",
+        "failingOutput": "string"
       },
       "fieldBounds": {
         "checkId": {
@@ -25832,10 +25836,14 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because check run rows are immutable.",
-        "blockedHosts": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason."
+        "blockedHosts": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason.",
+        "failingCommand": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
+        "failingOutput": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check."
       },
       "optionalFields": [
-        "blockedHosts"
+        "blockedHosts",
+        "failingCommand",
+        "failingOutput"
       ]
     },
     "CheckObservation": {
