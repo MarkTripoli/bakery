@@ -471,6 +471,7 @@ export async function resolveRunAttachments(
   options: Parameters<typeof readableByCaller>[1] & {
     taskId: string;
     versionIds: readonly string[];
+    skipUnusable?: boolean;
   },
 ): Promise<readonly RunAttachment[]> {
   const attachments: RunAttachment[] = [];
@@ -507,10 +508,12 @@ export async function resolveRunAttachments(
       !version ||
       !await readableByCaller(transaction, options, version.entry_id)
     ) {
+      if (options.skipUnusable) continue;
       throw unprocessable(path, "attachment_unavailable");
     }
-    assertPinnableVersion(path, version);
     const sizeBytes = Number(version.size_bytes);
+    if (options.skipUnusable && sizeBytes > maxFileBytes) continue;
+    assertPinnableVersion(path, version);
     if (sizeBytes > maxFileBytes) {
       throw unprocessable(path, "attachment_too_large");
     }

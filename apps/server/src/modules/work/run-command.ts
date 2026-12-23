@@ -1769,6 +1769,7 @@ export async function createRunCommand(
     principalId,
     context,
     taskId: task.id,
+    skipUnusable: input.attachmentVersionIds === undefined,
     versionIds: input.attachmentVersionIds ??
       await readTaskAttachmentVersionIds(transaction, {
         organizationId,

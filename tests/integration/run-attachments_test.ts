@@ -329,6 +329,48 @@ test("a run started without attachment ids still gives its first step the task's
     );
   }));
 
+test("a run started without attachment ids skips a task attachment over the file size limit", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const large = await uploadBlob(
+      fixture,
+      new Uint8Array(2 * 1_048_576).fill(99),
+    );
+    const big = await createArtifact(fixture, taskId, "big.txt");
+    await publish(fixture, big.id, large);
+    const small = await createArtifact(fixture, taskId, "small.txt");
+    const smallVersion = await publish(
+      fixture,
+      small.id,
+      await uploadBlob(fixture, new TextEncoder().encode("note")),
+    );
+    await expectJson(
+      await apiCall(fixture, fixture, "PUT", "/v1/storage/settings", {
+        body: {
+          workingVersionsKept: 20,
+          trashRetentionDays: 30,
+          scratchRetentionDays: 30,
+          maxFileBytes: 1_048_576,
+          organizationQuotaBytes: 1_073_741_824,
+          projectQuotaBytes: 1_073_741_824,
+          personalQuotaBytes: 1_073_741_824,
+        },
+      }),
+      200,
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId),
+      201,
+    );
+    const pins = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        readRunInputPins(transaction, fixture.organizationId, run.id),
+    );
+    assertEquals(pins.map((pin) => pin.artifactVersionId), [smallVersion]);
+  }));
+
 test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
