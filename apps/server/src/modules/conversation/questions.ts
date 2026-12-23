@@ -57,6 +57,7 @@ type QuestionRow = {
   audience: Audience;
   expires_at: Date | string | null;
   status: string;
+  step_key: string | null;
   answer: unknown | null;
   answered_by: string | null;
   answered_at: Date | string | null;
@@ -73,7 +74,8 @@ const EFFECTIVE_STATUS = `case when q.status = 'open'
 
 const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.run_id,
   q.turn_id, q.generation, q.prompt, q.options, q.allow_free_text, q.audience,
-  q.expires_at, ${EFFECTIVE_STATUS} as status, q.answer, q.answered_by,
+  q.expires_at, ${EFFECTIVE_STATUS} as status, q.step_key, q.answer,
+  q.answered_by,
   q.answered_at, q.answer_digest, q.created_at, q.updated_at, q.version`;
 
 function iso(value: Date | string): string {
@@ -209,26 +211,28 @@ export async function createQuestionsForTurn(
   facts: {
     organizationId: string;
     conversationId: string;
-    turnId: string;
+    turnId: string | null;
     effects: readonly CoordinatorEffect[];
+    step?: StepQuestionFacts;
   },
-): Promise<void> {
+): Promise<string[]> {
   const questions = facts.effects.filter((effect): effect is QuestionEffect =>
     effect.type === "question"
   );
-  if (questions.length === 0) return;
+  if (questions.length === 0) return [];
   const scope = await scopeOf(
     transaction,
     facts.organizationId,
     facts.conversationId,
   );
   if (scope.task_id === null) throw new Error("QUESTION_TASK_REQUIRED");
-  const asked = await turnGeneration(
+  const asked = facts.turnId === null ? 1 : await turnGeneration(
     transaction,
     facts.organizationId,
     facts.conversationId,
     facts.turnId,
   );
+  const ids: string[] = [];
   for (const question of questions) {
     const options = question.options ?? null;
     const feedSequence = await allocateConversationFeedSequence(
@@ -239,9 +243,10 @@ export async function createQuestionsForTurn(
     const inserted = await transaction.query<{ id: string; version: number }>(
       `insert into bakery.questions (
          organization_id, kind, conversation_id, task_id, turn_id, generation,
-         prompt, options, allow_free_text, audience, expires_at, feed_sequence
+         prompt, options, allow_free_text, audience, expires_at, feed_sequence,
+         run_id, step_key, harness_session_id
        ) values ($1, 'question', $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb,
-         now() + ($10 || ' seconds')::interval, $11)
+         now() + ($10 || ' seconds')::interval, $11, $12, $13, $14)
        returning id, version`,
       [
         facts.organizationId,
@@ -255,11 +260,15 @@ export async function createQuestionsForTurn(
         JSON.stringify(question.audience ?? { type: "task_participants" }),
         String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
         feedSequence,
+        facts.step?.runId ?? null,
+        facts.step?.stepKey ?? null,
+        facts.step?.harnessSessionId ?? null,
       ],
     );
     const row = inserted.rows[0];
     if (row === undefined) throw new Error("QUESTION_INSERT_FAILED");
     const id = row.id;
+    ids.push(id);
     await queueSlackThreadCopy(transaction, {
       organizationId: facts.organizationId,
       conversationId: facts.conversationId,
@@ -296,6 +305,54 @@ export async function createQuestionsForTurn(
       details: { conversationId: facts.conversationId, turnId: facts.turnId },
     });
   }
+  return ids;
+}
+
+export type StepQuestionFacts = {
+  runId: string;
+  stepKey: string;
+  harnessSessionId: string | null;
+};
+
+export type StepQuestionReply = {
+  state: "pending" | "taken" | "answered" | "terminal";
+  answer: AnswerBody | null;
+  reason: string | null;
+};
+
+function stepReply(
+  state: StepQuestionReply["state"],
+  rest: Partial<Omit<StepQuestionReply, "state">> = {},
+): StepQuestionReply {
+  return { state, answer: null, reason: null, ...rest };
+}
+
+export async function takeStepQuestionReply(
+  transaction: PgTransactionClient,
+  facts: { organizationId: string; runId: string; questionId: string },
+): Promise<StepQuestionReply> {
+  const taken = await transaction.query<{ answer: AnswerBody }>(
+    `update bakery.questions q
+        set answer_taken_at = now()
+      where q.organization_id = $1 and q.run_id = $2 and q.id = $3
+        and q.step_key is not null and q.status = 'answered'
+        and q.answer_taken_at is null
+      returning q.answer`,
+    [facts.organizationId, facts.runId, facts.questionId],
+  );
+  const reply = taken.rows[0];
+  if (reply) return stepReply("answered", { answer: reply.answer });
+  const current = await transaction.query<{ status: string }>(
+    `select ${EFFECTIVE_STATUS} as status from bakery.questions q
+      where q.organization_id = $1 and q.run_id = $2 and q.id = $3
+        and q.step_key is not null`,
+    [facts.organizationId, facts.runId, facts.questionId],
+  );
+  const status = current.rows[0]?.status;
+  if (status === undefined) notFound();
+  if (status === "open") return stepReply("pending");
+  if (status === "answered") return stepReply("taken");
+  return stepReply("terminal", { reason: status });
 }
 
 /** Open questions still awaiting an answer, for the coordinator's context. */
@@ -430,6 +487,10 @@ export async function getQuestion(context: ActionContext) {
 
 export type AnswerBody = { optionId?: string; text?: string };
 
+function stepKeyDetail(row: Pick<QuestionRow, "step_key">) {
+  return row.step_key === null ? {} : { stepKey: row.step_key };
+}
+
 function normalizeAnswer(row: QuestionRow, raw: unknown): AnswerBody {
   const invalid = (): never => {
     throw new StandardError({
@@ -559,17 +620,23 @@ export async function answerQuestion(
     eventType: "question.answered",
     aggregateId: answered.id,
     aggregateVersion: answered.version,
-    payload: { questionId: answered.id, runId: answered.run_id },
+    payload: {
+      questionId: answered.id,
+      runId: answered.run_id,
+      ...stepKeyDetail(answered),
+    },
     traceId: context.traceId,
   });
-  const resumed = await resumeCurrentGeneration(transaction, {
-    organizationId,
-    principalId,
-    question: answered,
-    answerText: describeAnswer(answered, answer),
-    scope,
-    traceId: context.traceId,
-  });
+  const resumed = answered.step_key === null
+    ? await resumeCurrentGeneration(transaction, {
+      organizationId,
+      principalId,
+      question: answered,
+      answerText: describeAnswer(answered, answer),
+      scope,
+      traceId: context.traceId,
+    })
+    : false;
   await appendAudit(transaction, {
     organizationId,
     principalId,
@@ -578,7 +645,11 @@ export async function answerQuestion(
     resourceId: answered.id,
     requestId: context.requestId,
     traceId: context.traceId,
-    details: { conversationId: answered.conversation_id, resumed },
+    details: {
+      conversationId: answered.conversation_id,
+      resumed,
+      ...stepKeyDetail(answered),
+    },
   });
   return toQuestion(answered);
 }
