@@ -31,6 +31,7 @@ import {
   tokenAuthorityOf,
 } from "./pull-request-registration.ts";
 import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import { pushEndedRunBranch } from "./push-ended-run-branch.ts";
 import {
   pushRunBranch,
   type RunBranchPushDependencies,
@@ -308,5 +309,11 @@ export function createPushRunBranchStepRunner(
     pacing: (action) =>
       action === PUSH_RUN_BRANCH_STEP ? PUSH_STEP_PACING : undefined,
     run: (request) => runPush(deps, request),
+    afterRunEnded: (runId) =>
+      pushEndedRunBranch(
+        deps.database,
+        (request) => runPush(deps, request),
+        runId,
+      ),
   };
 }

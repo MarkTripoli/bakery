@@ -46,6 +46,7 @@ export type EngineStepRunner = Readonly<{
   /** Whether this runner owns the action. */
   handles(action: string): boolean;
   pacing?(action: string): EngineStepPacing | undefined;
+  afterRunEnded?(runId: string): Promise<void>;
   /**
    * Runs the step. It must be safe to call again for the same step key after any
    * crash: the key is the one effect key of the step end to end.
@@ -64,6 +65,9 @@ export function composeEngineStepRunners(
     handles: (action) => runners.some((runner) => runner.handles(action)),
     pacing: (action) =>
       runners.find((runner) => runner.handles(action))?.pacing?.(action),
+    async afterRunEnded(runId) {
+      for (const runner of runners) await runner.afterRunEnded?.(runId);
+    },
     run(request) {
       const owner = runners.find((runner) => runner.handles(request.action));
       if (owner === undefined) {

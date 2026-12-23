@@ -4799,6 +4799,16 @@ export function createBakeryFixedWorkflow(options: {
               await releaseOwner();
               return { status: "waiting" as const };
             }
+            if (status === "failed" && options.engineSteps?.afterRunEnded) {
+              const afterRunEnded = options.engineSteps.afterRunEnded;
+              await step.run(
+                `keep-ended-run-work-${runId}`,
+                async () => {
+                  await afterRunEnded(runId);
+                  return null;
+                },
+              );
+            }
             await releaseOwner();
             return { status: status ?? "completed" };
           }
