@@ -2,11 +2,13 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   parsePullRequestReference,
+  type PostedReviewLedger,
   postPullRequestReview,
   type PostReviewRequest,
   pullRequestCheckout,
   type PullRequestSnapshot,
   reviewCommentBody,
+  reviewPostIdempotencyKey,
 } from "../../apps/server/src/modules/delivery/review-pull-request.ts";
 
 const REPOSITORY = "acme/widgets";
@@ -125,6 +127,19 @@ test("a clean review says it has no findings", () => {
   );
 });
 
+function memoryLedger(): PostedReviewLedger {
+  const keys = new Set<string>();
+  return {
+    has: (key) => Promise.resolve(keys.has(key)),
+    record: (key) => {
+      keys.add(key);
+      return Promise.resolve();
+    },
+  };
+}
+
+const ONE_FINDING = [{ severity: "minor", message: "Rename this." }];
+
 test("posting sends one review for the reviewed head", async () => {
   const posted: PostReviewRequest[] = [];
   const result = await postPullRequestReview(
@@ -132,17 +147,57 @@ test("posting sends one review for the reviewed head", async () => {
       pullRequestNumber: 7,
       headSha: HEAD,
       currentHeadSha: HEAD,
-      findings: [{ severity: "minor", message: "Rename this." }],
+      findings: ONE_FINDING,
     },
     (request) => {
       posted.push(request);
       return Promise.resolve();
     },
+    memoryLedger(),
   );
   assertEquals(result, { kind: "posted", headSha: HEAD, findings: 1 });
   assertEquals(posted.length, 1);
   assertEquals(posted[0]!.pullRequestNumber, 7);
   assertEquals(posted[0]!.headSha, HEAD);
+  assertEquals(posted[0]!.idempotencyKey, reviewPostIdempotencyKey(7, HEAD));
+});
+
+test("a replayed post does not post the review twice", async () => {
+  const posted: PostReviewRequest[] = [];
+  const ledger = memoryLedger();
+  const input = {
+    pullRequestNumber: 7,
+    headSha: HEAD,
+    currentHeadSha: HEAD,
+    findings: ONE_FINDING,
+  };
+  const post = (request: PostReviewRequest) => {
+    posted.push(request);
+    return Promise.resolve();
+  };
+  await postPullRequestReview(input, post, ledger);
+  const replay = await postPullRequestReview(input, post, ledger);
+  assertEquals(replay, { kind: "already_posted", headSha: HEAD });
+  assertEquals(posted.length, 1);
+});
+
+test("a failed post is a named refusal and may be retried", async () => {
+  const ledger = memoryLedger();
+  const result = await postPullRequestReview(
+    {
+      pullRequestNumber: 7,
+      headSha: HEAD,
+      currentHeadSha: HEAD,
+      findings: ONE_FINDING,
+    },
+    () => Promise.reject(new Error("github unavailable")),
+    ledger,
+  );
+  assertEquals(result, {
+    kind: "refused",
+    reason: "pull_request_review_post_failed",
+  });
+  assertEquals(await ledger.has(reviewPostIdempotencyKey(7, HEAD)), false);
 });
 
 test("posting is refused when the pull request head moved after the review", async () => {
@@ -158,6 +213,7 @@ test("posting is refused when the pull request head moved after the review", asy
       posted.push(request);
       return Promise.resolve();
     },
+    memoryLedger(),
   );
   assertEquals(result, { kind: "refused", reason: "pull_request_head_moved" });
   assertEquals(posted.length, 0);

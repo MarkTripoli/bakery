@@ -109,13 +109,27 @@ export type PostReviewRequest = Readonly<{
   pullRequestNumber: number;
   headSha: string;
   body: string;
+  idempotencyKey: string;
 }>;
 
 export type PostReviewPort = (request: PostReviewRequest) => Promise<void>;
 
+export type PostedReviewLedger = Readonly<{
+  has: (idempotencyKey: string) => Promise<boolean>;
+  record: (idempotencyKey: string) => Promise<void>;
+}>;
+
 export type PostPullRequestReviewResult =
   | Readonly<{ kind: "posted"; headSha: string; findings: number }>
+  | Readonly<{ kind: "already_posted"; headSha: string }>
   | Readonly<{ kind: "refused"; reason: string }>;
+
+export function reviewPostIdempotencyKey(
+  pullRequestNumber: number,
+  headSha: string,
+): string {
+  return `review-pull-request:${pullRequestNumber}:${headSha}`;
+}
 
 export async function postPullRequestReview(
   input: Readonly<{
@@ -125,15 +139,29 @@ export async function postPullRequestReview(
     currentHeadSha: string;
   }>,
   post: PostReviewPort,
+  ledger: PostedReviewLedger,
 ): Promise<PostPullRequestReviewResult> {
   if (input.currentHeadSha !== input.headSha) {
     return { kind: "refused", reason: "pull_request_head_moved" };
   }
-  await post({
-    pullRequestNumber: input.pullRequestNumber,
-    headSha: input.headSha,
-    body: reviewCommentBody(input),
-  });
+  const idempotencyKey = reviewPostIdempotencyKey(
+    input.pullRequestNumber,
+    input.headSha,
+  );
+  if (await ledger.has(idempotencyKey)) {
+    return { kind: "already_posted", headSha: input.headSha };
+  }
+  try {
+    await post({
+      pullRequestNumber: input.pullRequestNumber,
+      headSha: input.headSha,
+      body: reviewCommentBody(input),
+      idempotencyKey,
+    });
+  } catch {
+    return { kind: "refused", reason: "pull_request_review_post_failed" };
+  }
+  await ledger.record(idempotencyKey);
   return {
     kind: "posted",
     headSha: input.headSha,
