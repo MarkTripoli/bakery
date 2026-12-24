@@ -655,8 +655,7 @@ export async function resultRoute(
             requestId: metadata.requestId,
             traceId: metadata.traceId,
           });
-        const retryQueued =
-          (mayRequeue || switchedAccount || switchedModel) &&
+        const retryQueued = (mayRequeue || switchedAccount || switchedModel) &&
           await requeueRetryableAttemptFailure(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,

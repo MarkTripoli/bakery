@@ -362,14 +362,45 @@ async function boundAgentIsQuotaBlocked(
   }) !== null;
 }
 
+type ChosenAgentBinding = Readonly<{
+  organizationId: string;
+  document: WorkflowSemanticDocument;
+  sites: readonly WorkflowActionSite[];
+  agentId: string;
+  profileAgentBindings: Readonly<Record<string, string>> | undefined;
+  defaultAgentsApply: boolean;
+}>;
+
+async function reviewerAgentVersionId(
+  transaction: PgTransactionClient,
+  options: ChosenAgentBinding,
+  node: ActionNode,
+  site: WorkflowActionSite,
+): Promise<string | null> {
+  const { agentVersionId } = selectStepAgentVersion({
+    action: site.action,
+    stepAgentVersionId: node.agentVersionId,
+    workflowAgents: options.document.agents,
+    profileAgentBindings: options.profileAgentBindings,
+  });
+  if (agentVersionId !== null || !options.defaultAgentsApply) {
+    return agentVersionId;
+  }
+  const resolved = await resolveDefaultAgent(
+    transaction,
+    options.organizationId,
+    await readDefaultAgents(transaction, options.organizationId),
+    {
+      role: "reviewer",
+      required: workflowActionCapabilities(site.action, site.requires),
+    },
+  );
+  return "agent" in resolved ? resolved.agent.agentVersionId : null;
+}
+
 export async function bindChosenAgent(
   transaction: PgTransactionClient,
-  options: {
-    organizationId: string;
-    document: WorkflowSemanticDocument;
-    sites: readonly WorkflowActionSite[];
-    agentId: string;
-  },
+  options: ChosenAgentBinding,
 ): Promise<WorkflowSemanticDocument> {
   const nodes = new Map<string, ActionNode>();
   mapActionNodes(options.document.steps, [], (node, qualifiedId) => {
@@ -403,14 +434,16 @@ export async function bindChosenAgent(
   for (const site of options.sites) {
     const required = workflowActionCapabilities(site.action, site.requires);
     const node = nodes.get(site.qualifiedId);
-    const bound = selectStepAgentVersion({
-      action: site.action,
-      stepAgentVersionId: node?.agentVersionId,
-      workflowAgents: options.document.agents,
-      profileAgentBindings: undefined,
-    }).agentVersionId;
+    const bound = node?.role === "reviewer"
+      ? await reviewerAgentVersionId(transaction, options, node, site)
+      : selectStepAgentVersion({
+        action: site.action,
+        stepAgentVersionId: node?.agentVersionId,
+        workflowAgents: options.document.agents,
+        profileAgentBindings: undefined,
+      }).agentVersionId;
     const replacesBlockedAgent = bound !== null &&
-      required.includes("model") && node?.role !== "reviewer" &&
+      required.includes("model") &&
       await boundAgentIsQuotaBlocked(
         transaction,
         options.organizationId,

@@ -9,7 +9,10 @@ import {
   quotaBlockCoversAccount,
   recordQuotaBlock,
 } from "../../apps/server/src/modules/execution/quota-block.ts";
-import { workflowActionDedupeKey } from "../../apps/server/src/modules/work/budget.ts";
+import {
+  settleWorkflowAction,
+  workflowActionDedupeKey,
+} from "../../apps/server/src/modules/work/budget.ts";
 import { findQuotaRestartAgent } from "../../apps/server/src/modules/work/default-agents.ts";
 import { fallbackPinForStep } from "../../apps/server/src/modules/work/fallback-agents.ts";
 import {
@@ -59,15 +62,208 @@ function fakeTransaction(answers: readonly Answer[]) {
   const transaction = {
     query: (sql: string, values: readonly unknown[] = []) => {
       recorded.push({ sql, values });
-      const rows = answers.find(([pattern]) => pattern.test(sql))?.[1](values) ??
-        [];
+      const rows =
+        answers.find(([pattern]) => pattern.test(sql))?.[1](values) ??
+          [];
       return Promise.resolve({ rows, rowCount: 1 });
     },
   };
   const find = (pattern: RegExp) =>
     recorded.find(({ sql }) => pattern.test(sql));
-  return { transaction: transaction as never, find };
+  const findAll = (pattern: RegExp) =>
+    recorded.filter(({ sql }) => pattern.test(sql));
+  return { transaction: transaction as never, find, findAll };
 }
+
+const FIRST_RESERVATION = "88888888-8888-4888-8888-888888888888";
+const FALLBACK_ATTEMPT = "99999999-9999-4999-8999-999999999999";
+const SPENT_AT = "2026-12-01T00:00:00.000Z";
+
+type Billing = Readonly<{
+  provider: string;
+  billingAccountId: string;
+  model: string;
+  billingRoute: string;
+  pricingMetadataSnapshot: string;
+}>;
+
+function heldIntent(reservationId: string, billing: Billing) {
+  return {
+    id: `intent-${reservationId}`,
+    runId: RUN,
+    runStepId: STEP,
+    action: "harness.implement",
+    action_version: "1",
+    agent_version_id: VERSION,
+    provider: billing.provider,
+    billingAccountId: billing.billingAccountId,
+    model: billing.model,
+    billingRoute: billing.billingRoute,
+    pricingMetadataSnapshot: billing.pricingMetadataSnapshot,
+    reservedUsd: "1",
+    status: "held",
+    installationReservationId: reservationId,
+    runReservationId: `run-${reservationId}`,
+    providerCallIntentId: `call-${reservationId}`,
+  };
+}
+
+function receiptOf(providerCallId: string, billing: Billing) {
+  return {
+    usageFactId: `fact-${providerCallId}`,
+    providerCallId,
+    provider: billing.provider,
+    billingAccountId: billing.billingAccountId,
+    model: billing.model,
+    billingRoute: billing.billingRoute,
+    pricingMetadataSnapshot: billing.pricingMetadataSnapshot,
+    inputTokens: "10",
+    outputTokens: "5",
+    costUsd: "0.25",
+    measurement: "reported",
+    occurredAt: SPENT_AT,
+  };
+}
+
+function fundedWorld() {
+  let reservationId = FIRST_RESERVATION;
+  let receipt = receiptOf("first", PRIMARY);
+  let attemptId = ATTEMPT;
+  const intents = new Map([
+    [FIRST_RESERVATION, heldIntent(FIRST_RESERVATION, PRIMARY)],
+  ]);
+  const fake = fakeTransaction([
+    [
+      /as switched/,
+      () => [jobRow({ installation_reservation_id: reservationId })],
+    ],
+    blocks("claude-fable-5"),
+    [/enforce_limits/, () => [{ enforceLimits: true }]],
+    [/provider_pricing_snapshots/, () => [{ id: "snapshot-1" }]],
+    [
+      /budget_action_intents\s+where organization_id = \$1 and installation/,
+      (values) => [intents.get(String(values[1]))],
+    ],
+    [
+      /budget_action_intents intent\s/,
+      (values) => [intents.get(String(values[1]))],
+    ],
+    [/insert into bakery\.budget_action_intents/, (values) => {
+      const created = String(values[0]);
+      intents.set(created, {
+        ...heldIntent(created, OTHER),
+        id: created,
+        model: String(values[9]),
+      });
+      return [];
+    }],
+    [
+      /update bakery\.budget_action_intents\s+set installation_reservation_id/,
+      (values) => {
+        const created = String(values[4]);
+        const next = String(values[1]);
+        intents.set(next, {
+          ...intents.get(created)!,
+          installationReservationId: next,
+          runReservationId: String(values[2]),
+          providerCallIntentId: String(values[3]),
+        });
+        return [];
+      },
+    ],
+    [/update bakery\.jobs\s+set installation_reservation_id/, (values) => {
+      reservationId = String(values[2]);
+      return [];
+    }],
+    [/date_trunc/, () => [{
+      periodStart: new Date("2026-12-01T00:00:00.000Z"),
+      periodEnd: new Date("2027-01-01T00:00:00.000Z"),
+    }]],
+    [/budget_limit_usd as "limitUsd"/, () => [{
+      createdAt: new Date(SPENT_AT),
+      limitUsd: "10",
+    }]],
+    [/from bakery\.budget_accounts\s+where scope/, () => [{ id: "account" }]],
+    [
+      /from bakery\.budget_accounts\s+where id = any/,
+      (values) => (values[0] as string[]).map((id) => ({ id })),
+    ],
+    [/update bakery\.budget_accounts/, () => [{ id: "account" }]],
+    [
+      /from bakery\.budget_reservations/,
+      (values) =>
+        (values[1] as string[]).map((id) => ({
+          id,
+          budgetAccountId: `account-${id}`,
+          reservedUsd: "1",
+          status: "held",
+        })),
+    ],
+    [/from bakery\.provider_call_intents call/, () => [{
+      ...receipt,
+      receiptUsageFactId: receipt.usageFactId,
+      receiptProviderCallId: receipt.providerCallId,
+    }]],
+    [/from bakery\.job_attempts attempt/, () => [{
+      id: attemptId,
+      workerHostId: "host-1",
+      workerSessionId: "session-1",
+      workerSessionGeneration: "1",
+      fence: "1",
+      runStepId: STEP,
+      installationReservationId: reservationId,
+    }]],
+  ]);
+  const settle = async (
+    spent: ReturnType<typeof receiptOf>,
+    spentBy: string,
+  ) => {
+    receipt = spent;
+    attemptId = spentBy;
+    await settleWorkflowAction(fake.transaction, {
+      organizationId: ORG,
+      runId: RUN,
+      runStepId: STEP,
+      installationReservationId: reservationId,
+      attemptId,
+      workerHostId: "host-1",
+      workerSessionId: "session-1",
+      workerSessionGeneration: "1",
+      fence: "1",
+      resultEventId: `result-${spentBy}`,
+      receipt: spent as never,
+    });
+  };
+  return { ...fake, settle, reservationId: () => reservationId };
+}
+
+test("with spend limits on, a settled stop reserves for the fallback and both models show usage", async () => {
+  const world = fundedWorld();
+  await world.settle(receiptOf("first", PRIMARY), ATTEMPT);
+  assert(
+    await switchToFallbackModel(world.transaction, {
+      ...REQUEST,
+      usageSettled: true,
+      budgetPolicy: {
+        installationMonthlyLimitUsd: "100",
+        reservationTtlSeconds: 60,
+        maxRunDurationSeconds: 3600,
+      } as never,
+    }),
+  );
+  assert(world.reservationId() !== FIRST_RESERVATION);
+  await world.settle(receiptOf("second", OTHER), FALLBACK_ATTEMPT);
+  assertEquals(
+    world.findAll(/insert into bakery\.usage_records/).map(({ values }) => [
+      values[14],
+      values[24],
+    ]),
+    [
+      ["claude-fable-5", FIRST_RESERVATION],
+      ["claude-opus-4", world.reservationId()],
+    ],
+  );
+});
 
 function jobRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -295,26 +491,27 @@ test("without a fallback the stopped step still states the reset time", () => {
 test("the restart offers a ready agent on another, unblocked model", async () => {
   const config = { harness: "claude_code", billing: OTHER };
   const digest = await sha256Hex(canonicalJson(config));
-  const answers = (...blocked: string[]) => [
-    blocks(...blocked),
-    [/as harness/, () => [{
-      harness: "claude_code",
-      model: "claude-fable-5",
-    }]],
-    [/order by name, id/, () => [{ id: AGENT }]],
-    [/select name, enabled, active_version_id/, () => [{
-      name: "Opus",
-      enabled: true,
-      active_version_id: VERSION,
-    }]],
-    [/from bakery\.agent_versions version/, () => [{
-      id: VERSION,
-      revision: 1,
-      config,
-      digest,
-      agent_enabled: true,
-    }]],
-  ] as const;
+  const answers = (...blocked: string[]) =>
+    [
+      blocks(...blocked),
+      [/as harness/, () => [{
+        harness: "claude_code",
+        model: "claude-fable-5",
+      }]],
+      [/order by name, id/, () => [{ id: AGENT }]],
+      [/select name, enabled, active_version_id/, () => [{
+        name: "Opus",
+        enabled: true,
+        active_version_id: VERSION,
+      }]],
+      [/from bakery\.agent_versions version/, () => [{
+        id: VERSION,
+        revision: 1,
+        config,
+        digest,
+        agent_enabled: true,
+      }]],
+    ] as const;
   assertEquals(
     await findQuotaRestartAgent(
       fakeTransaction(answers()).transaction,

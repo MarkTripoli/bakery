@@ -88,6 +88,8 @@ export async function resolvePlanAdmission(
       document: result.document,
       sites: actionSites,
       agentId: options.agentId,
+      profileAgentBindings: options.profileAgentBindings,
+      defaultAgentsApply: !options.requiresRepository,
     });
   const document = options.requiresRepository
     ? chosen
