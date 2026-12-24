@@ -11,8 +11,6 @@ const pairKeys = [
   "batches.banner.pausedAgents.still",
   "batches.banner.pausedAgents.title",
   "files.library.kind.agent",
-  "files.library.section.agents",
-  "files.library.what.agent",
   "files.madeBy.agent",
   "files.madeBy.agentOnly",
   "files.root.library",
@@ -29,25 +27,6 @@ const pairKeys = [
   "issues.start.refused.reason.coding_agent_unpriced",
   "issues.start.refused.reason.repair_agent_unavailable",
   "issues.start.refused.reason.review_agent_unavailable",
-  "library.agent.breadcrumb",
-  "library.agent.loading",
-  "library.agent.noneInUse",
-  "library.agent.notFound.title",
-  "library.agent.prompts.help",
-  "library.agent.renameDialog.title",
-  "library.agent.skills.adminOnly",
-  "library.agent.skills.emptyBody",
-  "library.agent.skills.help",
-  "library.agent.skills.table.version",
-  "library.agent.tools.help",
-  "library.agent.unnamed",
-  "library.agent.versions.none",
-  "library.agent.versions.note",
-  "library.agents.emptyDescription",
-  "library.agents.emptyDescriptionMember",
-  "library.agents.emptyTitle",
-  "library.agents.listLabel",
-  "library.agents.yours",
   "library.description",
   "library.editor.panel.agentFromSetup",
   "library.editor.seat.agent.choose",
@@ -65,9 +44,6 @@ const pairKeys = [
   "library.evaluations.start.what.choose",
   "library.evaluations.title.agent",
   "library.evaluations.title.agentUnversioned",
-  "library.rail.agents.all",
-  "library.rail.agents.none",
-  "library.rail.agents.title",
   "library.skill.files.versionsKept",
   "library.skill.turnOff.none",
   "library.skill.usedBy.agents",
@@ -79,7 +55,6 @@ const pairKeys = [
   "library.skills.editor.untilPublish",
   "library.skills.update.aside.keep",
   "library.suggested.line.agents",
-  "library.tab.agents",
   "library.workflow.adminOnly",
   "library.workflow.editor.skills.empty",
   "library.workflow.steps.agent",
@@ -144,10 +119,16 @@ function visibleText(message: string): string {
   return message.replace(/\{\s*\w+\s*(?=[,}])/g, "{");
 }
 
-test("the Library rail and tab call harness and model pairs models", () => {
-  assertEquals(messages["library.rail.agents.title"], "Models");
-  assertEquals(messages["library.rail.agents.all"], "Manage models");
-  assertEquals(messages["library.tab.agents"], "Models");
+test("the Library has no copy for a models tab, rail section or title", () => {
+  const removed = Object.keys(messages).filter((key) =>
+    key === "library.tab.agents" || key.startsWith("library.agents.") ||
+    key.startsWith("library.rail.agents.")
+  );
+  assertEquals(removed, []);
+  assertEquals(
+    messages["library.description"],
+    "Workflows and skills your tasks use.",
+  );
 });
 
 test("no copy that names a harness and model pair calls it an agent", () => {

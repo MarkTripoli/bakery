@@ -54,10 +54,10 @@ for (
     };
     const state = (page: Page) => dialog(page).locator("[data-import-state]");
 
-    test("an administrator sees Import on the Workflows tab, a member does not, and Agents has none", async ({ page }) => {
+    test("an administrator sees Import on the Workflows tab, a member does not, and Skills has none", async ({ page }) => {
       await open(page);
       await expect(importButton(page)).toBeVisible();
-      await page.getByRole("tab", { name: "Models" }).click();
+      await page.getByRole("tab", { name: "Skills" }).click();
       await expect(importButton(page)).toHaveCount(0);
       await open(page, { ...WORLD, role: "developer" });
       await expect(page.getByTestId("library-page")).toBeVisible();

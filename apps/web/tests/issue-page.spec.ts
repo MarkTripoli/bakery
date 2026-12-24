@@ -707,18 +707,13 @@ for (
           await expect(dialog.getByRole("link", { name: "Budgets" }))
             .toHaveCount(0);
           if (reasons !== null && reasons[0] === "coding_agent_disabled") {
-            if (role === "admin") {
-              await expect(dialog.getByRole("link", { name: "Open Writer" }))
-                .toHaveAttribute(
-                  "href",
-                  "/library/agents/00000000-0000-4000-8000-0000000000a7",
-                );
-            } else {
+            await expect(dialog).toContainText("Writer is turned off.");
+            await expect(dialog.getByRole("link", { name: /Writer/ }))
+              .toHaveCount(0);
+            if (role !== "admin") {
               await expect(dialog).toContainText(
                 "Ask an administrator to turn it on.",
               );
-              await expect(dialog.getByRole("link", { name: "Open Writer" }))
-                .toHaveCount(0);
             }
           }
           if (reasons === null) {

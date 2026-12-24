@@ -57,7 +57,7 @@
   },
   {
     "id": "library-agent",
-    "path": "/library/agents/$agentId"
+    "path": "/library/agents/$"
   },
   {
     "id": "library-skill-add",

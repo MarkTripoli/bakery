@@ -290,18 +290,16 @@ for (
     });
 
     if (viewport.name === "desktop") {
-      test("a row links its agent and keeps Update on the same line, at the right", async ({ page }) => {
+      test("a row names its model without a link and keeps Update on the same line, at the right", async ({ page }) => {
         const { used } = await open(page);
         const row = used.getByRole("listitem").filter({
           hasText: "Version 4, uses version 1",
         });
-        const link = row.getByRole("link", { name: "Reviewer" });
-        await expect(link).toHaveAttribute(
-          "href",
-          `/library/agents/${REVIEWER}`,
-        );
+        const label = row.getByText("Reviewer", { exact: true });
+        await expect(label).toBeVisible();
+        await expect(row.getByRole("link")).toHaveCount(0);
         const button = row.getByRole("button", { name: "Update Reviewer" });
-        const name = (await link.boundingBox())!;
+        const name = (await label.boundingBox())!;
         const action = (await button.boundingBox())!;
         const card = (await used.boundingBox())!;
         expect(Math.abs(
@@ -447,8 +445,8 @@ for (
       await expect(notice).toContainText(
         "Changed somewhere else, so it was not updated.",
       );
-      await expect(notice.getByRole("link", { name: "Planner" }))
-        .toHaveAttribute("href", `/library/agents/${PLANNER}`);
+      await expect(notice.getByText("Planner", { exact: true })).toBeVisible();
+      await expect(notice.getByRole("link")).toHaveCount(0);
       expect(stub.created).toHaveLength(2);
       await still(page, `skill-used-by-update-partial-${viewport.name}`);
     });
@@ -478,8 +476,8 @@ for (
       }).click();
       const notice = used.getByRole("status");
       await expect(notice).toContainText("Updated 1 of 2.");
-      await expect(notice.getByRole("link", { name: "Reviewer" }))
-        .toHaveAttribute("href", `/library/agents/${REVIEWER}`);
+      await expect(notice.getByText("Reviewer", { exact: true })).toBeVisible();
+      await expect(notice.getByRole("link")).toHaveCount(0);
       await expect(notice).toContainText("Could not be updated. Try again.");
       expect(stub.activated.map((row) => row.agentId)).toEqual([PLANNER]);
       await still(page, `skill-used-by-update-mixed-${viewport.name}`);
@@ -497,10 +495,9 @@ for (
       }).click();
       const notice = used.getByRole("status");
       await expect(notice).toContainText("Updated 1 of 3.");
-      await expect(notice.getByRole("link", { name: "Planner" }))
-        .toHaveAttribute("href", `/library/agents/${PLANNER}`);
-      await expect(notice.getByRole("link", { name: "Writer" }))
-        .toHaveAttribute("href", `/library/agents/${WRITER}`);
+      await expect(notice.getByText("Planner", { exact: true })).toBeVisible();
+      await expect(notice.getByText("Writer", { exact: true })).toBeVisible();
+      await expect(notice.getByRole("link")).toHaveCount(0);
       await expect(
         notice.getByText("Not updated: the connection was lost. Try again."),
       ).toHaveCount(2);

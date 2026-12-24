@@ -69,7 +69,6 @@ for (
       const tabs = await page.getByRole("tab").allTextContents();
       expect(tabs.map((tab) => tab.trim())).toEqual([
         "Workflows",
-        "Models",
         "Skills",
         "Memory",
         "Evaluations",
@@ -581,8 +580,10 @@ for (
       // Each row says which version of this skill it pins.
       await expect(usedBy.getByText("Version 4, uses version 1"))
         .toBeVisible();
-      await expect(usedBy.getByRole("link", { name: "Reviewer" }).first())
+      await expect(usedBy.getByText("Reviewer", { exact: true }).first())
         .toBeVisible();
+      await expect(usedBy.getByRole("link", { name: "Reviewer" }))
+        .toHaveCount(0);
       await expect(usedBy.getByText("Workflows")).toBeVisible();
       await expect(
         usedBy.getByText("Version 7, uses versions 1 and 2"),

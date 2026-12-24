@@ -929,14 +929,21 @@ for (
       await expect(page).toHaveURL(/\/library$/);
     });
 
-    test("a model's Library folder links its models, and the Kinds folder stays plain text", async ({ page }) => {
+    test("the Library copy leaves models out, and the Kinds folder stays plain text", async ({ page }) => {
       await filesFixture(page);
+      await page.goto("/files/library");
+      const listing = page.getByTestId("files-page");
+      await expect(listing.getByRole("link", { name: "Workflows", exact: true }))
+        .toBeVisible();
+      await expect(listing.getByRole("link", { name: /^(Models|agents)$/ }))
+        .toHaveCount(0);
+      await page.getByRole("searchbox", { name: "Search files by name" })
+        .fill("coder");
+      await expect(page.getByText("Nothing matches")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Coder" })).toHaveCount(0);
       await page.goto("/files/library/agents");
-      await expect(
-        page.getByText("Open a model to see or change it in the Library."),
-      ).toBeVisible();
-      await expect(page.getByRole("link", { name: "Coder" }))
-        .toHaveAttribute("href", `/library/agents/${uuid(7003)}`);
+      await expect(page.getByText("This folder was not found")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Coder" })).toHaveCount(0);
       await page.goto("/files/library/kinds");
       await expect(
         page.locator("td, li, [role=listitem]").filter({ hasText: "Plan" })

@@ -63,32 +63,17 @@ for (
       return region;
     };
 
-    test("lists the models with their badge and the skills, each linking to its page", async ({ page }) => {
+    test("lists the skills, each linking to its page, and no models", async ({ page }) => {
       await open(page);
-      const agents = await panel(page, "Models");
-      await expect(agents.getByRole("link", { name: "Planner" }))
-        .toHaveAttribute(
-          "href",
-          `/library/agents/${definition(20, "Planner").id}`,
-        );
-      await expect(agents.getByText("In use")).toBeVisible();
-      await expect(agents.getByText("Turned off")).toBeVisible();
       const skills = await panel(page, "Skills");
       await expect(skills.getByRole("link", { name: "Checkout conventions" }))
         .toHaveAttribute("href", `/library/skills/${uuid(8001)}`);
+      await expect(page.getByRole("region", { name: "Models" })).toHaveCount(0);
+      await expect(page.getByText("Planner")).toHaveCount(0);
     });
 
-    test("Manage models and View all switch to their tabs", async ({ page }) => {
+    test("View all switches to the Skills tab", async ({ page }) => {
       await open(page);
-      await (await panel(page, "Models")).getByRole("link", {
-        name: "Manage models",
-      }).click();
-      await expect(page).toHaveURL(/tab=agents/);
-      await expect(page.getByRole("tab", { name: "Models" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await page.getByRole("tab", { name: "Workflows" }).click();
       await (await panel(page, "Skills")).getByRole("link", {
         name: "View all",
       })
@@ -100,7 +85,7 @@ for (
       await open(page);
       const rail = page.locator("[data-slot=page-rail]");
       await expect(rail).toHaveCount(1);
-      for (const tab of ["Models", "Skills", "Memory", "Evaluations"]) {
+      for (const tab of ["Skills", "Memory", "Evaluations"]) {
         await page.getByRole("tab", { name: tab }).click();
         await expect(page.getByRole("tab", { name: tab })).toHaveAttribute(
           "aria-selected",
@@ -112,42 +97,27 @@ for (
       await expect(rail).toHaveCount(1);
     });
 
-    test("each panel says when it is empty", async ({ page }) => {
-      await open(page, { ...WORLD, agents: [], catalog: [] });
-      await expect(await panel(page, "Models")).toContainText(
-        "No models yet. They come with workflows.",
-      );
+    test("the panel says when it is empty", async ({ page }) => {
+      await open(page, { ...WORLD, catalog: [] });
       await expect(await panel(page, "Skills")).toContainText("No skills yet.");
     });
 
-    test("each panel shows loading while its read is out", async ({ page }) => {
-      await open(page, { ...WORLD, agentReads: "hold", catalog: "hold" });
-      await expect((await panel(page, "Models")).getByLabel("Loading"))
-        .toBeVisible();
+    test("the panel shows loading while its read is out", async ({ page }) => {
+      await open(page, { ...WORLD, catalog: "hold" });
       await expect((await panel(page, "Skills")).getByLabel("Loading"))
         .toBeVisible();
     });
 
     test("a failed panel says so and offers to try again", async ({ page }) => {
-      await open(page, { ...WORLD, agentReads: "fail", catalog: "fail" });
-      const agents = await panel(page, "Models");
-      await expect(agents).toContainText("Bakery couldn't load this.");
-      await expect(agents.getByRole("button", { name: "Try again: Models" }))
-        .toBeVisible();
+      await open(page, { ...WORLD, catalog: "fail" });
       const skills = await panel(page, "Skills");
+      await expect(skills).toContainText("Bakery couldn't load this.");
       await expect(skills.getByRole("button", { name: "Try again: Skills" }))
         .toBeVisible();
     });
 
     test("a refused panel says the person has no access", async ({ page }) => {
-      await open(page, {
-        ...WORLD,
-        agentReads: "forbidden",
-        catalog: "forbidden",
-      });
-      await expect(await panel(page, "Models")).toContainText(
-        "You don't have access to this.",
-      );
+      await open(page, { ...WORLD, catalog: "forbidden" });
       await expect(await panel(page, "Skills")).toContainText(
         "You don't have access to this.",
       );

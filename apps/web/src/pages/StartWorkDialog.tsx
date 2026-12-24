@@ -268,15 +268,10 @@ export function StartWorkDialog(
         <>
           {translate("issues.start.refused.agentOff" as never, {
             agent: agent.name,
-          })} {isAdmin
-            ? (
-              <InlineLink href={`/library/agents/${agent.id}`}>
-                {translate("issues.start.refused.openAgent" as never, {
-                  agent: agent.name,
-                })}
-              </InlineLink>
-            )
-            : translate("issues.start.refused.agentOffAsk" as never)}
+          })}
+          {isAdmin
+            ? null
+            : ` ${translate("issues.start.refused.agentOffAsk" as never)}`}
         </>
       );
     }
