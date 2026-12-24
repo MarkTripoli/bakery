@@ -49557,6 +49557,16 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "eligibleMachines": {
+                "description": "Names of the machines that can take the run's next queued step; a machine signed out of the step's coding agent is left out. Empty when none can. Served by runs.get; omitted by other run responses. Run.eligibleMachines must contain at most 32 items.",
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Names of the machines that can take the run's next queued step; a machine signed out of the step's coding agent is left out. Empty when none can. Served by runs.get; omitted by other run responses. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -75452,6 +75462,16 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "eligibleMachines": {
+          "description": "Names of the machines that can take the run's next queued step; a machine signed out of the step's coding agent is left out. Empty when none can. Served by runs.get; omitted by other run responses. Run.eligibleMachines must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Names of the machines that can take the run's next queued step; a machine signed out of the step's coding agent is left out. Empty when none can. Served by runs.get; omitted by other run responses. Each array item follows this format."
+          }
         }
       },
       "required": [

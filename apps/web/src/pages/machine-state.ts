@@ -1,4 +1,5 @@
 import type { WorkerResponse } from "../api/client.ts";
+import { agentOfKey } from "./machine-agents.ts";
 
 /**
  * What one machine's row says and does (#70). The server reports a machine
@@ -12,6 +13,7 @@ export type MachineBadge =
   | "retired"
   | "offline"
   | "notResponding"
+  | "signedOut"
   | "needsAttention"
   | "paused"
   | "finishing"
@@ -28,8 +30,25 @@ type MachineFacts = Pick<
   | "failedCheckIds"
   | "readiness"
   | "readinessReason"
+  | "signedOutAgentKeys"
   | "status"
 >;
+
+type SignedOutAgent = CodingAgent | "other";
+
+export function signedOutAgents(
+  machine: Pick<MachineFacts, "signedOutAgentKeys">,
+): SignedOutAgent[] {
+  const keys = machine.signedOutAgentKeys;
+  if (!Array.isArray(keys)) return [];
+  return [
+    ...new Set(
+      keys.flatMap((key): SignedOutAgent[] =>
+        typeof key === "string" ? [agentOfKey(key) ?? "other"] : []
+      ),
+    ),
+  ];
+}
 
 /**
  * What an administrator asked of the machine. `desiredMode` is the intent
@@ -53,12 +72,12 @@ export function requestedMode(
   }
 }
 
-/** The one badge a machine shows: Retired, Offline, Not responding, Needs attention, Paused, Finishing up, Checking, Ready. */
 export function machineBadge(machine: MachineFacts): MachineBadge {
   const mode = requestedMode(machine);
   if (mode === "revoked" || machine.status === "revoked") return "retired";
   if (machine.connectivity === "offline") return "offline";
   if (machine.connectivity === "stale") return "notResponding";
+  if (signedOutAgents(machine).length > 0) return "signedOut";
   if (machine.readiness === "needs_attention") return "needsAttention";
   if (mode === "paused") return "paused";
   if (mode === "draining") return "finishing";
@@ -95,6 +114,7 @@ export function machineBadgeTone(badge: MachineBadge): MachineBadgeTone {
     case "offline":
       return "danger";
     case "notResponding":
+    case "signedOut":
       return "warning";
     default:
       return "neutral";
@@ -110,7 +130,8 @@ export function machineBadgeTone(badge: MachineBadge): MachineBadgeTone {
 export type MachineReason =
   | Readonly<{ kind: "retired" | "offline" | "stale" | "paused" | "finishing" }>
   | Readonly<{ kind: "checkFailed"; count: number; unchecked?: number }>
-  | Readonly<{ kind: "needsAttention" }>;
+  | Readonly<{ kind: "needsAttention" }>
+  | Readonly<{ kind: "signedOut"; agents: readonly SignedOutAgent[] }>;
 
 export function checkCounts(
   machine: Pick<MachineFacts, "checks" | "failedCheckIds">,
@@ -136,6 +157,8 @@ export function machineReason(machine: MachineFacts): MachineReason | null {
       return { kind: "offline" };
     case "notResponding":
       return { kind: "stale" };
+    case "signedOut":
+      return { kind: "signedOut", agents: signedOutAgents(machine) };
     case "needsAttention": {
       const { failed, unchecked } = checkCounts(machine);
       if (failed + unchecked === 0) return { kind: "needsAttention" };
@@ -152,14 +175,9 @@ export function machineReason(machine: MachineFacts): MachineReason | null {
   }
 }
 
-/**
- * The row's one button. "Fix" only where something is broken (a machine that
- * needs attention); a machine someone paused or is finishing up is working as
- * asked, and one that is offline, not responding or retired mends itself or is
- * gone, so each of those gets "Open", the neutral button.
- */
 export function machineRowAction(machine: MachineFacts): "fix" | "open" {
-  return machineBadge(machine) === "needsAttention" ? "fix" : "open";
+  const badge = machineBadge(machine);
+  return badge === "needsAttention" || badge === "signedOut" ? "fix" : "open";
 }
 
 /** The coding agents a machine advertises, in the order it lists them. */
@@ -214,7 +232,8 @@ export function machineMatchesFilter(
   if (filter === "offline") return badge === "offline";
   if (filter === "retired") return badge === "retired";
   if (filter === "paused") return badge === "paused" || badge === "finishing";
-  return badge === "needsAttention" || badge === "notResponding";
+  return badge === "needsAttention" || badge === "notResponding" ||
+    badge === "signedOut";
 }
 
 export function formatMachineDate(

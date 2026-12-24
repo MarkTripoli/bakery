@@ -4,28 +4,34 @@ import type {
   WorkerAttemptResponse,
   WorkerResponse,
 } from "../../api/client.ts";
-import { machineBadge } from "../machine-state.ts";
+import {
+  codingAgents,
+  machineBadge,
+  signedOutAgents,
+} from "../machine-state.ts";
 
 export type OverviewTask = Pick<
   TaskResponse,
   "id" | "title" | "status" | "createdAt" | "updatedAt"
 >;
 
-export type OverviewMachine = Pick<
-  WorkerResponse,
-  | "id"
-  | "name"
-  | "slots"
-  | "status"
-  | "desiredMode"
-  | "connectivity"
-  | "readiness"
-  | "readinessReason"
-  | "failedCheckIds"
-  | "checks"
-  | "activeAttemptCount"
-  | "lastHeartbeatAt"
->;
+export type OverviewMachine =
+  & Pick<
+    WorkerResponse,
+    | "id"
+    | "name"
+    | "slots"
+    | "status"
+    | "desiredMode"
+    | "connectivity"
+    | "readiness"
+    | "readinessReason"
+    | "failedCheckIds"
+    | "checks"
+    | "activeAttemptCount"
+    | "lastHeartbeatAt"
+  >
+  & Partial<Pick<WorkerResponse, "capabilities" | "signedOutAgentKeys">>;
 
 export type OverviewAttempt = Pick<WorkerAttemptResponse, "taskId">;
 
@@ -60,7 +66,11 @@ export type NeedsYouItem =
     readonly kind: "machine";
     readonly id: string;
     readonly title: string;
-    readonly badge: "offline" | "notResponding" | "needsAttention";
+    readonly badge:
+      | "offline"
+      | "notResponding"
+      | "signedOut"
+      | "needsAttention";
     readonly at: string | null;
   };
 
@@ -94,7 +104,15 @@ export function machineNodeState(machine: OverviewMachine): MachineNodeState {
 export function machineNeedsYou(machine: OverviewMachine): boolean {
   const badge = machineBadge(machine);
   return badge === "offline" || badge === "notResponding" ||
-    badge === "needsAttention";
+    badge === "signedOut" || badge === "needsAttention";
+}
+
+function signedOutOfEveryAgent(machine: OverviewMachine): boolean {
+  const signedOut = signedOutAgents(machine);
+  return signedOut.length > 0 &&
+    codingAgents(machine.capabilities ?? []).every((agent) =>
+      signedOut.includes(agent)
+    );
 }
 
 const STATE_ORDER: Readonly<Record<MachineNodeState, number>> = {
@@ -179,7 +197,8 @@ export function readouts(
       (sum, machine) => sum + machine.activeAttemptCount,
       0,
     ),
-    slotsOnline: online.reduce((sum, machine) => sum + machine.slots, 0),
+    slotsOnline: online.filter((machine) => !signedOutOfEveryAgent(machine))
+      .reduce((sum, machine) => sum + machine.slots, 0),
     waiting: tasks.filter((task) => task.status === "queued").length,
     machinesOnline: online.length,
     machinesListed: listed.length,
@@ -210,7 +229,7 @@ export function needsYouItems(
   const fromMachines = machines.flatMap((machine): NeedsYouItem[] => {
     const badge = machineBadge(machine);
     return badge === "offline" || badge === "notResponding" ||
-        badge === "needsAttention"
+        badge === "signedOut" || badge === "needsAttention"
       ? [{
         kind: "machine",
         id: machine.id,

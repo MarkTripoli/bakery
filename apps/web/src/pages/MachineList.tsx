@@ -80,6 +80,11 @@ function atRiskLine(
 }
 
 function reasonText(reason: MachineReason, translate: Translator): string {
+  if (reason.kind === "signedOut") {
+    return reason.agents.map((agent) =>
+      translate(`machines.reason.signedOut.${agent}` as never)
+    ).join(" ");
+  }
   if (reason.kind !== "checkFailed") {
     return translate(`machines.reason.${reason.kind}` as never);
   }
@@ -106,6 +111,7 @@ const DOT_TONE = {
 
 const TONE = {
   ready: "ok",
+  signedOut: "warn",
   needsAttention: "warn",
   offline: "warn",
   notResponding: "warn",

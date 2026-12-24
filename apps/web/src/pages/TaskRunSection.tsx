@@ -508,6 +508,9 @@ export function TaskRunSection(
       status: run.data.status,
       placementReason: run.data.placementReason,
       slotWait: slotWaitOf(run.data),
+      eligibleMachines: run.data.eligibleMachines,
+      explainedElsewhere: Boolean(run.data.agentWaitReason) ||
+        run.data.waitingOnModel === true,
       queuedAt: run.data.createdAt,
       now,
       stepStarted: steps.data === undefined

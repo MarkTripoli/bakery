@@ -215,12 +215,20 @@ export async function signedOutAgentKeysOf(
   hostId: string,
 ): Promise<string[]> {
   const signedOut = await transaction.query<{ agent_key: string }>(
-    `select distinct agent_key
-       from bakery.worker_components
-      where worker_host_id = $1
-        and agent_key is not null
-        and sign_in_state = 'signed_out'
-      order by agent_key`,
+    `select distinct component.agent_key
+       from bakery.worker_components component
+      where component.worker_host_id = $1
+        and component.agent_key is not null
+        and component.sign_in_state = 'signed_out'
+        and not exists (
+          select 1
+            from bakery.worker_agent_settings setting
+           where setting.organization_id = component.organization_id
+             and setting.worker_host_id = component.worker_host_id
+             and setting.agent_key = component.agent_key
+             and not setting.enabled
+        )
+      order by component.agent_key`,
     [hostId],
   );
   return signedOut.rows.map((row) => row.agent_key);

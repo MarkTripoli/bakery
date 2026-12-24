@@ -340,7 +340,8 @@ export async function runHolderCanTake(
     `select host.os, host.capabilities, host.status, host.desired_mode,
             host.credential_generation, host.inventory_revision,
             host.last_heartbeat_at,
-            latest.claim_capabilities,
+            coalesce(latest.claim_capabilities, host.capabilities)
+              as claim_capabilities,
             (
               latest.claim_actions is null
               or exists (

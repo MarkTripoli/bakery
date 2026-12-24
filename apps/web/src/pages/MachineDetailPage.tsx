@@ -579,8 +579,10 @@ export function MachineDetailPage(
     }
   }, [tab, isRetired, machineId, navigate]);
   // One problem, one banner: failed checks that are only an agent's sign-in are that agent's banner.
-  const signInBanner = agentsKnown && reason?.kind === "checkFailed" &&
-      workerData && Array.isArray(workerData.failedCheckIds)
+  const signInBanner = agentsKnown && reason?.kind === "signedOut"
+    ? agentNeedingSignIn(agents)
+    : agentsKnown && reason?.kind === "checkFailed" &&
+        workerData && Array.isArray(workerData.failedCheckIds)
     ? agentOfFailedChecks(workerData.failedCheckIds, agents)
     : null;
   const bannerSaysMode = reason !== null && signInBanner === null &&
@@ -609,7 +611,7 @@ export function MachineDetailPage(
     ? signIn.pending.step
     : null;
   const signingInBadge = signingInStep !== null &&
-    headerBadge === "needsAttention";
+    (headerBadge === "needsAttention" || headerBadge === "signedOut");
   const wantedFix: BannerFix | null = reason ? bannerFix(reason) : null;
   // A system with no set-up steps cannot be set up again, so it is not offered, and no setup code is made.
   const canSetUpAgain = workerData ? hasSetupSteps(workerData.os) : true;
@@ -757,7 +759,8 @@ export function MachineDetailPage(
   const problemTone = reason?.kind === "checkFailed" ||
       reason?.kind === "needsAttention"
     ? "error"
-    : reason?.kind === "offline" || reason?.kind === "stale"
+    : reason?.kind === "offline" || reason?.kind === "stale" ||
+        reason?.kind === "signedOut"
     ? "warning"
     : "information";
   return (

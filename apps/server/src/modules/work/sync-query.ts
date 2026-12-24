@@ -29,8 +29,10 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   connectivityState,
   evaluateReadiness,
+  loadHostAgentStates,
   workerHostStatus,
 } from "@bakery/persistence/machine-readiness";
+import { signedOutAgentKeysOf } from "../execution/machines.ts";
 
 /**
  * Worker scopes project the machine's safe status instead of tasks: a
@@ -106,6 +108,7 @@ async function resourceStateForScope(
   const connectivity = connectivityState(host.last_heartbeat_at, now);
   const readiness = evaluateReadiness({
     now,
+    agents: await loadHostAgentStates(transaction, host.id),
     connectivity,
     status: host.status,
     desiredMode: host.desired_mode,
@@ -143,6 +146,7 @@ async function resourceStateForScope(
       ? host.last_heartbeat_at.toISOString()
       : null,
     credentialGeneration: host.credential_generation,
+    signedOutAgentKeys: await signedOutAgentKeysOf(transaction, host.id),
     createdAt: host.created_at.toISOString(),
     updatedAt: host.updated_at.toISOString(),
     version: host.version,

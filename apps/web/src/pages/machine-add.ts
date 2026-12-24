@@ -81,7 +81,7 @@ export function addProgress(options: {
     };
   }
   if (worker === null) return { kind: "checking" };
-  const badge = machineBadge(worker);
+  const badge = machineBadge({ ...worker, signedOutAgentKeys: [] });
   if (badge === "ready") return { kind: "ready" };
   if (badge === "needsAttention") return { kind: "attention" };
   return { kind: "checking" };

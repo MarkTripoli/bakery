@@ -53,7 +53,11 @@ import {
   permittedAccountPlacement,
   readJobKeyScope,
 } from "@bakery/persistence/model-key-coverage";
-import { claimableRunStepSql, requiresModel } from "@bakery/persistence/claims";
+import {
+  claimableRunStepSql,
+  requiresModel,
+  runHolderCanTake,
+} from "@bakery/persistence/claims";
 import { connectivityState } from "@bakery/persistence/machine-readiness";
 import {
   workflowPresetById,
@@ -107,15 +111,22 @@ export async function readRunPresetId(
   return catalogKey ? workflowPresetById(catalogKey)?.id : undefined;
 }
 
-export async function readRunPlacementReason(
+type QueuedRunJob = {
+  id: string;
+  requirements: unknown;
+  action: string;
+  agentConfig: unknown;
+  input: unknown;
+};
+
+async function readNextQueuedRunJob(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
-): Promise<RunPlacementReason | undefined> {
-  const queued = await transaction.query<
-    { id: string; requirements: unknown }
-  >(
-    `select job.id, job.requirements
+): Promise<QueuedRunJob | undefined> {
+  const queued = await transaction.query<QueuedRunJob>(
+    `select job.id, job.requirements, job.action,
+            job.agent_config as "agentConfig", job.input
        from bakery.jobs job
        join bakery.run_steps step
          on step.organization_id = job.organization_id
@@ -129,14 +140,20 @@ export async function readRunPlacementReason(
       limit 1`,
     [organizationId, runId],
   );
-  const job = queued.rows[0];
-  if (!job) return undefined;
+  return queued.rows[0];
+}
+
+async function readAcceptingOnlineMachines(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<{ id: string; name: string }[]> {
   const machines = await transaction.query<{
     id: string;
+    name: string;
     lastHeartbeatAt: Date | string | null;
     now: Date;
   }>(
-    `select id, last_heartbeat_at as "lastHeartbeatAt",
+    `select id, name, last_heartbeat_at as "lastHeartbeatAt",
             clock_timestamp() as now
        from bakery.worker_hosts
       where organization_id = $1 and status = 'online'
@@ -145,8 +162,61 @@ export async function readRunPlacementReason(
       order by id asc`,
     [organizationId],
   );
-  const onlineMachines = machines.rows.filter((machine) =>
+  return machines.rows.filter((machine) =>
     connectivityState(machine.lastHeartbeatAt, machine.now) === "online"
+  );
+}
+
+function pinnedMachineId(requirements: unknown): string | null {
+  if (requirements === null || typeof requirements !== "object") return null;
+  const { workerHostId } = requirements as { workerHostId?: unknown };
+  return typeof workerHostId === "string" ? workerHostId : null;
+}
+
+export async function readRunEligibleMachines(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<string[] | undefined> {
+  const job = await readNextQueuedRunJob(transaction, organizationId, runId);
+  if (!job) return undefined;
+  const pinned = pinnedMachineId(job.requirements);
+  const candidates =
+    (await readAcceptingOnlineMachines(transaction, organizationId))
+      .filter((machine) => pinned === null || machine.id === pinned);
+  const keyScope = requiresModel(job.requirements)
+    ? await readJobKeyScope(transaction, organizationId, job.id)
+    : null;
+  const eligible: string[] = [];
+  for (const machine of candidates.slice(0, PLACEMENT_HOST_CHECK_LIMIT)) {
+    if (
+      !await runHolderCanTake(transaction, organizationId, machine.id, job)
+    ) continue;
+    if (
+      keyScope !== null &&
+      !(await permittedAccountPlacement(
+        transaction,
+        organizationId,
+        machine.id,
+        keyScope,
+      )).ok
+    ) continue;
+    eligible.push(machine.name);
+  }
+  const cutShort = candidates.length > PLACEMENT_HOST_CHECK_LIMIT;
+  return cutShort && eligible.length === 0 ? undefined : eligible.sort();
+}
+
+export async function readRunPlacementReason(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<RunPlacementReason | undefined> {
+  const job = await readNextQueuedRunJob(transaction, organizationId, runId);
+  if (!job) return undefined;
+  const onlineMachines = await readAcceptingOnlineMachines(
+    transaction,
+    organizationId,
   );
   if (onlineMachines.length === 0) return "no_machine_online";
   if (!requiresModel(job.requirements)) return undefined;
@@ -745,6 +815,11 @@ export function createRunQueryHandlers(secret: string) {
         organizationId,
         run.id,
       );
+      const eligibleMachines = await readRunEligibleMachines(
+        transaction,
+        organizationId,
+        run.id,
+      );
       const presetId = await readRunPresetId(
         transaction,
         organizationId,
@@ -769,6 +844,7 @@ export function createRunQueryHandlers(secret: string) {
         ),
         ...(unfinishedBranch ? { unfinishedBranch } : {}),
         ...(placementReason ? { placementReason } : {}),
+        ...(eligibleMachines ? { eligibleMachines } : {}),
         ...(presetId ? { presetId } : {}),
         ...await readRunBlocking(transaction, organizationId, run),
         waitingOnModel: (await readRunsWaitingOnModel(

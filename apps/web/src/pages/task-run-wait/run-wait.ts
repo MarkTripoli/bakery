@@ -156,8 +156,11 @@ export function failureKindOf(
 export type SlotWait = Readonly<{ machine: string; place: number }>;
 
 export type RunWait =
-  | Readonly<{ kind: "queued" }>
-  | Readonly<{ kind: "stalled"; minutes: number }>
+  | Readonly<{ kind: "queued"; machines?: readonly string[] }>
+  | Readonly<
+    { kind: "stalled"; minutes: number; machines?: readonly string[] }
+  >
+  | Readonly<{ kind: "noEligibleMachine" }>
   | Readonly<{ kind: "noMachine" }>
   | Readonly<{ kind: "noSignIn" }>
   | Readonly<{ kind: "slot" } & SlotWait>;
@@ -166,6 +169,8 @@ export type RunWaitFacts = Readonly<{
   status: string;
   placementReason?: "no_machine_online" | "no_permitted_account" | null;
   slotWait?: SlotWait | null;
+  eligibleMachines?: readonly string[] | null;
+  explainedElsewhere?: boolean;
   queuedAt: string;
   now: number;
   stepStarted: boolean;
@@ -192,12 +197,23 @@ export function runWaitOf(facts: RunWaitFacts): RunWait | null {
   if (facts.slotWait !== undefined && facts.slotWait !== null) {
     return { kind: "slot", ...facts.slotWait };
   }
-  if (facts.status === "running" && facts.stepStarted) return null;
+  const eligible = facts.eligibleMachines ?? null;
+  if (eligible?.length === 0 && !facts.explainedElsewhere) {
+    return { kind: "noEligibleMachine" };
+  }
+  const canRunOn = eligible?.length ? { machines: eligible } : {};
+  if (facts.status === "running" && facts.stepStarted) {
+    return eligible?.length ? { kind: "queued", ...canRunOn } : null;
+  }
   const waited = facts.now - Date.parse(facts.queuedAt);
   if (Number.isFinite(waited) && waited >= STALLED_AFTER_MS) {
-    return { kind: "stalled", minutes: Math.floor(waited / 60_000) };
+    return {
+      kind: "stalled",
+      minutes: Math.floor(waited / 60_000),
+      ...canRunOn,
+    };
   }
-  return { kind: "queued" };
+  return { kind: "queued", ...canRunOn };
 }
 
 export function hasStartedStep(

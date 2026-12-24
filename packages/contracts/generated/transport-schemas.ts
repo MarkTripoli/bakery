@@ -27495,7 +27495,8 @@ const transportSchemas = {
         "workflowId",
         "startPoint",
         "slotWaitMachine",
-        "slotWaitPlace"
+        "slotWaitPlace",
+        "eligibleMachines"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -27545,7 +27546,8 @@ const transportSchemas = {
         "workflowId": "uuid",
         "startPoint": "enum(continues_branch|start_fresh|no_earlier_run|earlier_run_pushed_no_branch|earlier_branch_delivered)",
         "slotWaitMachine": "string",
-        "slotWaitPlace": "integer"
+        "slotWaitPlace": "integer",
+        "eligibleMachines": "string[]"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -27599,7 +27601,8 @@ const transportSchemas = {
         "workflowId",
         "startPoint",
         "slotWaitMachine",
-        "slotWaitPlace"
+        "slotWaitPlace",
+        "eligibleMachines"
       ],
       "computedFields": {
         "unfinishedBranch": "The branch of the newest unfinished_branch_pushed audit of a failed or canceled run, unless a later push failure or runs.reopen follows it. Served on the run read.",
@@ -27625,7 +27628,8 @@ const transportSchemas = {
         "workflowId": "workflow_versions.workflow_id of the run's version, read in the same join as workflowName. Served on the run read.",
         "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get.",
         "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed. Absent otherwise. Served on the run read.",
-        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent. Served on the run read."
+        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent. Served on the run read.",
+        "eligibleMachines": "worker_hosts.name of the online, accepting machines that pass the claim rules and account placement for the run's next queued job. Absent when no job is queued or the machine check limit cut the search short with none found. Served by runs.get."
       },
       "fieldDescriptions": {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
@@ -27675,11 +27679,15 @@ const transportSchemas = {
         "workflowId": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
         "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
         "slotWaitMachine": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
-        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses."
+        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+        "eligibleMachines": "Names of the machines that can take the run's next queued step; a machine signed out of the step's coding agent is left out. Empty when none can. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
           "maxItems": 25
+        },
+        "eligibleMachines": {
+          "maxItems": 32
         }
       }
     },

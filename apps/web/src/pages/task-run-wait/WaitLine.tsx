@@ -25,22 +25,40 @@ export function WaitLine(
       </Button>
     </div>
   );
+  const withMachines = (
+    sentence: string,
+    machines: readonly string[] | undefined,
+  ) => {
+    if (machines === undefined) return sentence;
+    const names = machines.join(", ");
+    return `${sentence} ${t("tasks.run.line.canRunOn", { machines: names })}`;
+  };
   switch (wait.kind) {
     case "queued":
       return (
         <p data-placement="line" className="text-sm">
-          {t("tasks.run.line.queued")}
+          {withMachines(t("tasks.run.line.queued"), wait.machines)}
         </p>
       );
     case "stalled":
       return (
         <div data-placement="line" className="flex flex-col gap-2">
           <p className="text-sm">
-            {t("tasks.run.line.stalled", { minutes: wait.minutes })}
+            {withMachines(
+              t("tasks.run.line.stalled", { minutes: wait.minutes }),
+              wait.machines,
+            )}
           </p>
           {onStartAgain === null
             ? null
             : action(t("tasks.run.action.startAgain"), onStartAgain)}
+        </div>
+      );
+    case "noEligibleMachine":
+      return (
+        <div data-placement="line" className="flex flex-col gap-2">
+          <p className="text-sm">{t("tasks.run.line.noEligibleMachine")}</p>
+          {openMachines(t("tasks.run.action.openMachines"))}
         </div>
       );
     case "noMachine":
