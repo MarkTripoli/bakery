@@ -4841,10 +4841,11 @@ export function recordedTargetMerges(
   >[],
 ): { headSha: string; verifiedHeadSha: string }[] {
   return steps.flatMap((step) => {
-    const { headSha, previousHeadSha, targetSha } = (step.output ?? {}) as Record<
-      string,
-      unknown
-    >;
+    const { headSha, previousHeadSha, targetSha } =
+      (step.output ?? {}) as Record<
+        string,
+        unknown
+      >;
     return step.status === "completed" && typeof headSha === "string" &&
         typeof previousHeadSha === "string" && typeof targetSha === "string" &&
         headSha !== previousHeadSha

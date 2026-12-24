@@ -355,7 +355,7 @@ export const FIXED_CODING_PRESET: WorkflowPresetDefinition = Object.freeze({
   slug: "preset:fixed-coding",
   nameKey: "workflowPresets.fixedCoding.name",
   defaultBudgetLimitUsd: "12.00",
-  digest: "9ea7ad8bd018192ea704ca68c1251f5d779747514f85c27ec9857a39bc8da8fd",
+  digest: "5bc9b7b167808f3b8c4e23302e72b35c337bc92db35597589fd0ac2c72ce9ae2",
   sourceYaml: [
     "apiVersion: bakery.dev/v1",
     "kind: workflow",
@@ -763,13 +763,13 @@ export const REVIEW_PULL_REQUEST_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "d1485f7fe5d161f76e45e639565910d90d561d66deeb617396f2b1bf6be15e0b",
+      "e938770622c9ad9436b804b5666d42aba140eb110e568cdb7dc6a3fa14026d91",
     "deliver-lean":
-      "22c4ad26aa91c7b7492f349cd968b039c8f719ecdff89941dd70a9a09c0c3e05",
+      "f8a06a21ea086dd709c20da699c1a4bd91d9aa764f01d1eeeaf63f32fee9997a",
     "deliver-full":
-      "477217e57128659652d39b51ecde02c1779102a20603abeb36ffabf5ab806eef",
+      "4b633596e26378c921cfce1431d496b74d5a53411b0a81d35179990ee3f8e80e",
     "deliver-prd":
-      "2e0db03430d22995683a09be5f962f0c219d852174963c335865a1bbccf2e7d9",
+      "db3794de4e4411b7eabc21260b229ed6e3e58e53c15e7399f3fd81b51c7d4d52",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
