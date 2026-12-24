@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -55,12 +56,8 @@ async function until<T>(
 }
 
 function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
+  return spawnSync("/usr/bin/kill", ["-0", String(pid)], { stdio: "ignore" })
+    .status === 0;
 }
 
 async function world(
