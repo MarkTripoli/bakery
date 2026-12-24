@@ -113,7 +113,7 @@ test("detection reports a refused login as signed out without running the agent"
       acpAgents: [],
       run,
       realSignInRun: run,
-      claudeLogin: (folder) => claudeLoginForProbe(folder, login.renew),
+      claudeLogin: claudeLoginForProbe,
     });
     await detector.detect("start");
     assertEquals(detector.inventoryComponents()[0]?.signIn, "signed_out");
@@ -121,10 +121,9 @@ test("detection reports a refused login as signed out without running the agent"
   });
 });
 
-test("only a worker that cannot renew lets detection run on a stale login", async () => {
-  await withExpiredLogin(async (login, source) => {
-    assertEquals(await claudeLoginForProbe(source, login.renew), "stale");
-    assertEquals(await claudeLoginForProbe(source), "fresh");
+test("detection never runs on a stale login, writable or read-only", async () => {
+  await withExpiredLogin(async (_login, source) => {
+    assertEquals(await claudeLoginForProbe(source), "stale");
     await chmod(source, 0o500);
     try {
       assertEquals(await claudeLoginForProbe(source), "stale");

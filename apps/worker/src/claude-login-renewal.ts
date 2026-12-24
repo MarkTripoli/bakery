@@ -131,15 +131,13 @@ export async function waitForClaudeLogin(
 
 export async function claudeLoginForProbe(
   folder: string,
-  renewer?: ClaudeLoginRenewer,
 ): Promise<"fresh" | "stale" | "refused"> {
   const state = await ensureClaudeLoginFresh(folder, {
     timeLimitMs: 0,
     signal: new AbortController().signal,
   });
   if (state === "fresh" || state === "absent") return "fresh";
-  if (state === "refused") return "refused";
-  return renewer === undefined && await canSaveInto(folder) ? "fresh" : "stale";
+  return state === "refused" ? "refused" : "stale";
 }
 
 async function readLogin(folder: string): Promise<Login | undefined> {
