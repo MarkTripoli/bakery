@@ -1536,7 +1536,7 @@ export async function startFreshFromPinnedBase(
 
 const BAKERY_COMMITTER_EMAIL = "bakery@localhost";
 
-const BAKERY_COMMITTER = [
+export const BAKERY_COMMITTER = [
   "-c",
   "user.name=Bakery",
   "-c",

@@ -2998,6 +2998,31 @@ export class WorkerApiClient {
   ): Promise<{ bytes: number }> {
     return this.rideOutRestart(
       signal,
+      async () => {
+        const { bytes } = await this.getRepositoryBaseBundleOnce(
+          attemptId,
+          request,
+          destination,
+          signal,
+        );
+        return { bytes };
+      },
+    );
+  }
+
+  getRepositoryTargetHead(
+    attemptId: string,
+    request: {
+      leaseToken: string;
+      fence: string;
+      workerSessionId: string;
+      workerSessionGeneration: string;
+    },
+    destination: string,
+    signal?: AbortSignal,
+  ): Promise<{ bytes: number; baseSha: string }> {
+    return this.rideOutRestart(
+      signal,
       () =>
         this.getRepositoryBaseBundleOnce(
           attemptId,
@@ -3015,15 +3040,17 @@ export class WorkerApiClient {
       fence: string;
       workerSessionId: string;
       workerSessionGeneration: string;
-      baseSha: string;
+      baseSha?: string;
     },
     destination: string,
     signal?: AbortSignal,
-  ): Promise<{ bytes: number }> {
+  ): Promise<{ bytes: number; baseSha: string }> {
     if (!this.credential) {
       throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
     }
-    if (!/^[0-9a-f]{40}$/.test(request.baseSha)) {
+    if (
+      request.baseSha !== undefined && !/^[0-9a-f]{40}$/.test(request.baseSha)
+    ) {
       throw new WorkerRequestError("BASE_BUNDLE_REQUEST_INVALID", null, false);
     }
     const path = `/v1/job-attempts/${
@@ -3060,7 +3087,9 @@ export class WorkerApiClient {
             "X-Worker-Fence": request.fence,
             "X-Worker-Session-Id": request.workerSessionId,
             "X-Worker-Session-Generation": request.workerSessionGeneration,
-            "X-Bakery-Base-Sha": request.baseSha,
+            ...(request.baseSha === undefined
+              ? { "X-Bakery-Target-Head": "true" }
+              : { "X-Bakery-Base-Sha": request.baseSha }),
           },
           signal: controller.signal,
         });
@@ -3096,10 +3125,12 @@ export class WorkerApiClient {
       const declared = /^(?:0|[1-9][0-9]*)$/.test(lengthText)
         ? Number(lengthText)
         : Number.NaN;
+      const servedSha = response.headers.get("x-bakery-base-sha") ?? "";
       if (
         response.status !== 200 || !response.body ||
         response.headers.get("content-type") !== BASE_BUNDLE_MEDIA_TYPE ||
-        response.headers.get("x-bakery-base-sha") !== request.baseSha ||
+        !/^[0-9a-f]{40}$/.test(servedSha) ||
+        servedSha !== (request.baseSha ?? servedSha) ||
         !hasNoStore(response) || !Number.isSafeInteger(declared) ||
         declared < 1 || declared > MAX_BASE_BUNDLE_BYTES
       ) {
@@ -3129,7 +3160,7 @@ export class WorkerApiClient {
       if (written !== declared) {
         throw invalid("BASE_BUNDLE_RESPONSE_INVALID", response.status);
       }
-      return { bytes: written };
+      return { bytes: written, baseSha: servedSha };
     } finally {
       clearTimeout(timer);
       this.lifecycleController.signal.removeEventListener("abort", abort);

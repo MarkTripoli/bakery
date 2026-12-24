@@ -165,6 +165,7 @@ test("the template audit: only public primitives, no private engine path (#429, 
     "quality.check",
     "review.independent",
     "workflow.stop",
+    "delivery.merge_target",
     "delivery.push_run_branch",
     "delivery.open_pull_request",
   ]);
@@ -469,10 +470,40 @@ test("every Deliver template pushes its run branch and opens the pull request af
     const steps = (deliverTemplateDefinition(id) as unknown as {
       steps: Record<string, unknown>[];
     }).steps;
-    return steps.slice(-7);
+    return steps.slice(-10);
   };
   for (const id of DELIVER_TEMPLATE_IDS) {
-    const [verification, fix, verdict, describe, push, open, done] = tailOf(id);
+    const [
+      verification,
+      fix,
+      verdict,
+      describe,
+      merge,
+      mergeCheck,
+      mergeVerdict,
+      push,
+      open,
+      done,
+    ] = tailOf(id);
+    assertEquals(merge.uses, "delivery.merge_target", id);
+    assertEquals(merge.needs, ["pr_description"], id);
+    assertEquals(merge.with, {
+      repositoryId: "$input.repositoryId",
+      headSha: "$delivery.headSha",
+    }, id);
+    assertEquals(mergeCheck.uses, "quality.check", id);
+    assertEquals(mergeCheck.needs, ["merge_target"], id);
+    assertEquals(mergeCheck.with, {
+      repositoryId: "$input.repositoryId",
+      revision: "$step.merge_target.headSha",
+      checks: "$delivery.checkIds",
+    }, id);
+    assertEquals(mergeVerdict.needs, ["check_the_merge"], id);
+    assertEquals(
+      (mergeVerdict.branch as { when: string }).when,
+      "$step.check_the_merge.allRequired != true",
+      id,
+    );
     assertEquals(verification.id, "verification", id);
     assertEquals(fix.id, "verification_fix", id);
     assertEquals(fix.needs, ["verification"], id);
@@ -509,17 +540,17 @@ test("every Deliver template pushes its run branch and opens the pull request af
       },
     ], id);
     assertEquals(push.uses, "delivery.push_run_branch", id);
-    assertEquals(push.needs, ["pr_description"], id);
+    assertEquals(push.needs, ["merge_result"], id);
     assertEquals(push.with, {
       repositoryId: "$input.repositoryId",
-      headSha: "$delivery.headSha",
+      headSha: "$step.merge_target.headSha",
     }, id);
     assertEquals(open.uses, "delivery.open_pull_request", id);
     assertEquals(open.needs, ["push_run_branch"], id);
     assertEquals(open.with, {
       repositoryId: "$input.repositoryId",
       headBranch: "$step.push_run_branch.branch",
-      headSha: "$delivery.headSha",
+      headSha: "$step.merge_target.headSha",
       evidence: [{
         artifactId:
           "$step.verification_fix.currentCandidate.verification.artifactId",
@@ -537,7 +568,7 @@ test("every Deliver template pushes its run branch and opens the pull request af
     for (const step of [push, open]) {
       assertEquals(
         (step.effectKey as string[]).slice(1),
-        ["$task.id", "$delivery.headSha"],
+        ["$task.id", "$step.merge_target.headSha"],
         `${id}: ${step.id} is keyed to the task and the head`,
       );
     }
@@ -620,6 +651,8 @@ async function runDeliver(
           findings: [],
           outputs: { review: document("review", { status: "approve" }) },
         });
+      case "delivery.merge_target":
+        return completed({ headSha: "merged-head" });
       case "delivery.push_run_branch":
         return completed({ branch: "run-branch" });
       case "workflow.stop": {
@@ -836,6 +869,9 @@ const SHARED_STEP_IDS = [
   "verification",
   "verification_fix",
   "verification_result",
+  "merge_target",
+  "check_the_merge",
+  "merge_result",
   "push_run_branch",
   "open_pull_request",
   "done",
@@ -963,6 +999,9 @@ test("each variant runs one chain of steps, each needing the one before it, and 
         "verification_fix",
         "verification_result",
         "pr_description",
+        "merge_target",
+        "check_the_merge",
+        "merge_result",
         "push_run_branch",
         "open_pull_request",
         "done",

@@ -1217,6 +1217,7 @@ export type RunPullRequestOpen = Readonly<{
   draft?: boolean;
   readBack?: boolean;
   headSha?: string;
+  evidenceHeadSha?: string;
 }>;
 
 const PULL_REQUEST_TITLE_MAX = 256;
@@ -1310,7 +1311,7 @@ export async function openPullRequestForRun(
       {
         organizationId: open.organizationId,
         taskId: open.taskId,
-        headSha: open.headSha,
+        headSha: open.evidenceHeadSha ?? open.headSha,
       },
       dependencies.blobStore,
     ),

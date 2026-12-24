@@ -1883,6 +1883,28 @@ const actionSpecs: Record<
         "Full commit SHA the branch points at, the head the run published in its git bundle.",
     },
   },
+  MergeTargetOutput: {
+    fields: {
+      repositoryId: "uuid",
+      headSha: "string",
+      previousHeadSha: "string",
+      targetSha: "string",
+      changed: "boolean",
+    },
+    bounds: {
+      headSha: { minLength: 40, maxLength: 40 },
+      previousHeadSha: { minLength: 40, maxLength: 40 },
+      targetSha: { minLength: 40, maxLength: 40 },
+    },
+    meanings: {
+      repositoryId: "Repository whose target branch was merged.",
+      headSha:
+        "Full commit SHA to push: the merge commit, or the run's own head when the merge changed nothing.",
+      previousHeadSha: "Full commit SHA of the run's head before the merge.",
+      targetSha: "Full commit SHA of the target branch head that was merged.",
+      changed: "Whether the merge produced a new commit to check and push.",
+    },
+  },
   CheckoutPullRequestOutput: {
     fields: {
       repositoryId: "uuid",

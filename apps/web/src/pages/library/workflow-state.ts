@@ -162,6 +162,7 @@ export const ACTION_FAMILY: Readonly<Record<string, StepFamily>> = {
   "agent.freeform": "agents",
   "quality.check": "checks",
   "delivery.merge": "checks",
+  "delivery.merge_target": "checks",
   "delivery.prepare": "checks",
   "delivery.deploy": "checks",
   "delivery.health": "checks",
@@ -217,6 +218,7 @@ export const ACTION_TITLES: Readonly<Record<string, MessageKey>> = {
   "workflow.stop": "library.workflow.action.workflowStop",
   "quality.check": "library.workflow.action.qualityCheck",
   "delivery.merge": "library.workflow.action.deliveryMerge",
+  "delivery.merge_target": "library.workflow.action.deliveryMergeTarget",
   "delivery.prepare": "library.workflow.action.deliveryPrepare",
   "delivery.deploy": "library.workflow.action.deliveryDeploy",
   "delivery.health": "library.workflow.action.deliveryHealth",
@@ -236,6 +238,7 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "agent.review": "shield",
   "review.independent": "shield",
   "delivery.merge": "integration",
+  "delivery.merge_target": "integration",
   "delivery.push_run_branch": "integration",
   "delivery.open_pull_request": "integration",
   "delivery.checkout_pull_request": "integration",
@@ -265,6 +268,7 @@ export const ACTION_LINES: Readonly<Record<string, string>> = {
   "workflow.stop": "library.workflow.actionLine.workflowStop",
   "quality.check": "library.workflow.actionLine.qualityCheck",
   "delivery.merge": "library.workflow.actionLine.deliveryMerge",
+  "delivery.merge_target": "library.workflow.actionLine.deliveryMergeTarget",
 };
 
 /** The name a card carries, for a problem row that names it. */

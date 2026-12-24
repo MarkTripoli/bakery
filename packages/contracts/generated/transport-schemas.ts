@@ -10188,6 +10188,28 @@ const transportSchemas = {
         }
       ]
     },
+    "MergeTargetInput": {
+      "description": "Input to the delivery.merge_target workflow action: the run's published head, into which the worker merges the current head of the target branch before the branch is pushed.",
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": true,
+          "description": "Repository whose target branch is merged into the run's head."
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40,
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "description": "Full 40-character commit SHA the run published as its head."
+        }
+      ]
+    },
     "PrepareInput": {
       "description": "Input to the delivery.prepare workflow action: the exact merged commit to turn into a release candidate and the repository profile revision that governs how it is built.",
       "fields": [
@@ -10467,7 +10489,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge_target|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -30816,7 +30838,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge_target|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -30861,7 +30883,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge_target|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",
@@ -48515,6 +48537,15 @@ const transportSchemas = {
         "model",
         "reviewer"
       ]
+    },
+    "delivery.merge_target": {
+      "inputSchema": "MergeTargetInput",
+      "outputSchema": "MergeTargetOutput",
+      "schemaSource": "packages/contracts/src/contracts.ts",
+      "capabilities": [
+        "git"
+      ],
+      "description": "Deterministic, model-free merge of the target branch head into the run's head on the worker. A clean merge that changes the tree publishes a merge commit; a conflict fails the job naming the conflicting files."
     },
     "agent.freeform": {
       "inputSchema": "FreeformInput",

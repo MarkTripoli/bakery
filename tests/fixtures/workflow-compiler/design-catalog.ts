@@ -189,6 +189,17 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     title: nonEmpty({ maxLength: 256 }),
     body: str({ maxLength: 65536 }),
   }, ["headBranch"]),
+  MergeTargetInput: obj({
+    repositoryId: uuid(),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+  }),
+  MergeTargetOutput: obj({
+    repositoryId: uuid(),
+    headSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+    previousHeadSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+    targetSha: nonEmpty({ minLength: 40, maxLength: 40 }),
+    changed: bool(),
+  }),
   PushRunBranchInput: obj({
     repositoryId: uuid(),
     branch: nonEmpty({ maxLength: 250 }),

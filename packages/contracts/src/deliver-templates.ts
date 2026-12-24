@@ -8,6 +8,7 @@ import {
 } from "./artifact-kinds.ts";
 import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import {
+  FAILED_MERGE_CHECK_STOP_SENTENCE,
   reviewStopSentence,
   revisionStopSentence,
   UNBUILT_PHASE_STOP_SENTENCE,
@@ -623,6 +624,7 @@ function reviewRuling(): Json {
         Object.freeze({
           id: "stop_on_the_ruling",
           name: "Check the review result",
+          timeout: "10m",
           description:
             "Stops the run when fixing ends and the review still doesn't pass the phase.",
           uses: "workflow.stop",
@@ -910,6 +912,32 @@ function unverifiedStop(): Json {
   });
 }
 
+const MERGE_STEP = "$step.merge_target";
+const MERGED_HEAD = `${MERGE_STEP}.headSha`;
+function failedMergeCheckStop(): Json {
+  return Object.freeze({
+    id: "merge_result",
+    needs: Object.freeze(["check_the_merge"]),
+    branch: Object.freeze({
+      when: "$step.check_the_merge.allRequired != true",
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_failed_merge_check",
+          name: "Check the merged change passed",
+          description:
+            "Stops the run before the pull request when the checks fail on the merged change.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: FAILED_MERGE_CHECK_STOP_SENTENCE,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function tail(afterSignoff: string): Json[] {
   const planRef = `$step.${afterSignoff}.document`;
   return [
@@ -943,17 +971,36 @@ function tail(afterSignoff: string): Json[] {
       CANDIDATE_CHECKOUT,
     ),
     Object.freeze({
-      id: "push_run_branch",
-      name: "Push the branch",
+      id: "merge_target",
+      name: "Merge the target branch",
       description:
-        "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
+        "Merges the current target branch into the run's work, and stops with the names of the conflicting files when they overlap.",
       needs: Object.freeze(["pr_description"]),
-      uses: "delivery.push_run_branch",
+      uses: "delivery.merge_target",
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
         headSha: "$delivery.headSha",
       }),
-      effectKey: Object.freeze(["push", "$task.id", "$delivery.headSha"]),
+    }),
+    checked(
+      "check_the_merge",
+      "Check the merge",
+      "merge_target",
+      MERGE_STEP,
+    ),
+    failedMergeCheckStop(),
+    Object.freeze({
+      id: "push_run_branch",
+      name: "Push the branch",
+      description:
+        "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
+      needs: Object.freeze(["merge_result"]),
+      uses: "delivery.push_run_branch",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headSha: MERGED_HEAD,
+      }),
+      effectKey: Object.freeze(["push", "$task.id", MERGED_HEAD]),
     }),
     Object.freeze({
       id: "open_pull_request",
@@ -965,7 +1012,7 @@ function tail(afterSignoff: string): Json[] {
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
         headBranch: "$step.push_run_branch.branch",
-        headSha: "$delivery.headSha",
+        headSha: MERGED_HEAD,
         evidence: Object.freeze([
           Object.freeze({
             artifactId:
@@ -982,7 +1029,7 @@ function tail(afterSignoff: string): Json[] {
           sha256: `${artifactOf("pr_description")}.sha256`,
         }),
       }),
-      effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
+      effectKey: Object.freeze(["pr", "$task.id", MERGED_HEAD]),
     }),
     Object.freeze({
       id: "done",

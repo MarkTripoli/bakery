@@ -19,12 +19,14 @@ import {
   BASE_BUNDLE_DEADLINE_MS,
   connectedSourceFailureRecord,
   fetchConnectedBaseBundle,
+  fetchConnectedSnapshot,
   openConnectedSource,
   prepareConnectedSource,
   type PreparedConnectedSource,
   reportStageFailure,
 } from "./connected-source.ts";
 import { attemptProducedCandidateSql } from "../execution/kept-work.ts";
+import { targetBranchOf } from "../delivery/target-branch.ts";
 import { readStoredVersionBytes } from "../knowledge/reads.ts";
 import {
   BASE_BUNDLE_CACHE_LIMITS,
@@ -35,6 +37,7 @@ export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 export const BASE_SHA_HEADER = "X-Bakery-Base-Sha";
 export const MERGE_BASE_HEADER = "X-Bakery-Merge-Base";
 export const MERGE_BASE_ONLY_HEADER = "X-Bakery-Merge-Base-Only";
+export const TARGET_HEAD_HEADER = "X-Bakery-Target-Head";
 const sharedBaseBundleCache = createBaseBundleCache(BASE_BUNDLE_CACHE_LIMITS);
 
 const PinnedBaseSchema = z.object({
@@ -100,10 +103,13 @@ export async function authorizeBaseBundle(
     proof,
     lock: "no key update",
   });
-  const job = await transaction.query<
-    { status: string; cancel_requested_at: Date | null; input: unknown }
-  >(
-    `select status, cancel_requested_at, input from bakery.jobs
+  const job = await transaction.query<{
+    status: string;
+    cancel_requested_at: Date | null;
+    input: unknown;
+    action: string;
+  }>(
+    `select status, cancel_requested_at, input, action from bakery.jobs
     where organization_id = $1 and id = $2`,
     [attempt.organization_id, attempt.job_id],
   );
@@ -116,7 +122,7 @@ export async function authorizeBaseBundle(
     throw new StandardError({ code: "CANCEL_REQUESTED" });
   }
   const pinned = pinnedBase(row.input);
-  const continued = continuedHead(row.input);
+  const continued = continuedHead(row);
   const servesPinned = !mergeBaseOnly &&
     (requested === null || requested === pinned.baseSha);
   if (!servesPinned && continued === null) unavailable("base_not_pinned");
@@ -181,12 +187,16 @@ export async function resolveBaseBundle(
   return unavailable("base_not_pinned");
 }
 
-function continuedHead(input: unknown): string | null {
-  const record = input !== null && typeof input === "object" &&
-      !Array.isArray(input)
-    ? input as Record<string, unknown>
+function continuedHead(
+  job: { action: string; input: unknown },
+): string | null {
+  const record = job.input !== null && typeof job.input === "object" &&
+      !Array.isArray(job.input)
+    ? job.input as Record<string, unknown>
     : {};
-  const head = record.continueFrom ?? record.startRevision;
+  const head = job.action === "delivery.merge_target"
+    ? record.headSha
+    : record.continueFrom ?? record.startRevision;
   return typeof head === "string" && /^[0-9a-f]{40}$/.test(head) ? head : null;
 }
 
@@ -374,6 +384,78 @@ export async function readBaseBundle(
   );
 }
 
+export async function readTargetHead(
+  transact: WorkerTransact,
+  connected: ConnectedRepositoryDependencies,
+  request: { attemptId: string; proof: LeaseProof; signal: AbortSignal },
+) {
+  const { attemptId, proof, signal } = request;
+  const granted = await transact(async (transaction, identity) => {
+    const { attempt } = await claimAttempt({
+      transaction,
+      identity,
+      attemptId,
+      proof,
+      lock: "no key update",
+    });
+    const job = (await transaction.query<{
+      status: string;
+      cancel_requested_at: Date | null;
+      input: unknown;
+      taskId: string;
+    }>(
+      `select job.status, job.cancel_requested_at, job.input,
+              run.task_id as "taskId"
+         from bakery.jobs job
+         join bakery.run_steps step
+           on step.organization_id = job.organization_id
+          and step.id = job.run_step_id
+         join bakery.workflow_runs run
+           on run.organization_id = step.organization_id
+          and run.id = step.run_id
+        where job.organization_id = $1 and job.id = $2
+          and job.action = 'delivery.merge_target'`,
+      [attempt.organization_id, attempt.job_id],
+    )).rows[0];
+    if (!job) unavailable("base_not_pinned");
+    if (
+      job.cancel_requested_at !== null ||
+      !["leased", "running"].includes(job.status)
+    ) {
+      throw new StandardError({ code: "CANCEL_REQUESTED" });
+    }
+    const scope = {
+      organizationId: attempt.organization_id,
+      repositoryId: pinnedBase(job.input).repositoryId,
+    };
+    return {
+      scope,
+      branch: await targetBranchOf(
+        transaction,
+        scope.organizationId,
+        job.taskId,
+        scope.repositoryId,
+      ),
+      prepared: await prepareConnectedSource(transaction, connected, scope),
+    };
+  });
+  const source = await openConnectedSource(granted.prepared, signal);
+  const snapshot = await fetchConnectedSnapshot(
+    source,
+    connected,
+    { ...granted.scope, applicationId: granted.scope.repositoryId },
+    signal,
+    granted.branch,
+  );
+  await snapshot.cleanup();
+  return {
+    ...granted.scope,
+    source,
+    baseSha: snapshot.snapshotSha,
+    mergeBase: null,
+  };
+}
+
 export async function repositoryBaseBundleRoute(
   context: Context,
   options: ExecutionRouteOptions,
@@ -392,12 +474,17 @@ export async function repositoryBaseBundleRoute(
   }
   const signal = AbortSignal.timeout(BASE_BUNDLE_DEADLINE_MS);
   const requested = context.req.raw.headers.get(BASE_SHA_HEADER);
-  const read = await readBaseBundle(
-    (work) =>
-      workerTransaction(options.database, context.req.raw.headers, work),
-    connected,
-    { attemptId, proof, requested, mergeBaseOnly, signal },
-  );
+  const transact: WorkerTransact = (work) =>
+    workerTransaction(options.database, context.req.raw.headers, work);
+  const read = context.req.raw.headers.get(TARGET_HEAD_HEADER) === "true"
+    ? await readTargetHead(transact, connected, { attemptId, proof, signal })
+    : await readBaseBundle(transact, connected, {
+      attemptId,
+      proof,
+      requested,
+      mergeBaseOnly,
+      signal,
+    });
   if ("published" in read) {
     return await publishedBundleResponse(
       options.storageBlobStore,

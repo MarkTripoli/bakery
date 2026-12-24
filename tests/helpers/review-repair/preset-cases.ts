@@ -393,7 +393,7 @@ function registerPresetShapeCases(): void {
         canonicalJson(FIXED_CODING_PRESET.spec),
       ),
     );
-    assertEquals(FIXED_CODING_PRESET.revision, 4);
+    assertEquals(FIXED_CODING_PRESET.revision, 5);
     assertEquals(FIXED_CODING_PRESET.defaultBudgetLimitUsd, "12.00");
     assertEquals(FIXED_CODING_PRESET.spec.steps.map((step) => step.id), [
       "flow",
@@ -407,6 +407,9 @@ function registerPresetShapeCases(): void {
         "flow.implement",
         "flow.check",
         "flow.review",
+        "flow.merge_target",
+        "flow.check_the_merge",
+        "flow.merge_result.stop_on_failed_merge_check",
         "flow.push",
         "flow.open_pull_request",
       ],
@@ -761,7 +764,7 @@ function registerOnDemandStepCases(): void {
       await presetActionSteps(FIXED_CODING_PRESET.spec).then((steps) =>
         steps.map((step) => step.onDemand)
       ),
-      [undefined, undefined, undefined, undefined, undefined, undefined],
+      Array.from({ length: 9 }, () => undefined),
     );
   });
 
@@ -897,8 +900,11 @@ function registerOnDemandStepCases(): void {
       ["flow.implement", 1],
       ["flow.check", 2],
       ["flow.review", 3],
-      ["flow.push", 4],
-      ["flow.open_pull_request", 5],
+      ["flow.merge_target", 4],
+      ["flow.check_the_merge", 5],
+      ["flow.merge_result.stop_on_failed_merge_check", 6],
+      ["flow.push", 7],
+      ["flow.open_pull_request", 8],
     ]);
   });
 }
