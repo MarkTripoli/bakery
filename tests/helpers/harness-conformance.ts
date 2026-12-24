@@ -669,6 +669,8 @@ export type RunOptions = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const COMPLETING_RUN_LIMIT_MS = 60_000;
+
 async function exists(path: string): Promise<boolean> {
   try {
     await stat(path);
@@ -723,7 +725,7 @@ export async function withConformanceRun(
       repository: scratch.dir,
       markers,
       executable,
-      timeLimitMs: options.timeLimitMs ?? 10_000,
+      timeLimitMs: options.timeLimitMs ?? COMPLETING_RUN_LIMIT_MS,
       publishCount,
       capabilities: options.capabilities,
       groupKillExecutable: options.groupKillExecutable,

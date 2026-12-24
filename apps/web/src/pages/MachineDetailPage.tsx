@@ -1,6 +1,7 @@
 import { checkAgentsNow, checkSettled } from "./machine-agent-check.ts";
 import {
   canTakeWork,
+  failedChecksBesideSignIn,
   lastDetectedAt,
   onlyModelChecks,
 } from "./machine-agent-status.ts";
@@ -585,6 +586,11 @@ export function MachineDetailPage(
         workerData && Array.isArray(workerData.failedCheckIds)
     ? agentOfFailedChecks(workerData.failedCheckIds, agents)
     : null;
+  const failedBesideSignIn = workerData && !components.isPending
+    ? failedChecksBesideSignIn(workerData, agents)
+    : null;
+  const problem = failedBesideSignIn ?? reason;
+  const signInSaysIt = signInBanner !== null && failedBesideSignIn === null;
   const bannerSaysMode = reason !== null && signInBanner === null &&
     (reason.kind === "paused" || reason.kind === "finishing");
   useEffect(() => {
@@ -600,7 +606,7 @@ export function MachineDetailPage(
   }, [focusBanner, bannerSaysMode]);
   const noCodingAgent = componentsRead && agents.length === 0 &&
     hasReportedInventory(workerData);
-  const emptyAgentsSaysIt = noCodingAgent && reason?.kind === "checkFailed" &&
+  const emptyAgentsSaysIt = noCodingAgent && problem?.kind === "checkFailed" &&
     onlyModelChecks(workerData?.failedCheckIds);
   // The agent the coding-agent banner names, if that banner is drawn.
   const agentBannerRow = (!reason && bannerAgent) || signInBanner
@@ -612,7 +618,7 @@ export function MachineDetailPage(
     : null;
   const signingInBadge = signingInStep !== null &&
     (headerBadge === "needsAttention" || headerBadge === "signedOut");
-  const wantedFix: BannerFix | null = reason ? bannerFix(reason) : null;
+  const wantedFix: BannerFix | null = problem ? bannerFix(problem) : null;
   // A system with no set-up steps cannot be set up again, so it is not offered, and no setup code is made.
   const canSetUpAgain = workerData ? hasSetupSteps(workerData.os) : true;
   // Taking work again and setting it up again change the machine: administrators only.
@@ -756,11 +762,11 @@ export function MachineDetailPage(
       </div>
     )
     : null;
-  const problemTone = reason?.kind === "checkFailed" ||
-      reason?.kind === "needsAttention"
+  const problemTone = problem?.kind === "checkFailed" ||
+      problem?.kind === "needsAttention"
     ? "error"
-    : reason?.kind === "offline" || reason?.kind === "stale" ||
-        reason?.kind === "signedOut"
+    : problem?.kind === "offline" || problem?.kind === "stale" ||
+        problem?.kind === "signedOut"
     ? "warning"
     : "information";
   return (
@@ -905,7 +911,7 @@ export function MachineDetailPage(
           : workerData
           ? (
             <>
-              {reason && !isRetired && !signInBanner && !emptyAgentsSaysIt
+              {problem && !isRetired && !signInSaysIt && !emptyAgentsSaysIt
                 ? (
                   <div
                     data-testid="machine-problem-banner"
@@ -937,15 +943,21 @@ export function MachineDetailPage(
                     >
                       <div className="flex flex-col gap-2">
                         <p className="text-sm font-medium">
-                          {bannerTitle(reason, workerData, translate)}
+                          {bannerTitle(
+                            problem,
+                            failedBesideSignIn
+                              ? { ...workerData, signedOutAgentKeys: [] }
+                              : workerData,
+                            translate,
+                          )}
                         </p>
-                        {BANNER_BODY.has(reason.kind)
+                        {BANNER_BODY.has(problem.kind)
                           ? (
                             <p className="text-sm">
                               {message(
                                 translate,
                                 bannerBodyKey(
-                                  reason,
+                                  problem,
                                   workerData.unsettledAttemptCount,
                                 ),
                                 {
@@ -958,7 +970,7 @@ export function MachineDetailPage(
                             </p>
                           )
                           : null}
-                        {reason.kind === "checkFailed" && blockers.data
+                        {problem.kind === "checkFailed" && blockers.data
                           ? (
                             <p className="text-sm">
                               {blockers.data.allBlocked

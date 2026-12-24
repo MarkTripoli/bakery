@@ -1,6 +1,10 @@
 import type { AgentUpdate } from "./machine-agent-update.ts";
 import { agentOfFailedChecks, type AgentRow } from "./machine-agents.ts";
-import type { CodingAgent } from "./machine-state.ts";
+import {
+  type CodingAgent,
+  type MachineReason,
+  machineReason,
+} from "./machine-state.ts";
 
 export type AgentStatus =
   | "ready"
@@ -81,8 +85,26 @@ export function arrivalAgents(
   rows: readonly AgentRow[] | null,
 ): ArrivalAgents {
   if (progress === "ready" || rows === null) return foundAgents(rows);
-  const onlyAgents = rows.length === 0
+  return onlySignInFailed(failedCheckIds, rows)
+    ? foundAgents(rows)
+    : { kind: "attention" };
+}
+
+function onlySignInFailed(
+  failedCheckIds: readonly unknown[],
+  rows: readonly AgentRow[],
+): boolean {
+  return rows.length === 0
     ? onlyModelChecks(failedCheckIds)
     : agentOfFailedChecks(failedCheckIds, rows) !== null;
-  return onlyAgents ? foundAgents(rows) : { kind: "attention" };
+}
+
+export function failedChecksBesideSignIn(
+  machine: Parameters<typeof machineReason>[0],
+  rows: readonly AgentRow[],
+): MachineReason | null {
+  if (machineReason(machine)?.kind !== "signedOut") return null;
+  const beside = machineReason({ ...machine, signedOutAgentKeys: [] });
+  if (beside?.kind !== "checkFailed") return null;
+  return onlySignInFailed(machine.failedCheckIds ?? [], rows) ? null : beside;
 }
