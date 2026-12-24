@@ -28,6 +28,7 @@ import {
   profileConfigFitsInspectionBudget,
 } from "./inspection-budget.ts";
 import { changedRetainedFields } from "./rules-retention.ts";
+import { withInactiveAgentBindings } from "./inactive-agent-bindings.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
   ensureProjectTree,
@@ -1188,7 +1189,11 @@ export function createProfilesListHandler(secret: string) {
     const visibleRows = result.rows.slice(0, limit);
     const last = visibleRows.at(-1);
     return {
-      items: visibleRows.map(toProfile),
+      items: await withInactiveAgentBindings(
+        transaction,
+        organizationId,
+        visibleRows.map(toProfile),
+      ),
       nextCursor: result.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
           createdAt: last.cursor_created_at,

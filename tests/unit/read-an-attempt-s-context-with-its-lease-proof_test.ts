@@ -134,6 +134,7 @@ function hangingClient(requestTimeoutMs: number) {
     baseUrl: "http://worker.test",
     credential: "c".repeat(43),
     requestTimeoutMs,
+    retryWindowMs: 0,
     fetcher: (_input, init) =>
       new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener(

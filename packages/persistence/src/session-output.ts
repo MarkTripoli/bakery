@@ -224,6 +224,61 @@ export async function saveOutputReceipt(
     ],
   );
 }
+function successorScopeDigest(closedScopeDigest: string): Promise<string> {
+  return outputDigest({ successorOf: closedScopeDigest });
+}
+async function lockWritableStream(
+  transaction: PgTransactionClient,
+  producer: OutputProducer,
+  scope: Stream["scope"],
+  scopeDigest: string,
+): Promise<{ stream: Stream; old: Producer | undefined }> {
+  let digest = scopeDigest;
+  while (true) {
+    await transaction.query(
+      `insert into bakery.session_output_streams (id,organization_id,job_id,scope_digest,scope) values ($1,$2,$3,$4,$5::jsonb) on conflict (organization_id,job_id,scope_digest) do nothing`,
+      [
+        crypto.randomUUID(),
+        producer.organizationId,
+        producer.jobId,
+        digest,
+        JSON.stringify(scope),
+      ],
+    );
+    const stream = (await transaction.query<Stream>(
+      `select * from bakery.session_output_streams where organization_id=$1 and job_id=$2 and scope_digest=$3 for update`,
+      [producer.organizationId, producer.jobId, digest],
+    )).rows[0];
+    if (!stream) throw new StandardError({ code: "STATE_CONFLICT" });
+    const old = await loadProducer(
+      transaction,
+      producer.organizationId,
+      stream,
+    );
+    if (!stream.closed) return { stream, old };
+    if (!old || old.attempt_id === producer.attemptId) {
+      throw await closedStreamConflict(transaction, producer, stream);
+    }
+    digest = await successorScopeDigest(digest);
+  }
+}
+async function isInSuccessionOf(
+  transaction: PgTransactionClient,
+  producer: OutputProducer,
+  scopeDigest: string,
+  storedDigest: string,
+): Promise<boolean> {
+  let digest = scopeDigest;
+  while (digest !== storedDigest) {
+    digest = await successorScopeDigest(digest);
+    const link = await transaction.query(
+      `select 1 from bakery.session_output_streams where organization_id=$1 and job_id=$2 and scope_digest=$3`,
+      [producer.organizationId, producer.jobId, digest],
+    );
+    if (!link.rows.length) return false;
+  }
+  return true;
+}
 export async function openOutputBinding(
   transaction: PgTransactionClient,
   input: OutputProducer,
@@ -233,26 +288,12 @@ export async function openOutputBinding(
     transaction,
     producer,
   );
-  const scopeDigest = await outputDigest({ ...scope, input: frozenInput });
-  await transaction.query(
-    `insert into bakery.session_output_streams (id,organization_id,job_id,scope_digest,scope) values ($1,$2,$3,$4,$5::jsonb) on conflict (organization_id,job_id,scope_digest) do nothing`,
-    [
-      crypto.randomUUID(),
-      producer.organizationId,
-      producer.jobId,
-      scopeDigest,
-      JSON.stringify(scope),
-    ],
+  const { stream, old } = await lockWritableStream(
+    transaction,
+    producer,
+    scope,
+    await outputDigest({ ...scope, input: frozenInput }),
   );
-  const stream = (await transaction.query<Stream>(
-    `select * from bakery.session_output_streams where organization_id=$1 and job_id=$2 and scope_digest=$3 for update`,
-    [producer.organizationId, producer.jobId, scopeDigest],
-  )).rows[0];
-  if (!stream) throw new StandardError({ code: "STATE_CONFLICT" });
-  if (stream.closed) {
-    throw await closedStreamConflict(transaction, producer, stream);
-  }
-  const old = await loadProducer(transaction, producer.organizationId, stream);
   if (!old || !matches(old, producer)) {
     const next = BigInt(stream.writer_generation) + 1n;
     if (next >= 9223372036854775807n) {
@@ -317,7 +358,13 @@ async function currentStream(
     [producer.organizationId, sessionId],
   )).rows[0];
   if (
-    stored?.scope_digest !== digest || generation !== stream.writer_generation
+    !stored || generation !== stream.writer_generation ||
+    !(await isInSuccessionOf(
+      transaction,
+      producer,
+      digest,
+      stored.scope_digest,
+    ))
   ) denied();
   const current = await loadProducer(
     transaction,

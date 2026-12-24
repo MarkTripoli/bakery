@@ -363,6 +363,7 @@ export function errorFault(
   detail: string,
   failureKind?: ExecutorFailureKind,
   executorCode?: string,
+  controlPlaneFailure = false,
 ): JsonValue {
   return {
     type: "about:blank",
@@ -372,8 +373,9 @@ export function errorFault(
     code,
     ...(failureKind === undefined ? {} : { failureKind }),
     requestId: crypto.randomUUID(),
-    retryable: executorCode !== undefined &&
-      RETRYABLE_EXECUTOR_CODES.has(executorCode),
+    retryable: controlPlaneFailure ||
+      (executorCode !== undefined &&
+        RETRYABLE_EXECUTOR_CODES.has(executorCode)),
   };
 }
 

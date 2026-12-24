@@ -30,11 +30,16 @@ import {
   runActor,
   tokenAuthorityOf,
 } from "./pull-request-registration.ts";
-import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import { runPushTarget } from "./continued-pull-request.ts";
 import {
   pushRunBranch,
   type RunBranchPushDependencies,
+  type RunBranchPushResult,
 } from "./run-branch-push.ts";
+import {
+  createUnfinishedRunBranchFollowUp,
+  postgresUnfinishedRunStore,
+} from "./push-unfinished-run-branch.ts";
 
 export const PUSH_RUN_BRANCH_STEP = "delivery.push_run_branch";
 
@@ -80,6 +85,33 @@ type BundleRow = {
 
 function failed(code: string, message: string): EngineStepResult {
   return { kind: "failed", code, message };
+}
+
+const WORKFLOWS_PERMISSION_REFUSAL =
+  /refusing to allow .+? to create or update workflow `?([^`\s]+)`? without `?(?:workflows`? permission|workflow`? scope)/;
+
+function pushFailure(
+  pushed: Extract<RunBranchPushResult, { kind: "failed" }>,
+  headSha: string,
+  branch: string,
+): EngineStepResult {
+  const detail =
+    `${pushed.command} exited ${pushed.exitCode}: ${pushed.stderrTail}`;
+  const refusedFile = WORKFLOWS_PERMISSION_REFUSAL.exec(pushed.stderrTail)?.[1];
+  if (refusedFile === undefined) {
+    return failed("RUN_BRANCH_PUSH_FAILED", detail);
+  }
+  return failed(
+    "RUN_BRANCH_WORKFLOWS_PERMISSION_MISSING",
+    [
+      `GitHub refused the push because the app is missing the workflows permission needed to change ${refusedFile}.`,
+      `Commit ${headSha} was not pushed to ${branch}.`,
+      "The run's .bundle artifacts keep it for 30 days.",
+      "To push it by hand, download them, run `git fetch <file>.bundle refs/bakery/candidate` for each one, oldest first,",
+      `then run \`git push origin ${headSha}:refs/heads/${branch}\`.`,
+      `\n${detail}`,
+    ].join(" "),
+  );
 }
 
 function refusalReason(error: StandardError): string {
@@ -141,6 +173,7 @@ async function readRunBundleChain(
 async function runPush(
   deps: PushRunBranchStepDependencies,
   request: EngineStepRequest,
+  options: Readonly<{ advancesOwnBranch?: boolean }> = {},
 ): Promise<EngineStepResult> {
   const parsed = contractSchemas.PushRunBranchInput.safeParse(request.input);
   if (!parsed.success) {
@@ -153,7 +186,7 @@ async function runPush(
     : await withPgTransaction(
       deps.database,
       async (transaction) =>
-        await runContinuedPullRequest(
+        await runPushTarget(
           transaction,
           request.organizationId,
           request.runId,
@@ -256,6 +289,9 @@ async function runPush(
       earlierBundles,
       branch,
       ...(updates === null ? {} : { replaces: updates.headSha }),
+      ...(options.advancesOwnBranch === true
+        ? { advancesFrom: earlierBundles.map((bundle) => bundle.headSha) }
+        : {}),
       remoteUrl: (deps.remoteUrl ?? githubRunBranchRemote)(
         read.authority.displayName,
       ),
@@ -279,10 +315,7 @@ async function runPush(
         new Error("run branch push failed"),
         signal,
       );
-      return failed(
-        "RUN_BRANCH_PUSH_FAILED",
-        `${pushed.command} exited ${pushed.exitCode}: ${pushed.stderrTail}`,
-      );
+      return pushFailure(pushed, headSha, branch);
     }
     if (pushed.kind === "refused") {
       return failed(pushed.code, pushed.code.toLowerCase());
@@ -304,6 +337,11 @@ export function createPushRunBranchStepRunner(
   deps: PushRunBranchStepDependencies,
 ): EngineStepRunner {
   return {
+    ...createUnfinishedRunBranchFollowUp({
+      store: postgresUnfinishedRunStore(deps.database),
+      push: (request) => runPush(deps, request, { advancesOwnBranch: true }),
+      branchName: runBranchName,
+    }),
     handles: (action) => action === PUSH_RUN_BRANCH_STEP,
     pacing: (action) =>
       action === PUSH_RUN_BRANCH_STEP ? PUSH_STEP_PACING : undefined,

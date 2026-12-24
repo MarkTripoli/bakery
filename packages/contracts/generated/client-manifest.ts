@@ -25900,6 +25900,18 @@ export const clientManifest = {
           "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
           "type": "boolean"
         },
+        "startBranch": {
+          "description": "Existing branch of the task's repository the run starts from: its steps read and build on the branch head, the run pushes to that branch and its open pull request is updated. Refused with 422 start_branch_needs_repository outside a repository run, start_branch_conflicts_with_start_fresh with startFresh, branch_name_invalid for a name Git refuses, start_branch_is_default for the default branch and start_branch_pull_request_elsewhere when its open pull request belongs to another task; with 409 branch_not_found when the repository has no such branch; and as a dependency failure, start_branch_unverifiable, when there is no connected source to check it against. No run is created on a refusal. RunCreate.startBranch must contain at least 1 characters. RunCreate.startBranch must contain at most 250 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "startSha": {
+          "description": "Commit on startBranch the run starts from, as 40 lowercase hex characters. The branch head behaves like startBranch alone; an older commit starts there, pushes to the run's own branch and leaves the named branch and its pull request alone. Refused with 422 start_sha_needs_branch without startBranch, start_sha_invalid when not lowercase hex and start_sha_not_on_branch when the branch does not contain the commit. RunCreate.startSha must contain at least 40 characters. RunCreate.startSha must contain at most 40 characters.",
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",
@@ -46522,6 +46534,56 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "inactiveAgentBindings": {
+                "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. RepositoryProfile.inactiveAgentBindings must contain at most 17 items.",
+                "maxItems": 17,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Registered action name the profile binds to the pinned version."
+                    },
+                    "agentVersionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Agent version the profile revision pins for this action."
+                    },
+                    "agentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Agent that owns the pinned version."
+                    },
+                    "activeVersionId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Version the agent has active now, or null when it has none."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "InactiveAgentBinding.activeVersionId may be null in this transport value."
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "agentVersionId",
+                    "agentId",
+                    "activeVersionId"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -49404,6 +49466,11 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "unfinishedBranch": {
+                "description": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "maxLength": 65536
               },
               "parentRun": {
                 "description": "Run.parentRun may be null in this transport value.",
@@ -72921,6 +72988,56 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "inactiveAgentBindings": {
+          "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. RepositoryProfile.inactiveAgentBindings must contain at most 17 items.",
+          "maxItems": 17,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Registered action name the profile binds to the pinned version."
+              },
+              "agentVersionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Agent version the profile revision pins for this action."
+              },
+              "agentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Agent that owns the pinned version."
+              },
+              "activeVersionId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Version the agent has active now, or null when it has none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "InactiveAgentBinding.activeVersionId may be null in this transport value."
+              }
+            },
+            "required": [
+              "action",
+              "agentVersionId",
+              "agentId",
+              "activeVersionId"
+            ],
+            "additionalProperties": false,
+            "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -75267,6 +75384,11 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "unfinishedBranch": {
+          "description": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "maxLength": 65536
         },
         "parentRun": {
           "description": "Run.parentRun may be null in this transport value.",

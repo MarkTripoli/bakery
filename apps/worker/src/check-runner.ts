@@ -1632,6 +1632,7 @@ async function executeCheck(
                         ...browserSpecs,
                       ],
                       browser,
+                      options.browserSpecs !== undefined,
                     ),
                   )
                 }`,

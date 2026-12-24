@@ -4,10 +4,26 @@ import {
   continuedBranchOf,
   type ContinuedPullRequest,
   continuedPullRequestOf,
+  type NamedStartBranch,
+  namedStartBranchOf,
   type RunStartPointCode,
   runStartPointOf,
   type StartFromBaseReason,
 } from "@bakery/contracts/continued-pull-request";
+import { StandardError } from "@bakery/contracts/http";
+import type { ResolvedStartBranch } from "../projects/start-branch.ts";
+
+const PULL_REQUEST_BRANCH_SQL = `coalesce(
+  pr.head_branch,
+  (select step.output ->> 'branch'
+     from bakery.run_steps step
+    where step.organization_id = pr.organization_id
+      and step.run_id = pr.run_id
+      and step.status = 'completed'
+      and step.output ->> 'repositoryId' = pr.repository_id::text
+      and step.output ? 'branch'
+    order by step.position desc, step.iteration desc, step.id desc
+    limit 1))`;
 
 export {
   type ContinuedPullRequest,
@@ -118,18 +134,7 @@ export async function openPullRequestToContinue(
     head_sha: string;
   }>(
     `select pr.provider_number as number, pr.repository_id, pr.head_sha,
-            coalesce(
-              pr.head_branch,
-              (select step.output ->> 'branch'
-                 from bakery.run_steps step
-                where step.organization_id = pr.organization_id
-                  and step.run_id = pr.run_id
-                  and step.status = 'completed'
-                  and step.output ->> 'repositoryId' = pr.repository_id::text
-                  and step.output ? 'branch'
-                order by step.position desc, step.iteration desc, step.id desc
-                limit 1)
-            ) as branch
+            ${PULL_REQUEST_BRANCH_SQL} as branch
        from bakery.pull_requests pr
       where pr.organization_id = $1 and pr.task_id = $2
         and pr.repository_id = $3 and pr.status = 'open'
@@ -145,6 +150,112 @@ export async function openPullRequestToContinue(
     branch: row.branch,
     headSha: row.head_sha,
   });
+}
+
+export type NamedBranchStart = Readonly<{
+  continuesBranch: ContinuedBranch;
+  startBranch: NamedStartBranch;
+  continuesPullRequest?: ContinuedPullRequest;
+}>;
+
+export async function startPointForNamedBranch(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string,
+  resolved: ResolvedStartBranch,
+): Promise<NamedBranchStart> {
+  const { repositoryId, branch, startSha, headSha } = resolved;
+  const open = (await transaction.query<{ number: number; task_id: string }>(
+    `select pr.provider_number as number, pr.task_id
+       from bakery.pull_requests pr
+      where pr.organization_id = $1 and pr.repository_id = $2
+        and pr.status = 'open' and ${PULL_REQUEST_BRANCH_SQL} = $3
+      order by pr.provider_number desc`,
+    [organizationId, repositoryId, branch],
+  )).rows;
+  const own = open.find((pullRequest) => pullRequest.task_id === taskId);
+  if (own === undefined && open.length > 0) {
+    throw new StandardError({
+      code: "UNPROCESSABLE",
+      params: {
+        issues: [{
+          path: ["startBranch"],
+          code: "start_branch_pull_request_elsewhere",
+          message: "The open pull request on this branch is another task's.",
+        }],
+      },
+    });
+  }
+  const pushes = startSha === headSha;
+  return {
+    continuesBranch: { repositoryId, branch, headSha: startSha },
+    startBranch: { branch, pushes },
+    ...(pushes && own !== undefined
+      ? {
+        continuesPullRequest: {
+          number: own.number,
+          repositoryId,
+          branch,
+          headSha,
+        },
+      }
+      : {}),
+  };
+}
+
+export type RunPushTarget = Readonly<{
+  repositoryId: string;
+  branch: string;
+  headSha: string;
+}>;
+
+type ContinuationSnapshot =
+  | Readonly<{ continuesPullRequest?: unknown; continuesBranch?: unknown }>
+  | null;
+
+async function readContinuationSnapshot(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<ContinuationSnapshot> {
+  const row = (await transaction.query<{ snapshot: unknown }>(
+    `select snapshot from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [organizationId, runId],
+  )).rows[0];
+  return (row?.snapshot ?? null) as ContinuationSnapshot;
+}
+
+function pushedNamedBranchOf(
+  snapshot: ContinuationSnapshot,
+): ContinuedBranch | null {
+  return namedStartBranchOf(snapshot)?.pushes === true
+    ? continuedBranchOf(snapshot?.continuesBranch ?? null)
+    : null;
+}
+
+export async function runPushedNamedBranch(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<ContinuedBranch | null> {
+  return pushedNamedBranchOf(
+    await readContinuationSnapshot(transaction, organizationId, runId),
+  );
+}
+
+export async function runPushTarget(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<RunPushTarget | null> {
+  const snapshot = await readContinuationSnapshot(
+    transaction,
+    organizationId,
+    runId,
+  );
+  return continuedPullRequestOf(snapshot?.continuesPullRequest ?? null) ??
+    pushedNamedBranchOf(snapshot);
 }
 
 const STATUSES_WITHOUT_LIVE_RUN: ReadonlySet<string> = new Set([

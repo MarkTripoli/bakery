@@ -2772,6 +2772,11 @@ raises `writer_generation`, marks the stream `interrupted` with reason
 `producer-replaced` and continues the sequence. The stream UUID stays stable
 across producer replacement and server restart.
 
+A closed stream is never reopened. When its last producer is a different
+attempt, `openOutputBinding` opens a successor stream whose scope digest is
+derived from the closed one. The attempt that produced the closed stream still
+gets `STATE_CONFLICT`.
+
 - **Decision.** Keep one stream per job and scope, and attribute every batch to
   its attempt through its writer generation. A stream per attempt would break
   the stable-UUID contract and the unique key, and would need one archive and

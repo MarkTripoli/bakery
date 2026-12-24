@@ -32,6 +32,9 @@ import {
   requiredAssignmentTiming,
 } from "./supervisor-support.ts";
 
+const RENEWAL_RETRY_BASE_MS = 1_000;
+const RENEWAL_RETRY_CEILING_MS = 5_000;
+
 export type ClaimCallbacks = {
   withControlPlane: <T>(
     work: (signal: AbortSignal) => Promise<T>,
@@ -405,6 +408,16 @@ export async function runLeaseRenewalLoop(
         state.config.heartbeatIntervalMs,
       ),
     );
+  let failedRenewals = 0;
+  const renewalPause = (remainingMs: number): number => {
+    const cadence = leaseCadence(remainingMs);
+    const wanted = failedRenewals === 0 ? cadence : Math.min(
+      cadence,
+      RENEWAL_RETRY_BASE_MS * 2 ** (failedRenewals - 1),
+      RENEWAL_RETRY_CEILING_MS,
+    );
+    return Math.min(wanted, Math.max(0, Math.floor(remainingMs - 100)));
+  };
   while (
     !state.stopping &&
     state.active.get(active.assignment.attemptId) === active &&
@@ -418,12 +431,8 @@ export async function runLeaseRenewalLoop(
       );
       return;
     }
-    const renewalDelay = Math.min(
-      leaseCadence(remaining),
-      Math.max(0, Math.floor(remaining - 100)),
-    );
     await state.sleep(
-      renewalDelay,
+      renewalPause(remaining),
       active.renewalController.signal,
     );
     if (
@@ -504,6 +513,7 @@ export async function runLeaseRenewalLoop(
         authority,
       );
       active.renewalKey = undefined;
+      failedRenewals = 0;
     } catch (error) {
       recordRenewalDeadline(
         state.renewalDeadlines,
@@ -546,15 +556,12 @@ export async function runLeaseRenewalLoop(
         );
         return;
       }
-      const retryDelay = Math.max(
-        1,
-        Math.min(
-          leaseCadence(retryRemaining),
-          Math.floor(retryRemaining - 100),
-        ),
+      failedRenewals += 1;
+      logControlPlaneRetry(
+        "lease_renewal",
+        error,
+        renewalPause(retryRemaining),
       );
-      logControlPlaneRetry("lease_renewal", error, retryDelay);
-      await state.sleep(retryDelay, active.renewalController.signal);
     }
   }
 }

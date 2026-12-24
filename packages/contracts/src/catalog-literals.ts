@@ -1676,6 +1676,7 @@ export type ContractOutputName =
   | "HandoffManifestRecord"
   | "IdentityLinkedPeople"
   | "IdentityLinkedPerson"
+  | "InactiveAgentBinding"
   | "InstallationAdministrator"
   | "InstallationCapabilities"
   | "InstallationPublicAddress"
