@@ -253,174 +253,188 @@ test("an offline machine, an older machine or a start without a key gets termina
     assertEquals(listed.attempts, []);
   }));
 
-test("the running worker signs Claude in with the exact code the browser sealed", {
-  skip: NO_SCRIPT,
-}, () =>
-  withWorkerFixture(async (fixture) => {
-    const machine = await signInMachine(fixture, "issue2429-e2e-claude");
-    const code = "made-up-e2e-code-6620#state";
-    const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
-    const worker = machineWorker(fixture, machine, fake);
-    try {
-      worker.start();
-      const signIn = await startRemoteSignIn(fixture, machine);
-      const shown = await shownLink(fixture, machine, signIn.authAttemptId);
-      assertEquals(shown.link, FAKE_CLAUDE_LINK);
-      assertEquals(shown.codeNeeded, true);
-      const sent = await sendCode(
-        fixture,
-        machine,
-        signIn.authAttemptId,
-        await sealedCode(signIn.binding, shown.workerPublicKey!, code),
-      );
-      assertEquals(sent.status, 200, await sent.clone().text());
-      await sent.body?.cancel();
-      assertEquals(
-        await endedSignIn(fixture, machine, signIn.authAttemptId),
-        ["completed", undefined],
-      );
-      assertEquals(await fake.receivedCode(), code);
-      const page = await readPage(
-        fixture,
-        `/v1/workers/${machine.hostId}/sign-ins`,
-      );
-      assertEquals(page.items.map((row) => row.status), ["signed_in"]);
-    } finally {
-      await worker.stop();
-      await fake.remove();
-    }
-  }));
-
-test("the running worker signs Codex in and only the starting browser reads its code", {
-  skip: NOT_LINUX,
-}, () =>
-  withWorkerFixture(async (fixture) => {
-    const traffic = recordTraffic(fixture);
-    const machine = await signInMachine(
-      traffic.fixture,
-      "issue2429-e2e-codex",
-      CODEX_AGENT,
-    );
-    const fake = await fakeSignInLogin("codex", { deviceCode: "MADE-E2EDEV" });
-    const worker = machineWorker(traffic.fixture, machine, fake);
-    try {
-      worker.start();
-      const signIn = await startRemoteSignIn(traffic.fixture, machine);
-      const shown = await shownLink(
-        traffic.fixture,
-        machine,
-        signIn.authAttemptId,
-      );
-      assertEquals(shown.link, FAKE_CODEX_LINK);
-      assertEquals(shown.codeNeeded, false);
-      const envelope = shown.deviceCodeEnvelope!;
-      const open = (
-        binding: typeof signIn.binding,
-        privateKey: CryptoKey,
-        sealed: SignInCodeEnvelope,
-      ) =>
-        openSignInCode("to_browser", binding, privateKey, sealed).catch(() =>
-          "refused"
+test(
+  "the running worker signs Claude in with the exact code the browser sealed",
+  {
+    skip: NO_SCRIPT,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const machine = await signInMachine(fixture, "issue2429-e2e-claude");
+      const code = "made-up-e2e-code-6620#state";
+      const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+      const worker = machineWorker(fixture, machine, fake);
+      try {
+        worker.start();
+        const signIn = await startRemoteSignIn(fixture, machine);
+        const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+        assertEquals(shown.link, FAKE_CLAUDE_LINK);
+        assertEquals(shown.codeNeeded, true);
+        const sent = await sendCode(
+          fixture,
+          machine,
+          signIn.authAttemptId,
+          await sealedCode(signIn.binding, shown.workerPublicKey!, code),
         );
-      assertEquals(
-        await open(signIn.binding, signIn.browser.privateKey, envelope),
-        "MADE-E2EDEV",
-      );
-      const stranger = await generateSignInKeyPair();
-      assertEquals(
-        await open(signIn.binding, stranger.privateKey, envelope),
-        "refused",
-      );
-      assertEquals(
-        await open(
-          { ...signIn.binding, authAttemptId: crypto.randomUUID() },
-          signIn.browser.privateKey,
-          envelope,
-        ),
-        "refused",
-      );
-      assertEquals(
-        await open(signIn.binding, signIn.browser.privateKey, {
-          ...envelope,
-          sealed: (envelope.sealed.startsWith("A") ? "B" : "A") +
-            envelope.sealed.slice(1),
-        }),
-        "refused",
-      );
-      await fake.approve();
-      assertEquals(
-        await endedSignIn(traffic.fixture, machine, signIn.authAttemptId),
-        ["completed", undefined],
-      );
-      assertEquals(
-        traffic.exchanges.filter((entry) =>
-          /\/(codes|code-claims)\b/.test(entry)
-        ),
-        [],
-      );
-    } finally {
-      await worker.stop();
-      await fake.remove();
-    }
-  }));
+        assertEquals(sent.status, 200, await sent.clone().text());
+        await sent.body?.cancel();
+        assertEquals(
+          await endedSignIn(fixture, machine, signIn.authAttemptId),
+          ["completed", undefined],
+        );
+        assertEquals(await fake.receivedCode(), code);
+        const page = await readPage(
+          fixture,
+          `/v1/workers/${machine.hostId}/sign-ins`,
+        );
+        assertEquals(page.items.map((row) => row.status), ["signed_in"]);
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }),
+);
 
-test("a wrong code and an expired attempt end with their own reasons and allow another", {
-  skip: NO_SCRIPT,
-}, () =>
-  withWorkerFixture(async (fixture) => {
-    const machine = await signInMachine(fixture, "issue2429-e2e-reasons");
-    const code = "made-up-right-code-1180";
-    const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
-    const worker = machineWorker(fixture, machine, fake);
-    const send = async (
-      signIn: Awaited<ReturnType<typeof startRemoteSignIn>>,
-      typed: string,
-    ) => {
-      const shown = await shownLink(fixture, machine, signIn.authAttemptId);
-      const sent = await sendCode(
-        fixture,
-        machine,
-        signIn.authAttemptId,
-        await sealedCode(signIn.binding, shown.workerPublicKey!, typed),
+test(
+  "the running worker signs Codex in and only the starting browser reads its code",
+  {
+    skip: NOT_LINUX,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const traffic = recordTraffic(fixture);
+      const machine = await signInMachine(
+        traffic.fixture,
+        "issue2429-e2e-codex",
+        CODEX_AGENT,
       );
-      assertEquals(sent.status, 200, await sent.clone().text());
-      await sent.body?.cancel();
-    };
-    try {
-      const expiring = await startRemoteSignIn(fixture, machine);
-      await fixture.pgDatabase.query(
-        `update bakery.worker_provider_auth_attempts
+      const fake = await fakeSignInLogin("codex", {
+        deviceCode: "MADE-E2EDEV",
+      });
+      const worker = machineWorker(traffic.fixture, machine, fake);
+      try {
+        worker.start();
+        const signIn = await startRemoteSignIn(traffic.fixture, machine);
+        const shown = await shownLink(
+          traffic.fixture,
+          machine,
+          signIn.authAttemptId,
+        );
+        assertEquals(shown.link, FAKE_CODEX_LINK);
+        assertEquals(shown.codeNeeded, false);
+        const envelope = shown.deviceCodeEnvelope!;
+        const open = (
+          binding: typeof signIn.binding,
+          privateKey: CryptoKey,
+          sealed: SignInCodeEnvelope,
+        ) =>
+          openSignInCode("to_browser", binding, privateKey, sealed).catch(() =>
+            "refused"
+          );
+        assertEquals(
+          await open(signIn.binding, signIn.browser.privateKey, envelope),
+          "MADE-E2EDEV",
+        );
+        const stranger = await generateSignInKeyPair();
+        assertEquals(
+          await open(signIn.binding, stranger.privateKey, envelope),
+          "refused",
+        );
+        assertEquals(
+          await open(
+            { ...signIn.binding, authAttemptId: crypto.randomUUID() },
+            signIn.browser.privateKey,
+            envelope,
+          ),
+          "refused",
+        );
+        assertEquals(
+          await open(signIn.binding, signIn.browser.privateKey, {
+            ...envelope,
+            sealed: (envelope.sealed.startsWith("A") ? "B" : "A") +
+              envelope.sealed.slice(1),
+          }),
+          "refused",
+        );
+        await fake.approve();
+        assertEquals(
+          await endedSignIn(traffic.fixture, machine, signIn.authAttemptId),
+          ["completed", undefined],
+        );
+        assertEquals(
+          traffic.exchanges.filter((entry) =>
+            /\/(codes|code-claims)\b/.test(entry)
+          ),
+          [],
+        );
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }),
+);
+
+test(
+  "a wrong code and an expired attempt end with their own reasons and allow another",
+  {
+    skip: NO_SCRIPT,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const machine = await signInMachine(fixture, "issue2429-e2e-reasons");
+      const code = "made-up-right-code-1180";
+      const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+      const worker = machineWorker(fixture, machine, fake);
+      const send = async (
+        signIn: Awaited<ReturnType<typeof startRemoteSignIn>>,
+        typed: string,
+      ) => {
+        const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+        const sent = await sendCode(
+          fixture,
+          machine,
+          signIn.authAttemptId,
+          await sealedCode(signIn.binding, shown.workerPublicKey!, typed),
+        );
+        assertEquals(sent.status, 200, await sent.clone().text());
+        await sent.body?.cancel();
+      };
+      try {
+        const expiring = await startRemoteSignIn(fixture, machine);
+        await fixture.pgDatabase.query(
+          `update bakery.worker_provider_auth_attempts
             set expires_at = clock_timestamp() + interval '8 seconds'
           where id = $1`,
-        [expiring.authAttemptId],
-      );
-      worker.start();
-      await shownLink(fixture, machine, expiring.authAttemptId);
-      const expiringPid = await fake.loginPid();
-      assertEquals(
-        await endedSignIn(fixture, machine, expiring.authAttemptId),
-        ["expired", "expired"],
-      );
-      await processGone(expiringPid);
+          [expiring.authAttemptId],
+        );
+        worker.start();
+        await shownLink(fixture, machine, expiring.authAttemptId);
+        const expiringPid = await fake.loginPid();
+        assertEquals(
+          await endedSignIn(fixture, machine, expiring.authAttemptId),
+          ["expired", "expired"],
+        );
+        await processGone(expiringPid);
 
-      const refused = await startRemoteSignIn(fixture, machine);
-      await send(refused, "made-up-wrong-code-2291");
-      assertEquals(
-        await endedSignIn(fixture, machine, refused.authAttemptId),
-        ["failed", "code_refused"],
-      );
+        const refused = await startRemoteSignIn(fixture, machine);
+        await send(refused, "made-up-wrong-code-2291");
+        assertEquals(
+          await endedSignIn(fixture, machine, refused.authAttemptId),
+          ["failed", "code_refused"],
+        );
 
-      const retried = await startRemoteSignIn(fixture, machine);
-      await send(retried, code);
-      assertEquals(
-        await endedSignIn(fixture, machine, retried.authAttemptId),
-        ["completed", undefined],
-      );
-    } finally {
-      await worker.stop();
-      await fake.remove();
-    }
-  }));
+        const retried = await startRemoteSignIn(fixture, machine);
+        await send(retried, code);
+        assertEquals(
+          await endedSignIn(fixture, machine, retried.authAttemptId),
+          ["completed", undefined],
+        );
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }),
+);
 
 test("a running worker starts no login for an older or offline machine", {
   skip: NOT_LINUX,
