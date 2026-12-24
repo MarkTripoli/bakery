@@ -703,7 +703,7 @@ test.describe("settings routes and navigation", () => {
       /^Repositories/,
       /^Machines/,
       /^Issues/,
-      /^Agents/,
+      /^Models/,
       /^Connections/,
       /^People/,
       /^Activity log/,

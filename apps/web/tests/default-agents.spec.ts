@@ -354,7 +354,7 @@ test("Settings shows the default agent beside the model it runs on", async ({ pa
       }),
   );
   await page.goto("/settings");
-  const row = page.getByRole("link", { name: /^Agents/ });
+  const row = page.getByRole("link", { name: /^Models/ });
   await expect(row).toContainText("Drafting agent · gpt-6.2-sol");
   await page.mouse.move(5, 5);
   await still(page, "settings-default-agent-model");

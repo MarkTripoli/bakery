@@ -830,7 +830,7 @@ for (
     test("a member reads the page and cannot change anything", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" });
       await expect(page.getByText(
-        "Only organization administrators can change workflows and agents.",
+        "Only organization administrators can change workflows and models.",
       )).toBeVisible();
       await page.mouse.move(700, 700);
       await shot(page, "workflow-member");
