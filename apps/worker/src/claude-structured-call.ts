@@ -148,10 +148,13 @@ export async function runClaudeStructuredCall(
           timeLimitMs: request.timeLimitMs,
           signal: request.signal,
           renewer: options.loginRenewer,
+          onRefused: options.onSignInExpired,
         });
       }
     } catch {
-      return { kind: "credential_unavailable" };
+      return {
+        kind: request.signal.aborted ? "canceled" : "credential_unavailable",
+      };
     }
     const model = request.model ?? claudeModelFor(assignment, options.model);
     const parser = new ClaudeStreamParser(options.eventRecorder);

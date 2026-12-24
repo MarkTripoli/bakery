@@ -26,6 +26,7 @@ import {
   type ClaudeLoginNeed,
   type ClaudeLoginRenewer,
   ensureClaudeLoginFresh,
+  waitForClaudeLogin,
 } from "./claude-login-renewal.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
@@ -118,7 +119,11 @@ import {
   checkpointWhile,
   harnessCheckpoints,
 } from "./harness-checkpoints.ts";
-import { executeClaudeCoordinatorTurn } from "./claude-coordinator.ts";
+import {
+  CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS,
+  executeClaudeCoordinatorTurn,
+} from "./claude-coordinator.ts";
+import { type ClaudeLoginHold, claudeLoginHold } from "./claude-login-hold.ts";
 import { offersLargeInputRead } from "./large-inputs.ts";
 import {
   gatewayOffersTools,
@@ -1475,7 +1480,7 @@ export async function prepareClaudeAuth(
   if (!(await claudeAuthSourceAvailable(sourceRoot))) {
     throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
   }
-  if (need !== undefined) await ensureClaudeLoginFresh(sourceRoot, need);
+  if (need !== undefined) await waitForClaudeLogin(sourceRoot, need);
   const copied = await writeClaudeSignInCopy(
     join(sourceRoot, CLAUDE_AUTH_ALLOWLIST[0]),
     join(destinationRoot, CLAUDE_AUTH_ALLOWLIST[0]),
@@ -2662,7 +2667,7 @@ function claudeCredentials(
     options.authSourceDir,
     "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
   );
-  return harnessCredentials({
+  const credentials = harnessCredentials({
     assignment,
     readModelKey: options.readModelKey,
     variables: CLAUDE_MODEL_KEY_VARIABLES,
@@ -2670,6 +2675,7 @@ function claudeCredentials(
       prepareClaudeAuth(await source(), configPath, {
         ...step,
         renewer: options.loginRenewer,
+        onRefused: options.onSignInExpired,
       }),
     nativeSecrets: async () =>
       claudeCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
@@ -2688,6 +2694,11 @@ function claudeCredentials(
         false,
       ),
   });
+  return credentials.then((result) =>
+    !result.ok && step.signal.aborted
+      ? { ok: false, outcome: provenCanceledOutcome() }
+      : result
+  );
 }
 
 export const CLAUDE_START_UNAVAILABLE_REASON =
@@ -2744,6 +2755,7 @@ function cachedClaudeStart(
 async function claudeModelCheck(
   options: ClaudeHarnessOptions,
   starts: () => Promise<boolean>,
+  loginHold: ClaudeLoginHold,
 ): Promise<WorkerInventoryCheck> {
   const available = await anyAccountHomeReady(
     options.accountHomes,
@@ -2754,7 +2766,7 @@ async function claudeModelCheck(
   const reason = !available
     ? CLAUDE_AUTH_UNAVAILABLE_REASON
     : started
-    ? undefined
+    ? await loginHold()
     : CLAUDE_START_UNAVAILABLE_REASON;
   return {
     checkId: CLAUDE_MODEL_CHECK_ID,
@@ -2799,6 +2811,17 @@ export function createClaudeHarnessExecutor(
   const harnessBusy = createHarnessBusyLatch(options.repository);
   const guard = harnessWorktreeGuard(options);
   const claudeStart = cachedClaudeStart(options);
+  const loginHold = claudeLoginHold({
+    accountHomes: options.accountHomes,
+    authSourceDir: options.authSourceDir,
+    timeLimitMs: Math.max(
+      options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+      options.coordinatorTimeLimitMs ??
+        CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS,
+    ),
+    renewer: options.loginRenewer,
+    onRefused: options.onSignInExpired,
+  });
   return {
     supportedActions: [
       ...new Set([
@@ -2851,7 +2874,7 @@ export function createClaudeHarnessExecutor(
       const delegated = await inner?.readinessChecks?.() ?? [];
       const checks = [
         ...delegated.filter((check) => check.checkId !== CLAUDE_MODEL_CHECK_ID),
-        await claudeModelCheck(options, claudeStart),
+        await claudeModelCheck(options, claudeStart, loginHold),
       ];
       return await harnessReadinessChecks(checks, guard, harnessBusy);
     },

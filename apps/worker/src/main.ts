@@ -16,6 +16,7 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
+import { claudeLoginForProbe } from "./claude-login-renewal.ts";
 import { integrationDatabaseProviderFrom } from "./integration-database.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { agentUpdateAdapters } from "./agent-maintenance.ts";
@@ -764,6 +765,7 @@ export async function main(
     }
     const agentDetection = new AgentDetector({
       targets: probeTargets,
+      claudeLogin: (folder) => claudeLoginForProbe(folder),
       isBusy: () =>
         codingHarnesses.some((harness) =>
           createHarnessBusyLatch(harness.repository).isBusy()

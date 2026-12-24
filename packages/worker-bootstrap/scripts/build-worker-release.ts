@@ -25,6 +25,7 @@ export const WORKER_SELF_CHECK_MODULE = "apps/worker/src/main.ts";
 export const WORKER_BUNDLES: readonly string[] = [
   "apps/worker/src/main.ts",
   "apps/worker/src/net-guard-bootstrap.ts",
+  "apps/worker/src/renew-claude-login.ts",
   "apps/worker/scripts/worker-permissions.ts",
   "apps/worker/scripts/install-stdio-programs.ts",
   "apps/worker/scripts/probe-native.ts",

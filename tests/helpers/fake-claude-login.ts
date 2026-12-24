@@ -67,7 +67,7 @@ login.claudeAiOauth = {
   ...signIn,
   accessToken: "sk-ant-oat01-SYNTHETIC-" + randomUUID(),
   refreshToken,
-  expiresAt: Date.now() + 3_600_000,
+  expiresAt: Date.now() + 28_800_000,
 };
 fs.writeFileSync(file, JSON.stringify(login), { mode: 0o600 });
 `;

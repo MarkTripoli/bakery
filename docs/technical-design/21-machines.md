@@ -1040,6 +1040,14 @@ renewal stays off until the installed Claude CLI is shown to renew an expired
 login, save it in its configuration folder and report a refused renewal
 distinctly. That check has not been run.
 
+A worker does not claim model or review work while a Claude login expires within
+the longest configured step limit plus ten minutes. A step already claimed waits
+before the model starts, until the login lasts long enough or the attempt is
+cancelled. `renew-claude-login.ts <folder>` runs on the host against a login
+folder the worker sees read-only. It exits 0 when the login is fresh, 3 when a
+person has to sign in and 75 when it should be run again later. While automatic
+renewal is off, it reports the login state and renews nothing.
+
 A Claude or Codex subscription may use only flows where no code or token passes
 through the Bakery server: terminal sign-in on the machine, or a browser flow
 that completes on the provider's page and writes straight to the machine. A flow

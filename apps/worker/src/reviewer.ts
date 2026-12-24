@@ -105,7 +105,9 @@ import { claudeCredentialSecrets } from "./claude-credentials.ts";
 import {
   type ClaudeLoginRenewer,
   ensureClaudeLoginFresh,
+  waitForClaudeLogin,
 } from "./claude-login-renewal.ts";
+import { claudeLoginHold } from "./claude-login-hold.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {
@@ -710,11 +712,16 @@ async function executeReview(
     }
   }
   if (metered === null) {
-    await ensureClaudeLoginFresh(authDir, {
-      timeLimitMs: claude.timeLimitMs ?? limits.timeLimitMs,
-      signal,
-      renewer: claude.loginRenewer,
-    });
+    try {
+      await waitForClaudeLogin(authDir, {
+        timeLimitMs: claude.timeLimitMs ?? limits.timeLimitMs,
+        signal,
+        renewer: claude.loginRenewer,
+        onRefused: claude.onSignInExpired,
+      });
+    } catch {
+      return provenCanceledOutcome();
+    }
   }
   let credentialSecrets: readonly string[];
   try {
@@ -1173,6 +1180,13 @@ export function createReviewerExecutor(
   // a process, so its answer is kept for a while (shorter after a failure).
   let probe: { readonly runnable: boolean; readonly at: number } | undefined;
   let probeFailures = 0;
+  const loginHold = claudeLoginHold({
+    accountHomes: options.claude.accountHomes,
+    authSourceDir: options.claude.authSourceDir,
+    timeLimitMs: options.claude.timeLimitMs ?? limits.timeLimitMs,
+    renewer: options.claude.loginRenewer,
+    onRefused: options.claude.onSignInExpired,
+  });
   const readinessCheck = async (): Promise<WorkerInventoryCheck> => {
     let result: Readiness = { status: "pass" };
     if (
@@ -1205,6 +1219,8 @@ export function createReviewerExecutor(
       if (!probe.runnable && probeFailures >= limits.probeFailuresToReport) {
         result = { status: "fail", reason: CLI_MISSING_REASON };
       }
+      const held = result.status === "pass" ? await loginHold() : undefined;
+      if (held !== undefined) result = { status: "fail", reason: held };
     }
     return {
       checkId: REVIEWER_CHECK_ID,

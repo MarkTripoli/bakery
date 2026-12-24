@@ -13,6 +13,7 @@ import {
 } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   CLAUDE_CREDENTIALS_FILE,
   claudeSignInPart,
@@ -31,8 +32,16 @@ const LOCK_FILE = ".bakery-renew.lock";
 const STAGING_FOLDER = ".bakery-renew-staging";
 const STARTED_FROM_FILE = "started-from";
 const REFUSED_FILE = ".bakery-renew-refused";
+const SHORT_FILE = ".bakery-renew-short";
+const WAIT_POLL_MS = 5_000;
 
-export type ClaudeLoginState = "fresh" | "stale" | "refused" | "unreachable";
+export type ClaudeLoginState =
+  | "fresh"
+  | "stale"
+  | "refused"
+  | "unreachable"
+  | "short"
+  | "absent";
 
 export type ClaudeLoginRenewalResult = "completed" | "refused" | "unreachable";
 
@@ -50,6 +59,8 @@ export type ClaudeLoginNeed = Readonly<{
   renewer?: ClaudeLoginRenewer | undefined;
   beforeRename?: () => void | Promise<void>;
   now?: () => number;
+  onRefused?: (() => void) | undefined;
+  pollMs?: number | undefined;
 }>;
 
 type JsonRecord = Record<string, unknown>;
@@ -75,8 +86,10 @@ export async function ensureClaudeLoginFresh(
   const now = need.now ?? Date.now;
   const neededMs = need.timeLimitMs + EXPIRY_MARGIN_MS;
   const login = await readLogin(sourceFolder);
-  if (login === undefined) return "stale";
+  if (login === undefined) return "absent";
   if (lastsFor(login, neededMs, now())) return "fresh";
+  const blocked = await blockedState(sourceFolder, login, now());
+  if (blocked !== undefined) return blocked;
   const { renewer, signal, beforeRename } = need;
   if (
     renewer === undefined || signal.aborted || process.platform !== "linux"
@@ -95,6 +108,38 @@ export async function ensureClaudeLoginFresh(
   } catch {
     return "stale";
   }
+}
+
+export async function waitForClaudeLogin(
+  sourceFolder: string,
+  need: ClaudeLoginNeed,
+): Promise<void> {
+  let reported = false;
+  for (;;) {
+    const state = await ensureClaudeLoginFresh(sourceFolder, need);
+    if (state === "fresh" || state === "absent") return;
+    if (state === "refused" && !reported) {
+      reported = true;
+      need.onRefused?.();
+    }
+    await delay(need.pollMs ?? WAIT_POLL_MS, undefined, {
+      signal: need.signal,
+    }).catch(() => undefined);
+    if (need.signal.aborted) throw new Error("CLAUDE_LOGIN_WAIT_ABORTED");
+  }
+}
+
+export async function claudeLoginForProbe(
+  folder: string,
+  renewer?: ClaudeLoginRenewer,
+): Promise<"fresh" | "stale" | "refused"> {
+  const state = await ensureClaudeLoginFresh(folder, {
+    timeLimitMs: 0,
+    signal: new AbortController().signal,
+  });
+  if (state === "fresh" || state === "absent") return "fresh";
+  if (state === "refused") return "refused";
+  return renewer === undefined && await canSaveInto(folder) ? "fresh" : "stale";
 }
 
 async function readLogin(folder: string): Promise<Login | undefined> {
@@ -133,7 +178,8 @@ async function renewUnderLock(renewal: Renewal): Promise<ClaudeLoginState> {
     if (login === undefined) return "stale";
     if (lastsFor(login, neededMs, now())) return "fresh";
     if (typeof login.signIn.refreshToken !== "string") return "stale";
-    if (await stillRefused(folder, now())) return "refused";
+    const blocked = await blockedState(folder, login, now());
+    if (blocked !== undefined) return blocked;
     if (now() < (backoffs.get(folder)?.until ?? 0)) return "unreachable";
     return await renewInStaging(renewal, login, lock.fd);
   } finally {
@@ -206,10 +252,12 @@ async function renewInStaging(
   if (current === undefined) return "stale";
   if (tokenDigest(current.signIn.refreshToken) !== startedFrom) {
     backoffs.delete(folder);
-    return lastsFor(current, neededMs, now()) ? "fresh" : "stale";
+    if (lastsFor(current, neededMs, now())) return "fresh";
+    await recordMarker(folder, SHORT_FILE, now());
+    return "short";
   }
   if (result === "refused") {
-    await recordRefusal(folder, now());
+    await recordMarker(folder, REFUSED_FILE, now());
     return "refused";
   }
   backOff(folder, now());
@@ -283,27 +331,48 @@ async function credentialsFingerprint(folder: string): Promise<string> {
   return `${info.mtimeMs}:${info.size}`;
 }
 
-async function recordRefusal(folder: string, now: number): Promise<void> {
+async function recordMarker(
+  folder: string,
+  name: string,
+  now: number,
+): Promise<void> {
   await writeFile(
-    join(folder, REFUSED_FILE),
+    join(folder, name),
     JSON.stringify({
       fingerprint: await credentialsFingerprint(folder),
-      refusedAt: now,
+      recordedAt: now,
     }),
     { mode: 0o600 },
   );
 }
 
-async function stillRefused(folder: string, now: number): Promise<boolean> {
+async function markedAt(
+  folder: string,
+  name: string,
+): Promise<number | undefined> {
   try {
-    const refusal = JSON.parse(
-      await readFile(join(folder, REFUSED_FILE), "utf8"),
-    );
-    return refusal.fingerprint === await credentialsFingerprint(folder) &&
-      now - refusal.refusedAt < REFUSAL_RECHECK_MS;
+    const marker = JSON.parse(await readFile(join(folder, name), "utf8"));
+    return marker.fingerprint === await credentialsFingerprint(folder)
+      ? Number(marker.recordedAt)
+      : undefined;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+async function blockedState(
+  folder: string,
+  login: Login,
+  now: number,
+): Promise<"refused" | "short" | undefined> {
+  const refusedAt = await markedAt(folder, REFUSED_FILE);
+  if (refusedAt !== undefined && now - refusedAt < REFUSAL_RECHECK_MS) {
+    return "refused";
+  }
+  const stillValid = Number(login.signIn.expiresAt) > now;
+  return stillValid && await markedAt(folder, SHORT_FILE) !== undefined
+    ? "short"
+    : undefined;
 }
 
 function backOff(folder: string, now: number): void {
