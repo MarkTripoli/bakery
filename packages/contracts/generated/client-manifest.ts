@@ -49550,12 +49550,12 @@ export const clientManifest = {
                 ]
               },
               "slotWaitMachine": {
-                "description": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
+                "description": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "string",
                 "maxLength": 65536
               },
               "slotWaitPlace": {
-                "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+                "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
@@ -75468,12 +75468,12 @@ export const clientManifest = {
           ]
         },
         "slotWaitMachine": {
-          "description": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
+          "description": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "string",
           "maxLength": 65536
         },
         "slotWaitPlace": {
-          "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+          "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
