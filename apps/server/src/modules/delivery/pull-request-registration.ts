@@ -1385,7 +1385,7 @@ export async function openPullRequestForRun(
   const updatesContinued =
     (isOpenedBranch(read.continued) && number === read.continued?.number) ||
     (adopted && isOpenedBranch(read.pushedNamedBranch));
-  const section =open.headSha === undefined ? "" : await publishStills(
+  const section = open.headSha === undefined ? "" : await publishStills(
     dependencies.github,
     {
       token: await evidenceToken(

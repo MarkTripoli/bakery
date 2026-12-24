@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:f32aaa0ae3b88d14fb52650acbc38c8c575aad6e1341ea5fa1a2b21fe606d7ca",
+  "targetCompatibilityDigest": "sha256:67da81c9276502286f3101ee986bec5a00317eb70cd8ff8a1561a798d52878dc",
   "reason": "Runs merge the target branch before they push, so WorkerResult gains the delivery.merge_target result (#2422). It lands inside the result union and moves the later alternatives by one place, which the position-based check reads as a removed field; no field is removed. Onto main c05b428f. The earlier approval for 9677b716 is displaced.",
   "priorApprovals": [
     {

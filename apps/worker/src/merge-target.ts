@@ -406,7 +406,7 @@ export async function mergeTarget(
     const merge = await mergedTree(options, assignment, request, targetSha);
     if ("conflicts" in merge) return completed(headSha, merge.conflicts);
     const { tree } = merge;
-    if (tree ===await git(repository, ["rev-parse", `${headSha}^{tree}`])) {
+    if (tree === await git(repository, ["rev-parse", `${headSha}^{tree}`])) {
       return completed(headSha);
     }
     if (signal.aborted) return harnessCanceledOutcome("not-needed");

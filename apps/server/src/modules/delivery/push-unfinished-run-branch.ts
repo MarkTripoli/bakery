@@ -60,7 +60,9 @@ const candidateHeadSql = (run: string) =>
       and version.publication_status = 'current'
       and version.purged_at is null
       and version.subject_revision is distinct from version.subject_base_revision
-      and ${attemptProducedCandidateSql("attempt")}    order by version.created_at desc, version.id desc
+      and ${
+    attemptProducedCandidateSql("attempt")
+  }    order by version.created_at desc, version.id desc
     limit 1`;
 
 export function postgresUnfinishedRunStore(

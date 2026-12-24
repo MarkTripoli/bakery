@@ -86403,11 +86403,28 @@
                           "type": "string",
                           "minLength": 40,
                           "maxLength": 40,
-                          "description": "Full commit SHA of the target branch head that was merged. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
+                          "description": "Full commit SHA of the target branch head the run's head was merged with. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
                         },
                         "changed": {
                           "type": "boolean",
                           "description": "Whether the merge produced a new commit to check and push."
+                        },
+                        "conflictingFiles": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500,
+                            "description": "One conflicting repository path, cut short with an ellipsis when it is too long to keep whole."
+                          },
+                          "description": "Repository paths that stopped the target branch from being merged in, so headSha is the run's own unmerged head and someone must resolve them; empty when there was no conflict. MergeTargetOutput.conflictingFiles must contain at most 20 items."
+                        },
+                        "omittedConflictingFiles": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Count of conflicting files left out of conflictingFiles to keep it bounded; zero when that list is complete."
                         }
                       },
                       "required": [
@@ -86415,7 +86432,9 @@
                         "headSha",
                         "previousHeadSha",
                         "targetSha",
-                        "changed"
+                        "changed",
+                        "conflictingFiles",
+                        "omittedConflictingFiles"
                       ],
                       "additionalProperties": false,
                       "description": "MergeTargetOutput is the pinned worker action output contract."
@@ -354588,11 +354607,28 @@
               "type": "string",
               "minLength": 40,
               "maxLength": 40,
-              "description": "Full commit SHA of the target branch head that was merged. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
+              "description": "Full commit SHA of the target branch head the run's head was merged with. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
             },
             "changed": {
               "type": "boolean",
               "description": "Whether the merge produced a new commit to check and push."
+            },
+            "conflictingFiles": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "One conflicting repository path, cut short with an ellipsis when it is too long to keep whole."
+              },
+              "description": "Repository paths that stopped the target branch from being merged in, so headSha is the run's own unmerged head and someone must resolve them; empty when there was no conflict. MergeTargetOutput.conflictingFiles must contain at most 20 items."
+            },
+            "omittedConflictingFiles": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Count of conflicting files left out of conflictingFiles to keep it bounded; zero when that list is complete."
             }
           },
           "required": [
@@ -354600,7 +354636,9 @@
             "headSha",
             "previousHeadSha",
             "targetSha",
-            "changed"
+            "changed",
+            "conflictingFiles",
+            "omittedConflictingFiles"
           ],
           "additionalProperties": false,
           "description": "MergeTargetOutput is the pinned worker action output contract."
@@ -376842,11 +376880,28 @@
                       "type": "string",
                       "minLength": 40,
                       "maxLength": 40,
-                      "description": "Full commit SHA of the target branch head that was merged. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
+                      "description": "Full commit SHA of the target branch head the run's head was merged with. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
                     },
                     "changed": {
                       "type": "boolean",
                       "description": "Whether the merge produced a new commit to check and push."
+                    },
+                    "conflictingFiles": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "description": "One conflicting repository path, cut short with an ellipsis when it is too long to keep whole."
+                      },
+                      "description": "Repository paths that stopped the target branch from being merged in, so headSha is the run's own unmerged head and someone must resolve them; empty when there was no conflict. MergeTargetOutput.conflictingFiles must contain at most 20 items."
+                    },
+                    "omittedConflictingFiles": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Count of conflicting files left out of conflictingFiles to keep it bounded; zero when that list is complete."
                     }
                   },
                   "required": [
@@ -376854,7 +376909,9 @@
                     "headSha",
                     "previousHeadSha",
                     "targetSha",
-                    "changed"
+                    "changed",
+                    "conflictingFiles",
+                    "omittedConflictingFiles"
                   ],
                   "additionalProperties": false,
                   "description": "MergeTargetOutput is the pinned worker action output contract."
@@ -645557,11 +645614,28 @@
           "type": "string",
           "minLength": 40,
           "maxLength": 40,
-          "description": "Full commit SHA of the target branch head that was merged. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
+          "description": "Full commit SHA of the target branch head the run's head was merged with. MergeTargetOutput.targetSha must contain at least 40 characters. MergeTargetOutput.targetSha must contain at most 40 characters."
         },
         "changed": {
           "type": "boolean",
           "description": "Whether the merge produced a new commit to check and push."
+        },
+        "conflictingFiles": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "One conflicting repository path, cut short with an ellipsis when it is too long to keep whole."
+          },
+          "description": "Repository paths that stopped the target branch from being merged in, so headSha is the run's own unmerged head and someone must resolve them; empty when there was no conflict. MergeTargetOutput.conflictingFiles must contain at most 20 items."
+        },
+        "omittedConflictingFiles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Count of conflicting files left out of conflictingFiles to keep it bounded; zero when that list is complete."
         }
       },
       "required": [
@@ -645569,7 +645643,9 @@
         "headSha",
         "previousHeadSha",
         "targetSha",
-        "changed"
+        "changed",
+        "conflictingFiles",
+        "omittedConflictingFiles"
       ],
       "additionalProperties": false,
       "description": "MergeTargetOutput is the pinned worker action output contract."
