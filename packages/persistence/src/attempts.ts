@@ -1051,8 +1051,10 @@ async function extraAttemptAllowed(
     documentRefusal?: boolean;
     usageRecorded?: boolean;
     faultCode?: string;
+    modelFallback?: boolean;
   },
 ): Promise<boolean> {
+  if (options.modelFallback === true) return true;
   if (options.placementFault === true) {
     return await failedAttemptsWithFault(
       transaction,
@@ -1108,6 +1110,7 @@ export async function requeueRetryableAttemptFailure(
     documentRefusal?: boolean;
     usageRecorded?: boolean;
     faultCode?: string;
+    modelFallback?: boolean;
   },
 ): Promise<boolean> {
   const job = await transaction.query<{
@@ -1149,7 +1152,7 @@ export async function requeueRetryableAttemptFailure(
     return false;
   }
   const stepFaultRetry = extraAttempt && options.placementFault !== true &&
-    options.documentRefusal !== true;
+    options.documentRefusal !== true && options.modelFallback !== true;
   const delaySeconds = options.busyFault === true &&
       !await otherMachineOnline(transaction, options)
     ? busyFaultBackoffSeconds(

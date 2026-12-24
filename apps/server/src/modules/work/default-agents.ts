@@ -15,6 +15,7 @@ import {
 } from "./agent-run-admission.ts";
 import { canAnswerLiveTurn } from "../conversation/coordinator-harness.ts";
 import { findTrustedPricingSnapshot } from "./budget.ts";
+import { activeQuotaBlockEnd } from "../execution/quota-block.ts";
 
 export const DEFAULT_AGENT_ROLES = ["writer", "reviewer"] as const;
 
@@ -284,6 +285,83 @@ export function sitesTakingChosenAgent(
     .map((site) => site.qualifiedId);
 }
 
+const RESTART_CANDIDATE_LIMIT = 25;
+
+export async function findQuotaRestartAgent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runStepId: string,
+): Promise<Readonly<{ agentId: string; model: string }> | null> {
+  const stopped = (await transaction.query<
+    { harness: string | null; model: string | null }
+  >(
+    `select agent_config->>'harness' as harness, billing->>'model' as model
+       from bakery.jobs
+      where organization_id = $1 and run_step_id = $2
+      limit 1`,
+    [organizationId, runStepId],
+  )).rows[0];
+  if (!stopped?.harness || !stopped.model) return null;
+  const candidates = (await transaction.query<{ id: string }>(
+    `select id from bakery.agent_definitions
+      where organization_id = $1 and enabled and active_version_id is not null
+      order by name, id
+      limit $2`,
+    [organizationId, RESTART_CANDIDATE_LIMIT],
+  )).rows;
+  for (const { id } of candidates) {
+    const verdict = await judgeDefaultAgent(transaction, organizationId, id);
+    if (verdict?.state !== "ready") continue;
+    const { harness, billing } = verdict.agent.config;
+    if (
+      harness !== stopped.harness || billing === undefined ||
+      billing.model === stopped.model
+    ) continue;
+    const blockedUntil = await activeQuotaBlockEnd(transaction, {
+      organizationId,
+      agent: {
+        harness,
+        billingAccountId: billing.billingAccountId,
+        model: billing.model,
+      },
+      now: new Date(),
+    });
+    if (blockedUntil === null) return { agentId: id, model: billing.model };
+  }
+  return null;
+}
+
+async function boundAgentIsQuotaBlocked(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  agentVersionId: string,
+  harness: string,
+): Promise<boolean> {
+  let agent: FrozenStepAgent;
+  try {
+    const resolved = await resolveAgentVersionSelections(
+      transaction,
+      organizationId,
+      [{ stepKey: "bound", agentVersionId, required: ["model"] }],
+    );
+    agent = resolved["bound"]!;
+  } catch (error) {
+    if (error instanceof StandardError) return false;
+    throw error;
+  }
+  const { billing } = agent.config;
+  if (agent.config.harness !== harness || billing === undefined) return false;
+  return await activeQuotaBlockEnd(transaction, {
+    organizationId,
+    agent: {
+      harness,
+      billingAccountId: billing.billingAccountId,
+      model: billing.model,
+    },
+    now: new Date(),
+  }) !== null;
+}
+
 export async function bindChosenAgent(
   transaction: PgTransactionClient,
   options: {
@@ -299,6 +377,7 @@ export async function bindChosenAgent(
     return node;
   });
   const judged = new Map<string, string>();
+  let chosenHarness = "";
   const judgeFor = async (required: readonly string[]) => {
     const key = required.join(",");
     const known = judged.get(key);
@@ -316,13 +395,32 @@ export async function bindChosenAgent(
       });
     }
     judged.set(key, verdict.agent.agentVersionId);
+    chosenHarness = verdict.agent.config.harness;
     return verdict.agent.agentVersionId;
   };
   await judgeFor(["model"]);
   const chosen = new Map<string, string>();
   for (const site of options.sites) {
     const required = workflowActionCapabilities(site.action, site.requires);
-    if (!overridableBySite(options.document, nodes, site)) continue;
+    const node = nodes.get(site.qualifiedId);
+    const bound = selectStepAgentVersion({
+      action: site.action,
+      stepAgentVersionId: node?.agentVersionId,
+      workflowAgents: options.document.agents,
+      profileAgentBindings: undefined,
+    }).agentVersionId;
+    const replacesBlockedAgent = bound !== null &&
+      required.includes("model") && node?.role !== "reviewer" &&
+      await boundAgentIsQuotaBlocked(
+        transaction,
+        options.organizationId,
+        bound,
+        chosenHarness,
+      );
+    if (
+      !replacesBlockedAgent &&
+      !overridableBySite(options.document, nodes, site)
+    ) continue;
     chosen.set(site.qualifiedId, await judgeFor(required));
   }
   if (chosen.size === 0) return options.document;

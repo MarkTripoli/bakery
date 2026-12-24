@@ -369,6 +369,17 @@ function FailureDetails(
   );
 }
 
+function quotaRestartOf(
+  steps: readonly { restartAgentId?: string; restartModel?: string }[],
+): { agentId: string; model: string } | null {
+  for (const { restartAgentId, restartModel } of steps) {
+    if (restartAgentId !== undefined && restartModel !== undefined) {
+      return { agentId: restartAgentId, model: restartModel };
+    }
+  }
+  return null;
+}
+
 export function TaskRunSection(
   {
     taskId,
@@ -429,13 +440,13 @@ export function TaskRunSection(
   const fixesSetup = mayStartRuns &&
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
-  const [opened, setOpened] = useState<"new" | "fresh" | "restart" | null>(
-    null,
-  );
+  const [opened, setOpened] = useState<
+    "new" | "fresh" | "restart" | "quota" | null
+  >(null);
   const dock = useRunDock();
   const openPanel = dock?.openPanel;
   const deliveryShown = dock === null || dock.targets.checks !== null;
-  const openForm = (kind: "new" | "fresh" | "restart") => {
+  const openForm = (kind: "new" | "fresh" | "restart" | "quota") => {
     setOpened(kind);
     focusAfterPaint(() => {
       return document.querySelector<HTMLElement>(
@@ -893,6 +904,9 @@ export function TaskRunSection(
   const actionsUnknown = (activeRun && steps.isPending) ||
     startFresh?.loading === true;
   const offerGap = opened === null ? "gap-2" : "gap-4";
+  const quotaRestart = mayStartRuns
+    ? quotaRestartOf(steps.data?.items ?? [])
+    : null;
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
@@ -917,6 +931,20 @@ export function TaskRunSection(
                 )
                 : null}
               <div className="flex flex-wrap gap-2">
+                {quotaRestart === null || run.data?.status !== "failed"
+                  ? null
+                  : (
+                    <Button
+                      data-start="quota"
+                      size="sm"
+                      className="pointer-coarse:h-11"
+                      onClick={() => openForm("quota")}
+                    >
+                      {t("tasks.run.restartOnModel", {
+                        model: quotaRestart.model,
+                      })}
+                    </Button>
+                  )}
                 <Button
                   data-start="new"
                   size="sm"
@@ -956,6 +984,14 @@ export function TaskRunSection(
             budgetLimitUsd: run.data.budgetLimitUsd,
           })
           : null}
+        {opened === "quota" && quotaRestart !== null && run.data !== undefined
+          ? startRun(() => closeForm("new"), undefined, {
+            presetId: run.data.presetId,
+            budgetLimitUsd: run.data.budgetLimitUsd,
+            agentId: quotaRestart.agentId,
+            workflowId: run.data.workflowId,
+          })
+          : null}
         {opened === "fresh" && startFresh !== undefined
           ? startFresh.form(() => closeForm("fresh"))
           : null}
@@ -983,7 +1019,7 @@ export function TaskRunSection(
     setOpened((current) =>
       dockStarting
         ? current === null && offersStart ? "new" : current
-        : current === "restart"
+        : current === "restart" || current === "quota"
         ? current
         : null
     );
@@ -1361,9 +1397,11 @@ export function TaskRunSection(
       : { ...row, title: childStepTitle(t, row.title, child) };
   };
   const withPhaseTitle = (
-    { phaseTitle, gateNote, turnNote, description, ...row }: TimelineRow,
+    { phaseTitle, gateNote, turnNote, switchNote, description, ...row }:
+      TimelineRow,
   ): RunStepRow =>
-    [phaseTitle, gateNote, turnNote].filter((note) => note !== undefined)
+    [phaseTitle, gateNote, switchNote, turnNote]
+      .filter((note) => note !== undefined)
       .reduce<RunStepRow>(
         (current, note) => withMore(current, `note:${note}`, <p>{note}</p>),
         { ...row, summary: description },

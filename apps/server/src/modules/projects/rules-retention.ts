@@ -7,6 +7,7 @@ const BASELINE_FIELDS = [
   "branches",
   "worktree",
   "agentBindings",
+  "fallbackAgentBindings",
 ] as const;
 
 function same(left: unknown, right: unknown): boolean {

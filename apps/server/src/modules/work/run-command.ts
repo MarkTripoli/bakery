@@ -53,7 +53,11 @@ import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
-import { assertNoQuotaBlock } from "../execution/quota-block.ts";
+import {
+  assertNoQuotaBlock,
+  type QuotaBlockedAgent,
+} from "../execution/quota-block.ts";
+import type { FallbackPin, FallbackPins } from "./fallback-agents.ts";
 import { auditAgentSessionId } from "../auth/application/agent-power-grants.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import type {
@@ -128,7 +132,10 @@ import {
   evaluateLaneAdmission,
   type LaneCoordinationSnapshot,
 } from "./coordination-admission.ts";
-import type { FrozenStepAgents } from "./agent-run-admission.ts";
+import type {
+  FrozenStepAgent,
+  FrozenStepAgents,
+} from "./agent-run-admission.ts";
 import { admitStagePolicy } from "./stage-admission.ts";
 import { changeTaskStatus } from "./task-status-change.ts";
 import { effectiveApprovalPolicy } from "./stage-policy.ts";
@@ -167,6 +174,7 @@ import {
   presetDeclaresGates,
   presetRunInputs,
   repositoryAgentBindings,
+  repositoryFallbackAgentBindings,
 } from "./workflow-presets.ts";
 
 type RunCreateInput = z.output<typeof contractSchemas.RunCreate>;
@@ -413,7 +421,32 @@ type RunSnapshot = {
   task?: unknown;
   planAgents?: unknown;
   planActionAgents?: unknown;
+  planFallbacks?: FallbackPins;
 };
+
+function quotaBlockedAgentOf(
+  agent: FrozenStepAgent,
+  fallback: FallbackPin | undefined,
+): QuotaBlockedAgent {
+  return {
+    harness: agent.config.harness,
+    billingAccountId: agent.config.billing?.billingAccountId ?? null,
+    model: agent.config.billing?.model ?? null,
+    ...(fallback === undefined ? {} : {
+      fallback: {
+        harness: fallback.harness,
+        billingAccountId: fallback.billing.billingAccountId,
+        model: fallback.billing.model,
+      },
+    }),
+  };
+}
+
+function quotaBlockedAgentsOf(admission: PlanAdmission): QuotaBlockedAgent[] {
+  return Object.entries(admission.stepAgents).map(([stepKey, agent]) =>
+    quotaBlockedAgentOf(agent, admission.fallbacks[stepKey])
+  );
+}
 
 async function stepSkillsSection(
   transaction: PgTransactionClient,
@@ -1961,15 +1994,19 @@ export async function createRunCommand(
           task.repository_id,
         )
         : profile.config.agentBindings,
+      profileFallbackAgentBindings: profile === null
+        ? await repositoryFallbackAgentBindings(
+          transaction,
+          organizationId,
+          task.repository_id,
+        )
+        : profile.config.fallbackAgentBindings,
       agentId: input.agentId,
     },
   );
   await assertNoQuotaBlock(transaction, {
     organizationId,
-    agents: Object.values(planAdmission.agents).map((agent) => ({
-      harness: agent.config.harness,
-      billingAccountId: agent.config.billing?.billingAccountId ?? null,
-    })),
+    agents: quotaBlockedAgentsOf(planAdmission),
     now: new Date(),
   });
   const attachments = withTargetFirst(
@@ -2212,6 +2249,9 @@ export async function createRunCommand(
     task: planSections.task,
     planAgents: planSections.planAgents,
     planActionAgents: planSections.planActionAgents,
+    ...(Object.keys(planAdmission.fallbacks).length === 0
+      ? {}
+      : { planFallbacks: planAdmission.fallbacks }),
   };
 
   if (preset || snapshot.repositoryProfile !== null) {

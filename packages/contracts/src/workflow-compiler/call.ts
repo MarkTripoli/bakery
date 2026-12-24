@@ -458,9 +458,32 @@ type Graft = {
   readonly callee: Callee;
 };
 
+function withCalleeAgents(
+  node: WorkflowActionNode,
+  agents: WorkflowSemanticDocument["agents"],
+  fallbackAgents: WorkflowSemanticDocument["agents"],
+): WorkflowActionNode {
+  const model = registeredActionMetadata(node.action)?.capabilities
+    .includes("model") === true;
+  if (!model) return node;
+  const agentVersionId = node.agentVersionId ?? agents[node.action];
+  const fallbackAgentVersionId = node.fallbackAgentVersionId ??
+    fallbackAgents[node.action];
+  if (
+    agentVersionId === node.agentVersionId &&
+    fallbackAgentVersionId === node.fallbackAgentVersionId
+  ) return node;
+  return {
+    ...node,
+    ...(agentVersionId === undefined ? {} : { agentVersionId }),
+    ...(fallbackAgentVersionId === undefined ? {} : { fallbackAgentVersionId }),
+  };
+}
+
 function agentStamped(
   nodes: readonly WorkflowNode[],
   agents: WorkflowSemanticDocument["agents"],
+  fallbackAgents: WorkflowSemanticDocument["agents"],
   locations: NodeLocations,
 ): WorkflowNode[] {
   const visit = (node: WorkflowNode): WorkflowNode => {
@@ -471,11 +494,8 @@ function agentStamped(
     };
     switch (node.kind) {
       case "action": {
-        if (node.agentVersionId !== undefined) return node;
-        const bound = agents[node.action];
-        const model = registeredActionMetadata(node.action)?.capabilities
-          .includes("model") === true;
-        return bound && model ? copy({ ...node, agentVersionId: bound }) : node;
+        const stamped = withCalleeAgents(node, agents, fallbackAgents);
+        return stamped === node ? node : copy(stamped);
       }
       case "wait":
         return node;
@@ -703,7 +723,12 @@ export function inlineWorkflowCalls(
     };
     const mapped = mapNodes(mapper, child.steps);
     if (!mapper.ok || refused) return undefined;
-    const stamped = agentStamped(mapped, child.agents, shaped.locations);
+    const stamped = agentStamped(
+      mapped,
+      child.agents,
+      child.fallbackAgents ?? {},
+      shaped.locations,
+    );
 
     const outputs: Record<string, WorkflowReferenceNode> = Object.create(null);
     for (const name of Object.keys(child.outputs ?? {})) {

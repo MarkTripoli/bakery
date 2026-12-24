@@ -91,6 +91,8 @@ type Sending = Readonly<{ intent: string; submission: RunSubmission }>;
 export type RestartSettings = Readonly<{
   presetId: string | undefined;
   budgetLimitUsd: string;
+  agentId?: string;
+  workflowId?: string;
 }>;
 
 const EXPLAINED_REFUSALS = {
@@ -411,6 +413,7 @@ export function TaskStartRun(
           : { workerHostId: planned.workerHostId }),
       }),
       ...(request.trim() === "" ? {} : { request: request.trim() }),
+      ...(restart?.agentId === undefined ? {} : { agentId: restart.agentId }),
       ...(startFresh === undefined || profileId === null
         ? {}
         : { startFresh: true }),
@@ -465,8 +468,24 @@ export function TaskStartRun(
     const sameSettings = preset !== undefined && !blocked && key !== null &&
       phase === "idle" && (!gated || approvalId !== undefined);
     if (sameSettings) start();
-    else setRestartPrefilled(true);
+    else if (!restartSavedWorkflow()) setRestartPrefilled(true);
   }, [restartReady]);
+  const restartSavedWorkflow = () => {
+    if (
+      restart?.workflowId === undefined || restart.presetId !== undefined ||
+      restart.agentId === undefined || key === null || phase !== "idle" ||
+      gated || profileMissing || noMachine
+    ) return false;
+    void startWith(key, {
+      workflowId: restart.workflowId,
+      ...(profileId === null
+        ? { executionMode: "cloud_only" }
+        : { repositoryProfileId: profileId, executionMode: "repository" }),
+      budgetLimitUsd: restart.budgetLimitUsd,
+      agentId: restart.agentId,
+    });
+    return true;
+  };
   const restartRefused = restart !== undefined && (restartPrefilled ||
     phase === "conflict" || phase === "error" || phase === "forbidden");
 

@@ -63,6 +63,22 @@ export function selectStepAgentVersion(
   return { source: "none", agentVersionId: null };
 }
 
+export function selectFallbackAgentVersion(
+  input: Readonly<{
+    action: string;
+    stepFallbackAgentVersionId: string | null | undefined;
+    workflowFallbackAgents: Readonly<Record<string, string>> | undefined;
+    profileFallbackAgentBindings: Readonly<Record<string, string>> | undefined;
+  }>,
+): Readonly<{ source: AgentBindingSource; agentVersionId: string | null }> {
+  return selectStepAgentVersion({
+    action: input.action,
+    stepAgentVersionId: input.stepFallbackAgentVersionId,
+    workflowAgents: input.workflowFallbackAgents,
+    profileAgentBindings: input.profileFallbackAgentBindings,
+  });
+}
+
 function unavailable(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }

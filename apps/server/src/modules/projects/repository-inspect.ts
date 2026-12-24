@@ -963,6 +963,9 @@ export function deriveRepositoryInspectionConfig(
     ...(config.agentBindings === undefined
       ? {}
       : { agentBindings: config.agentBindings }),
+    ...(config.fallbackAgentBindings === undefined
+      ? {}
+      : { fallbackAgentBindings: config.fallbackAgentBindings }),
     ...(config.repositoryRules === undefined
       ? {}
       : { repositoryRules: config.repositoryRules }),

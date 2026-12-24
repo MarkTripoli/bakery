@@ -15,7 +15,11 @@ const JOB = "22222222-2222-4222-8222-222222222222";
 const ATTEMPT = "33333333-3333-4333-8333-333333333333";
 const OBSERVED = new Date("2026-12-01T12:00:00.000Z");
 const RESET = new Date("2026-12-01T17:30:00.000Z");
-const AGENT = { harness: "claude_code", billingAccountId: "acct-1" };
+const AGENT = {
+  harness: "claude_code",
+  billingAccountId: "acct-1",
+  model: "claude-fable-5",
+};
 
 type Statement = { sql: string; values: readonly unknown[] };
 
@@ -83,7 +87,7 @@ test("a step failing with a quota error records the block with the parsed reset 
     /set quota_blocked_until = greatest/.test(sql)
   );
   assert(write !== undefined);
-  assertEquals(write.values, [ORG, JOB, RESET]);
+  assertEquals(write.values, [ORG, JOB, RESET, false]);
 });
 
 test("a failure that is not a quota error records no block", async () => {
@@ -131,7 +135,7 @@ test("an agent with no billing account is never refused", async () => {
   const { transaction, recorded } = recordingTransaction(RESET);
   await assertNoQuotaBlock(transaction, {
     organizationId: ORG,
-    agents: [{ harness: "claude_code", billingAccountId: null }],
+    agents: [{ ...AGENT, billingAccountId: null }],
     now: OBSERVED,
   });
   assertEquals(recorded.length, 0);

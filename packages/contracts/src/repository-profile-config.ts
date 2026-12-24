@@ -370,6 +370,9 @@ export const RepositoryProfileConfigSchema = RepositoryProfileBaseConfigSchema
     agentBindings: RepositoryAgentBindingsSchema.optional().describe(
       "Pinned agent selectors used only after an explicit step or workflow selector is absent.",
     ),
+    fallbackAgentBindings: RepositoryAgentBindingsSchema.optional().describe(
+      "Agent selectors by action whose model a step switches to on a quota stop, used only after a step or workflow fallback is absent; absent leaves the profile digest unchanged.",
+    ),
     fixedPolicy: RepositoryFixedPolicyDraftSchema.optional().describe(
       "Optional fixed policy draft; profiles without one retain the legacy onboarding contract.",
     ),

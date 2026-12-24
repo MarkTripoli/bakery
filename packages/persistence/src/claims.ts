@@ -136,6 +136,7 @@ export function providerQuotaBlockedSql(jobAlias: string): string {
               and jsonb_typeof(${jobAlias}.billing) = 'object'
               and quota_route.harness = ${jobAlias}.agent_config->>'harness'
               and quota_account.billing_identity = ${jobAlias}.billing->>'billingAccountId'
+              and quota_route.model = ${jobAlias}.billing->>'model'
          )`;
 }
 

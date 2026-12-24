@@ -56,6 +56,7 @@ export type WorkflowBudgetReservationInput = Readonly<{
   agentVersionId: string | null;
   billing: unknown;
   policy: BudgetPolicy | undefined;
+  purpose?: "fallback";
 }>;
 
 export type ToolCallCostReservation = Readonly<{
@@ -750,6 +751,16 @@ async function assertRunTreeBudget(
   if (runTreeOverBudget(ancestors, amount)) conflict("budget_cap_exceeded");
 }
 
+export function workflowActionDedupeKey(
+  options: Pick<
+    WorkflowBudgetReservationInput,
+    "runStepId" | "action" | "purpose"
+  >,
+): string {
+  const base = `workflow:${options.runStepId}:${options.action}`;
+  return options.purpose === undefined ? base : `${base}:${options.purpose}`;
+}
+
 export async function reserveWorkflowAction(
   transaction: PgTransactionClient,
   options: WorkflowBudgetReservationInput,
@@ -798,7 +809,7 @@ export async function reserveWorkflowAction(
     ),
     limitUsd: run.limitUsd,
   });
-  const dedupeKey = `workflow:${options.runStepId}:${options.action}`;
+  const dedupeKey = workflowActionDedupeKey(options);
   const existing = await transaction.query<IntentRow>(
     `select id, organization_id as "organizationId", run_id as "runId",
             run_step_id as "runStepId", action, action_version as "actionVersion",

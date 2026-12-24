@@ -24,6 +24,7 @@ export type TimelineRow = {
   phaseTitle?: string;
   gateNote?: string;
   turnNote?: string;
+  switchNote?: string;
   id: string;
   status?:
     | "queued"
@@ -665,6 +666,15 @@ export function stepTimelineEvents(
         ? {}
         : { gateNote: gateNoteOf(t, step)! }),
       ...(stuck.note === undefined ? {} : { turnNote: stuck.note }),
+      ...(step.fallbackFromModel === undefined ||
+          step.fallbackToModel === undefined
+        ? {}
+        : {
+          switchNote: t("tasks.timeline.modelSwitched", {
+            from: step.fallbackFromModel,
+            to: step.fallbackToModel,
+          }),
+        }),
       reason: step.status !== "failed" || step.id === lapsedStepId ||
           stuck.note !== undefined && stuck.badge !== undefined
         ? undefined

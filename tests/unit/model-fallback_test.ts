@@ -1,0 +1,334 @@
+import { test } from "node:test";
+import { createTranslator } from "@bakery/i18n";
+import {
+  requeueRetryableAttemptFailure,
+  selectFallbackAgentVersion,
+} from "@bakery/persistence";
+import { switchToFallbackModel } from "../../apps/server/src/modules/execution/model-fallback.ts";
+import {
+  quotaBlockCoversAccount,
+  recordQuotaBlock,
+} from "../../apps/server/src/modules/execution/quota-block.ts";
+import { workflowActionDedupeKey } from "../../apps/server/src/modules/work/budget.ts";
+import { findQuotaRestartAgent } from "../../apps/server/src/modules/work/default-agents.ts";
+import { fallbackPinForStep } from "../../apps/server/src/modules/work/fallback-agents.ts";
+import {
+  canonicalJson,
+  sha256Hex,
+} from "../../apps/server/src/platform/canonical-json.ts";
+import {
+  quotaFailureWords,
+  stepTimelineEvents,
+} from "../../apps/web/src/pages/task-timeline.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
+
+const ORG = "11111111-1111-4111-8111-111111111111";
+const JOB = "22222222-2222-4222-8222-222222222222";
+const ATTEMPT = "33333333-3333-4333-8333-333333333333";
+const RUN = "44444444-4444-4444-8444-444444444444";
+const STEP = "55555555-5555-4555-8555-555555555555";
+const AGENT = "66666666-6666-4666-8666-666666666666";
+const VERSION = "77777777-7777-4777-8777-777777777777";
+
+const PRIMARY = {
+  provider: "anthropic",
+  billingAccountId: "acct-1",
+  model: "claude-fable-5",
+  billingRoute: "subscription",
+  maxTokens: 1000,
+  maxUsdReservation: 1,
+  pricingMetadataSnapshot: "fable",
+} as const;
+const OTHER = {
+  ...PRIMARY,
+  model: "claude-opus-4",
+  maxTokens: 2000,
+  pricingMetadataSnapshot: "opus",
+} as const;
+const PIN = {
+  agentVersionId: VERSION,
+  harness: "claude_code",
+  billing: OTHER,
+};
+
+type Statement = { sql: string; values: readonly unknown[] };
+type Answer = readonly [RegExp, (values: readonly unknown[]) => unknown[]];
+
+function fakeTransaction(answers: readonly Answer[]) {
+  const recorded: Statement[] = [];
+  const transaction = {
+    query: (sql: string, values: readonly unknown[] = []) => {
+      recorded.push({ sql, values });
+      const rows = answers.find(([pattern]) => pattern.test(sql))?.[1](values) ??
+        [];
+      return Promise.resolve({ rows, rowCount: 1 });
+    },
+  };
+  const find = (pattern: RegExp) =>
+    recorded.find(({ sql }) => pattern.test(sql));
+  return { transaction: transaction as never, find };
+}
+
+function jobRow(overrides: Record<string, unknown> = {}) {
+  return {
+    run_id: RUN,
+    run_step_id: STEP,
+    action: "harness.implement",
+    status: "running",
+    cancel_requested_at: null,
+    billing: PRIMARY,
+    agent_config: { harness: "claude_code", billing: PRIMARY },
+    input: {},
+    installation_reservation_id: null,
+    fallback_pin: PIN,
+    switched: false,
+    ...overrides,
+  };
+}
+
+function blocks(...models: string[]): Answer {
+  return [/max\(pr\.quota_blocked_until\)/, (values) => [{
+    blocked_until: models.includes(String(values[4]))
+      ? new Date("2030-01-01T00:00:00.000Z")
+      : null,
+  }]];
+}
+
+function jobAnswer(overrides: Record<string, unknown> = {}): Answer {
+  return [/as switched/, () => [jobRow(overrides)]];
+}
+
+const REQUEST = {
+  organizationId: ORG,
+  jobId: JOB,
+  attemptId: ATTEMPT,
+  principalId: null,
+  usageSettled: false,
+  onlyIfBlocked: false,
+  announceRun: true,
+  budgetPolicy: undefined,
+  requestId: "request-1",
+  traceId: "trace-1",
+};
+
+test("a quota stop moves the job to the fallback model and records why", async () => {
+  const { transaction, find } = fakeTransaction([
+    jobAnswer(),
+    blocks("claude-fable-5"),
+  ]);
+  assert(await switchToFallbackModel(transaction, REQUEST));
+  const repin = find(/set billing = \$3::jsonb/);
+  assert(repin !== undefined);
+  assertEquals(JSON.parse(String(repin.values[2])), {
+    ...PRIMARY,
+    model: "claude-opus-4",
+    pricingMetadataSnapshot: "opus",
+  });
+  const record = find(/insert into bakery\.model_fallbacks/);
+  assert(record !== undefined);
+  assertEquals(record.values.slice(6, 10), [
+    "claude-fable-5",
+    "anthropic",
+    "claude-opus-4",
+    "quota_exceeded",
+  ]);
+});
+
+test("the step gets one more attempt for the fallback", async () => {
+  const { transaction, find } = fakeTransaction([
+    [/insert into bakery\.event_clock/, () => [{ sequence: "1" }]],
+    [/insert into bakery\.domain_events/, () => [{ id: ATTEMPT }]],
+    [/update bakery\.jobs/, () => [{ version: 2 }]],
+    [/from bakery\.job_attempts/, () => [{ terminal: "1", live: "0" }]],
+    [/current_fence as "currentFence"/, () => [{
+      status: "running",
+      action: "agent.freeform",
+      runStepId: STEP,
+      cancelRequestedAt: null,
+      currentFence: "1",
+      maxAttempts: 1,
+    }]],
+  ]);
+  assert(
+    await requeueRetryableAttemptFailure(transaction, {
+      organizationId: ORG,
+      jobId: JOB,
+      attemptId: ATTEMPT,
+      fence: "1",
+      metadata: { requestId: "request-1", traceId: "trace-1" },
+      usageRecorded: true,
+      faultCode: "quota_exceeded",
+      modelFallback: true,
+    }),
+  );
+  assertEquals(find(/set status = 'queued'/)?.values, [
+    ORG,
+    JOB,
+    "1",
+    1,
+    false,
+    0,
+  ]);
+});
+
+test("a second quota stop, a blocked fallback or no fallback ends the run", async () => {
+  for (
+    const answers of [
+      [jobAnswer({ switched: true }), blocks("claude-fable-5")],
+      [jobAnswer(), blocks("claude-fable-5", "claude-opus-4")],
+      [jobAnswer({ fallback_pin: null }), blocks("claude-fable-5")],
+    ]
+  ) {
+    const { transaction, find } = fakeTransaction(answers);
+    assertEquals(await switchToFallbackModel(transaction, REQUEST), false);
+    assertEquals(find(/update bakery\.jobs|insert into/), undefined);
+  }
+});
+
+test("a refused budget leaves the job on its own model", async () => {
+  const { transaction, find } = fakeTransaction([
+    jobAnswer({ installation_reservation_id: "reservation-1" }),
+    blocks("claude-fable-5"),
+    [/provider_pricing_snapshots/, () => [{ id: "snapshot-1" }]],
+    [/from bakery\.budget_action_intents/, () => [{
+      id: "intent-1",
+      action_version: "1",
+      agent_version_id: VERSION,
+    }]],
+    [/enforce_limits/, () => [{ enforceLimits: true }]],
+  ]);
+  assertEquals(
+    await switchToFallbackModel(transaction, {
+      ...REQUEST,
+      usageSettled: true,
+    }),
+    false,
+  );
+  assert(find(/rollback to savepoint model_fallback/) !== undefined);
+  assertEquals(find(/insert into bakery\.model_fallbacks/), undefined);
+});
+
+test("the fallback reservation has its own dedupe key", () => {
+  const step = { runStepId: STEP, action: "harness.implement" };
+  assertEquals(
+    workflowActionDedupeKey(step),
+    `workflow:${STEP}:harness.implement`,
+  );
+  assertEquals(
+    workflowActionDedupeKey({ ...step, purpose: "fallback" }),
+    `workflow:${STEP}:harness.implement:fallback`,
+  );
+});
+
+test("a step fallback wins over the workflow's, which wins over the profile's", () => {
+  const action = "harness.implement";
+  const select = (step?: string, workflow?: string) =>
+    selectFallbackAgentVersion({
+      action,
+      stepFallbackAgentVersionId: step,
+      workflowFallbackAgents: workflow === undefined
+        ? undefined
+        : { [action]: workflow },
+      profileFallbackAgentBindings: { [action]: "profile" },
+    }).agentVersionId;
+  assertEquals(select("step", "workflow"), "step");
+  assertEquals(select(undefined, "workflow"), "workflow");
+  assertEquals(select(), "profile");
+});
+
+test("a looped step reads the fallback frozen for its plan step", () => {
+  const snapshot = { planFallbacks: { "repair.fix": PIN } };
+  assertEquals(fallbackPinForStep(snapshot, "repair@2.fix"), PIN);
+  assertEquals(fallbackPinForStep(snapshot, "flow.check"), null);
+});
+
+test("only account-wide limits block every model on the account", async () => {
+  const fault = (limit: string) => ({
+    code: "quota_exceeded",
+    detail: `spent rate_limit_type=${limit} resets_at=1900000000`,
+  });
+  assertEquals(
+    ["five_hour", "seven_day", "overage", "seven_day_opus"].map((limit) =>
+      quotaBlockCoversAccount(fault(limit))
+    ),
+    [true, true, true, false],
+  );
+  const { transaction, find } = fakeTransaction([]);
+  await recordQuotaBlock(transaction, {
+    organizationId: ORG,
+    jobId: JOB,
+    blockedUntil: new Date(0),
+    accountWide: false,
+  });
+  assert(find(/pr\.model = j\.billing->>'model'/) !== undefined);
+});
+
+test("the timeline names both models and the reason", () => {
+  const t = createTranslator({ locale: "en", surface: "server" });
+  for (const status of ["running", "completed"]) {
+    const [row] = stepTimelineEvents([{
+      id: STEP,
+      stepKey: "flow.implement",
+      status,
+      error: null,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      fallbackFromModel: "claude-fable-5",
+      fallbackToModel: "claude-opus-4",
+    }] as never, t);
+    assertEquals(
+      row?.switchNote,
+      "Switched from claude-fable-5 to claude-opus-4 because claude-fable-5 reached its usage limit.",
+    );
+  }
+});
+
+test("without a fallback the stopped step still states the reset time", () => {
+  const t = createTranslator({ locale: "en", surface: "server" });
+  const words = quotaFailureWords(t, {
+    error: { code: "quota_exceeded", detail: "spent resets_at=1900000000" },
+  }, (iso) => iso);
+  assert(words?.includes("2030-03-17T17:46:40.000Z"));
+});
+
+test("the restart offers a ready agent on another, unblocked model", async () => {
+  const config = { harness: "claude_code", billing: OTHER };
+  const digest = await sha256Hex(canonicalJson(config));
+  const answers = (...blocked: string[]) => [
+    blocks(...blocked),
+    [/as harness/, () => [{
+      harness: "claude_code",
+      model: "claude-fable-5",
+    }]],
+    [/order by name, id/, () => [{ id: AGENT }]],
+    [/select name, enabled, active_version_id/, () => [{
+      name: "Opus",
+      enabled: true,
+      active_version_id: VERSION,
+    }]],
+    [/from bakery\.agent_versions version/, () => [{
+      id: VERSION,
+      revision: 1,
+      config,
+      digest,
+      agent_enabled: true,
+    }]],
+  ] as const;
+  assertEquals(
+    await findQuotaRestartAgent(
+      fakeTransaction(answers()).transaction,
+      ORG,
+      STEP,
+    ),
+    { agentId: AGENT, model: "claude-opus-4" },
+  );
+  assertEquals(
+    await findQuotaRestartAgent(
+      fakeTransaction(answers("claude-opus-4")).transaction,
+      ORG,
+      STEP,
+    ),
+    null,
+  );
+});

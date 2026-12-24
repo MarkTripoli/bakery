@@ -6,7 +6,11 @@ import {
   recordProbeResult,
 } from "./provider-incidents.ts";
 import { PROBE_OPENS_INCIDENTS } from "./provider-probe.ts";
-import { quotaBlockEnd, recordQuotaBlock } from "./quota-block.ts";
+import {
+  quotaBlockCoversAccount,
+  quotaBlockEnd,
+  recordQuotaBlock,
+} from "./quota-block.ts";
 
 /**
  * What a real attempt proves about the provider route its job is pinned to
@@ -104,6 +108,7 @@ export async function recordAttemptRouteEvidence(
       organizationId: attempt.organizationId,
       jobId: attempt.jobId,
       blockedUntil: quotaBlockEnd(attempt.fault, attempt.observedAt),
+      accountWide: quotaBlockCoversAccount(attempt.fault),
     });
   }
   const evidenceWatermark = `attempt:${attempt.attemptId}`;

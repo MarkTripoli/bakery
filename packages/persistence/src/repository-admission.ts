@@ -1849,12 +1849,34 @@ async function agentConfigMatchesFrozen(
   if (
     typeof billing.provider !== "string" || typeof billing.model !== "string"
   ) return false;
-  return await wasContinuedTo(transaction, {
+  const pin = {
     organizationId: input.organizationId,
     jobId: input.jobId,
     provider: billing.provider,
     model: billing.model,
-  });
+  };
+  return await wasContinuedTo(transaction, pin) ||
+    await wasSwitchedToFallback(transaction, pin);
+}
+
+async function wasSwitchedToFallback(
+  transaction: PgTransactionClient,
+  pin: {
+    organizationId: string;
+    jobId: string;
+    provider: string;
+    model: string;
+  },
+): Promise<boolean> {
+  const switched = await transaction.query(
+    `select 1
+       from bakery.model_fallbacks
+      where organization_id = $1 and job_id = $2
+        and to_provider = $3 and to_model = $4
+      limit 1`,
+    [pin.organizationId, pin.jobId, pin.provider, pin.model],
+  );
+  return switched.rows.length > 0;
 }
 
 async function wasContinuedTo(

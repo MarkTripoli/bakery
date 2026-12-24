@@ -325,6 +325,7 @@ export type WorkflowActionNode = {
   with: WorkflowValueNode;
   /** Agent version this step runs, for actions with the `model` capability. */
   agentVersionId?: string | undefined;
+  fallbackAgentVersionId?: string | undefined;
   /** Immutable skill versions this step adds on top of its agent's own. */
   skills?: string[] | undefined;
   /** Role (seat) this step runs as, when it declares one. */
@@ -488,6 +489,9 @@ const actionNodeSchema = z.object({
   ),
   agentVersionId: z.string().regex(UUID).optional().describe(
     "Lower-case immutable agent version this step runs, an override of the workflow agents map; only actions with the model capability take one.",
+  ),
+  fallbackAgentVersionId: z.string().regex(UUID).optional().describe(
+    "Lower-case immutable agent version whose model this step switches to when its own model reaches a quota; only actions with the model capability take one.",
   ),
   skills: z.array(
     described(z.string().regex(UUID), "Immutable skill version identifier."),
@@ -923,6 +927,15 @@ export const WorkflowSemanticDocumentSchema = z.object({
   ).describe(
     "Agent version bindings by registered action name; digest-affecting.",
   ),
+  fallbackAgents: z.record(
+    described(
+      z.string().regex(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/),
+      "Registered action name.",
+    ),
+    described(z.string().regex(UUID), "Agent version identifier."),
+  ).optional().describe(
+    "Fallback agent version bindings by registered action name, used on a quota stop; absent when none are declared, which leaves every existing digest unchanged.",
+  ),
   cancel: z.enum(["stop-started-actions"]).optional().describe(
     "Cancellation policy for started actions.",
   ),
@@ -972,6 +985,9 @@ export const WorkflowPlanStepSchema = z.object({
   ),
   agentVersionId: z.string().regex(UUID).optional().describe(
     "Agent version the step selects for itself, when it selects one.",
+  ),
+  fallbackAgentVersionId: z.string().regex(UUID).optional().describe(
+    "Fallback agent version the step selects for itself, when it selects one.",
   ),
   files: WorkflowStepFilesSchema.optional().describe(
     "The files section the step declared, carried so the session claim mints its read and write scopes; absent means the O44 and O45 defaults.",

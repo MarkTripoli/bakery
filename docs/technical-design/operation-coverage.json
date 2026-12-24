@@ -722,6 +722,10 @@
         "module": "mcp",
         "migration": "apps/server/src/modules/mcp/migrations/bakery/0261_mcp_connection_management.sql"
       },
+      "model_fallbacks": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0481_model_fallback.sql"
+      },
       "member": {
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0001_better_auth.sql"

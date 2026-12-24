@@ -897,6 +897,20 @@ export async function repositoryAgentBindings(
   return config?.agentBindings;
 }
 
+export async function repositoryFallbackAgentBindings(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string | null,
+): Promise<Readonly<Record<string, string>> | undefined> {
+  if (repositoryId === null) return undefined;
+  const { config } = await readRepository(
+    transaction,
+    organizationId,
+    repositoryId,
+  );
+  return config?.fallbackAgentBindings;
+}
+
 async function readRepository(
   transaction: PgTransactionClient,
   organizationId: string,

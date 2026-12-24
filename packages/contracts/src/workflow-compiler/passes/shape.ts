@@ -108,6 +108,7 @@ const ROOT_KEYS: ReadonlySet<string> = new Set([
   "inputs",
   "limits",
   "agents",
+  "fallbackAgents",
   "cancel",
   "outputs",
   "tools",
@@ -118,6 +119,7 @@ const ACTION_KEYS: ReadonlySet<string> = new Set([
   ...NODE_BASE_KEYS,
   "uses",
   "with",
+  "fallbackAgentVersionId",
   "skills",
   "role",
   "tools",
@@ -1009,6 +1011,21 @@ function shapeAction(
     );
     failed = true;
   }
+
+  let fallbackAgentVersionId: string | undefined;
+  if (Object.hasOwn(raw, "fallbackAgentVersionId")) {
+    const selected = raw["fallbackAgentVersionId"];
+    const where = [...path, "fallbackAgentVersionId"];
+    if (typeof selected !== "string" || !AGENT_VERSION_ID.test(selected)) {
+      report(context, where, "agent_binding_invalid");
+      failed = true;
+    } else if (registry && !registry.capabilities.includes("model")) {
+      report(context, where, "step_agent_version_forbidden");
+      failed = true;
+    } else {
+      fallbackAgentVersionId = selected.toLowerCase();
+    }
+  }
   let declared: string[] = [];
   if (Object.hasOwn(raw, "requires")) {
     const parsed = readStringSet(
@@ -1182,6 +1199,9 @@ function shapeAction(
   };
   if (condition) node.if = condition;
   if (agentVersionId) node.agentVersionId = agentVersionId;
+  if (fallbackAgentVersionId) {
+    node.fallbackAgentVersionId = fallbackAgentVersionId;
+  }
   if (skills) node.skills = skills;
   if (role) node.role = role;
   if (tools && tools.length > 0) node.tools = tools;
@@ -2927,8 +2947,8 @@ function shapeLimits(
 function shapeAgents(
   context: Context,
   raw: unknown,
+  path: Path = ["agents"],
 ): WorkflowSemanticDocument["agents"] | undefined {
-  const path: Path = ["agents"];
   const agents: WorkflowSemanticDocument["agents"] = Object.create(null);
   if (raw === undefined) return agents;
   if (!isPlainObject(raw)) {
@@ -3076,6 +3096,9 @@ export function shapeWorkflow(
     : Object.create(null) as WorkflowSemanticDocument["inputs"];
   const limits = shapeLimits(context, root["limits"]);
   const agents = shapeAgents(context, root["agents"]);
+  const fallbackAgents = shapeAgents(context, root["fallbackAgents"], [
+    "fallbackAgents",
+  ]);
   let cancel: "stop-started-actions" | undefined;
   if (Object.hasOwn(root, "cancel")) {
     if (root["cancel"] === "stop-started-actions") {
@@ -3108,6 +3131,9 @@ export function shapeWorkflow(
     agents,
     steps,
   };
+  if (fallbackAgents && Object.keys(fallbackAgents).length > 0) {
+    document.fallbackAgents = fallbackAgents;
+  }
   if (cancel) document.cancel = cancel;
   if (outputs && Object.keys(outputs).length > 0) document.outputs = outputs;
   if (tools && Object.keys(tools).length > 0) document.tools = tools;

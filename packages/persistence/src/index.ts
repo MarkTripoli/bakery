@@ -7,6 +7,7 @@ export {
   type FrozenActionBinding,
   isAgentVersionSelector,
   projectionOutputOf,
+  selectFallbackAgentVersion,
   selectStepAgentVersion,
   workflowActionBinding,
   workflowActionCapabilities,

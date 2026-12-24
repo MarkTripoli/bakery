@@ -74,6 +74,8 @@ import {
   type EndedRun,
   endTaskWithRun,
 } from "../work/run-end.ts";
+import { fallbackPinForStep } from "../work/fallback-agents.ts";
+import { switchToFallbackModel } from "../execution/model-fallback.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
 import { readUndeliveredReason } from "../work/undelivered-reason.ts";
 import {
@@ -4009,6 +4011,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         await transaction.query(
           "release savepoint workflow_budget_reservation",
         );
+        const fallbackPin = fallbackPinForStep(row.runSnapshot, row.stepKey);
         const createdJob = await transaction.query<{ id: string }>(
           `insert into bakery.jobs (
              organization_id, run_step_id, action, input, status,
@@ -4017,10 +4020,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
              repository_profile_revision, repository_profile_digest,
              observation_id, observation_digest, base_revision, requirements,
              agent_version_id, agent_config, skill_refs, billing,
-             installation_reservation_id, context_inputs
+             installation_reservation_id, context_inputs, fallback_pin
            ) values ($1, $2, $3, $4::jsonb, 'queued', now(), 0, $5,
                      $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb,
-                     $15, $16::jsonb, $17::jsonb, $18::jsonb, $19, $20::jsonb)
+                     $15, $16::jsonb, $17::jsonb, $18::jsonb, $19, $20::jsonb,
+                     $21::jsonb)
            on conflict (run_step_id, action) do nothing
            returning id`,
           [
@@ -4053,6 +4057,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
             JSON.stringify(agent?.config.billing ?? null),
             budgetReservation?.installationReservationId ?? null,
             JSON.stringify(stepInputs.inputs),
+            fallbackPin === null ? null : JSON.stringify(fallbackPin),
           ],
         );
         const newJobId = createdJob.rows[0]?.id;
@@ -4136,6 +4141,20 @@ export function createBakeryPostgresWorkflowRepository(options: {
             admitted.jobId,
             { enqueue: true },
           );
+        }
+        if (newJobId !== undefined && fallbackPin !== null) {
+          await switchToFallbackModel(transaction, {
+            organizationId: row.organizationId,
+            jobId: newJobId,
+            attemptId: null,
+            principalId: null,
+            usageSettled: false,
+            onlyIfBlocked: true,
+            announceRun: false,
+            budgetPolicy: options.budgetPolicy,
+            requestId: `model-fallback:${newJobId}`,
+            traceId: row.originalTraceId ?? crypto.randomUUID(),
+          });
         }
         return {
           key,

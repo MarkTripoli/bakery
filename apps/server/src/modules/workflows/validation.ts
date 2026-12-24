@@ -24,6 +24,7 @@ import {
   type AgentVersionSelection,
   resolveAgentVersionSelections,
 } from "../work/agent-run-admission.ts";
+import { resolveFallbackAgent } from "../work/fallback-agents.ts";
 import {
   extractFixedWorkflowSteps,
   workflowRequiresRepository,
@@ -698,6 +699,8 @@ type BindingTarget = Readonly<{
   requires: readonly string[] | undefined;
   stepAgentVersionId: string | null;
   workflowAgentVersionId: string | null;
+  stepFallbackAgentVersionId?: string;
+  workflowFallbackAgentVersionId?: string;
   path: readonly (string | number)[];
 }>;
 
@@ -727,6 +730,13 @@ async function bindingTargets(
           : []
       ),
     );
+    const stepFallbacks = new Map(
+      compiled.result.plan.steps.map((step) => [
+        step.qualifiedId,
+        step.fallbackAgentVersionId,
+      ]),
+    );
+    const fallbackAgents = compiled.result.document.fallbackAgents ?? {};
     return compiled.actionSites.map((site, position) => ({
       key: site.qualifiedId,
       action: site.action,
@@ -734,6 +744,8 @@ async function bindingTargets(
       requires: site.requires,
       stepAgentVersionId: stepAgents.get(site.qualifiedId) ?? null,
       workflowAgentVersionId: agents[site.action] ?? null,
+      stepFallbackAgentVersionId: stepFallbacks.get(site.qualifiedId),
+      workflowFallbackAgentVersionId: fallbackAgents[site.action],
       path: site.path,
     }));
   }
@@ -749,6 +761,43 @@ async function bindingTargets(
     }));
   } catch {
     return [];
+  }
+}
+
+async function checkFallbackBindings(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  steps: readonly BindingTarget[],
+  primaries: Awaited<ReturnType<typeof resolveAgentVersionSelections>>,
+  errors: WorkflowValidationIssue[],
+): Promise<void> {
+  for (const step of steps) {
+    const agentVersionId = step.stepFallbackAgentVersionId ??
+      step.workflowFallbackAgentVersionId;
+    if (agentVersionId === undefined || errors.length >= MAX_ISSUES) continue;
+    let required: string[];
+    try {
+      required = actionCapabilities(step.action, step.requires);
+    } catch {
+      continue;
+    }
+    if (!required.includes("model")) continue;
+    try {
+      await resolveFallbackAgent(transaction, organizationId, {
+        agentVersionId,
+        primary: primaries[step.key],
+        required,
+      });
+    } catch (error) {
+      const mapped = bindingIssue(
+        step.stepFallbackAgentVersionId === undefined
+          ? pointer("fallbackAgents", step.action)
+          : pointer(...step.path, "fallbackAgentVersionId"),
+        error,
+      );
+      if (mapped === null) throw error;
+      errors.push(mapped);
+    }
   }
 }
 
@@ -873,6 +922,19 @@ export async function validateWorkflowBindings(
         bindings: Object.freeze([]),
       });
     }
+  }
+  await checkFallbackBindings(
+    transaction,
+    organizationId,
+    steps,
+    resolved,
+    errors,
+  );
+  if (errors.length > 0) {
+    return Object.freeze({
+      errors: Object.freeze(errors),
+      bindings: Object.freeze([]),
+    });
   }
   const bindings: WorkflowStepBindingReport[] = [
     ...selections.map((selection) => {

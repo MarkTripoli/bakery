@@ -76,7 +76,16 @@ import {
 } from "@bakery/persistence";
 import { finalizeOutputTranscript } from "./output-transcript.ts";
 import { withServerWrittenDocument } from "./step-record.ts";
-import { recordAttemptRouteEvidence } from "./attempt-route-evidence.ts";
+import {
+  classifyAttemptFault,
+  recordAttemptRouteEvidence,
+} from "./attempt-route-evidence.ts";
+import {
+  type ModelFallbackRequest,
+  switchBlockedQueuedJobs,
+  switchToFallbackModel,
+} from "./model-fallback.ts";
+import type { PgTransactionClient } from "../../platform/database.ts";
 import { applyAccountSwitchingRules } from "./account-switch.ts";
 import { markHarnessSignedOutOnLoginExpiry } from "./attempt-sign-in-expiry.ts";
 
@@ -206,6 +215,19 @@ export async function renewLease(
     );
   }
   return jsonResponse(result.response, 200, result.replayed);
+}
+
+async function fallBackOnQuotaStop(
+  transaction: PgTransactionClient,
+  failed: Omit<ModelFallbackRequest, "onlyIfBlocked" | "announceRun">,
+): Promise<boolean> {
+  const switched = await switchToFallbackModel(transaction, {
+    ...failed,
+    onlyIfBlocked: false,
+    announceRun: true,
+  });
+  await switchBlockedQueuedJobs(transaction, failed);
+  return switched;
 }
 
 /**
@@ -620,7 +642,21 @@ export async function resultRoute(
             })
             : null;
         const switchedAccount = accountSwitch?.routeContinuationId != null;
-        const retryQueued = (mayRequeue || switchedAccount) &&
+        const switchedModel = !switchedAccount && !coordinatorJob &&
+          resultInput.status === "failed" &&
+          classifyAttemptFault(faultPayload)?.reason === "quota_exhausted" &&
+          await fallBackOnQuotaStop(transaction, {
+            organizationId: attempt.organization_id,
+            jobId: attempt.job_id,
+            attemptId: attempt.id,
+            principalId: identity.host.principal_id,
+            usageSettled,
+            budgetPolicy: options.budget,
+            requestId: metadata.requestId,
+            traceId: metadata.traceId,
+          });
+        const retryQueued =
+          (mayRequeue || switchedAccount || switchedModel) &&
           await requeueRetryableAttemptFailure(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,
@@ -634,6 +670,7 @@ export async function resultRoute(
             faultCode: typeof faultPayload?.code === "string"
               ? faultPayload.code
               : undefined,
+            modelFallback: switchedModel,
           });
         const refusal =
           retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"

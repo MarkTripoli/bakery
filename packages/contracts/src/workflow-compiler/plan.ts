@@ -55,6 +55,9 @@ function pushStep(
       ...(node.agentVersionId === undefined
         ? {}
         : { agentVersionId: node.agentVersionId }),
+      ...(node.fallbackAgentVersionId === undefined
+        ? {}
+        : { fallbackAgentVersionId: node.fallbackAgentVersionId }),
       ...(node.files === undefined ? {} : { files: node.files }),
       ...(node.workspace === undefined ? {} : { workspace: node.workspace }),
       timeoutMs: node.timeoutMs,

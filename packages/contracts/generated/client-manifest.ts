@@ -50436,6 +50436,33 @@ export const clientManifest = {
                 "description": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
                 "type": "string",
                 "maxLength": 120
+              },
+              "fallbackFromModel": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model the step was on when a usage limit made it switch; absent when it never switched."
+              },
+              "fallbackToModel": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model the step switched to after that usage limit; absent when it never switched."
+              },
+              "fallbackResetsAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC timestamp when the usage limit that caused the switch resets; absent when unknown or when the step never switched."
+              },
+              "restartAgentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "On a step a usage limit stopped: a ready agent on another model to restart the run with; absent when none qualifies."
+              },
+              "restartModel": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model of the agent named by restartAgentId."
               }
             },
             "required": [
@@ -70832,6 +70859,33 @@ export const clientManifest = {
           "description": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
           "type": "string",
           "maxLength": 120
+        },
+        "fallbackFromModel": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Model the step was on when a usage limit made it switch; absent when it never switched."
+        },
+        "fallbackToModel": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Model the step switched to after that usage limit; absent when it never switched."
+        },
+        "fallbackResetsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the usage limit that caused the switch resets; absent when unknown or when the step never switched."
+        },
+        "restartAgentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "On a step a usage limit stopped: a ready agent on another model to restart the run with; absent when none qualifies."
+        },
+        "restartModel": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Model of the agent named by restartAgentId."
         }
       },
       "required": [

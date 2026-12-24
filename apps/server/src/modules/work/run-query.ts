@@ -38,6 +38,7 @@ import {
 } from "../workflow-adapter/step-passes.ts";
 import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
 import { loadRepairAllowances } from "../delivery/repair-tries.ts";
+import { findQuotaRestartAgent } from "./default-agents.ts";
 import { withSeatDeciders } from "./person-seat.ts";
 import { opensTaskTarget } from "../knowledge/derived-file-access.ts";
 import {
@@ -245,12 +246,22 @@ const RUN_STEP_AWAITS_MACHINE_COLUMN = "(run_steps.status = 'running' " +
   "and claimed.status in ('leased', 'running', 'awaiting_reconciliation'))) " +
   "as awaits_machine";
 
+const RUN_STEP_MODEL_FALLBACK_COLUMN = "(select json_build_object(" +
+  "'fromModel', fallback.from_model, 'toModel', fallback.to_model, " +
+  "'resetsAt', fallback.resets_at) " +
+  "from bakery.model_fallbacks fallback " +
+  "where fallback.organization_id = run_steps.organization_id " +
+  "and fallback.run_step_id = run_steps.id " +
+  "order by fallback.created_at desc, fallback.id desc limit 1) " +
+  "as model_fallback";
+
 export const RUN_STEP_COLUMNS =
   "id, run_id, step_key, position, iteration, status, input, output, error, " +
   "started_at, finished_at, created_at, updated_at, version, " +
   RUN_STEP_HANDOFF_MANIFEST_COLUMN + ", " + RUN_STEP_SEAT_MEMORY_COLUMN +
   ", " + RUN_STEP_CHILD_RUN_COLUMN + ", " + RUN_STEP_WAITING_REASON_COLUMN +
-  ", " + RUN_STEP_AWAITS_MACHINE_COLUMN;
+  ", " + RUN_STEP_AWAITS_MACHINE_COLUMN + ", " +
+  RUN_STEP_MODEL_FALLBACK_COLUMN;
 
 const STEP_WAITING_FOR_MACHINE_REASON = "waiting_for_machine";
 
@@ -321,6 +332,11 @@ export type RunStepRow = {
   child_run?: ChildRunRow | null;
   waiting_reason?: string | null;
   awaits_machine?: boolean | null;
+  model_fallback?: {
+    fromModel: string;
+    toModel: string;
+    resetsAt: string | null;
+  } | null;
 };
 
 export type ChildRunRow = {
@@ -513,7 +529,50 @@ export function toRunStep(row: RunStepRow): RunStepOutput {
     seatMemory: toStepSeatMemory(row.seat_memory),
     childRun: toStepChildRun(row.child_run),
     ...(waiting.reason === undefined ? {} : { waitingReason: waiting.reason }),
+    ...toStepModelFallback(row.model_fallback),
   };
+}
+
+function toStepModelFallback(
+  value: RunStepRow["model_fallback"],
+): Pick<
+  RunStepOutput,
+  "fallbackFromModel" | "fallbackToModel" | "fallbackResetsAt"
+> {
+  if (value === null || value === undefined) return {};
+  return {
+    fallbackFromModel: value.fromModel,
+    fallbackToModel: value.toModel,
+    ...(value.resetsAt === null
+      ? {}
+      : { fallbackResetsAt: toIso(value.resetsAt) }),
+  };
+}
+
+export async function withQuotaRestart(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  steps: readonly RunStepOutput[],
+): Promise<RunStepOutput[]> {
+  const offered: RunStepOutput[] = [];
+  for (const step of steps) {
+    const restart = step.status === "failed" && isQuotaStop(step.error)
+      ? await findQuotaRestartAgent(transaction, organizationId, step.id)
+      : null;
+    offered.push(
+      restart === null ? step : {
+        ...step,
+        restartAgentId: restart.agentId,
+        restartModel: restart.model,
+      },
+    );
+  }
+  return offered;
+}
+
+function isQuotaStop(error: unknown): boolean {
+  return error !== null && typeof error === "object" &&
+    (error as { code?: unknown }).code === "quota_exceeded";
 }
 
 function stepWaiting(
@@ -906,7 +965,7 @@ export function createRunQueryHandlers(secret: string) {
       const readable = await readableRunSteps(
         context,
         { id: runId, taskId: run.task_id },
-        items,
+        await withQuotaRestart(transaction, organizationId, items),
       );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true

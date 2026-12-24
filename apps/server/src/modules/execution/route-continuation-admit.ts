@@ -11,6 +11,7 @@ import {
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { postgresErrorCode } from "../../platform/postgres-errors.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { writeIntentRepin, writeJobRepin } from "./job-repin.ts";
 import {
   type CandidateRouteRow,
   ineligibleReason,
@@ -371,57 +372,23 @@ export async function admitRouteContinuationFor(
       continue;
     }
     const billing = newPinFor(job.billing);
-    if (intentId !== null) {
-      const intentUpdated = await transaction.query(
-        `update bakery.budget_action_intents
-          set provider = $3, billing_account_id = $4, model = $5,
-              billing_route = $6, pricing_metadata_snapshot = $7,
-              updated_at = clock_timestamp(), version = version + 1
-        where organization_id = $1 and id = $2 and status = 'held'`,
-        [
-          organizationId,
-          intentId,
-          target.provider,
-          account.billing_identity,
-          target.model,
-          targetRoute,
-          snapshot!.pricing_metadata_snapshot,
-        ],
-      );
-      const callUpdated = await transaction.query(
-        `update bakery.provider_call_intents
-          set provider = $3, billing_account_id = $4, model = $5,
-              billing_type = $6, pricing_snapshot_id = $7,
-              pricing_metadata_snapshot = $8,
-              updated_at = clock_timestamp(), version = version + 1
-        where organization_id = $1 and status = 'pending'
-          and provider_call_id is null
-          and id = (select provider_call_intent_id
-                      from bakery.budget_action_intents
-                     where organization_id = $1 and id = $2)`,
-        [
-          organizationId,
-          intentId,
-          target.provider,
-          account.billing_identity,
-          target.model,
-          targetRoute,
-          snapshot!.id,
-          snapshot!.pricing_metadata_snapshot,
-        ],
-      );
-      if (intentUpdated.rowCount !== 1 || callUpdated.rowCount !== 1) {
-        throw refuse("spend_in_flight");
-      }
-    }
-    await transaction.query(
-      `update bakery.jobs
-          set billing = $3::jsonb,
-              agent_config = jsonb_set(agent_config, '{billing}', $3::jsonb),
-              updated_at = clock_timestamp(), version = version + 1
-        where organization_id = $1 and id = $2`,
-      [organizationId, job.id, JSON.stringify(billing)],
-    );
+    if (
+      intentId !== null &&
+      !await writeIntentRepin(transaction, {
+        organizationId,
+        intentId,
+        provider: target.provider,
+        billingAccountId: account.billing_identity,
+        model: target.model,
+        billingRoute: targetRoute,
+        snapshot: snapshot!,
+      })
+    ) throw refuse("spend_in_flight");
+    await writeJobRepin(transaction, {
+      organizationId,
+      jobId: job.id,
+      billing,
+    });
   }
 
   // 8. The run's version moves, so a second submission naming the old version is

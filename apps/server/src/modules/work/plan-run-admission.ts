@@ -24,6 +24,7 @@ import {
   type FrozenStepAgents,
   resolveAgentVersionSelections,
 } from "./agent-run-admission.ts";
+import { type FallbackPins, resolvePlanFallbacks } from "./fallback-agents.ts";
 
 /**
  * What admitting a compiled plan run reads from the organization before any
@@ -45,6 +46,7 @@ export type PlanAdmission = Readonly<{
   agents: Readonly<Record<string, FrozenStepAgent>>;
   /** The agent each action falls back to when a step names none. */
   actionAgents: Readonly<Record<string, string>>;
+  fallbacks: FallbackPins;
 }>;
 
 function conflict(reason: string): never {
@@ -58,6 +60,7 @@ export async function resolvePlanAdmission(
     definition: unknown;
     requiresRepository: boolean;
     profileAgentBindings: Readonly<Record<string, string>> | undefined;
+    profileFallbackAgentBindings?: Readonly<Record<string, string>>;
     agentId?: string;
   },
 ): Promise<PlanAdmission> {
@@ -125,7 +128,15 @@ export async function resolvePlanAdmission(
   for (const agent of Object.values(stepAgents)) {
     agents[agent.agentVersionId] = agent;
   }
+  const fallbacks = await resolvePlanFallbacks(transaction, {
+    organizationId: options.organizationId,
+    document,
+    stepAgents,
+    sites: actionSites,
+    profileFallbackAgentBindings: options.profileFallbackAgentBindings,
+  });
   return Object.freeze({
+    fallbacks,
     document,
     sites: actionSites,
     stepAgents,
