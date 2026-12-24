@@ -86,8 +86,7 @@ export async function fakeClaudeLogin(
         await readFile(join(folder, ".credentials.json"), "utf8"),
       );
       const name = tokenName(login.claudeAiOauth.refreshToken);
-      const exists = (path: string) =>
-        stat(path).then(() => true, () => false);
+      const exists = (path: string) => stat(path).then(() => true, () => false);
       return await exists(join(issued, name)) &&
         !await exists(join(used, name));
     },

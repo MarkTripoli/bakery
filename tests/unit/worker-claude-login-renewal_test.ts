@@ -23,8 +23,8 @@ async function withDirectory(
 function runCli(executable: string, configDirectory: string): Promise<boolean> {
   return new Promise((resolve) => {
     execFile(
-      executable,
-      [],
+      process.execPath,
+      [executable],
       { env: { CLAUDE_CONFIG_DIR: configDirectory } },
       (error) => resolve(error === null),
     );
