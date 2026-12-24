@@ -453,9 +453,8 @@ function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
           </span>
           {row.model === null
             ? null
-            : (
-              <span className="text-xs text-muted-foreground">{row.model}</span>
-            )}
+            : <span className="text-xs text-muted-foreground">{row.model}
+            </span>}
           {row.key === "total" || row.billingType === ""
             ? null
             : (
