@@ -636,6 +636,9 @@ export function createApp(options: {
           options.pgDatabase,
           installationTokenBroker,
         ),
+        connectedRepositories: githubConnectedRepositories(
+          installationTokenBroker,
+        ),
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,
