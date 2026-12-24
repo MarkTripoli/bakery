@@ -497,6 +497,11 @@ export async function resultRoute(
           lastEventSeq: resultInput.localSeq,
         });
         const coordinatorJob = jobRow.action === COORDINATOR_TURN_ACTION;
+        const quotaStop = resultInput.status === "failed" &&
+          classifyAttemptFault(faultPayload)?.reason === "quota_exhausted";
+        let recordHeldQuotaUsage:
+          | ((heldReservationId: string | null) => Promise<void>)
+          | undefined;
         if (resultInput.usage) {
           if (coordinatorJob) {
             throw new StandardError({
@@ -530,7 +535,16 @@ export async function resultRoute(
             resultEventId: eventId,
             receipt: resultInput.usage,
           };
-          if (jobRow.installationReservationId) {
+          if (jobRow.installationReservationId && quotaStop) {
+            const receipt = resultInput.usage;
+            recordHeldQuotaUsage = (heldReservationId) =>
+              recordUnreservedUsage(transaction, {
+                ...authority,
+                receipt,
+                billing: jobRow.billing,
+                heldReservationId,
+              });
+          } else if (jobRow.installationReservationId) {
             await settleWorkflowAction(transaction, {
               ...authority,
               installationReservationId: jobRow.installationReservationId,
@@ -642,9 +656,11 @@ export async function resultRoute(
             })
             : null;
         const switchedAccount = accountSwitch?.routeContinuationId != null;
+        await recordHeldQuotaUsage?.(
+          switchedAccount ? null : jobRow.installationReservationId,
+        );
         const switchedModel = !switchedAccount && !coordinatorJob &&
-          resultInput.status === "failed" &&
-          classifyAttemptFault(faultPayload)?.reason === "quota_exhausted" &&
+          quotaStop &&
           await fallBackOnQuotaStop(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,
@@ -664,7 +680,8 @@ export async function resultRoute(
             placementFault: isPlacementFault(faultPayload?.code),
             busyFault: isBusyFault(faultPayload?.code),
             documentRefusal: isDocumentRefusal(faultPayload?.code),
-            usageRecorded: resultInput.usage !== undefined,
+            usageRecorded: resultInput.usage !== undefined &&
+              recordHeldQuotaUsage === undefined,
             faultCode: typeof faultPayload?.code === "string"
               ? faultPayload.code
               : undefined,

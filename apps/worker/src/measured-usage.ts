@@ -150,6 +150,13 @@ function total(values: readonly (number | null)[]): number | null {
   );
 }
 
+function isQuotaStop(outcome: ExecutionOutcome): boolean {
+  if (outcome.status !== "failed") return false;
+  const fault = outcome.fault;
+  return typeof fault === "object" && fault !== null && !Array.isArray(fault) &&
+    fault.code === "quota_exceeded";
+}
+
 export function createProviderRunMeter() {
   const runs: ProviderRunFigures[] = [];
   return {
@@ -162,7 +169,7 @@ export function createProviderRunMeter() {
       reported: UsageReceipt | undefined,
     ): ExecutionOutcome {
       if (
-        assignment.installationReservationId ||
+        (assignment.installationReservationId && !isQuotaStop(outcome)) ||
         assignment.action === COORDINATOR_TURN_ACTION
       ) return outcome;
       const usage = reported ?? (runs.length === 0 ? undefined : usageReceipt(

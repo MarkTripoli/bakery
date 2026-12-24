@@ -1762,6 +1762,7 @@ export async function recordUnreservedUsage(
   options: UsageAuthority & {
     billing: BillingConfig | null;
     receipt: ParsedUsageReceipt;
+    heldReservationId?: string | null;
   },
 ): Promise<void> {
   const receipt = normalizeReceipt(options.receipt);
@@ -1795,7 +1796,7 @@ export async function recordUnreservedUsage(
     ...options,
     receipt,
     canonicalDigest: await budgetContentDigest({ ...options, receipt }),
-    budgetReservationId: null,
+    budgetReservationId: options.heldReservationId ?? null,
     provenance: "worker-unverified",
   });
 }

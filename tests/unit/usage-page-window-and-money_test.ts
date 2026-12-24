@@ -206,7 +206,7 @@ test("the provider table sums in the table, and the total is a row", () => {
     {
       provider: "anthropic",
       billingType: "api",
-      model: "b",
+      model: "a",
       knownCostUsd: "0.2",
       unverifiedCostUsd: "0.005",
       unknownCount: 2,
@@ -222,12 +222,12 @@ test("the provider table sums in the table, and the total is a row", () => {
       unverifiedCount: 0,
     } as never,
   ]);
-  // One row per provider and route, then the total.
   assertEquals(rows.length, 3);
   assertEquals(rows[0], {
-    key: "anthropic:api",
+    key: "anthropic:api:a",
     provider: "anthropic",
     billingType: "api",
+    model: "a",
     // 0.1 + 0.2 through floats would be 0.30000000000000004.
     knownCostUsd: "0.3",
     unverifiedCostUsd: "12.755",
@@ -243,6 +243,24 @@ test("the provider table sums in the table, and the total is a row", () => {
   // The total adds the subscription route's zero in, rather than dropping it:
   // a route that reported nothing is still a route in the table.
   assertEquals(total.subscription, false);
+});
+
+test("two models on one provider and route keep their own rows", () => {
+  const usage = (model: string) =>
+    ({
+      provider: "anthropic",
+      billingType: "subscription",
+      model,
+      knownCostUsd: "0",
+      unverifiedCostUsd: "0",
+      unknownCount: 1,
+    }) as never;
+  assertEquals(
+    providerRows([usage("claude-fable-5"), usage("claude-opus-4")]).map((
+      row,
+    ) => row.model),
+    ["claude-fable-5", "claude-opus-4", null],
+  );
 });
 
 test("subtracting money is exact: what is left of a limit, to the micro-dollar", () => {

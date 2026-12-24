@@ -106,6 +106,7 @@ export type ProviderRow = {
   readonly key: string;
   readonly provider: string;
   readonly billingType: string;
+  readonly model: string | null;
   readonly knownCostUsd: string;
   readonly unverifiedCostUsd: string;
   readonly unknownCount: number;
@@ -127,7 +128,7 @@ export function providerRows(
   let unverified = "0";
   let unknown = 0;
   for (const row of rows) {
-    const key = `${row.provider}:${row.billingType}`;
+    const key = `${row.provider}:${row.billingType}:${row.model ?? ""}`;
     const current = grouped.get(key);
     known = addDecimalStrings(known, row.knownCostUsd);
     unverified = addDecimalStrings(unverified, row.unverifiedCostUsd);
@@ -138,6 +139,7 @@ export function providerRows(
         key,
         provider: row.provider,
         billingType: row.billingType,
+        model: row.model,
         knownCostUsd: row.knownCostUsd,
         unverifiedCostUsd: row.unverifiedCostUsd,
         unknownCount: row.unknownCount,
@@ -164,6 +166,7 @@ export function providerRows(
     key: "total",
     provider: "total",
     billingType: "",
+    model: null,
     knownCostUsd: known,
     unverifiedCostUsd: unverified,
     unknownCount: unknown,

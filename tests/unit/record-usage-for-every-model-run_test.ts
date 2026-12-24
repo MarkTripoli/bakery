@@ -163,3 +163,15 @@ test("a reserved attempt is left as the executor reported it", async () => {
   );
   assertEquals(records.includes("usageFactId"), false, records);
 });
+
+test("a reserved attempt stopped by quota publishes what it measured", async () => {
+  const records = await publishedRecords(
+    {
+      ...localAssignment(),
+      installationReservationId: crypto.randomUUID(),
+    },
+    runsTwice({ status: "failed", fault: { code: "quota_exceeded" } }),
+  );
+  assert(records.includes('"inputTokens":"13"'), records);
+  assert(records.includes('"outputTokens":"24"'), records);
+});

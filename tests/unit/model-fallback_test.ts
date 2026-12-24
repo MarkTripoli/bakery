@@ -4,12 +4,17 @@ import {
   requeueRetryableAttemptFailure,
   selectFallbackAgentVersion,
 } from "@bakery/persistence";
+import {
+  createProviderRunMeter,
+  recordProviderRun,
+} from "../../apps/worker/src/measured-usage.ts";
 import { switchToFallbackModel } from "../../apps/server/src/modules/execution/model-fallback.ts";
 import {
   quotaBlockCoversAccount,
   recordQuotaBlock,
 } from "../../apps/server/src/modules/execution/quota-block.ts";
 import {
+  recordUnreservedUsage,
   settleWorkflowAction,
   workflowActionDedupeKey,
 } from "../../apps/server/src/modules/work/budget.ts";
@@ -282,22 +287,53 @@ test("with spend limits on, a stop that reported nothing keeps its hold under th
   );
 });
 
-test("with spend limits on, a settled stop reserves for the fallback and both models show usage", async () => {
+async function meteredQuotaStop() {
+  const meter = createProviderRunMeter();
+  await meter.run(() => {
+    recordProviderRun({ inputTokens: 900, outputTokens: 80, costUsd: null });
+    return Promise.resolve();
+  });
+  const outcome = meter.attach(
+    {
+      action: "harness.implement",
+      attemptId: ATTEMPT,
+      billing: PRIMARY,
+      installationReservationId: FIRST_RESERVATION,
+    } as never,
+    { status: "failed", fault: { code: "quota_exceeded" } },
+    undefined,
+  );
+  assert(outcome.usage !== undefined);
+  return outcome.usage;
+}
+
+test("with spend limits on, a quota stop keeps the first model's measured usage and funds the fallback", async () => {
   const world = fundedWorld();
-  await world.settle(receiptOf("first", PRIMARY), ATTEMPT);
+  await recordUnreservedUsage(world.transaction, {
+    organizationId: ORG,
+    runId: RUN,
+    runStepId: STEP,
+    attemptId: ATTEMPT,
+    workerHostId: "host-1",
+    workerSessionId: "session-1",
+    workerSessionGeneration: "1",
+    fence: "1",
+    resultEventId: "result-first",
+    billing: PRIMARY as never,
+    receipt: await meteredQuotaStop() as never,
+    heldReservationId: FIRST_RESERVATION,
+  });
   assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
-  assert(world.reservationId() !== FIRST_RESERVATION);
-  await world.settle(receiptOf("second", OTHER), FALLBACK_ATTEMPT);
   assertEquals(
     world.findAll(/insert into bakery\.usage_records/).map(({ values }) => [
       values[14],
+      values[16],
       values[24],
     ]),
-    [
-      ["claude-fable-5", FIRST_RESERVATION],
-      ["claude-opus-4", world.reservationId()],
-    ],
+    [["claude-fable-5", "900", FIRST_RESERVATION]],
   );
+  assertEquals(world.find(/settled_usd = settled_usd \+/), undefined);
+  assertEquals(world.intentFor(world.reservationId())?.model, "claude-opus-4");
 });
 
 function jobRow(overrides: Record<string, unknown> = {}) {
