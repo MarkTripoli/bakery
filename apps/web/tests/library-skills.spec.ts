@@ -760,6 +760,9 @@ for (
         });
       const pageScroll = () =>
         page.evaluate(() => globalThis.scrollY);
+      if (viewport.phone) {
+        await page.setViewportSize({ width: 320, height: viewport.height });
+      }
       // The tab the page opens on is fully inside the strip; a fade shows only
       // on a side that has more tabs, and never when every tab fits.
       for (
@@ -808,7 +811,7 @@ for (
       await page.goto(LIST);
       await expect(
         page.getByText(
-          "Workflows, skills and models your tasks use.",
+          "Workflows and skills your tasks use.",
         ),
       ).toBeVisible();
     });
