@@ -14,7 +14,7 @@ import {
   recordQuotaBlock,
 } from "../../apps/server/src/modules/execution/quota-block.ts";
 import {
-  recordUnreservedUsage,
+  closeStoppedActionHold,
   settleWorkflowAction,
   workflowActionDedupeKey,
 } from "../../apps/server/src/modules/work/budget.ts";
@@ -134,14 +134,28 @@ function receiptOf(providerCallId: string, billing: Billing) {
   };
 }
 
-function fundedWorld() {
+function fundedWorld(...overrides: readonly Answer[]) {
   let reservationId = FIRST_RESERVATION;
   let receipt = receiptOf("first", PRIMARY);
   let attemptId = ATTEMPT;
   const intents = new Map([
     [FIRST_RESERVATION, heldIntent(FIRST_RESERVATION, PRIMARY)],
   ]);
+  const closeIntent = (status: string): Answer => [
+    new RegExp(
+      `update bakery\\.budget_action_intents\\s+set status = '${status}'`,
+    ),
+    (values) => {
+      for (const intent of intents.values()) {
+        if (intent.id === values[1]) intent.status = status;
+      }
+      return [];
+    },
+  ];
   const fake = fakeTransaction([
+    ...overrides,
+    closeIntent("settled"),
+    closeIntent("released"),
     [
       /as switched/,
       () => [
@@ -226,11 +240,14 @@ function fundedWorld() {
       fence: "1",
       runStepId: STEP,
       installationReservationId: reservationId,
+      replacedByFallback: attemptId === ATTEMPT &&
+        reservationId !== FIRST_RESERVATION,
     }]],
   ]);
   const settle = async (
     spent: ReturnType<typeof receiptOf>,
     spentBy: string,
+    heldBy: string = reservationId,
   ) => {
     receipt = spent;
     attemptId = spentBy;
@@ -238,7 +255,7 @@ function fundedWorld() {
       organizationId: ORG,
       runId: RUN,
       runStepId: STEP,
-      installationReservationId: reservationId,
+      installationReservationId: heldBy,
       attemptId,
       workerHostId: "host-1",
       workerSessionId: "session-1",
@@ -265,7 +282,114 @@ const FUNDED_REQUEST = () => ({
   } as never,
 });
 
-test("with spend limits on, a stop that reported nothing keeps its hold under the first model", async () => {
+type FundedWorld = ReturnType<typeof fundedWorld>;
+
+function closeFirstHold(
+  world: FundedWorld,
+  receipt?: Readonly<Record<string, unknown>>,
+) {
+  const stopped = {
+    organizationId: ORG,
+    runId: RUN,
+    runStepId: STEP,
+    attemptId: ATTEMPT,
+  };
+  return closeStoppedActionHold(world.transaction, {
+    ...stopped,
+    installationReservationId: FIRST_RESERVATION,
+    usage: receipt === undefined ? undefined : {
+      ...stopped,
+      workerHostId: "host-1",
+      workerSessionId: "session-1",
+      workerSessionGeneration: "1",
+      fence: "1",
+      resultEventId: "result-first",
+      receipt: receipt as never,
+    },
+  });
+}
+
+const settledSpend = (world: FundedWorld) =>
+  world.findAll(/settled_usd = settled_usd \+/).map(({ values }) => values);
+
+const releasedSpend = (world: FundedWorld) =>
+  world.findAll(/set reserved_usd = reserved_usd - \$2::numeric,\s+updated_at/)
+    .map(({ values }) => values);
+
+const newHolds = (world: FundedWorld) =>
+  world.findAll(/set reserved_usd = reserved_usd \+/);
+
+const FIRST_ACCOUNTS = [
+  `account-${FIRST_RESERVATION}`,
+  `account-run-${FIRST_RESERVATION}`,
+];
+
+test("with spend limits on, a stop with a fallback settles the first spend and funds the fallback on its own", async () => {
+  const world = fundedWorld();
+  assertEquals(
+    await closeFirstHold(world, receiptOf("first", PRIMARY)),
+    "settled",
+  );
+  assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
+  assertEquals(
+    settledSpend(world),
+    FIRST_ACCOUNTS.map((account) => [account, "1", "0.25"]),
+  );
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "settled");
+  assert(world.reservationId() !== FIRST_RESERVATION);
+  assertEquals(world.intentFor(world.reservationId())?.status, "held");
+  assertEquals(newHolds(world).length, 2);
+});
+
+test("with spend limits on, a stop without a fallback settles once however often it is delivered", async () => {
+  const world = fundedWorld();
+  const receipt = receiptOf("first", PRIMARY);
+  assertEquals(await closeFirstHold(world, receipt), "settled");
+  assertEquals(await closeFirstHold(world, receipt), "settled");
+  assertEquals(
+    settledSpend(world),
+    FIRST_ACCOUNTS.map((account) => [account, "1", "0.25"]),
+  );
+  assertEquals(world.findAll(/insert into bakery\.usage_records/).length, 1);
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "settled");
+  assertEquals(newHolds(world), []);
+});
+
+test("a stop that spent nothing releases the first hold before the fallback reserves", async () => {
+  const world = fundedWorld();
+  assertEquals(await closeFirstHold(world), "released");
+  assertEquals(
+    releasedSpend(world),
+    FIRST_ACCOUNTS.map((account) => [account, "1"]),
+  );
+  assertEquals(settledSpend(world), []);
+  assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "released");
+  assertEquals(world.intentFor(world.reservationId())?.status, "held");
+});
+
+test("a stop without a usage report keeps a hold that may have paid for something", async () => {
+  const world = fundedWorld([
+    /from bakery\.job_attempts stopped/,
+    () => [{}],
+  ]);
+  assertEquals(await closeFirstHold(world), "held");
+  assertEquals(releasedSpend(world), []);
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "held");
+});
+
+test("a late provider cost still settles the first hold after the switch", async () => {
+  const world = fundedWorld();
+  assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
+  await world.settle(
+    receiptOf("first", PRIMARY),
+    ATTEMPT,
+    FIRST_RESERVATION,
+  );
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "settled");
+});
+
+test("with spend limits on, the fallback's spend is recorded against its own hold", async () => {
   const world = fundedWorld();
   assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
   const fallbackReservation = world.reservationId();
@@ -307,22 +431,9 @@ async function meteredQuotaStop() {
   return outcome.usage;
 }
 
-test("with spend limits on, a quota stop keeps the first model's measured usage and funds the fallback", async () => {
+test("with spend limits on, a quota stop of unknown cost keeps its hold and still funds the fallback", async () => {
   const world = fundedWorld();
-  await recordUnreservedUsage(world.transaction, {
-    organizationId: ORG,
-    runId: RUN,
-    runStepId: STEP,
-    attemptId: ATTEMPT,
-    workerHostId: "host-1",
-    workerSessionId: "session-1",
-    workerSessionGeneration: "1",
-    fence: "1",
-    resultEventId: "result-first",
-    billing: PRIMARY as never,
-    receipt: await meteredQuotaStop() as never,
-    heldReservationId: FIRST_RESERVATION,
-  });
+  assertEquals(await closeFirstHold(world, await meteredQuotaStop()), "held");
   assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
   assertEquals(
     world.findAll(/insert into bakery\.usage_records/).map(({ values }) => [
@@ -332,7 +443,8 @@ test("with spend limits on, a quota stop keeps the first model's measured usage 
     ]),
     [["claude-fable-5", "900", FIRST_RESERVATION]],
   );
-  assertEquals(world.find(/settled_usd = settled_usd \+/), undefined);
+  assertEquals(settledSpend(world), []);
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "held");
   assertEquals(world.intentFor(world.reservationId())?.model, "claude-opus-4");
 });
 
@@ -606,7 +718,10 @@ test("the restart offers a ready agent on another, unblocked model", async () =>
         harness: "claude_code",
         model: "claude-fable-5",
       }]],
-      [/order by name, id/, () => [{ id: AGENT }]],
+      [/from bakery\.agent_definitions definition/, () => [{
+        id: AGENT,
+        name: "Opus",
+      }]],
       [/select name, enabled, active_version_id/, () => [{
         name: "Opus",
         enabled: true,
@@ -636,4 +751,61 @@ test("the restart offers a ready agent on another, unblocked model", async () =>
     ),
     null,
   );
+});
+
+test("the restart finds the only ready agent even when it comes last among many", async () => {
+  const agentsNamed = (count: number, harness: string, model: string) =>
+    Array.from({ length: count }, (_, index) => ({
+      name: `${model}-${String(index).padStart(2, "0")}`,
+      harness,
+      config: { harness, billing: { ...OTHER, model } },
+    }));
+  const agents = [
+    ...agentsNamed(30, "codex", "a-codex"),
+    ...agentsNamed(30, "claude_code", "claude-fable-5"),
+    ...agentsNamed(30, "claude_code", "claude-sonnet-4"),
+    ...agentsNamed(1, "claude_code", "z-ready"),
+  ].map((agent, index) => ({
+    ...agent,
+    id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+  }));
+  const versions = new Map<string, unknown>();
+  for (const { id, config } of agents) {
+    const digest = await sha256Hex(canonicalJson(config));
+    versions.set(id, {
+      id,
+      revision: 1,
+      config,
+      digest,
+      agent_enabled: true,
+    });
+  }
+  const { transaction } = fakeTransaction([
+    blocks("claude-sonnet-4"),
+    [/as harness/, () => [{
+      harness: "claude_code",
+      model: "claude-fable-5",
+    }]],
+    [
+      /from bakery\.agent_definitions definition/,
+      ([, harness, model, afterName, , limit]) =>
+        agents.filter((agent) =>
+          agent.harness === harness && agent.config.billing.model !== model &&
+          (afterName === null || agent.name > String(afterName))
+        ).slice(0, Number(limit)),
+    ],
+    [/select name, enabled, active_version_id/, ([, id]) => [{
+      name: "agent",
+      enabled: true,
+      active_version_id: id,
+    }]],
+    [
+      /from bakery\.agent_versions version/,
+      ([, ids]) => (ids as string[]).map((id) => versions.get(id)),
+    ],
+  ]);
+  assertEquals(await findQuotaRestartAgent(transaction, ORG, STEP), {
+    agentId: agents.at(-1)!.id,
+    model: "z-ready",
+  });
 });

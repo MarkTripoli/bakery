@@ -302,33 +302,63 @@ export async function findQuotaRestartAgent(
     [organizationId, runStepId],
   )).rows[0];
   if (!stopped?.harness || !stopped.model) return null;
-  const candidates = (await transaction.query<{ id: string }>(
-    `select id from bakery.agent_definitions
-      where organization_id = $1 and enabled and active_version_id is not null
-      order by name, id
-      limit $2`,
-    [organizationId, RESTART_CANDIDATE_LIMIT],
-  )).rows;
-  for (const { id } of candidates) {
-    const verdict = await judgeDefaultAgent(transaction, organizationId, id);
-    if (verdict?.state !== "ready") continue;
-    const { harness, billing } = verdict.agent.config;
-    if (
-      harness !== stopped.harness || billing === undefined ||
-      billing.model === stopped.model
-    ) continue;
-    const blockedUntil = await activeQuotaBlockEnd(transaction, {
-      organizationId,
-      agent: {
-        harness,
-        billingAccountId: billing.billingAccountId,
-        model: billing.model,
-      },
-      now: new Date(),
-    });
-    if (blockedUntil === null) return { agentId: id, model: billing.model };
-  }
+  let after: RestartCandidate | undefined;
+  do {
+    const page = await transaction.query<RestartCandidate>(
+      `select definition.id, definition.name
+         from bakery.agent_definitions definition
+         join bakery.agent_versions version
+           on version.organization_id = definition.organization_id
+          and version.id = definition.active_version_id
+        where definition.organization_id = $1 and definition.enabled
+          and version.config->>'harness' = $2
+          and version.config->'billing'->>'model' <> $3
+          and ($4::text is null
+            or (definition.name, definition.id) > ($4::text, $5::uuid))
+        order by definition.name, definition.id
+        limit $6`,
+      [
+        organizationId,
+        stopped.harness,
+        stopped.model,
+        after?.name ?? null,
+        after?.id ?? null,
+        RESTART_CANDIDATE_LIMIT,
+      ],
+    );
+    const candidates: RestartCandidate[] = page.rows;
+    for (const { id } of candidates) {
+      const model = await restartableModel(transaction, organizationId, id);
+      if (model !== null) return { agentId: id, model };
+    }
+    after = candidates.length < RESTART_CANDIDATE_LIMIT
+      ? undefined
+      : candidates.at(-1);
+  } while (after !== undefined);
   return null;
+}
+
+type RestartCandidate = Readonly<{ id: string; name: string }>;
+
+async function restartableModel(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  agentId: string,
+): Promise<string | null> {
+  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
+  if (verdict?.state !== "ready") return null;
+  const { harness, billing } = verdict.agent.config;
+  if (billing === undefined) return null;
+  const blockedUntil = await activeQuotaBlockEnd(transaction, {
+    organizationId,
+    agent: {
+      harness,
+      billingAccountId: billing.billingAccountId,
+      model: billing.model,
+    },
+    now: new Date(),
+  });
+  return blockedUntil === null ? billing.model : null;
 }
 
 async function boundAgentIsQuotaBlocked(

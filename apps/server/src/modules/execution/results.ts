@@ -41,9 +41,12 @@ import {
   workerTransaction,
 } from "./shared.ts";
 import {
+  closeStoppedActionHold,
   isModelAction,
+  type ParsedUsageReceipt,
   recordUnreservedUsage,
   settleWorkflowAction,
+  type UsageAuthority,
 } from "../work/budget.ts";
 import {
   emitAttemptEvent,
@@ -499,8 +502,18 @@ export async function resultRoute(
         const coordinatorJob = jobRow.action === COORDINATOR_TURN_ACTION;
         const quotaStop = resultInput.status === "failed" &&
           classifyAttemptFault(faultPayload)?.reason === "quota_exhausted";
-        let recordHeldQuotaUsage:
-          | ((heldReservationId: string | null) => Promise<void>)
+        const heldQuotaStop = quotaStop && !coordinatorJob && jobRow.runId &&
+            jobRow.runStepId && jobRow.installationReservationId
+          ? {
+            organizationId: attempt.organization_id,
+            runId: jobRow.runId,
+            runStepId: jobRow.runStepId,
+            attemptId: attempt.id,
+            installationReservationId: jobRow.installationReservationId,
+          }
+          : null;
+        let quotaUsage:
+          | (UsageAuthority & { receipt: ParsedUsageReceipt })
           | undefined;
         if (resultInput.usage) {
           if (coordinatorJob) {
@@ -535,15 +548,8 @@ export async function resultRoute(
             resultEventId: eventId,
             receipt: resultInput.usage,
           };
-          if (jobRow.installationReservationId && quotaStop) {
-            const receipt = resultInput.usage;
-            recordHeldQuotaUsage = (heldReservationId) =>
-              recordUnreservedUsage(transaction, {
-                ...authority,
-                receipt,
-                billing: jobRow.billing,
-                heldReservationId,
-              });
+          if (heldQuotaStop !== null) {
+            quotaUsage = authority;
           } else if (jobRow.installationReservationId) {
             await settleWorkflowAction(transaction, {
               ...authority,
@@ -656,9 +662,21 @@ export async function resultRoute(
             })
             : null;
         const switchedAccount = accountSwitch?.routeContinuationId != null;
-        await recordHeldQuotaUsage?.(
-          switchedAccount ? null : jobRow.installationReservationId,
-        );
+        let quotaHoldClosed = false;
+        if (heldQuotaStop !== null && !switchedAccount) {
+          const hold = await closeStoppedActionHold(transaction, {
+            ...heldQuotaStop,
+            usage: quotaUsage,
+          });
+          quotaHoldClosed = hold !== "held";
+          usageSettled = hold === "settled";
+        } else if (quotaUsage !== undefined) {
+          await recordUnreservedUsage(transaction, {
+            ...quotaUsage,
+            billing: jobRow.billing,
+            heldReservationId: null,
+          });
+        }
         const switchedModel = !switchedAccount && !coordinatorJob &&
           quotaStop &&
           await fallBackOnQuotaStop(transaction, {
@@ -670,7 +688,8 @@ export async function resultRoute(
             requestId: metadata.requestId,
             traceId: metadata.traceId,
           });
-        const retryQueued = (mayRequeue || switchedAccount || switchedModel) &&
+        const retryQueued = ((mayRequeue && !quotaHoldClosed) ||
+          switchedAccount || switchedModel) &&
           await requeueRetryableAttemptFailure(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,
@@ -681,7 +700,7 @@ export async function resultRoute(
             busyFault: isBusyFault(faultPayload?.code),
             documentRefusal: isDocumentRefusal(faultPayload?.code),
             usageRecorded: resultInput.usage !== undefined &&
-              recordHeldQuotaUsage === undefined,
+              heldQuotaStop === null,
             faultCode: typeof faultPayload?.code === "string"
               ? faultPayload.code
               : undefined,

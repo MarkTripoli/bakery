@@ -22,6 +22,7 @@ import type { BudgetRuntimeConfig } from "@bakery/config";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   assertReservationsFreeOfLiveEffects,
+  liveEffectsHoldReservations,
   noLiveEffectOnReservationsSql,
 } from "@bakery/persistence/external-effect-holds";
 import { spendLimitsEnforced } from "@bakery/persistence";
@@ -1757,6 +1758,29 @@ async function insertUsageRecord(
   return usageRecordId;
 }
 
+async function assertUsageIdentityUnused(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  receipt: UsageReceipt,
+): Promise<void> {
+  const reused = await transaction.query(
+    `select 1 from bakery.usage_records
+      where organization_id = $1
+        and (
+          (provider = $2 and billing_account_id = $3 and provider_call_id = $4)
+          or usage_fact_id = $5
+        )`,
+    [
+      organizationId,
+      receipt.provider,
+      receipt.billingAccountId,
+      receipt.providerCallId,
+      receipt.usageFactId,
+    ],
+  );
+  if (reused.rows.length > 0) conflict("usage_identity_reused");
+}
+
 export async function recordUnreservedUsage(
   transaction: PgTransactionClient,
   options: UsageAuthority & {
@@ -1776,22 +1800,11 @@ export async function recordUnreservedUsage(
         receipt.billingRoute !== billing.billingRoute ||
         receipt.pricingMetadataSnapshot !== billing.pricingMetadataSnapshot
   ) conflict("usage_identity_mismatch");
-  const reused = await transaction.query(
-    `select 1 from bakery.usage_records
-      where organization_id = $1
-        and (
-          (provider = $2 and billing_account_id = $3 and provider_call_id = $4)
-          or usage_fact_id = $5
-        )`,
-    [
-      options.organizationId,
-      receipt.provider,
-      receipt.billingAccountId,
-      receipt.providerCallId,
-      receipt.usageFactId,
-    ],
+  await assertUsageIdentityUnused(
+    transaction,
+    options.organizationId,
+    receipt,
   );
-  if (reused.rows.length > 0) conflict("usage_identity_reused");
   await insertUsageRecord(transaction, {
     ...options,
     receipt,
@@ -1881,12 +1894,18 @@ async function settleWithinLockedScope(
     fence: string | number;
     runStepId: string;
     installationReservationId: string | null;
+    replacedByFallback?: boolean;
   }>(
     `select attempt.id, attempt.worker_host_id as "workerHostId",
             attempt.worker_session_id as "workerSessionId",
             attempt.worker_session_generation as "workerSessionGeneration",
             attempt.fence, job.run_step_id as "runStepId",
-            job.installation_reservation_id as "installationReservationId"
+            job.installation_reservation_id as "installationReservationId",
+            exists (
+              select 1 from bakery.model_fallbacks switched
+               where switched.organization_id = attempt.organization_id
+                 and switched.attempt_id = attempt.id
+            ) as "replacedByFallback"
        from bakery.job_attempts attempt
        join bakery.jobs job
          on job.organization_id = attempt.organization_id and job.id = attempt.job_id
@@ -1897,8 +1916,9 @@ async function settleWithinLockedScope(
   if (
     !authorityRow ||
     authorityRow.runStepId !== options.runStepId ||
-    authorityRow.installationReservationId !==
-      options.installationReservationId ||
+    (authorityRow.installationReservationId !==
+        options.installationReservationId &&
+      authorityRow.replacedByFallback !== true) ||
     authorityRow.workerHostId !== options.workerHostId ||
     authorityRow.workerSessionId !== options.workerSessionId ||
     BigInt(authorityRow.workerSessionGeneration) !==
@@ -1912,15 +1932,11 @@ async function settleWithinLockedScope(
       [intent.installationReservationId, intent.runReservationId],
     );
   }
-  const reservations = await loadReservations(transaction, intent);
-  await lockAccounts(transaction, [
-    reservations.installation.budgetAccountId,
-    reservations.run.budgetAccountId,
-  ]);
-  await lockReservations(transaction, options.organizationId, [
-    reservations.installation.id,
-    reservations.run.id,
-  ]);
+  const reservations = await lockIntentMoney(
+    transaction,
+    options.organizationId,
+    intent,
+  );
   const existing = await transaction.query<Record<string, unknown>>(
     `select id, usage_fact_id, canonical_digest,
             reconciled_canonical_digest, provider_call_id, provider,
@@ -2066,7 +2082,60 @@ async function settleWithinLockedScope(
     }
     conflict("budget_reservation_released");
   }
-  const cost = parseMicroUsd(receipt.costUsd, "usage_cost");
+  await settleLockedIntent(transaction, {
+    organizationId: options.organizationId,
+    intent,
+    reservations,
+    usageRecordId,
+    costUsd: receipt.costUsd,
+  });
+  await transaction.query(
+    `update bakery.provider_call_intents
+        set status = 'reconciled', updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $2 and provider_call_id = $3`,
+    [
+      options.organizationId,
+      intent.providerCallIntentId,
+      receipt.providerCallId,
+    ],
+  );
+  return {
+    usageRecordId,
+    usageFactId: receipt.usageFactId,
+    canonicalDigest,
+    measurement: receipt.measurement,
+  };
+}
+
+async function lockIntentMoney(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  intent: IntentRow,
+) {
+  const reservations = await loadReservations(transaction, intent);
+  await lockAccounts(transaction, [
+    reservations.installation.budgetAccountId,
+    reservations.run.budgetAccountId,
+  ]);
+  await lockReservations(transaction, organizationId, [
+    reservations.installation.id,
+    reservations.run.id,
+  ]);
+  return reservations;
+}
+
+async function settleLockedIntent(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    intent: IntentRow;
+    reservations: Awaited<ReturnType<typeof lockIntentMoney>>;
+    usageRecordId: string;
+    costUsd: string | null;
+  }>,
+): Promise<void> {
+  const { organizationId, intent, reservations, usageRecordId } = options;
+  const cost = parseMicroUsd(options.costUsd, "usage_cost");
   const reserved = parseMicroUsd(intent.reservedUsd, "reserved_usd");
   const costText = formatMicroUsd(cost);
   const overrunText = formatMicroUsd(cost > reserved ? cost - reserved : 0n);
@@ -2075,7 +2144,7 @@ async function settleWithinLockedScope(
         set overrun_usd = $2::numeric,
             updated_at = now(), version = version + 1
       where organization_id = $1 and id = $3`,
-    [options.organizationId, overrunText, usageRecordId],
+    [organizationId, overrunText, usageRecordId],
   );
   for (const reservation of [reservations.installation, reservations.run]) {
     if (reservation.status !== "held") conflict("budget_reservation_not_held");
@@ -2095,7 +2164,7 @@ async function settleWithinLockedScope(
         set status = 'settled', settled_usd = $2,
             updated_at = now(), version = version + 1
       where organization_id = $1 and id = any($3::uuid[]) and status = 'held'`,
-    [options.organizationId, costText, [
+    [organizationId, costText, [
       reservations.installation.id,
       reservations.run.id,
     ]],
@@ -2104,24 +2173,132 @@ async function settleWithinLockedScope(
     `update bakery.budget_action_intents
         set status = 'settled', updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2 and status = 'held'`,
-    [options.organizationId, intent.id],
+    [organizationId, intent.id],
   );
-  await transaction.query(
-    `update bakery.provider_call_intents
-        set status = 'reconciled', updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2 and provider_call_id = $3`,
+}
+
+async function mayHaveSpentUnreported(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  intent: IntentRow,
+  attemptId: string,
+): Promise<boolean> {
+  const evidence = await transaction.query(
+    `select 1
+       from bakery.job_attempts stopped
+      where stopped.organization_id = $1 and stopped.id = $2
+        and (
+          exists (
+            select 1 from bakery.job_attempts earlier
+             where earlier.organization_id = stopped.organization_id
+               and earlier.job_id = stopped.job_id
+               and earlier.id <> stopped.id
+               and not exists (
+                 select 1 from bakery.model_fallbacks switched
+                  where switched.organization_id = earlier.organization_id
+                    and switched.attempt_id = earlier.id
+               )
+          )
+          or exists (
+            select 1 from bakery.usage_records recorded
+             where recorded.organization_id = stopped.organization_id
+               and recorded.budget_reservation_id = $3
+          )
+          or exists (
+            select 1 from bakery.provider_call_intents dispatch
+             where dispatch.organization_id = stopped.organization_id
+               and dispatch.id = $4
+               and (dispatch.status <> 'pending'
+                 or dispatch.provider_call_id is not null)
+          )
+        )`,
     [
-      options.organizationId,
+      organizationId,
+      attemptId,
+      intent.installationReservationId,
       intent.providerCallIntentId,
-      receipt.providerCallId,
     ],
   );
-  return {
+  return evidence.rows.length > 0 ||
+    await liveEffectsHoldReservations(transaction, organizationId, [
+      intent.installationReservationId,
+      intent.runReservationId,
+    ]);
+}
+
+export async function closeStoppedActionHold(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    runId: string;
+    runStepId: string;
+    attemptId: string;
+    installationReservationId: string;
+    usage: (UsageAuthority & { receipt: ParsedUsageReceipt }) | undefined;
+  }>,
+): Promise<"held" | "settled" | "released"> {
+  const { organizationId, usage } = options;
+  await lockSettlementScope(
+    transaction,
+    organizationId,
+    options.runId,
+    options.runStepId,
+  );
+  const intent = await loadIntent(
+    transaction,
+    organizationId,
+    options.installationReservationId,
+  );
+  if (
+    intent.runId !== options.runId || intent.runStepId !== options.runStepId
+  ) conflict("usage_execution_mismatch");
+  if (intent.status === "settled" || intent.status === "released") {
+    return intent.status;
+  }
+  if (usage === undefined) {
+    if (
+      await mayHaveSpentUnreported(
+        transaction,
+        organizationId,
+        intent,
+        options.attemptId,
+      )
+    ) return "held";
+    await releaseHeldIntent(transaction, organizationId, intent);
+    return "released";
+  }
+  const receipt = normalizeReceipt(usage.receipt);
+  if (
+    receipt.provider !== intent.provider ||
+    receipt.billingAccountId !== intent.billingAccountId ||
+    receipt.model !== intent.model ||
+    receipt.billingRoute !== intent.billingRoute ||
+    receipt.pricingMetadataSnapshot !== intent.pricingMetadataSnapshot
+  ) conflict("usage_identity_mismatch");
+  const reservations = await lockIntentMoney(
+    transaction,
+    organizationId,
+    intent,
+  );
+  await assertUsageIdentityUnused(transaction, organizationId, receipt);
+  const usageRecordId = await insertUsageRecord(transaction, {
+    ...usage,
+    receipt,
+    canonicalDigest: await budgetContentDigest({ ...usage, receipt }),
+    budgetReservationId: intent.installationReservationId,
+    provenance: "worker-unverified",
+  });
+  if (receipt.measurement === "unknown" || receipt.costUsd === null) {
+    return "held";
+  }
+  await settleLockedIntent(transaction, {
+    organizationId,
+    intent,
+    reservations,
     usageRecordId,
-    usageFactId: receipt.usageFactId,
-    canonicalDigest,
-    measurement: receipt.measurement,
-  };
+    costUsd: receipt.costUsd,
+  });
+  return "settled";
 }
 
 async function assignmentRejectionEvidenceDigest(options: {
