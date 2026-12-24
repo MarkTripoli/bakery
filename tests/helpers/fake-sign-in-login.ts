@@ -14,6 +14,7 @@ export type FakeLoginBehaviour = Readonly<{
   deviceCode?: string;
   deleteCredentialAndFail?: boolean;
   spawnSessionChild?: boolean;
+  secrets?: readonly string[];
 }>;
 
 const FAKE_PROGRAM = `
@@ -31,10 +32,19 @@ if (args[0] === "--help") {
   process.exit(0);
 }
 const behaviour = JSON.parse(fs.readFileSync("behaviour.json", "utf8"));
+fs.writeFileSync("login.pid", String(process.pid));
+const leak = () => {
+  for (const secret of behaviour.secrets ?? []) {
+    console.log("secret " + secret);
+    console.error("secret " + secret);
+  }
+};
 const succeed = () => {
-  fs.writeFileSync(credential, "fake-new-login");
+  leak();
+  fs.writeFileSync(credential, behaviour.secrets?.join("\\n") ?? "fake-new-login");
   process.exit(0);
 };
+leak();
 if (behaviour.spawnSessionChild) {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
     detached: true,
@@ -58,6 +68,7 @@ if (claude) {
     if (!line) return;
     typed = "";
     fs.writeFileSync("received-code", line[1]);
+    if (behaviour.secrets) console.error("received " + line[1]);
     if (line[1] === behaviour.acceptedCode) succeed();
     process.stdout.write("\\nInvalid code\\nPaste code here if prompted > ");
   });
@@ -105,6 +116,7 @@ export async function fakeSignInLogin(
     stateDir,
     credential,
     receivedCode: () => text(join(root, "received-code")),
+    loginPid: async () => Number(await text(join(root, "login.pid")) ?? "0"),
     sessionChildPid: async () =>
       Number(await text(join(root, "child.pid")) ?? "0"),
     approve: () => writeFile(join(root, "approved"), ""),

@@ -30,6 +30,7 @@ import {
   cancelSignIn,
   claimCode,
   CLEARED_RELAY,
+  CODEX_AGENT,
   readSignIn,
   relayColumns,
   reportClaudeLink,
@@ -39,6 +40,21 @@ import {
   signInMachine,
   startRemoteSignIn,
 } from "../helpers/remote-sign-in.ts";
+import { fakeSignInLogin } from "../helpers/fake-sign-in-login.ts";
+import {
+  captureLogs,
+  endedSignIn,
+  leakedForms,
+  machineWorker,
+  NO_SCRIPT,
+  NOT_LINUX,
+  recordTraffic,
+  secretForms,
+  shownLink,
+  tablesHolding,
+  textsUnder,
+} from "../helpers/sign-in-acceptance.ts";
+import { openSignInCode } from "../../packages/contracts/src/sign-in-code.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 const PROTOCOL = { "X-Bakery-Worker-Protocol-Version": "2" };
@@ -200,6 +216,280 @@ test("a link that is not plain https is never stored", () =>
       await relayColumns(fixture, signIn.authAttemptId),
       CLEARED_RELAY,
     );
+  }));
+
+type SignInFixtureArgument = Parameters<
+  Parameters<typeof withWorkerFixture>[0]
+>[0];
+
+async function sendSealed(
+  fixture: SignInFixtureArgument,
+  machine: Awaited<ReturnType<typeof signInMachine>>,
+  authAttemptId: string,
+  body: Awaited<ReturnType<typeof sealedCode>>,
+  expected = 200,
+) {
+  const sent = await sendCode(fixture, machine, authAttemptId, body);
+  assertEquals(sent.status, expected, await sent.clone().text());
+  await sent.body?.cancel();
+}
+
+test("no code, token or password is left in a table, log, body or worker file", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const claudeCode = "made-up-claude-code-Zq81x#state7731";
+    const wrongCode = "made-up-wrong-code-4470";
+    const deviceCode = "QZKV7-31XWJ";
+    const token = "sk-ant-oat01-madeup-acceptance-token-5e1f";
+    const password = "made-up-password-cobalt-9924";
+    const traffic = recordTraffic(fixture);
+    const logs = captureLogs();
+    const claude = await fakeSignInLogin("claude_code", {
+      acceptedCode: claudeCode,
+      secrets: [token, password],
+    });
+    const codex = await fakeSignInLogin("codex", {
+      deviceCode,
+      secrets: [token, password],
+    });
+    const stops: (() => Promise<void>)[] = [];
+    try {
+      console.debug("sign-in-log-capture-control");
+      const claudeMachine = await signInMachine(
+        traffic.fixture,
+        "issue2429-sec-search-claude",
+      );
+      const codexMachine = await signInMachine(
+        traffic.fixture,
+        "issue2429-sec-search-codex",
+        CODEX_AGENT,
+      );
+      for (
+        const [machine, fake] of [
+          [claudeMachine, claude],
+          [codexMachine, codex],
+        ] as const
+      ) {
+        const worker = machineWorker(traffic.fixture, machine, fake);
+        stops.push(worker.stop);
+        worker.start();
+      }
+
+      const attemptIds: string[] = [];
+      for (
+        const [typed, state] of [
+          [wrongCode, "failed"],
+          [claudeCode, "completed"],
+        ] as const
+      ) {
+        const signIn = await startRemoteSignIn(traffic.fixture, claudeMachine);
+        attemptIds.push(signIn.authAttemptId);
+        const shown = await shownLink(
+          traffic.fixture,
+          claudeMachine,
+          signIn.authAttemptId,
+        );
+        await sendSealed(
+          traffic.fixture,
+          claudeMachine,
+          signIn.authAttemptId,
+          await sealedCode(signIn.binding, shown.workerPublicKey!, typed),
+        );
+        const [ended] = await endedSignIn(
+          traffic.fixture,
+          claudeMachine,
+          signIn.authAttemptId,
+        );
+        assertEquals(ended, state);
+      }
+
+      const device = await startRemoteSignIn(traffic.fixture, codexMachine);
+      const shown = await shownLink(
+        traffic.fixture,
+        codexMachine,
+        device.authAttemptId,
+      );
+      assertEquals(
+        await openSignInCode(
+          "to_browser",
+          device.binding,
+          device.browser.privateKey,
+          shown.deviceCodeEnvelope!,
+        ),
+        deviceCode,
+      );
+      await codex.approve();
+      assertEquals(
+        await endedSignIn(traffic.fixture, codexMachine, device.authAttemptId),
+        ["completed", undefined],
+      );
+      for (const stop of stops) await stop();
+
+      const needles = [
+        claudeCode,
+        wrongCode,
+        deviceCode,
+        token,
+        password,
+      ].flatMap(secretForms);
+      assert((await claude.credentialText())?.includes(token));
+      assert(
+        (await tablesHolding(fixture, [attemptIds[0]!])).includes(
+          "bakery.worker_provider_auth_attempts",
+        ),
+      );
+      assert(
+        leakedForms(logs.lines, ["sign-in-log-capture-control"]).length === 1,
+      );
+      assert(leakedForms(traffic.exchanges, ["/code-claims"]).length === 1);
+      assertEquals(await tablesHolding(fixture, needles), []);
+      assertEquals(leakedForms(logs.lines, needles), []);
+      assertEquals(leakedForms(traffic.exchanges, needles), []);
+      for (const fake of [claude, codex]) {
+        assertEquals(leakedForms(await textsUnder(fake.stateDir), needles), []);
+      }
+    } finally {
+      logs.restore();
+      for (const stop of stops) await stop();
+      await claude.remove();
+      await codex.remove();
+    }
+  }));
+
+test("an Admin cannot touch the sign-in a running worker is serving", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture((fixture) =>
+    withSecondAdmin(fixture, async (other) => {
+      const machine = await signInMachine(fixture, "issue2429-sec-e2e-admin");
+      const code = "made-up-starter-code-3107";
+      const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+      const worker = machineWorker(fixture, machine, fake);
+      try {
+        worker.start();
+        const signIn = await startRemoteSignIn(fixture, machine);
+        const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+        const body = await sealedCode(
+          signIn.binding,
+          shown.workerPublicKey!,
+          code,
+        );
+        for (
+          const response of [
+            await readSignIn(fixture, machine, signIn.authAttemptId, other),
+            await sendCode(fixture, machine, signIn.authAttemptId, body, other),
+            await cancelSignIn(fixture, machine, signIn.authAttemptId, other),
+          ]
+        ) {
+          assertEquals(response.status, 404);
+          assert(!(await response.text()).includes("claude.ai"));
+        }
+        assertEquals(await fake.receivedCode(), null);
+        await sendSealed(fixture, machine, signIn.authAttemptId, body);
+        assertEquals(
+          await endedSignIn(fixture, machine, signIn.authAttemptId),
+          ["completed", undefined],
+        );
+        assertEquals(await fake.receivedCode(), code);
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    })
+  ));
+
+test("a moved, changed or replayed code never reaches the login", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-sec-e2e-replay");
+    const code = "made-up-replayed-code-8812";
+    const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+    const worker = machineWorker(fixture, machine, fake);
+    const waiting = async () => {
+      const signIn = await startRemoteSignIn(fixture, machine);
+      const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+      const body = await sealedCode(
+        signIn.binding,
+        shown.workerPublicKey!,
+        code,
+      );
+      return { id: signIn.authAttemptId, body };
+    };
+    const refusedByMachine = async (
+      id: string,
+      body: Awaited<ReturnType<typeof sealedCode>>,
+    ) => {
+      await sendSealed(fixture, machine, id, body);
+      assertEquals(await endedSignIn(fixture, machine, id), [
+        "failed",
+        "code_refused",
+      ]);
+      assertEquals(await fake.receivedCode(), null);
+    };
+    try {
+      worker.start();
+      const first = await waiting();
+      const canceled = await cancelSignIn(fixture, machine, first.id);
+      assertEquals(canceled.status, 200);
+      await canceled.body?.cancel();
+
+      const moved = await waiting();
+      await refusedByMachine(moved.id, first.body);
+
+      const changed = await waiting();
+      const { sealed } = changed.body.codeEnvelope;
+      await refusedByMachine(changed.id, {
+        codeEnvelope: {
+          ...changed.body.codeEnvelope,
+          sealed: (sealed.startsWith("A") ? "B" : "A") + sealed.slice(1),
+        },
+      });
+
+      const replayed = await waiting();
+      await sendSealed(fixture, machine, replayed.id, replayed.body);
+      await sendSealed(fixture, machine, replayed.id, replayed.body, 409);
+      assertEquals(await endedSignIn(fixture, machine, replayed.id), [
+        "completed",
+        undefined,
+      ]);
+      await sendSealed(fixture, machine, replayed.id, replayed.body, 409);
+    } finally {
+      await worker.stop();
+      await fake.remove();
+    }
+  }));
+
+test("a running worker never reports a link on an unlisted host", {
+  skip: NOT_LINUX,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const traffic = recordTraffic(fixture);
+    const machine = await signInMachine(
+      traffic.fixture,
+      "issue2429-sec-e2e-host",
+      CODEX_AGENT,
+    );
+    const fake = await fakeSignInLogin("codex", {
+      link: "https://auth.openai.com.unlisted.example/device",
+      deviceCode: "MADE-UPHOST",
+    });
+    const worker = machineWorker(traffic.fixture, machine, fake);
+    try {
+      worker.start();
+      const signIn = await startRemoteSignIn(traffic.fixture, machine);
+      assertEquals(
+        await endedSignIn(traffic.fixture, machine, signIn.authAttemptId),
+        ["failed", "link_refused"],
+      );
+      await worker.stop();
+      assertEquals(leakedForms(traffic.exchanges, ["unlisted.example"]), []);
+      assertEquals(await tablesHolding(fixture, ["unlisted.example"]), []);
+    } finally {
+      await worker.stop();
+      await fake.remove();
+    }
   }));
 
 async function reportInventory(

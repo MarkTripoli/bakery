@@ -33,6 +33,16 @@ import {
   signInMachine,
   startRemoteSignIn,
 } from "../helpers/remote-sign-in.ts";
+import { writeFile } from "node:fs/promises";
+import { fakeSignInLogin } from "../helpers/fake-sign-in-login.ts";
+import {
+  endedSignIn,
+  machineWorker,
+  NO_SCRIPT,
+  processAlive,
+  processGone,
+  shownLink,
+} from "../helpers/sign-in-acceptance.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 const PROTOCOL = { "X-Bakery-Worker-Protocol-Version": "2" };
@@ -77,6 +87,123 @@ async function reasonOf(
   const body = await read.json() as { state: string; reason?: string };
   return [body.state, body.reason];
 }
+
+async function loginUnderWay(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  name: string,
+) {
+  const machine = await signInMachine(fixture, name);
+  const fake = await fakeSignInLogin("claude_code", {
+    spawnSessionChild: true,
+  });
+  await writeFile(fake.credential, "earlier-login");
+  const signInOn = async () => {
+    const signIn = await startRemoteSignIn(fixture, machine);
+    await shownLink(fixture, machine, signIn.authAttemptId);
+    const pids = [await fake.loginPid(), await fake.sessionChildPid()];
+    for (const pid of pids) assert(await processAlive(pid));
+    return { authAttemptId: signIn.authAttemptId, pids };
+  };
+  const assertStopped = async (pids: number[]) => {
+    for (const pid of pids) await processGone(pid);
+    assertEquals(await fake.credentialText(), "earlier-login");
+  };
+  return { machine, fake, signInOn, assertStopped };
+}
+
+test("cancel leaves no login process and the earlier login unchanged", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const run = await loginUnderWay(fixture, "issue2429-rec-cancel");
+    const worker = machineWorker(fixture, run.machine, run.fake);
+    try {
+      worker.start();
+      const { authAttemptId, pids } = await run.signInOn();
+      const canceled = await cancelSignIn(fixture, run.machine, authAttemptId);
+      assertEquals(canceled.status, 200);
+      await canceled.body?.cancel();
+      await run.assertStopped(pids);
+    } finally {
+      await worker.stop();
+      await run.fake.remove();
+    }
+  }));
+
+test("a stopped worker ends its login and the next one serves a new sign-in", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const run = await loginUnderWay(fixture, "issue2429-rec-stop");
+    const first = machineWorker(fixture, run.machine, run.fake);
+    const next = machineWorker(fixture, run.machine, run.fake);
+    try {
+      first.start();
+      const stopped = await run.signInOn();
+      await first.stop();
+      await run.assertStopped(stopped.pids);
+      assertEquals(
+        await reasonOf(fixture, run.machine, stopped.authAttemptId),
+        ["failed", "worker_stopped"],
+      );
+      next.start();
+      const again = await run.signInOn();
+      await next.stop();
+      await run.assertStopped(again.pids);
+    } finally {
+      await first.stop();
+      await next.stop();
+      await run.fake.remove();
+    }
+  }));
+
+test("a restarted worker stops the login its crashed predecessor left", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const run = await loginUnderWay(fixture, "issue2429-rec-crash");
+    const crashed = machineWorker(fixture, run.machine, run.fake);
+    const restarted = machineWorker(fixture, run.machine, run.fake);
+    try {
+      crashed.start();
+      const left = await run.signInOn();
+      crashed.disconnect();
+      restarted.start();
+      await run.assertStopped(left.pids);
+      assertEquals(
+        await endedSignIn(fixture, run.machine, left.authAttemptId),
+        ["failed", "worker_stopped"],
+      );
+    } finally {
+      await crashed.stop();
+      await restarted.stop();
+      await run.fake.remove();
+    }
+  }));
+
+test("a lost connection stops the login and reports why once it is back", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const run = await loginUnderWay(fixture, "issue2429-rec-lost");
+    const worker = machineWorker(fixture, run.machine, run.fake, {
+      lostConnectionMs: 3_000,
+    });
+    try {
+      worker.start();
+      const lost = await run.signInOn();
+      worker.disconnect();
+      await run.assertStopped(lost.pids);
+      worker.reconnect();
+      assertEquals(
+        await endedSignIn(fixture, run.machine, lost.authAttemptId),
+        ["failed", "worker_stopped"],
+      );
+    } finally {
+      await worker.stop();
+      await run.fake.remove();
+    }
+  }));
 
 test("every way a remote sign-in ends removes the relayed data and allows another", () =>
   withWorkerFixture(async (fixture) => {
