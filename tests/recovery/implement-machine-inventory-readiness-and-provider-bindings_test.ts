@@ -12,8 +12,10 @@ import {
   workerCredential,
   workerFixtureCapabilities,
   workerRequest,
+  type WorkerScope,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { withMember } from "../helpers/provider-sign-ins.ts";
 import { browserStartBody } from "../helpers/browser-sign-in.ts";
 import { sweepExecutionRetention } from "../../apps/server/src/modules/execution/coordination.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -38,14 +40,16 @@ const PROTOCOL = { "X-Bakery-Worker-Protocol-Version": "2" };
 async function waitingWithCode(
   fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
   machine: SignInMachine,
+  scope?: WorkerScope,
 ) {
-  const signIn = await startRemoteSignIn(fixture, machine);
+  const signIn = await startRemoteSignIn(fixture, machine, scope);
   const worker = await reportClaudeLink(fixture, machine, signIn.authAttemptId);
   const sent = await sendCode(
     fixture,
     machine,
     signIn.authAttemptId,
     await sealedCode(signIn.binding, worker.publicKey, "made-up-code-3310"),
+    scope,
   );
   assertEquals(sent.status, 200, await sent.clone().text());
   await sent.body?.cancel();
@@ -133,6 +137,83 @@ test("every way a remote sign-in ends removes the relayed data and allows anothe
     assertEquals(turnedOff.status, 200, await turnedOff.clone().text());
     assertEquals(await relayColumns(fixture, signedOut), CLEARED_RELAY);
   }));
+
+async function storedRelayValues(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  authAttemptId: string,
+) {
+  const columns = await relayColumns(fixture, authAttemptId);
+  return Object.values(columns).filter((value) => value !== null).length;
+}
+
+test("a failure report and another person's sign-in remove the relayed data", () =>
+  withWorkerFixture((fixture) =>
+    withMember(fixture, "Issue2429Other", "admin", async (other) => {
+      const machine = await signInMachine(fixture, "issue2429-rec-superseded");
+
+      const theirs = await waitingWithCode(fixture, machine, other);
+      assertEquals(await storedRelayValues(fixture, theirs), 4);
+      const mine = await waitingWithCode(fixture, machine);
+      assertEquals(await relayColumns(fixture, theirs), CLEARED_RELAY);
+
+      assertEquals(await storedRelayValues(fixture, mine), 4);
+      const failed = await reportSignIn(fixture, machine, mine, {
+        phase: "failure",
+      });
+      assertEquals(failed.status, 200, await failed.clone().text());
+      assertEquals(await relayColumns(fixture, mine), CLEARED_RELAY);
+    })
+  ));
+
+test("a sign-in refused for another person's account removes the relayed data", () =>
+  withWorkerFixture((fixture) =>
+    withMember(fixture, "Issue2429Owner", "admin", async (other) => {
+      const theirs = await signInMachine(fixture, "issue2429-rec-owner");
+      const completion = {
+        phase: "completion",
+        result: {
+          billingIdentity: "acct_issue2429_theirs",
+          displayIdentity: "Theirs",
+        },
+      };
+      const owned = await waitingWithCode(fixture, theirs, other);
+      const signedIn = await reportSignIn(fixture, theirs, owned, completion);
+      assertEquals(signedIn.status, 200, await signedIn.clone().text());
+
+      const completing = await signInMachine(
+        fixture,
+        "issue2429-rec-completing",
+      );
+      const refused = await waitingWithCode(fixture, completing);
+      assertEquals(await storedRelayValues(fixture, refused), 4);
+      const takeover = await reportSignIn(
+        fixture,
+        completing,
+        refused,
+        completion,
+      );
+      assertEquals(takeover.status, 403, await takeover.clone().text());
+      assertEquals(await relayColumns(fixture, refused), CLEARED_RELAY);
+
+      const remote = await signInMachine(fixture, "issue2429-rec-signed-in");
+      const reported = await waitingWithCode(fixture, remote);
+      await fixture.pgDatabase.query(
+        `update bakery.worker_provider_bindings
+            set model_provider_account_id = (
+              select model_provider_account_id
+                from bakery.worker_provider_bindings where id = $2
+            )
+          where id = $1`,
+        [remote.bindingId, theirs.bindingId],
+      );
+      assertEquals(await storedRelayValues(fixture, reported), 4);
+      const claimed = await reportSignIn(fixture, remote, reported, {
+        phase: "signed_in",
+      });
+      assertEquals(claimed.status, 403, await claimed.clone().text());
+      assertEquals(await relayColumns(fixture, reported), CLEARED_RELAY);
+    })
+  ));
 
 test("a replayed link report is answered once and a changed one is refused", () =>
   withWorkerFixture(async (fixture) => {

@@ -18,7 +18,6 @@ export type SignInKeyPair = Readonly<{
 }>;
 
 export const SIGN_IN_CODE_MAX_LENGTH = 512;
-export const SIGN_IN_PUBLIC_KEY_LENGTH = 87;
 
 const VERSION_LABEL = "bakery/sign-in-code/v1";
 const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;

@@ -104,15 +104,16 @@ export async function startSignIn(
 export async function startRemoteSignIn(
   fixture: Fixture,
   machine: SignInMachine,
+  scope?: WorkerScope,
 ) {
   const browser = await generateSignInKeyPair();
   const attempt = await startSignIn(fixture, machine, {
     browserPublicKey: browser.publicKey,
-  });
+  }, scope);
   const binding: SignInCodeBinding = {
     authAttemptId: attempt.authAttemptId,
     workerHostId: machine.hostId,
-    personId: fixture.principalId,
+    personId: scope?.principalId ?? fixture.principalId,
   };
   return { ...attempt, browser, binding };
 }
