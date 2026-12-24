@@ -44697,7 +44697,9 @@ export const clientManifest = {
                           "timeout",
                           "lease_expired",
                           "lease_lost",
-                          "quota_exceeded"
+                          "quota_exceeded",
+                          "renewal_deadline",
+                          "lease_fenced"
                         ],
                         "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                       },
@@ -62295,6 +62297,29 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "renewalDeadlines": {
+                "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                  },
+                  "lastAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                  }
+                },
+                "required": [
+                  "count",
+                  "lastAt"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -91175,6 +91200,29 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "renewalDeadlines": {
+          "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+            },
+            "lastAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+            }
+          },
+          "required": [
+            "count",
+            "lastAt"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -97997,6 +98045,29 @@ export const clientManifest = {
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "renewalDeadlines": {
+                  "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                    },
+                    "lastAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "lastAt"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

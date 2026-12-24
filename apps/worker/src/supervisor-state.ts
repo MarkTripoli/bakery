@@ -6,6 +6,7 @@ import type { SkillMaterializer } from "./skill-materializer.ts";
 import type { RegistrationStore } from "./registration.ts";
 import type { EventSpool } from "./spool.ts";
 import type { RegistryAgentOffer } from "./agent-detection.ts";
+import type { RenewalDeadlineCounts } from "./renewal-deadlines.ts";
 import type {
   ActiveAssignment,
   PendingHeartbeat,
@@ -92,6 +93,7 @@ export type SupervisorState = {
   abandonmentTasks: Set<Promise<void>>;
   executionTasks: Set<Promise<void>>;
   renewalTasks: Set<Promise<void>>;
+  renewalDeadlines: RenewalDeadlineCounts;
   publicationAuthorities: Map<string, PublicationAuthority>;
   terminationEvidence: Map<string, LocalTerminationEvidence>;
   startedAttemptsAwaitingEvidenceCapacity: Set<string>;
@@ -177,6 +179,7 @@ export function createSupervisorState(options: {
     abandonmentTasks: new Set(),
     executionTasks: new Set(),
     renewalTasks: new Set(),
+    renewalDeadlines: new Map(),
     publicationAuthorities: new Map(),
     terminationEvidence: new Map(),
     startedAttemptsAwaitingEvidenceCapacity: new Set(),

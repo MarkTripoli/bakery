@@ -81226,6 +81226,34 @@
                 "state"
               ],
               "additionalProperties": false
+            },
+            "renewalDeadlines": {
+              "description": "Lease renewal deadlines this worker observed per attempt, kept after an attempt is released until a heartbeat delivers them. WorkerHeartbeat.renewalDeadlines must contain at most 100 items.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "attemptId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Attempt whose lease renewals exceeded the worker's request deadline."
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647,
+                    "description": "Total renewal requests for this attempt that exceeded the deadline; a repeated or lower total changes nothing. WorkerRenewalDeadline.count must be at least 1. WorkerRenewalDeadline.count must be at most 2147483647."
+                  }
+                },
+                "required": [
+                  "attemptId",
+                  "count"
+                ],
+                "additionalProperties": false,
+                "description": "Lease renewal deadlines this worker observed per attempt, kept after an attempt is released until a heartbeat delivers them. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -81234,6 +81262,30 @@
           ],
           "additionalProperties": false,
           "description": "Periodic liveness report from a worker host; the server derives connectivity state from its own receipt time rather than any value the worker reports, maps the two disjoint terminal-outcome lists to durable command state, and returns queued commands plus typed outcome records in the response."
+        },
+        "WorkerRenewalDeadline": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "attemptId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Attempt whose lease renewals exceeded the worker's request deadline."
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "description": "Total renewal requests for this attempt that exceeded the deadline; a repeated or lower total changes nothing. WorkerRenewalDeadline.count must be at least 1. WorkerRenewalDeadline.count must be at most 2147483647."
+            }
+          },
+          "required": [
+            "attemptId",
+            "count"
+          ],
+          "additionalProperties": false,
+          "description": "Cumulative renewal deadline total for one attempt, reported by the worker because the server cannot observe a request that timed out."
         },
         "WorkerPreview": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -145202,6 +145254,29 @@
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
               "description": "Optimistic-concurrency version used when updating the record."
+            },
+            "renewalDeadlines": {
+              "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                },
+                "lastAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                }
+              },
+              "required": [
+                "count",
+                "lastAt"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -171492,7 +171567,9 @@
                               "timeout",
                               "lease_expired",
                               "lease_lost",
-                              "quota_exceeded"
+                              "quota_exceeded",
+                              "renewal_deadline",
+                              "lease_fenced"
                             ],
                             "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                           },
@@ -172539,7 +172616,9 @@
                         "timeout",
                         "lease_expired",
                         "lease_lost",
-                        "quota_exceeded"
+                        "quota_exceeded",
+                        "renewal_deadline",
+                        "lease_fenced"
                       ],
                       "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                     },
@@ -172740,7 +172819,9 @@
                     "timeout",
                     "lease_expired",
                     "lease_lost",
-                    "quota_exceeded"
+                    "quota_exceeded",
+                    "renewal_deadline",
+                    "lease_fenced"
                   ],
                   "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                 },
@@ -191031,6 +191112,29 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
                     "description": "Optimistic-concurrency version used when updating the record."
+                  },
+                  "renewalDeadlines": {
+                    "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                      },
+                      "lastAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "lastAt"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -223659,6 +223763,29 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "Optimistic-concurrency version used when updating the record."
+                    },
+                    "renewalDeadlines": {
+                      "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                        },
+                        "lastAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "lastAt"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -350874,6 +351001,30 @@
           "additionalProperties": false,
           "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page."
         },
+        "WorkerHostRenewalDeadlines": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+            },
+            "lastAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+            }
+          },
+          "required": [
+            "count",
+            "lastAt"
+          ],
+          "additionalProperties": false,
+          "description": "How often lease renewals from one worker machine recently exceeded their request deadline."
+        },
         "WorkerPreviewProgressResult": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -368816,6 +368967,34 @@
             "state"
           ],
           "additionalProperties": false
+        },
+        "renewalDeadlines": {
+          "description": "Lease renewal deadlines this worker observed per attempt, kept after an attempt is released until a heartbeat delivers them. WorkerHeartbeat.renewalDeadlines must contain at most 100 items.",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "attemptId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Attempt whose lease renewals exceeded the worker's request deadline."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "description": "Total renewal requests for this attempt that exceeded the deadline; a repeated or lower total changes nothing. WorkerRenewalDeadline.count must be at least 1. WorkerRenewalDeadline.count must be at most 2147483647."
+              }
+            },
+            "required": [
+              "attemptId",
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Lease renewal deadlines this worker observed per attempt, kept after an attempt is released until a heartbeat delivers them. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -368824,6 +369003,30 @@
       ],
       "additionalProperties": false,
       "description": "Periodic liveness report from a worker host; the server derives connectivity state from its own receipt time rather than any value the worker reports, maps the two disjoint terminal-outcome lists to durable command state, and returns queued commands plus typed outcome records in the response."
+    },
+    "WorkerRenewalDeadline": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Attempt whose lease renewals exceeded the worker's request deadline."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "description": "Total renewal requests for this attempt that exceeded the deadline; a repeated or lower total changes nothing. WorkerRenewalDeadline.count must be at least 1. WorkerRenewalDeadline.count must be at most 2147483647."
+        }
+      },
+      "required": [
+        "attemptId",
+        "count"
+      ],
+      "additionalProperties": false,
+      "description": "Cumulative renewal deadline total for one attempt, reported by the worker because the server cannot observe a request that timed out."
     },
     "WorkerPreview": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -433006,6 +433209,29 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "renewalDeadlines": {
+          "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+            },
+            "lastAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+            }
+          },
+          "required": [
+            "count",
+            "lastAt"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -459386,7 +459612,9 @@
                           "timeout",
                           "lease_expired",
                           "lease_lost",
-                          "quota_exceeded"
+                          "quota_exceeded",
+                          "renewal_deadline",
+                          "lease_fenced"
                         ],
                         "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                       },
@@ -460433,7 +460661,9 @@
                     "timeout",
                     "lease_expired",
                     "lease_lost",
-                    "quota_exceeded"
+                    "quota_exceeded",
+                    "renewal_deadline",
+                    "lease_fenced"
                   ],
                   "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                 },
@@ -460634,7 +460864,9 @@
                 "timeout",
                 "lease_expired",
                 "lease_lost",
-                "quota_exceeded"
+                "quota_exceeded",
+                "renewal_deadline",
+                "lease_fenced"
               ],
               "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
             },
@@ -478963,6 +479195,29 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "renewalDeadlines": {
+                "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                  },
+                  "lastAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                  }
+                },
+                "required": [
+                  "count",
+                  "lastAt"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -511653,6 +511908,29 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "renewalDeadlines": {
+                  "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                    },
+                    "lastAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "lastAt"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -639003,6 +639281,30 @@
       ],
       "additionalProperties": false,
       "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page."
+    },
+    "WorkerHostRenewalDeadlines": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+        },
+        "lastAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+        }
+      },
+      "required": [
+        "count",
+        "lastAt"
+      ],
+      "additionalProperties": false,
+      "description": "How often lease renewals from one worker machine recently exceeded their request deadline."
     },
     "WorkerPreviewProgressResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

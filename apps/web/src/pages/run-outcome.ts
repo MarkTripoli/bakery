@@ -27,6 +27,8 @@ export function runOutcomeState(
   if (
     outcome.reasonCode === "lease_lost" ||
     outcome.reasonCode === "lease_expired" || attempt.leaseState === "lost" ||
+    outcome.reasonCode === "renewal_deadline" ||
+    outcome.reasonCode === "lease_fenced" ||
     attempt.leaseState === "expired"
   ) return "lost-lease";
   if (

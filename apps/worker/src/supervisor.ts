@@ -60,6 +60,7 @@ import {
   unwrapFlushAttemptError,
 } from "./supervisor-execution.ts";
 import type { WorkerShutdownIdentity } from "./shutdown-receipt.ts";
+import { renewalDeadlineFields } from "./renewal-deadlines.ts";
 import type { WorkerUpdater } from "./worker-update.ts";
 import type { JobAssignment } from "./types.ts";
 
@@ -393,6 +394,7 @@ export class WorkerSupervisor {
                 workerSessionId: state.processSessionId,
                 workerSessionGeneration: state.processSessionGeneration,
                 ...commandOutcomeInputs(state),
+                ...renewalDeadlineFields(state.renewalDeadlines),
               }, signal);
             } catch {
               // Shutdown never waits for a control-plane acknowledgement.

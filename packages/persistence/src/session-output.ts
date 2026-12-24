@@ -71,6 +71,33 @@ async function loadProducer(
     [organizationId, stream.id, stream.writer_generation],
   )).rows[0];
 }
+async function writerLostItsLease(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  stream: Stream,
+): Promise<boolean> {
+  if (stream.reason === "lease-lost") return true;
+  const writer = (await transaction.query<{ status: string }>(
+    `select attempt.status from bakery.session_output_producers producer
+       join bakery.job_attempts attempt
+         on attempt.organization_id=producer.organization_id and attempt.id=producer.attempt_id
+      where producer.organization_id=$1 and producer.session_id=$2 and producer.writer_generation=$3`,
+    [organizationId, stream.id, stream.writer_generation],
+  )).rows[0];
+  return writer?.status === "lost" || writer?.status === "quarantined";
+}
+async function closedStreamConflict(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  stream: Stream,
+): Promise<StandardError> {
+  return await writerLostItsLease(transaction, organizationId, stream)
+    ? new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "lease_lost" },
+    })
+    : new StandardError({ code: "STATE_CONFLICT" });
+}
 function binding(stream: Stream, producer: OutputProducer): Binding {
   return contractSchemas.WorkerOutputBinding.parse({
     ...stream.scope,
@@ -218,8 +245,13 @@ export async function openOutputBinding(
     `select * from bakery.session_output_streams where organization_id=$1 and job_id=$2 and scope_digest=$3 for update`,
     [producer.organizationId, producer.jobId, scopeDigest],
   )).rows[0];
-  if (!stream || stream.closed) {
-    throw new StandardError({ code: "STATE_CONFLICT" });
+  if (!stream) throw new StandardError({ code: "STATE_CONFLICT" });
+  if (stream.closed) {
+    throw await closedStreamConflict(
+      transaction,
+      producer.organizationId,
+      stream,
+    );
   }
   const old = await loadProducer(transaction, producer.organizationId, stream);
   if (!old || !matches(old, producer)) {
@@ -275,7 +307,13 @@ async function currentStream(
     [producer.organizationId, sessionId, producer.jobId],
   )).rows[0];
   if (!stream) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  if (stream.closed) throw new StandardError({ code: "STATE_CONFLICT" });
+  if (stream.closed) {
+    throw await closedStreamConflict(
+      transaction,
+      producer.organizationId,
+      stream,
+    );
+  }
   const scope = await executionScope(transaction, producer);
   const { input: frozenInput, ...metadata } = scope;
   const digest = await outputDigest({ ...metadata, input: frozenInput });
