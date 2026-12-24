@@ -76,15 +76,26 @@ test("other failures and completed steps leave the sign-in state alone", async (
   assertEquals(calls.length, 0);
 });
 
+const turnedOffAgentsExcluded =
+  /not exists \(\s*select 1\s+from bakery\.worker_agent_settings setting\s[^)]*and not setting\.enabled\s*\)/;
+
 function componentsTransaction(
-  components: { agent_key: string; sign_in_state: string }[],
+  components: {
+    agent_key: string;
+    sign_in_state: string;
+    enabled?: boolean;
+  }[],
 ) {
   const calls: { sql: string; values: unknown[] }[] = [];
   const transaction = {
     query: (sql: string, values: unknown[]) => {
       calls.push({ sql, values });
+      const excludesTurnedOff = turnedOffAgentsExcluded.test(sql);
       const rows = components
         .filter((component) => component.sign_in_state === "signed_out")
+        .filter((component) =>
+          !excludesTurnedOff || component.enabled !== false
+        )
         .map((component) => ({ agent_key: component.agent_key }));
       return Promise.resolve({ rows, rowCount: rows.length });
     },
@@ -112,6 +123,17 @@ test("a later successful probe leaves no signed out harness in the projection", 
   assertEquals(
     await signedOutAgentKeysOf(transaction, attempt.workerHostId),
     [],
+  );
+});
+
+test("a turned-off agent is not reported as signed out", async () => {
+  const { transaction } = componentsTransaction([
+    { agent_key: "claude", sign_in_state: "signed_out", enabled: false },
+    { agent_key: "codex", sign_in_state: "signed_out", enabled: true },
+  ]);
+  assertEquals(
+    await signedOutAgentKeysOf(transaction, attempt.workerHostId),
+    ["codex"],
   );
 });
 
