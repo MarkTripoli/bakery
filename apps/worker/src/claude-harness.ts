@@ -22,6 +22,11 @@ import {
   claudeCredentialSecrets,
   writeClaudeSignInCopy,
 } from "./claude-credentials.ts";
+import {
+  type ClaudeLoginNeed,
+  type ClaudeLoginRenewer,
+  ensureClaudeLoginFresh,
+} from "./claude-login-renewal.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
@@ -318,6 +323,7 @@ export type ClaudeHarnessOptions = {
   readonly authSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
   readonly accountHomes?: AccountHomes;
+  readonly loginRenewer?: ClaudeLoginRenewer;
   readonly eventRecorder?: ClaudeHarnessEventRecorder;
   readonly inner?: WorkerExecutor;
 };
@@ -1464,10 +1470,12 @@ export async function claudeAuthSourceAvailable(
 export async function prepareClaudeAuth(
   sourceRoot: string,
   destinationRoot: string,
+  need?: ClaudeLoginNeed,
 ): Promise<void> {
   if (!(await claudeAuthSourceAvailable(sourceRoot))) {
     throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
   }
+  if (need !== undefined) await ensureClaudeLoginFresh(sourceRoot, need);
   const copied = await writeClaudeSignInCopy(
     join(sourceRoot, CLAUDE_AUTH_ALLOWLIST[0]),
     join(destinationRoot, CLAUDE_AUTH_ALLOWLIST[0]),
@@ -1876,6 +1884,13 @@ async function executeClaudeHarness(
       options,
       config.path,
       assignment,
+      {
+        timeLimitMs: stepBoundTimeLimitMs(
+          options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+          assignment.input,
+        ),
+        signal,
+      },
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
@@ -2373,10 +2388,15 @@ async function runClaudeFreeform(
         context.retryable,
       );
     }
+    const stepTimeLimitMs = Math.min(
+      request.timeoutMs,
+      options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
+    );
     const credentials = await claudeCredentials(
       options,
       config.path,
       assignment,
+      { timeLimitMs: stepTimeLimitMs, signal },
     );
     if (!credentials.ok) return credentials.outcome;
     const credentialSecrets = credentials.secrets;
@@ -2507,10 +2527,7 @@ async function runClaudeFreeform(
         executable: claudeExecutable,
         cwd: workDir,
         prompt: `${request.prompt}${context.promptSection}${filesSection}`,
-        timeLimitMs: Math.min(
-          request.timeoutMs,
-          options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
-        ),
+        timeLimitMs: stepTimeLimitMs,
         signal: stopper.signal,
         output,
         groupKillExecutable: options.groupKillExecutable,
@@ -2637,6 +2654,7 @@ function claudeCredentials(
   options: ClaudeHarnessOptions,
   configPath: string,
   assignment: JobAssignment,
+  step: Pick<ClaudeLoginNeed, "timeLimitMs" | "signal">,
 ): Promise<HarnessCredentials> {
   const source = accountSourceDir(
     options.accountHomeFor,
@@ -2648,7 +2666,11 @@ function claudeCredentials(
     assignment,
     readModelKey: options.readModelKey,
     variables: CLAUDE_MODEL_KEY_VARIABLES,
-    prepareNative: async () => prepareClaudeAuth(await source(), configPath),
+    prepareNative: async () =>
+      prepareClaudeAuth(await source(), configPath, {
+        ...step,
+        renewer: options.loginRenewer,
+      }),
     nativeSecrets: async () =>
       claudeCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
     unavailable: () =>
@@ -2816,6 +2838,11 @@ export function createClaudeHarnessExecutor(
         assignment,
         options.authSourceDir,
       );
+      await ensureClaudeLoginFresh(source, {
+        timeLimitMs: options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
+        signal: new AbortController().signal,
+        renewer: options.loginRenewer,
+      });
       return await claudeCredentialSecrets(
         join(source, CLAUDE_AUTH_ALLOWLIST[0]),
       );

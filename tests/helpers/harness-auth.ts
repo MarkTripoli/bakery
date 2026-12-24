@@ -47,7 +47,7 @@ export const FAKE_CLAUDE_VERSION_PRELUDE =
 const SYNTHETIC_CLAUDE_SIGN_IN = {
   accessToken: "sk-ant-oat01-SYNTHETIC-access-0123456789abcdef",
   refreshToken: "sk-ant-ort01-SYNTHETIC-refresh-0123456789abcdef",
-  expiresAt: 1,
+  expiresAt: 4_102_444_800_000,
   scopes: ["user:inference"],
 };
 

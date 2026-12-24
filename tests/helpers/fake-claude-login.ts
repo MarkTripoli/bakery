@@ -1,20 +1,40 @@
+import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   chmod,
   mkdir,
   readdir,
   readFile,
+  rm,
   stat,
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import type { ClaudeLoginRenewer } from "../../apps/worker/src/claude-login-renewal.ts";
 
 export type FakeClaudeLogin = Readonly<{
   executable: string;
+  renew: ClaudeLoginRenewer;
   signIn: (folder: string, expiresAt: number) => Promise<void>;
   accepts: (folder: string) => Promise<boolean>;
   renewals: () => Promise<number>;
+  revoke: (folder: string) => Promise<void>;
+  setOffline: (offline: boolean) => Promise<void>;
 }>;
+
+export function fakeClaudeRenewer(executable: string): ClaudeLoginRenewer {
+  return ({ folder, lockDescriptor }) =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [executable], {
+        env: { CLAUDE_CONFIG_DIR: folder },
+        stdio: ["ignore", "ignore", "ignore", lockDescriptor],
+      });
+      child.once("close", (code) => {
+        if (code === 0) resolve("completed");
+        else resolve(code === 2 ? "unreachable" : "refused");
+      });
+    });
+}
 
 function tokenName(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -30,6 +50,7 @@ const file = join(process.env.CLAUDE_CONFIG_DIR, ".credentials.json");
 const login = JSON.parse(fs.readFileSync(file, "utf8"));
 const signIn = login.claudeAiOauth;
 if (signIn.expiresAt > Date.now()) process.exit(0);
+if (fs.existsSync(join(service, "offline"))) process.exit(2);
 if (typeof signIn.refreshToken !== "string") process.exit(1);
 const name = (token) => createHash("sha256").update(token).digest("hex");
 if (!fs.existsSync(join(service, "issued", name(signIn.refreshToken)))) {
@@ -65,6 +86,18 @@ export async function fakeClaudeLogin(
   await chmod(executable, 0o755);
   return {
     executable,
+    renew: fakeClaudeRenewer(executable),
+    async revoke(folder) {
+      const login = JSON.parse(
+        await readFile(join(folder, ".credentials.json"), "utf8"),
+      );
+      await rm(join(issued, tokenName(login.claudeAiOauth.refreshToken)));
+    },
+    async setOffline(offline) {
+      const flag = join(service, "offline");
+      if (offline) await writeFile(flag, "");
+      else await rm(flag, { force: true });
+    },
     async signIn(folder, expiresAt) {
       const refreshToken = `sk-ant-ort01-SYNTHETIC-${randomUUID()}`;
       await writeFile(join(issued, tokenName(refreshToken)), "");

@@ -102,6 +102,10 @@ import {
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 import { claudeCredentialSecrets } from "./claude-credentials.ts";
+import {
+  type ClaudeLoginRenewer,
+  ensureClaudeLoginFresh,
+} from "./claude-login-renewal.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {
@@ -216,6 +220,7 @@ export type ReviewerClaudeOptions = {
   readonly authSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
   readonly accountHomes?: AccountHomes;
+  readonly loginRenewer?: ClaudeLoginRenewer;
   /** Pinned `claude` executable; defaults to the operator's PATH. */
   readonly claudeExecutable?: string;
   /** Model selector passed as `--model`. */
@@ -703,6 +708,13 @@ async function executeReview(
     if (!await claudeAuthSourceAvailable(authDir)) {
       return unavailable(CLI_CREDENTIAL_REASON);
     }
+  }
+  if (metered === null) {
+    await ensureClaudeLoginFresh(authDir, {
+      timeLimitMs: claude.timeLimitMs ?? limits.timeLimitMs,
+      signal,
+      renewer: claude.loginRenewer,
+    });
   }
   let credentialSecrets: readonly string[];
   try {
@@ -1227,6 +1239,11 @@ export function createReviewerExecutor(
         assignment,
         options.claude.authSourceDir,
       );
+      await ensureClaudeLoginFresh(source, {
+        timeLimitMs: options.claude.timeLimitMs ?? limits.timeLimitMs,
+        signal: new AbortController().signal,
+        renewer: options.claude.loginRenewer,
+      });
       return await claudeCredentialSecrets(
         join(source, CLAUDE_CREDENTIALS_FILE),
       );
