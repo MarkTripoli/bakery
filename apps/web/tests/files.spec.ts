@@ -929,11 +929,11 @@ for (
       await expect(page).toHaveURL(/\/library$/);
     });
 
-    test("an agent's Library folder links its agents, and the Kinds folder stays plain text", async ({ page }) => {
+    test("a model's Library folder links its models, and the Kinds folder stays plain text", async ({ page }) => {
       await filesFixture(page);
       await page.goto("/files/library/agents");
       await expect(
-        page.getByText("Open an agent to see or change it in the Library."),
+        page.getByText("Open a model to see or change it in the Library."),
       ).toBeVisible();
       await expect(page.getByRole("link", { name: "Coder" }))
         .toHaveAttribute("href", `/library/agents/${uuid(7003)}`);

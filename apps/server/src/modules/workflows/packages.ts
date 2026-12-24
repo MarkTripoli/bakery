@@ -145,7 +145,7 @@ export async function exportPackage(
       issues.push({
         path: ["agentIds", index],
         code: "agent_package_source_unavailable",
-        message: "The agent does not exist or has no active version.",
+        message: "The model does not exist or has no active version.",
       });
       continue;
     }
@@ -159,7 +159,7 @@ export async function exportPackage(
           path: ["agentIds", index],
           code: "agent_skill_not_in_package",
           message:
-            `The agent binds ${name} to a skill the package does not carry; add that skill to the export.`,
+            `The model binds ${name} to a skill the package does not carry; add that skill to the export.`,
         });
         continue;
       }

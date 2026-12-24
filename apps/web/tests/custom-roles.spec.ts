@@ -485,7 +485,7 @@ for (
       await panel.getByTestId("permission-area-automation").locator("summary")
         .click();
       await expect(panel.getByTestId("permission-area-automation"))
-        .toContainText("what agents are allowed to use");
+        .toContainText("what models are allowed to use");
     });
 
     test("saving with nothing chosen opens the areas; editing opens the ones with a choice", async ({ page }) => {

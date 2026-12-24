@@ -1072,14 +1072,14 @@ for (
       await page.goto(EDITOR);
       await expect(
         page.getByText(
-          "Nothing changes for agents or workflows until you publish.",
+          "Nothing changes for models or workflows until you publish.",
         ),
       ).toBeVisible();
       await page.getByRole("button", { name: "Publish" }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Publish version 3?");
       await expect(dialog).toContainText(
-        "Agents that use this skill keep the version they have. To give them version 3, update each agent.",
+        "Models that use this skill keep the version they have. To give them version 3, update each model.",
       );
       await still(page, "skill-editor-publish");
       await dialog.getByRole("button", { name: "Publish" }).click();

@@ -939,7 +939,7 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
     "lint",
   );
   await expect(details).toContainText(
-    "Approved by the reviewing agent · 2 notes, nothing blocking",
+    "Approved by the reviewing model · 2 notes, nothing blocking",
   );
   for (
     const absent of ["Fixing", "Pull request", "Release", "Needs attention"]
@@ -1251,7 +1251,7 @@ for (const signInExpired of [true, false]) {
       const section = page.getByTestId("delivery-section");
       const now = section.getByTestId("delivery-now");
       const expired =
-        "The reviewing agent's sign-in expired. Sign it in again on the machine, then press Try again.";
+        "The reviewing model's sign-in expired. Sign it in again on the machine, then press Try again.";
       await expect(section.getByTestId("delivery-settled-review"))
         .toHaveText("Review did not run to the end");
       await expect(section).not.toContainText("Review found nothing blocking");

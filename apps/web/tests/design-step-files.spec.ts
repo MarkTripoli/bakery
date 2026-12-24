@@ -115,7 +115,7 @@ test.describe("design step: files and mocks", () => {
     }
     await expect(claudeOnly(page)).toBeVisible();
     await expect(claudeOnly(page)).toContainText(
-      "Only Claude Code can use these, and this step's agent runs on another harness",
+      "Only Claude Code can use these, and this step's model runs on another harness",
     );
     await expect(claudeOnly(page)).toContainText(
       "Create files in its out folder",

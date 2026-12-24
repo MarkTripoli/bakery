@@ -149,19 +149,19 @@ const REASON_COPY: Record<string, string> = {
   no_active_profile:
     "This repository is not set up for Bakery yet. Finish its setup in Repositories.",
   coding_agent_unbound:
-    "No coding agent is chosen for this repository. An organization administrator can choose one in the repository's setup.",
+    "No coding model is chosen for this repository. An organization administrator can choose one in the repository's setup.",
   coding_agent_disabled:
-    "The coding agent chosen for this repository is turned off or no longer available. An organization administrator can turn it on or choose another.",
+    "The coding model chosen for this repository is turned off or no longer available. An organization administrator can turn it on or choose another.",
   coding_agent_unbilled:
-    "The coding agent has no way to pay for its model. Add a billing source on the machine it runs on, or publish a new version of the agent with an API key and choose it for this repository.",
+    "The coding model has no way to pay for its use. Add a billing source on the machine it runs on, or publish a new version of the model with an API key and choose it for this repository.",
   coding_agent_capability_denied:
-    "The coding agent chosen for this repository is not allowed to change code. An organization administrator can choose a different agent.",
+    "The coding model chosen for this repository is not allowed to change code. An organization administrator can choose a different model.",
   coding_agent_unpriced:
-    "Bakery has no price for the model this coding agent uses, so it cannot work out a budget. Ask whoever runs your Bakery server to add the price.",
+    "Bakery has no price for the coding model, so it cannot work out a budget. Ask whoever runs your Bakery server to add the price.",
   review_agent_unavailable:
-    "This workflow has a second agent check the work, and none is available. An organization administrator can pick one that is turned on and has a way to pay for its model.",
+    "This workflow has a second model check the work, and none is available. An organization administrator can pick one that is turned on and has a way to pay for its use.",
   repair_agent_unavailable:
-    "This workflow fixes problems it finds, and no agent is available to do that. An organization administrator can choose an agent for fixes that is turned on and has a way to pay for its model.",
+    "This workflow fixes problems it finds, and no model is available to do that. An organization administrator can choose a model for fixes that is turned on and has a way to pay for its use.",
   profile_effect_denied:
     "This repository's setup does not allow something this workflow needs to do. Choose a different workflow, or ask an organization administrator to change the repository's setup.",
   budget_below_reservation:
@@ -1036,9 +1036,9 @@ test("the agent and the machine chosen on the form are sent with the run", async
   );
   await page.goto("/tasks/new");
   await fill(page);
-  const agent = page.getByRole("combobox", { name: "Agent" });
+  const agent = page.getByRole("combobox", { name: "Model", exact: true });
   await expect(agent).toHaveValue("");
-  await expect(agent.getByRole("option", { name: "Default agent" }))
+  await expect(agent.getByRole("option", { name: "Default model" }))
     .toBeAttached();
   await expect(agent.getByRole("option", { name: "Claude (turned off)" }))
     .toBeDisabled();
@@ -1211,12 +1211,13 @@ test("the chosen agent stays when the window crosses the phone width and back", 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tasks/new");
   await fill(page);
-  await page.getByRole("combobox", { name: "Agent" }).selectOption(writer);
+  await page.getByRole("combobox", { name: "Model", exact: true })
+    .selectOption(writer);
   for (
     const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
   ) {
     await page.setViewportSize(size);
-    await expect(page.getByRole("combobox", { name: "Agent" }))
+    await expect(page.getByRole("combobox", { name: "Model", exact: true }))
       .toHaveValue(writer);
   }
 });
@@ -1934,7 +1935,7 @@ async function mockPlanPickers(page: Page) {
 }
 
 const agentPicker = (page: Page) =>
-  form(page).getByRole("combobox", { name: "Agent" });
+  form(page).getByRole("combobox", { name: "Model", exact: true });
 const machinePicker = (page: Page) =>
   form(page).getByRole("combobox", { name: "Machine" });
 
@@ -2405,7 +2406,7 @@ test("hides the repository hint for a workflow that needs none (#1759)", async (
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
 
-test("an unset default agent sends the person to Default agents (#442)", async ({ page }) => {
+test("an unset default model sends the person to Default models (#442)", async ({ page }) => {
   const seen = await mockComposer(page, {
     presets: [writtenContent({
       status: "setup_required",
@@ -2417,7 +2418,7 @@ test("an unset default agent sends the person to Default agents (#442)", async (
     repositories: [],
   });
   await page.goto("/tasks/new");
-  const links = form(page).getByRole("link", { name: "Default agents" });
+  const links = form(page).getByRole("link", { name: "Default models" });
   await expect(links).toHaveCount(2);
   await expect(links.first()).toHaveAttribute(
     "href",
@@ -2431,9 +2432,9 @@ test("an unset default agent sends the person to Default agents (#442)", async (
   await expect(startBlocked(page)).toHaveText(
     "Can't start yet. The reason is below.",
   );
-  await expect(form(page).getByText("No agent is set to write the draft."))
+  await expect(form(page).getByText("No model is set to write the draft."))
     .toBeVisible();
-  await expect(form(page)).not.toContainText(/writing agent|reviewing agent/);
+  await expect(form(page)).not.toContainText(/writing model|reviewing model/);
   await still(page, "task-composer-default-agents-missing");
   expect(seen.tasks).toHaveLength(0);
 });
@@ -2528,11 +2529,11 @@ test("after the defaults are saved the composer never repeats the old reason (#4
   const refused = page.getByText("This workflow cannot start here yet");
   await page.goto("/tasks/new");
   await expect(refused).toBeVisible();
-  await form(page).getByRole("link", { name: "Default agents" }).click();
-  await page.getByRole("combobox", { name: "Writing agent" })
+  await form(page).getByRole("link", { name: "Default models" }).click();
+  await page.getByRole("combobox", { name: "Writing model" })
     .selectOption(agent.agentId);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Default agents saved.")).toBeVisible();
+  await expect(page.getByText("Default models saved.")).toBeVisible();
   await page.goBack();
   await expect(page.getByText("Loading workflows…")).toBeVisible();
   await expect(refused).toHaveCount(0);
