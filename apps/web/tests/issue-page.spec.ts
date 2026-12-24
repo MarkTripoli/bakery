@@ -597,7 +597,19 @@ for (
       for (
         const [kind, reasons, extra, expected] of [
           [
-            "the writing model is turned off",
+            "the default writing model is turned off",
+            ["default_writer_agent_unusable"],
+            {
+              minimumBudgetLimitUsd: null,
+              turnedOffAgent: {
+                id: "00000000-0000-4000-8000-0000000000a7",
+                name: "Writer",
+              },
+            },
+            "Written content can't start: its model Writer is turned off.",
+          ],
+          [
+            "the repository's coding model is turned off",
             ["coding_agent_disabled"],
             {
               minimumBudgetLimitUsd: null,
@@ -706,15 +718,36 @@ for (
           await expect(dialog).not.toContainText("availability:");
           await expect(dialog.getByRole("link", { name: "Budgets" }))
             .toHaveCount(0);
-          if (reasons !== null && reasons[0] === "coding_agent_disabled") {
-            await expect(dialog).toContainText("Writer is turned off.");
-            await expect(dialog.getByRole("link", { name: /Writer/ }))
-              .toHaveCount(0);
-            if (role !== "admin") {
+          if (reasons?.[0] === "default_writer_agent_unusable") {
+            const link = dialog.getByRole("link", {
+              name: "Choose another in Default models",
+            });
+            if (role === "admin") {
+              await expect(link).toHaveAttribute(
+                "href",
+                "/settings/organization/default-agents",
+              );
+            } else {
+              await expect(link).toHaveCount(0);
               await expect(dialog).toContainText(
-                "Ask an administrator to turn it on.",
+                "Ask an administrator to choose another in Default models.",
               );
             }
+          }
+          if (reasons?.[0] === "coding_agent_disabled") {
+            await expect(dialog).toContainText(
+              role === "admin"
+                ? "Choose another coding model for this repository."
+                : "Ask an administrator to choose another coding model for this repository.",
+            );
+            await expect(dialog).not.toContainText("Default models");
+          }
+          if (
+            reasons?.[0] === "default_writer_agent_unusable" ||
+            reasons?.[0] === "coding_agent_disabled"
+          ) {
+            await expect(dialog.getByRole("link", { name: /Writer/ }))
+              .toHaveCount(0);
           }
           if (reasons === null) {
             await dialog.getByRole("button", { name: "Try again" }).click();
