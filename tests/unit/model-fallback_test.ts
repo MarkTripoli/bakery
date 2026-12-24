@@ -14,7 +14,11 @@ import {
   workflowActionDedupeKey,
 } from "../../apps/server/src/modules/work/budget.ts";
 import { findQuotaRestartAgent } from "../../apps/server/src/modules/work/default-agents.ts";
-import { fallbackPinForStep } from "../../apps/server/src/modules/work/fallback-agents.ts";
+import {
+  assertProfileFallbacks,
+  fallbackPinForStep,
+  resolvePlanFallbacks,
+} from "../../apps/server/src/modules/work/fallback-agents.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -23,7 +27,7 @@ import {
   quotaFailureWords,
   stepTimelineEvents,
 } from "../../apps/web/src/pages/task-timeline.ts";
-import { assert, assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const JOB = "22222222-2222-4222-8222-222222222222";
@@ -430,6 +434,46 @@ test("a step fallback wins over the workflow's, which wins over the profile's", 
   assertEquals(select("step", "workflow"), "step");
   assertEquals(select(undefined, "workflow"), "workflow");
   assertEquals(select(), "profile");
+});
+
+async function codexFallback() {
+  const config = { harness: "codex", billing: OTHER };
+  const digest = await sha256Hex(canonicalJson(config));
+  return fakeTransaction([
+    [/from bakery\.agent_versions version/, () => [{
+      id: VERSION,
+      revision: 1,
+      config,
+      digest,
+      agent_enabled: true,
+    }]],
+  ]).transaction;
+}
+
+test("a profile fallback for another harness is skipped at admission but a workflow one refuses", async () => {
+  const transaction = await codexFallback();
+  const action = "harness.implement";
+  const admit = (fallbackAgents?: Record<string, string>) =>
+    resolvePlanFallbacks(transaction, {
+      organizationId: ORG,
+      document: { steps: [], agents: {}, fallbackAgents } as never,
+      stepAgents: {
+        "flow.implement": { config: { harness: "claude_code" } },
+      } as never,
+      sites: [{ qualifiedId: "flow.implement", action, requires: [] }],
+      profileFallbackAgentBindings: { [action]: VERSION },
+    });
+  assertEquals(await admit(), {});
+  await assertRejects(() => admit({ [action]: VERSION }));
+});
+
+test("a profile save refuses a fallback for an unknown action", async () => {
+  const transaction = await codexFallback();
+  await assertRejects(() =>
+    assertProfileFallbacks(transaction, ORG, {
+      fallbackAgentBindings: { "harness.implment": VERSION },
+    }, undefined)
+  );
 });
 
 test("a looped step reads the fallback frozen for its plan step", () => {

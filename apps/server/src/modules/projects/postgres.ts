@@ -29,6 +29,7 @@ import {
 } from "./inspection-budget.ts";
 import { changedRetainedFields } from "./rules-retention.ts";
 import { withInactiveAgentBindings } from "./inactive-agent-bindings.ts";
+import { assertProfileFallbacks } from "../work/fallback-agents.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
   ensureProjectTree,
@@ -1535,6 +1536,12 @@ export const createProfile = async (
       overrides,
     );
   }
+  await assertProfileFallbacks(
+    transaction,
+    organizationId,
+    parsedConfig.data,
+    parsedActiveConfig.success ? parsedActiveConfig.data : undefined,
+  );
 
   const id = crypto.randomUUID();
   const inserted = await boundedMutation(() =>

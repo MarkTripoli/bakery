@@ -2,7 +2,7 @@ import {
   type BillingConfig,
   BillingConfigSchema,
 } from "@bakery/contracts/contracts";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, unprocessable } from "@bakery/contracts/http";
 import {
   buildWorkflowPlan,
   type WorkflowSemanticDocument,
@@ -89,6 +89,72 @@ export async function resolveFallbackAgent(
   };
 }
 
+function isAgentRefusal(error: unknown): error is StandardError {
+  return error instanceof StandardError &&
+    (error.code === "STATE_CONFLICT" || error.code === "UNPROCESSABLE");
+}
+
+type ProfileBindings = Readonly<{
+  agentBindings?: Readonly<Record<string, string>>;
+  fallbackAgentBindings?: Readonly<Record<string, string>>;
+}>;
+
+async function profilePrimaryAgent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  agentVersionId: string | undefined,
+): Promise<FrozenStepAgent | undefined> {
+  if (agentVersionId === undefined) return undefined;
+  try {
+    const resolved = await resolveAgentVersionSelections(
+      transaction,
+      organizationId,
+      [{ stepKey: "primary", agentVersionId, required: [] }],
+    );
+    return resolved["primary"];
+  } catch (error) {
+    if (isAgentRefusal(error)) return undefined;
+    throw error;
+  }
+}
+
+export async function assertProfileFallbacks(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  submitted: ProfileBindings,
+  active: ProfileBindings | undefined,
+): Promise<void> {
+  for (
+    const [action, agentVersionId] of Object.entries(
+      submitted.fallbackAgentBindings ?? {},
+    )
+  ) {
+    const primaryId = submitted.agentBindings?.[action];
+    if (
+      active?.fallbackAgentBindings?.[action] === agentVersionId &&
+      active.agentBindings?.[action] === primaryId
+    ) continue;
+    try {
+      const required = workflowActionCapabilities(action);
+      if (!required.includes("model")) continue;
+      await resolveFallbackAgent(transaction, organizationId, {
+        agentVersionId,
+        primary: await profilePrimaryAgent(
+          transaction,
+          organizationId,
+          primaryId,
+        ),
+        required,
+      });
+    } catch (error) {
+      if (!isAgentRefusal(error)) throw error;
+      const reason = error.params?.reason;
+      if (typeof reason !== "string") throw error;
+      throw unprocessable(["config", "fallbackAgentBindings", action], reason);
+    }
+  }
+}
+
 export async function resolvePlanFallbacks(
   transaction: PgTransactionClient,
   options: {
@@ -114,22 +180,26 @@ export async function resolvePlanFallbacks(
   for (const site of options.sites) {
     const required = workflowActionCapabilities(site.action, site.requires);
     if (!required.includes("model")) continue;
-    const { agentVersionId } = selectFallbackAgentVersion({
+    const { source, agentVersionId } = selectFallbackAgentVersion({
       action: site.action,
       stepFallbackAgentVersionId: stepFallbacks.get(site.qualifiedId),
       workflowFallbackAgents: options.document.fallbackAgents,
       profileFallbackAgentBindings: options.profileFallbackAgentBindings,
     });
     if (agentVersionId === null) continue;
-    pins[site.qualifiedId] = await resolveFallbackAgent(
-      transaction,
-      options.organizationId,
-      {
-        agentVersionId,
-        primary: options.stepAgents[site.qualifiedId],
-        required,
-      },
-    );
+    try {
+      pins[site.qualifiedId] = await resolveFallbackAgent(
+        transaction,
+        options.organizationId,
+        {
+          agentVersionId,
+          primary: options.stepAgents[site.qualifiedId],
+          required,
+        },
+      );
+    } catch (error) {
+      if (source !== "profile" || !isAgentRefusal(error)) throw error;
+    }
   }
   return pins;
 }
