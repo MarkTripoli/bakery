@@ -17,6 +17,7 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "delivery.checkout_pull_request",
     "delivery.post_pull_request_review",
     "delivery.push_run_branch",
+    "delivery.merge_target",
     "delivery.merge",
     "delivery.deploy",
     "delivery.health",
@@ -272,6 +273,14 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
         faults: ["DEPENDENCY_UNAVAILABLE"],
       },
       effectPolicy: "external_effect_keyed",
+    }),
+    "delivery.merge_target": metadata({
+      input: "MergeTargetInput",
+      output: "MergeTargetOutput",
+      capabilities: ["git"],
+      cancel: "cooperative_fenced",
+      retry: { maxAttempts: 1, backoff: "0s", faults: ["WORKER_UNAVAILABLE"] },
+      effectPolicy: "workspace_revision",
     }),
     "delivery.merge": metadata({
       input: "MergeInput",

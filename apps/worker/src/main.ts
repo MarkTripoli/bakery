@@ -43,6 +43,10 @@ import { reportStartupFailure } from "./startup-report.ts";
 import { issueLoopbackGrants, netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import {
+  createMergeTargetExecutor,
+  type TargetHeadReader,
+} from "./merge-target.ts";
+import {
   BROWSER_STACK_ENVIRONMENT_NAME,
   createBrowserSpecRunner,
 } from "./check-browser-specs.ts";
@@ -520,6 +524,7 @@ export async function main(
         repository: codingHarness.repository,
         stateDir: config.stateDir,
         publishFor: publishArtifactFor,
+        readBaseBundle,
         commandTimeLimitMs: codingHarness.timeLimitMs,
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
@@ -548,10 +553,41 @@ export async function main(
           return served.value;
         },
       }));
+    const readTargetHead: TargetHeadReader = async (
+      assignment,
+      destination,
+      signal,
+    ) => {
+      if (
+        assignment.workerSessionId === undefined ||
+        assignment.workerSessionGeneration === undefined
+      ) return null;
+      const { baseSha } = await client.getRepositoryTargetHead(
+        assignment.attemptId,
+        {
+          leaseToken: assignment.leaseToken,
+          fence: String(assignment.fence),
+          workerSessionId: assignment.workerSessionId,
+          workerSessionGeneration: String(assignment.workerSessionGeneration),
+        },
+        destination,
+        signal,
+      );
+      return baseSha;
+    };
+    const executorWithMerge = codingHarness === undefined
+      ? executorWithChecks
+      : createMergeTargetExecutor(executorWithChecks, {
+        repository: codingHarness.repository,
+        readTargetHead,
+        readBaseBundle,
+        readMergeBase,
+        publishFor: publishArtifactFor,
+      });
     const simulatorReady = config.androidEmulator?.state === "ready";
     const checkedExecutor = codingHarness === undefined && !simulatorReady
-      ? executorWithChecks
-      : createPreviewExecutor(executorWithChecks, {
+      ? executorWithMerge
+      : createPreviewExecutor(executorWithMerge, {
         repository: () =>
           codingHarness === undefined
             ? Promise.reject(new Error("PREVIEW_REPOSITORY_NOT_CONFIGURED"))

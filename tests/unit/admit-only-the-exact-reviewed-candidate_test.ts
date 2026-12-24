@@ -250,6 +250,108 @@ test("a check that did not pass keeps the candidate out", () => {
   }
 });
 
+const MERGED_HEAD = "5".repeat(40);
+const TARGET = "6".repeat(40);
+const targetMerge = {
+  headSha: MERGED_HEAD,
+  verifiedHeadSha: HEAD,
+  targetSha: TARGET,
+};
+const mergedInput: MergeEntryCreateInput = {
+  ...input,
+  expectedHeadSha: MERGED_HEAD,
+  expectedBaseSha: TARGET,
+};
+
+const checksAt = (
+  headSha: string,
+  baseSha = BASE,
+  result = "passed",
+): CandidateEvidence["checks"] =>
+  [CHECK_A, CHECK_B].map((id) => ({
+    id,
+    headSha,
+    baseSha,
+    policyDigest: POLICY,
+    result,
+  }));
+
+const mergedEvidence = (
+  overrides: Parameters<typeof evidence>[0] = {},
+): CandidateEvidence => ({
+  ...evidence({
+    pullRequest: { headSha: MERGED_HEAD, baseSha: TARGET },
+    checks: checksAt(MERGED_HEAD),
+    ...overrides,
+  }),
+  targetMerge,
+});
+
+test("a review of the verified commit admits the recorded merge of the moved target", () => {
+  assertEquals(evidenceRefusal(mergedInput, mergedEvidence()), null);
+});
+
+test("a recorded merge admits no head but its own", () => {
+  assertEquals(
+    refused(evidenceRefusal(mergedInput, {
+      ...mergedEvidence(),
+      targetMerge: null,
+    })),
+    "PRECONDITION_FAILED:review_evidence_stale",
+  );
+  const pushed = { ...mergedInput, expectedHeadSha: OTHER_HEAD };
+  assertEquals(
+    refused(evidenceRefusal(
+      pushed,
+      mergedEvidence({
+        pullRequest: { headSha: OTHER_HEAD, baseSha: TARGET },
+        checks: checksAt(OTHER_HEAD),
+      }),
+    )),
+    "PRECONDITION_FAILED:review_evidence_stale",
+  );
+});
+
+test("a recorded merge explains no base but the target commit it merged", () => {
+  assertEquals(
+    refused(evidenceRefusal(
+      { ...mergedInput, expectedBaseSha: OTHER_BASE },
+      mergedEvidence({
+        pullRequest: { headSha: MERGED_HEAD, baseSha: OTHER_BASE },
+      }),
+    )),
+    "PRECONDITION_FAILED:review_evidence_stale",
+  );
+  assertEquals(
+    refused(evidenceRefusal(
+      mergedInput,
+      mergedEvidence({ checks: checksAt(MERGED_HEAD, OTHER_BASE) }),
+    )),
+    "PRECONDITION_FAILED:check_evidence_stale",
+  );
+});
+
+test("a recorded merge needs passing checks at the merged head", () => {
+  assertEquals(
+    refused(evidenceRefusal(
+      mergedInput,
+      mergedEvidence({ checks: checksAt(HEAD) }),
+    )),
+    "PRECONDITION_FAILED:check_evidence_stale",
+  );
+  assertEquals(
+    refused(evidenceRefusal(
+      mergedInput,
+      mergedEvidence({ checks: checksAt(MERGED_HEAD, BASE, "failed") }),
+    )),
+    "STATE_CONFLICT:checks_not_passed",
+  );
+  assertEquals(
+    refused(evidenceRefusal(mergedInput, mergedEvidence({ checks: [] }))),
+    "PRECONDITION_FAILED:check_runs_missing",
+  );
+});
+
 test("a queued entry is the same candidate by pull request, head and base alone", () => {
   const queued = {
     pullRequestId: input.pullRequestId,
