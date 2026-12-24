@@ -57,7 +57,7 @@ export type WorkflowBudgetReservationInput = Readonly<{
   agentVersionId: string | null;
   billing: unknown;
   policy: BudgetPolicy | undefined;
-  purpose?: "fallback";
+  purpose?: "fallback" | `switch:${string}`;
 }>;
 
 export type ToolCallCostReservation = Readonly<{
@@ -1786,7 +1786,6 @@ export async function recordUnreservedUsage(
   options: UsageAuthority & {
     billing: BillingConfig | null;
     receipt: ParsedUsageReceipt;
-    heldReservationId?: string | null;
   },
 ): Promise<void> {
   const receipt = normalizeReceipt(options.receipt);
@@ -1809,7 +1808,7 @@ export async function recordUnreservedUsage(
     ...options,
     receipt,
     canonicalDigest: await budgetContentDigest({ ...options, receipt }),
-    budgetReservationId: options.heldReservationId ?? null,
+    budgetReservationId: null,
     provenance: "worker-unverified",
   });
 }
@@ -1894,18 +1893,23 @@ async function settleWithinLockedScope(
     fence: string | number;
     runStepId: string;
     installationReservationId: string | null;
-    replacedByFallback?: boolean;
+    holdReplaced?: boolean;
   }>(
     `select attempt.id, attempt.worker_host_id as "workerHostId",
             attempt.worker_session_id as "workerSessionId",
             attempt.worker_session_generation as "workerSessionGeneration",
             attempt.fence, job.run_step_id as "runStepId",
             job.installation_reservation_id as "installationReservationId",
-            exists (
+            (exists (
               select 1 from bakery.model_fallbacks switched
                where switched.organization_id = attempt.organization_id
                  and switched.attempt_id = attempt.id
-            ) as "replacedByFallback"
+            ) or exists (
+              select 1 from bakery.budget_action_intents replacement
+               where replacement.organization_id = attempt.organization_id
+                 and replacement.run_step_id = job.run_step_id
+                 and replacement.dedupe_key like '%:switch:' || attempt.id::text
+            )) as "holdReplaced"
        from bakery.job_attempts attempt
        join bakery.jobs job
          on job.organization_id = attempt.organization_id and job.id = attempt.job_id
@@ -1918,7 +1922,7 @@ async function settleWithinLockedScope(
     authorityRow.runStepId !== options.runStepId ||
     (authorityRow.installationReservationId !==
         options.installationReservationId &&
-      authorityRow.replacedByFallback !== true) ||
+      authorityRow.holdReplaced !== true) ||
     authorityRow.workerHostId !== options.workerHostId ||
     authorityRow.workerSessionId !== options.workerSessionId ||
     BigInt(authorityRow.workerSessionGeneration) !==
@@ -2197,6 +2201,12 @@ async function mayHaveSpentUnreported(
                  select 1 from bakery.model_fallbacks switched
                   where switched.organization_id = earlier.organization_id
                     and switched.attempt_id = earlier.id
+               )
+               and not exists (
+                 select 1 from bakery.budget_action_intents replacement
+                  where replacement.organization_id = earlier.organization_id
+                    and replacement.dedupe_key like
+                      '%:switch:' || earlier.id::text
                )
           )
           or exists (

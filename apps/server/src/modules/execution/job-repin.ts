@@ -1,4 +1,62 @@
+import type { BillingConfig } from "@bakery/contracts/contracts";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import {
+  budgetContentDigest,
+  type BudgetPolicy,
+  reserveWorkflowAction,
+  type WorkflowBudgetReservationInput,
+} from "../work/budget.ts";
+
+export type ReplacedIntent = Readonly<{
+  action_version: string;
+  agent_version_id: string;
+}>;
+
+export async function reserveReplacementHold(
+  transaction: PgTransactionClient,
+  replacement: Readonly<{
+    organizationId: string;
+    jobId: string;
+    runId: string;
+    runStepId: string;
+    action: string;
+    input: unknown;
+    intent: ReplacedIntent;
+    billing: BillingConfig;
+    policy: BudgetPolicy | undefined;
+    purpose: NonNullable<WorkflowBudgetReservationInput["purpose"]>;
+  }>,
+): Promise<void> {
+  const { action, billing, intent } = replacement;
+  const reservation = await reserveWorkflowAction(transaction, {
+    organizationId: replacement.organizationId,
+    runId: replacement.runId,
+    runStepId: replacement.runStepId,
+    action,
+    actionVersion: intent.action_version,
+    agentVersionId: intent.agent_version_id,
+    billing,
+    contentDigest: await budgetContentDigest({
+      action,
+      actionVersion: intent.action_version,
+      input: replacement.input,
+      billing,
+    }),
+    policy: replacement.policy,
+    purpose: replacement.purpose,
+  });
+  await transaction.query(
+    `update bakery.jobs
+        set installation_reservation_id = $3,
+            updated_at = clock_timestamp(), version = version + 1
+      where organization_id = $1 and id = $2`,
+    [
+      replacement.organizationId,
+      replacement.jobId,
+      reservation?.installationReservationId ?? null,
+    ],
+  );
+}
 
 export async function writeIntentRepin(
   transaction: PgTransactionClient,

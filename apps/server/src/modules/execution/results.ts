@@ -42,7 +42,6 @@ import {
   workerTransaction,
 } from "./shared.ts";
 import {
-  closeStoppedActionHold,
   isModelAction,
   type ParsedUsageReceipt,
   recordUnreservedUsage,
@@ -90,7 +89,8 @@ import {
   switchToFallbackModel,
 } from "./model-fallback.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { applyAccountSwitchingRules } from "./account-switch.ts";
+import { closeHoldThenSwitchAccount } from "./account-switch.ts";
+import { quotaBlockCoversAccount } from "./quota-block.ts";
 import { markHarnessSignedOutOnLoginExpiry } from "./attempt-sign-in-expiry.ts";
 
 export async function renewLease(
@@ -225,12 +225,13 @@ async function fallBackOnQuotaStop(
   transaction: PgTransactionClient,
   failed: Omit<ModelFallbackRequest, "onlyIfBlocked" | "announceRun">,
 ): Promise<boolean> {
+  const { accountExhausted: _ownJobOnly, ...queued } = failed;
   const switched = await switchToFallbackModel(transaction, {
     ...failed,
     onlyIfBlocked: false,
     announceRun: true,
   });
-  await switchBlockedQueuedJobs(transaction, failed);
+  await switchBlockedQueuedJobs(transaction, queued);
   return switched;
 }
 
@@ -652,35 +653,30 @@ export async function resultRoute(
           fault: faultPayload,
           observedAt: new Date(),
         });
-        const accountSwitch =
-          resultInput.status === "failed" && !usageSettled && !coordinatorJob
-            ? await applyAccountSwitchingRules(transaction, {
-              organizationId: attempt.organization_id,
-              jobId: attempt.job_id,
-              attemptId: attempt.id,
-              principalId: identity.host.principal_id,
-              fault: faultPayload,
-              routeEvidence,
-              requestId: metadata.requestId,
-              traceId: metadata.traceId,
-            })
-            : null;
-        const switchedAccount = accountSwitch?.routeContinuationId != null;
-        let quotaHoldClosed = false;
-        if (heldQuotaStop !== null && !switchedAccount) {
-          const hold = await closeStoppedActionHold(transaction, {
-            ...heldQuotaStop,
+        const { hold, accountSwitch } = await closeHoldThenSwitchAccount(
+          transaction,
+          {
+            held: heldQuotaStop,
             usage: quotaUsage,
-          });
-          quotaHoldClosed = hold !== "held";
-          usageSettled = hold === "settled";
-        } else if (quotaUsage !== undefined) {
-          await recordUnreservedUsage(transaction, {
-            ...quotaUsage,
-            billing: jobRow.billing,
-            heldReservationId: null,
-          });
-        }
+            switchable: resultInput.status === "failed" && !usageSettled &&
+                !coordinatorJob
+              ? {
+                organizationId: attempt.organization_id,
+                jobId: attempt.job_id,
+                attemptId: attempt.id,
+                principalId: identity.host.principal_id,
+                fault: faultPayload,
+                routeEvidence,
+                requestId: metadata.requestId,
+                traceId: metadata.traceId,
+              }
+              : null,
+            budgetPolicy: options.budget,
+          },
+        );
+        const quotaHoldClosed = hold !== null && hold !== "held";
+        if (hold !== null) usageSettled = hold === "settled";
+        const switchedAccount = accountSwitch?.routeContinuationId != null;
         const switchedModel = !switchedAccount && !coordinatorJob &&
           quotaStop &&
           await fallBackOnQuotaStop(transaction, {
@@ -691,6 +687,7 @@ export async function resultRoute(
             budgetPolicy: options.budget,
             requestId: metadata.requestId,
             traceId: metadata.traceId,
+            accountExhausted: quotaBlockCoversAccount(faultPayload),
           });
         const retryQueued = ((mayRequeue && !quotaHoldClosed) ||
           switchedAccount || switchedModel) &&

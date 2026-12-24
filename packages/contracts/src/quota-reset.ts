@@ -1,10 +1,9 @@
 const QUOTA_RESET = /(?:^|\s)resets_at=(\d{1,12})(?!\d)/;
 
 const QUOTA_LIMIT_TYPE = /(?:^|\s)rate_limit_type=([a-z0-9_]+)/;
-const ACCOUNT_WIDE_LIMIT_TYPES: ReadonlySet<string> = new Set([
-  "five_hour",
-  "seven_day",
-  "overage",
+const SINGLE_MODEL_LIMIT_TYPES: ReadonlySet<string> = new Set([
+  "seven_day_opus",
+  "seven_day_sonnet",
 ]);
 
 export function quotaLimitDetail(limitType: string | null | undefined): string {
@@ -12,9 +11,9 @@ export function quotaLimitDetail(limitType: string | null | undefined): string {
 }
 
 export function quotaLimitIsAccountWide(detail: unknown): boolean {
-  if (typeof detail !== "string") return false;
+  if (typeof detail !== "string") return true;
   const limitType = QUOTA_LIMIT_TYPE.exec(detail)?.[1];
-  return limitType !== undefined && ACCOUNT_WIDE_LIMIT_TYPES.has(limitType);
+  return limitType === undefined || !SINGLE_MODEL_LIMIT_TYPES.has(limitType);
 }
 
 export function quotaResetDetail(resetsAtSeconds: number | null): string {

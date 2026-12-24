@@ -8,6 +8,7 @@ import {
   createProviderRunMeter,
   recordProviderRun,
 } from "../../apps/worker/src/measured-usage.ts";
+import { closeHoldThenSwitchAccount } from "../../apps/server/src/modules/execution/account-switch.ts";
 import { switchToFallbackModel } from "../../apps/server/src/modules/execution/model-fallback.ts";
 import {
   quotaBlockCoversAccount,
@@ -240,7 +241,7 @@ function fundedWorld(...overrides: readonly Answer[]) {
       fence: "1",
       runStepId: STEP,
       installationReservationId: reservationId,
-      replacedByFallback: attemptId === ATTEMPT &&
+      holdReplaced: attemptId === ATTEMPT &&
         reservationId !== FIRST_RESERVATION,
     }]],
   ]);
@@ -658,16 +659,310 @@ test("a looped step reads the fallback frozen for its plan step", () => {
   assertEquals(fallbackPinForStep(snapshot, "flow.check"), null);
 });
 
-test("only account-wide limits block every model on the account", async () => {
-  const fault = (limit: string) => ({
-    code: "quota_exceeded",
-    detail: `spent rate_limit_type=${limit} resets_at=1900000000`,
+const limitFault = (limit: string) => ({
+  code: "quota_exceeded",
+  detail: `spent rate_limit_type=${limit} resets_at=1900000000`,
+});
+
+async function stopOnLimit(options: {
+  harness: "claude_code" | "codex";
+  fault: unknown;
+  fallbackAccount?: string;
+}) {
+  const { harness, fault } = options;
+  const models = [PRIMARY.model, OTHER.model];
+  const routes = [PRIMARY.billingAccountId, "acct-2"].flatMap((account) =>
+    models.map((model) => ({ account, model, blockedUntil: null as unknown }))
+  );
+  const pin = {
+    ...PIN,
+    harness,
+    billing: {
+      ...OTHER,
+      billingAccountId: options.fallbackAccount ?? PRIMARY.billingAccountId,
+    },
+  };
+  const { transaction } = fakeTransaction([
+    [/set quota_blocked_until/, ([, , until, accountWide]) => {
+      for (const route of routes) {
+        if (
+          route.account === PRIMARY.billingAccountId &&
+          (accountWide === true || route.model === PRIMARY.model)
+        ) route.blockedUntil = until;
+      }
+      return [];
+    }],
+    [/max\(pr\.quota_blocked_until\)/, ([, , account, , model]) => [{
+      blocked_until: routes.find((route) =>
+        route.account === account && route.model === model
+      )?.blockedUntil ?? null,
+    }]],
+    jobAnswer({ agent_config: { harness }, fallback_pin: pin }),
+  ]);
+  await recordQuotaBlock(transaction, {
+    organizationId: ORG,
+    jobId: JOB,
+    blockedUntil: new Date("2030-01-01T00:00:00.000Z"),
+    accountWide: quotaBlockCoversAccount(fault),
   });
+  return {
+    blocked: routes.filter((route) => route.blockedUntil !== null)
+      .map((route) => `${route.account}/${route.model}`),
+    switched: await switchToFallbackModel(transaction, {
+      ...REQUEST,
+      accountExhausted: quotaBlockCoversAccount(fault),
+    }),
+  };
+}
+
+const WHOLE_ACCOUNT = [
+  `${PRIMARY.billingAccountId}/${PRIMARY.model}`,
+  `${PRIMARY.billingAccountId}/${OTHER.model}`,
+];
+
+test("a Codex usage limit blocks the whole account and never falls back on it", async () => {
   assertEquals(
-    ["five_hour", "seven_day", "overage", "seven_day_opus"].map((limit) =>
-      quotaBlockCoversAccount(fault(limit))
-    ),
-    [true, true, true, false],
+    await stopOnLimit({
+      harness: "codex",
+      fault: {
+        code: "quota_exceeded",
+        detail: "usage limit resets_at=1900000000",
+      },
+    }),
+    { blocked: WHOLE_ACCOUNT, switched: false },
+  );
+});
+
+test("a Claude limit without a type blocks the whole account and never falls back on it", async () => {
+  assertEquals(
+    await stopOnLimit({
+      harness: "claude_code",
+      fault: { code: "quota_exceeded" },
+    }),
+    { blocked: WHOLE_ACCOUNT, switched: false },
+  );
+});
+
+test("a single-model limit blocks that model only and falls back", async () => {
+  assertEquals(
+    await stopOnLimit({
+      harness: "claude_code",
+      fault: limitFault("seven_day_opus"),
+    }),
+    { blocked: [WHOLE_ACCOUNT[0]], switched: true },
+  );
+});
+
+test("a fallback on another account still works after an account-wide limit", async () => {
+  assertEquals(
+    await stopOnLimit({
+      harness: "codex",
+      fault: { code: "quota_exceeded" },
+      fallbackAccount: "acct-2",
+    }),
+    { blocked: WHOLE_ACCOUNT, switched: true },
+  );
+});
+
+test("an exhausted account is refused as a fallback even with no route recording it", async () => {
+  const { transaction, find } = fakeTransaction([jobAnswer()]);
+  assertEquals(
+    await switchToFallbackModel(transaction, {
+      ...REQUEST,
+      accountExhausted: true,
+    }),
+    false,
+  );
+  assertEquals(find(/update bakery\.jobs|insert into/), undefined);
+});
+
+const SECOND_ACCOUNT = "acct-2";
+const CONTINUATION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+function switchingWorld() {
+  const route = {
+    provider: PRIMARY.provider,
+    model: PRIMARY.model,
+    harness: "claude_code",
+    status: "active",
+    health: "healthy",
+  };
+  const source = {
+    ...route,
+    id: "route-a",
+    billing_route: "subscription",
+    incident_id: "incident-1",
+    provider_account_id: "account-a",
+  };
+  const target = {
+    ...route,
+    id: "route-b",
+    billing_route: "api_metered",
+    incident_id: null,
+    provider_account_id: "account-b",
+    owner_principal_id: null,
+  };
+  return fundedWorld(
+    [/organization_account_switching_rules/, () => [{
+      version: 1,
+      rules: [{
+        id: AGENT,
+        behaviour: "accountSwitching",
+        scope: { level: "organization" },
+        when: ["usage_limit_reached"],
+        switchAccount: true,
+        switchTo: ["organization_api_key"],
+        locked: false,
+      }],
+    }]],
+    [/r\.requested_by, r\.task_id/, () => [{
+      run_id: RUN,
+      run_step_id: STEP,
+      run_version: 1,
+      requested_by: null,
+      task_id: null,
+      task_type: null,
+    }]],
+    [/from bakery\.provider_incidents as i\s/, () => [source]],
+    [/a\.owner_principal_id/, () => [target]],
+    [/select billing_identity from bakery\.model_provider_accounts/, () => [{
+      billing_identity: SECOND_ACCOUNT,
+    }]],
+    [/provider_pricing_snapshots/, () => [{
+      id: "snapshot-2",
+      pricing_metadata_snapshot: "fable-api",
+    }]],
+    [/order by a\.id/, () => [{
+      id: ATTEMPT,
+      job_id: JOB,
+      status: "failed",
+    }]],
+    [/order by j\.id/, () => [{
+      ...jobRow({
+        installation_reservation_id: FIRST_RESERVATION,
+        agent_config: { harness: "claude_code", billing: PRIMARY },
+      }),
+      id: JOB,
+      current_fence: 1,
+      max_attempts: 3,
+    }]],
+    [/select status, version from bakery\.workflow_runs/, () => [{
+      status: "running",
+      version: 1,
+    }]],
+    [/select id, route_id, generation, status/, () => [{
+      id: "incident-1",
+      route_id: source.id,
+      generation: 1,
+      status: "open",
+    }]],
+    [
+      /incident_id, provider_account_id\s+from bakery\.provider_routes/,
+      ([, id]) => [id === source.id ? source : target],
+    ],
+    [/insert into bakery\.route_continuations/, () => [{
+      id: CONTINUATION,
+      created_at: SPENT_AT,
+    }]],
+    [/insert into bakery\.event_clock/, () => [{ sequence: "1" }]],
+    [/insert into bakery\.domain_events/, () => [{ id: ATTEMPT }]],
+  );
+}
+
+async function stopAndSwitchAccount(
+  world: FundedWorld,
+  receipt: Readonly<Record<string, unknown>>,
+) {
+  const stopped = {
+    organizationId: ORG,
+    runId: RUN,
+    runStepId: STEP,
+    attemptId: ATTEMPT,
+  };
+  return await closeHoldThenSwitchAccount(world.transaction, {
+    held: { ...stopped, installationReservationId: FIRST_RESERVATION },
+    usage: {
+      ...stopped,
+      workerHostId: "host-1",
+      workerSessionId: "session-1",
+      workerSessionGeneration: "1",
+      fence: "1",
+      resultEventId: "result-first",
+      receipt: receipt as never,
+    },
+    switchable: {
+      organizationId: ORG,
+      jobId: JOB,
+      attemptId: ATTEMPT,
+      principalId: AGENT,
+      fault: { code: "quota_exceeded" },
+      routeEvidence: [
+        { kind: "opened", incidentId: "incident-1", generation: 1 } as never,
+      ],
+      requestId: "request-1",
+      traceId: "trace-1",
+    },
+    budgetPolicy: FUNDED_REQUEST().budgetPolicy,
+  });
+}
+
+function newIntents(world: FundedWorld) {
+  return world.findAll(/insert into bakery\.budget_action_intents/)
+    .map(({ values }) => [values[8], values[14]]);
+}
+
+const SWITCH_HOLD = [
+  SECOND_ACCOUNT,
+  `workflow:${STEP}:harness.implement:switch:${ATTEMPT}`,
+];
+
+test("with spend limits on, a switch of account settles the first cost once and holds only for the new account", async () => {
+  const world = switchingWorld();
+  const { hold, accountSwitch } = await stopAndSwitchAccount(
+    world,
+    receiptOf("first", PRIMARY),
+  );
+  assertEquals(hold, "settled");
+  assertEquals(accountSwitch?.routeContinuationId, CONTINUATION);
+  assertEquals(
+    settledSpend(world),
+    FIRST_ACCOUNTS.map((account) => [account, "1", "0.25"]),
+  );
+  assertEquals(world.findAll(/insert into bakery\.usage_records/).length, 1);
+  assertEquals(newIntents(world), [SWITCH_HOLD]);
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "settled");
+  assertEquals(world.intentFor(world.reservationId())?.status, "held");
+  assert(world.reservationId() !== FIRST_RESERVATION);
+});
+
+test("with spend limits on, a switch of account after an unknown cost keeps the first hold", async () => {
+  const world = switchingWorld();
+  const { hold, accountSwitch } = await stopAndSwitchAccount(
+    world,
+    await meteredQuotaStop(),
+  );
+  assertEquals(hold, "held");
+  assertEquals(accountSwitch?.routeContinuationId, CONTINUATION);
+  assertEquals(settledSpend(world), []);
+  assertEquals(releasedSpend(world), []);
+  assertEquals(world.findAll(/insert into bakery\.usage_records/).length, 1);
+  assertEquals(newIntents(world), [SWITCH_HOLD]);
+  assertEquals(world.intentFor(FIRST_RESERVATION)?.status, "held");
+  assert(world.reservationId() !== FIRST_RESERVATION);
+});
+
+test("only limits known to belong to one model leave the account open", async () => {
+  assertEquals(
+    [
+      "five_hour",
+      "seven_day",
+      "overage",
+      "seven_day_overage_included",
+      "a_new_limit",
+      "seven_day_opus",
+      "seven_day_sonnet",
+    ].map((limit) => quotaBlockCoversAccount(limitFault(limit))),
+    [true, true, true, true, true, false, false],
   );
   const { transaction, find } = fakeTransaction([]);
   await recordQuotaBlock(transaction, {

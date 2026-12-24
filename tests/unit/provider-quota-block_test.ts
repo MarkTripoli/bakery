@@ -87,7 +87,7 @@ test("a step failing with a quota error records the block with the parsed reset 
     /set quota_blocked_until = greatest/.test(sql)
   );
   assert(write !== undefined);
-  assertEquals(write.values, [ORG, JOB, RESET, false]);
+  assertEquals(write.values, [ORG, JOB, RESET, true]);
 });
 
 test("a failure that is not a quota error records no block", async () => {

@@ -8,10 +8,14 @@ import {
 import { StandardError } from "@bakery/contracts/http";
 import { appendAudit } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { type BudgetPolicy, closeStoppedActionHold } from "../work/budget.ts";
 import { readAccountSwitchingRules } from "../agents/account-switching-rules.ts";
 import { classifyAttemptFault } from "./attempt-route-evidence.ts";
 import type { ProbeResult } from "./provider-incidents.ts";
-import { admitRouteContinuationFor } from "./route-continuation-admit.ts";
+import {
+  admitRouteContinuationFor,
+  type StoppedHold,
+} from "./route-continuation-admit.ts";
 import { ineligibleReason, readRoutePricing } from "./route-continuations.ts";
 
 export type FailedAttempt = Readonly<{
@@ -23,7 +27,39 @@ export type FailedAttempt = Readonly<{
   routeEvidence: readonly ProbeResult[];
   requestId: string;
   traceId: string;
+  stoppedHold?: StoppedHold;
 }>;
+
+export type StoppedAttempt = Readonly<{
+  held: Omit<Parameters<typeof closeStoppedActionHold>[1], "usage"> | null;
+  usage: Parameters<typeof closeStoppedActionHold>[1]["usage"];
+  switchable: FailedAttempt | null;
+  budgetPolicy: BudgetPolicy | undefined;
+}>;
+
+export async function closeHoldThenSwitchAccount(
+  transaction: PgTransactionClient,
+  stopped: StoppedAttempt,
+) {
+  const { held, switchable } = stopped;
+  const hold = held === null
+    ? null
+    : await closeStoppedActionHold(transaction, {
+      ...held,
+      usage: stopped.usage,
+    });
+  const accountSwitch = switchable === null
+    ? null
+    : await applyAccountSwitchingRules(transaction, {
+      ...switchable,
+      stoppedHold: held === null ? undefined : {
+        jobId: switchable.jobId,
+        attemptId: held.attemptId,
+        budgetPolicy: stopped.budgetPolicy,
+      },
+    });
+  return { hold, accountSwitch };
+}
 
 export type AccountSwitchRecord = Readonly<{
   id: string;
@@ -197,6 +233,7 @@ export async function applyAccountSwitchingRules(
           runId: step.run_id,
           requestId: attempt.requestId,
           traceId: attempt.traceId,
+          stoppedHold: attempt.stoppedHold,
         }, {
           runStepId: step.run_step_id,
           runVersion: step.run_version,

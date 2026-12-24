@@ -1,6 +1,9 @@
 import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
-import type { contractSchemas } from "@bakery/contracts/contracts";
+import {
+  BillingConfigSchema,
+  type contractSchemas,
+} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import {
   appendAudit,
@@ -10,8 +13,14 @@ import {
 } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { postgresErrorCode } from "../../platform/postgres-errors.ts";
+import type { BudgetPolicy } from "../work/budget.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { writeIntentRepin, writeJobRepin } from "./job-repin.ts";
+import {
+  type ReplacedIntent,
+  reserveReplacementHold,
+  writeIntentRepin,
+  writeJobRepin,
+} from "./job-repin.ts";
 import {
   type CandidateRouteRow,
   ineligibleReason,
@@ -41,6 +50,7 @@ const refuse = (reason: string) =>
 
 type JobRow = {
   id: string;
+  action: string;
   status: string;
   current_fence: number | string;
   max_attempts: number;
@@ -87,6 +97,13 @@ export type ContinuationAdmitter = Readonly<{
   runId: string;
   requestId: string;
   traceId: string;
+  stoppedHold?: StoppedHold;
+}>;
+
+export type StoppedHold = Readonly<{
+  jobId: string;
+  attemptId: string;
+  budgetPolicy: BudgetPolicy | undefined;
 }>;
 
 export async function admitRouteContinuation(
@@ -131,7 +148,7 @@ export async function admitRouteContinuationFor(
     [organizationId, runId, value.runStepId],
   )).rows;
   const jobs = (await transaction.query<JobRow>(
-    `select j.id, j.status, j.current_fence, j.max_attempts,
+    `select j.id, j.action, j.status, j.current_fence, j.max_attempts,
             j.cancel_requested_at, j.billing, j.agent_config, j.input,
             j.installation_reservation_id
        from bakery.jobs as j
@@ -265,7 +282,21 @@ export async function admitRouteContinuationFor(
     );
     if (job.installation_reservation_id === null) {
       if (effects.rows.length > 0) throw refuse("spend_in_flight");
-      plans.push({ job, live, intentId: null });
+      plans.push({ job, live, intentId: null, replaced: null });
+      continue;
+    }
+
+    if (admitter.stoppedHold?.jobId === job.id) {
+      if (effects.rows.length > 0) throw refuse("spend_in_flight");
+      const replaced = (await transaction.query<ReplacedIntent>(
+        `select action_version, agent_version_id
+           from bakery.budget_action_intents
+          where organization_id = $1 and installation_reservation_id = $2
+            for update`,
+        [organizationId, job.installation_reservation_id],
+      )).rows[0];
+      if (!replaced) throw refuse("job_not_funded");
+      plans.push({ job, live, intentId: null, replaced });
       continue;
     }
 
@@ -303,7 +334,7 @@ export async function admitRouteContinuationFor(
       intent.call_status === "pending" && intent.provider_call_id === null &&
       usage.rows.length === 0 && effects.rows.length === 0;
     if (!unspent) throw refuse("spend_in_flight");
-    plans.push({ job, live, intentId: intent.id });
+    plans.push({ job, live, intentId: intent.id, replaced: null });
   }
   const newPinFor = (billing: Record<string, unknown>) => ({
     ...billing,
@@ -340,7 +371,7 @@ export async function admitRouteContinuationFor(
   }
 
   // 7. The writes. Fence, re-price and re-pin, in that order, for every job.
-  for (const { job, live, intentId } of plans) {
+  for (const { job, live, intentId, replaced } of plans) {
     if (live.length > 0) {
       // The old producer stops: its attempt is lost and the fence advances, so its
       // next heartbeat, event or result is refused as `LEASE_FENCED`.
@@ -389,6 +420,22 @@ export async function admitRouteContinuationFor(
       jobId: job.id,
       billing,
     });
+    if (replaced !== null && admitter.stoppedHold !== undefined) {
+      const funded = BillingConfigSchema.safeParse(billing);
+      if (!funded.success) throw refuse("target_pricing_unavailable");
+      await reserveReplacementHold(transaction, {
+        organizationId,
+        jobId: job.id,
+        runId,
+        runStepId: value.runStepId,
+        action: job.action,
+        input: job.input,
+        intent: replaced,
+        billing: funded.data,
+        policy: admitter.stoppedHold.budgetPolicy,
+        purpose: `switch:${admitter.stoppedHold.attemptId}`,
+      });
+    }
   }
 
   // 8. The run's version moves, so a second submission naming the old version is

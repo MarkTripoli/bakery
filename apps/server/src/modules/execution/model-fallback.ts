@@ -4,14 +4,17 @@ import { appendAudit } from "@bakery/persistence";
 import { providerQuotaBlockedSql } from "@bakery/persistence/claims";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
-  budgetContentDigest,
   type BudgetPolicy,
   findTrustedPricingSnapshot,
-  reserveWorkflowAction,
 } from "../work/budget.ts";
 import { type FallbackPin, parseFallbackPin } from "../work/fallback-agents.ts";
 import { appendRunUpdated } from "../work/run-end.ts";
-import { writeIntentRepin, writeJobRepin } from "./job-repin.ts";
+import {
+  type ReplacedIntent,
+  reserveReplacementHold,
+  writeIntentRepin,
+  writeJobRepin,
+} from "./job-repin.ts";
 import { activeQuotaBlockEnd } from "./quota-block.ts";
 
 const REASON = "quota_exceeded";
@@ -24,6 +27,7 @@ export type ModelFallbackRequest = Readonly<{
   attemptId: string | null;
   principalId: string | null;
   onlyIfBlocked: boolean;
+  accountExhausted?: boolean;
   announceRun: boolean;
   budgetPolicy: BudgetPolicy | undefined;
   requestId: string;
@@ -100,6 +104,8 @@ async function planSwitch(
     pin === null || pin.harness !== harness || typeof model !== "string" ||
     typeof billingAccountId !== "string" ||
     (pin.billing.model === model &&
+      pin.billing.billingAccountId === billingAccountId) ||
+    (request.accountExhausted === true &&
       pin.billing.billingAccountId === billingAccountId)
   ) return null;
   const now = new Date();
@@ -134,11 +140,7 @@ async function planSwitch(
   };
 }
 
-type IntentRow = {
-  id: string;
-  action_version: string;
-  agent_version_id: string;
-};
+type IntentRow = ReplacedIntent & { id: string };
 
 async function moveFunding(
   transaction: PgTransactionClient,
@@ -176,34 +178,18 @@ async function moveFunding(
       },
     });
   }
-  const reservation = await reserveWorkflowAction(transaction, {
+  await reserveReplacementHold(transaction, {
     organizationId: request.organizationId,
+    jobId: request.jobId,
     runId: plan.job.run_id,
     runStepId: plan.job.run_step_id,
     action: plan.job.action,
-    actionVersion: intent.action_version,
-    agentVersionId: intent.agent_version_id,
+    input: plan.job.input,
+    intent,
     billing: billing.data,
-    contentDigest: await budgetContentDigest({
-      action: plan.job.action,
-      actionVersion: intent.action_version,
-      input: plan.job.input,
-      billing: billing.data,
-    }),
     policy: request.budgetPolicy,
     purpose: "fallback",
   });
-  await transaction.query(
-    `update bakery.jobs
-        set installation_reservation_id = $3,
-            updated_at = clock_timestamp(), version = version + 1
-      where organization_id = $1 and id = $2`,
-    [
-      request.organizationId,
-      request.jobId,
-      reservation?.installationReservationId ?? null,
-    ],
-  );
   return true;
 }
 
