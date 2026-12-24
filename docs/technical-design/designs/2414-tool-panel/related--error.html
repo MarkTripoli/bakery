@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Related, error</title>
+<style>
+:root{color-scheme:light dark;--bg:#eeeef0;--card:#fff;--fg:#282a30;--mut:#5c5b63;--line:#e9e8ea;--in:#dcdbdd;--pop:#fff;--acc:#5560cc;--bad:#a33015}
+@media (prefers-color-scheme:dark){:root{--bg:#08090a;--card:#101112;--fg:#f7f8f8;--mut:#8a8f98;--line:#23252a;--in:#34343a;--pop:#191a1b;--acc:#828fff;--bad:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/19px Inter,system-ui,sans-serif}
+.side{width:204px;flex:none;padding:16px;border-right:1px solid var(--line);color:var(--mut)}
+main{flex:1;min-width:0;padding:16px}
+aside{width:544px;flex:none;display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--line)}
+.head{display:flex;align-items:center;min-height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+h2,h3{margin:0;font-size:15px;line-height:21px}
+h2{flex:1}
+.state{margin:auto;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px;text-align:center}
+.state>svg{width:24px;height:24px;color:var(--bad)}
+p{margin:0;color:var(--mut)}
+.btn{min-height:32px;padding:0 12px;border:1px solid var(--in);border-radius:6px;background:var(--pop);color:inherit;font:inherit}
+.ib{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;background:none;color:var(--mut)}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.side,main{display:none}aside{width:100%;border:0}.ib{width:44px;height:44px}.btn{min-height:44px}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Main"><b>Northwind Labs</b><p>Inbox</p><p><b>Tasks</b></p></nav>
+<main>Work / <b>Add Apple Pay to checkout</b></main>
+<aside aria-label="Tools">
+<div role="tablist" style="display:flex;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line)"><span role="tab" aria-selected="true" style="padding:4px 8px;border-bottom:2px solid var(--acc)">Related</span><button class="ib" aria-label="Close Related"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="ib" aria-label="Add a tool" style="margin-inline-start:auto"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="head"><h2>Related</h2><button class="ib" aria-label="Close tools"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM15 4v16M8 9l3 3-3 3"/></svg></button></div>
+<div class="state" role="alert"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></svg><h3>Can't load related items</h3><p>Check your connection and try again.</p><button class="btn">Try again</button></div>
+</aside>
+</body>
+</html>

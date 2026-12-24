@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No tool open</title>
+<style>
+:root{color-scheme:light dark;--bg:#eeeef0;--card:#fff;--fg:#282a30;--mut:#5c5b63;--line:#e9e8ea;--in:#dcdbdd;--pop:#fff;--acc:#5560cc}
+@media (prefers-color-scheme:dark){:root{--bg:#08090a;--card:#101112;--fg:#f7f8f8;--mut:#8a8f98;--line:#23252a;--in:#34343a;--pop:#191a1b;--acc:#828fff}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/19px Inter,system-ui,sans-serif}
+.side{width:204px;flex:none;padding:16px;border-right:1px solid var(--line);color:var(--mut)}
+main{flex:1;min-width:0;padding:16px}
+aside{width:544px;flex:none;display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--line)}
+.head{display:flex;align-items:center;min-height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+h2,h3{margin:0;font-size:15px;line-height:21px}
+h2{flex:1}
+.state{margin:auto;width:100%;max-width:320px;display:flex;flex-direction:column;gap:8px;padding:24px 16px;text-align:center;overflow:auto}
+p{margin:0;color:var(--mut)}
+.btn{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--in);border-radius:6px;background:var(--pop);color:inherit;font:inherit}
+.ib{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;background:none;color:var(--mut)}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.side,main{display:none}aside{width:100%;border:0}.ib{width:44px;height:44px}.btn{min-height:44px}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Main"><b>Northwind Labs</b><p>Inbox</p><p><b>Tasks</b></p></nav>
+<main>Work / <b>Add Apple Pay to checkout</b></main>
+<aside aria-label="Tools">
+<div class="head"><h2>Tools</h2><button class="ib" aria-label="Close tools"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM15 4v16M8 9l3 3-3 3"/></svg></button></div>
+<div class="state"><h3>No tool open</h3><p>Pick a tool to use beside the chat.</p>
+<button class="btn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Side chat</button>
+<button class="btn"><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg>Preview</button>
+<button class="btn"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM12 8v6M9 11h6M9 17h6"/></svg>Diff</button>
+<button class="btn"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg>Files</button>
+<button class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>More tools</button></div>
+</aside>
+</body>
+</html>

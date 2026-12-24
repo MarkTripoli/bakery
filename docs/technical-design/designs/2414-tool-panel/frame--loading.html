@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool list loading</title>
+<style>
+:root{color-scheme:light dark;--bg:#eeeef0;--card:#fff;--fg:#282a30;--mut:#5c5b63;--line:#e9e8ea;--muted:#eae8ea;--acc:#5560cc}
+@media (prefers-color-scheme:dark){:root{--bg:#08090a;--card:#101112;--fg:#f7f8f8;--mut:#8a8f98;--line:#23252a;--muted:#232326;--acc:#828fff}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/19px Inter,system-ui,sans-serif}
+.side{width:204px;flex:none;padding:16px;border-right:1px solid var(--line);color:var(--mut)}
+main{flex:1;min-width:0;padding:16px}
+aside{width:544px;flex:none;background:var(--card);border-left:1px solid var(--line)}
+.tabs{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.head{display:flex;align-items:center;min-height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+h2{flex:1;margin:0;font-size:15px;line-height:21px}
+.body{padding:16px}
+p{color:var(--mut)}
+.sk{height:12px;margin-bottom:12px;border-radius:4px;background:var(--muted)}
+.tabs .sk{width:72px;height:24px;margin:0}
+.short{width:56%}
+.ib{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;background:none;color:var(--mut)}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.side,main{display:none}aside{width:100%;border:0}.ib{width:44px;height:44px}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Main"><b>Northwind Labs</b><p>Inbox</p><p><b>Tasks</b></p></nav>
+<main>Work / <b>Add Apple Pay to checkout</b></main>
+<aside aria-label="Tools" aria-busy="true">
+<div class="tabs"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+<div class="head"><h2>Tools</h2><button class="ib" aria-label="Close tools"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM15 4v16M8 9l3 3-3 3"/></svg></button></div>
+<div class="body" role="status"><p>Loading tools</p><div class="sk"></div><div class="sk short"></div><div class="sk"></div></div>
+</aside>
+</body>
+</html>

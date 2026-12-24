@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool picker open</title>
+<style>
+:root{color-scheme:light dark;--bg:#eeeef0;--card:#fff;--fg:#282a30;--mut:#5c5b63;--line:#e9e8ea;--in:#dcdbdd;--muted:#f4f2f4;--pop:#fff;--acc:#5560cc}
+@media (prefers-color-scheme:dark){:root{--bg:#08090a;--card:#101112;--fg:#f7f8f8;--mut:#8a8f98;--line:#23252a;--in:#34343a;--muted:#1c1c1f;--pop:#191a1b;--acc:#828fff}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/19px Inter,system-ui,sans-serif}
+.side{width:204px;flex:none;padding:16px;border-right:1px solid var(--line);color:var(--mut)}
+main{flex:1;min-width:0;padding:16px}
+aside{position:relative;width:544px;flex:none;display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--line)}
+.tabs{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.strip{display:flex;flex:1;min-width:0;overflow-x:auto}
+.tab{display:flex;align-items:center;gap:4px;min-height:32px;padding:0 8px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mut);font:inherit;white-space:nowrap}
+.tab.on{color:var(--fg);border-bottom-color:var(--acc)}
+.head{display:flex;align-items:center;min-height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+h2{flex:1;margin:0;font-size:15px;line-height:21px}
+.menu{position:absolute;top:44px;right:8px;z-index:2;width:320px;max-height:calc(100dvh - 64px);overflow:auto;padding:4px;background:var(--pop);border:1px solid var(--in);border-radius:8px;box-shadow:0 12px 32px #0004}
+.entry{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;padding:4px 8px;border:0;border-radius:4px;background:none;color:inherit;font:inherit;text-align:start}
+.entry.hot{background:var(--muted)}
+small{display:block;font-size:12px;line-height:16px;color:var(--mut)}
+.ib{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;background:none;color:var(--mut)}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.scrim{display:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.side,main{display:none}aside{width:100%;border:0}.ib{width:44px;height:44px}.tab{min-height:44px}.scrim{display:block;position:fixed;inset:0;z-index:1;background:#0006}.menu{position:fixed;top:auto;inset-inline:0;bottom:0;width:auto;max-height:85dvh;border-radius:12px 12px 0 0;padding:8px 8px 24px}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Main"><b>Northwind Labs</b><p>Inbox</p><p><b>Tasks</b></p><p>Issues</p><p>Delivery</p></nav>
+<main>Work / <b>Add Apple Pay to checkout</b></main>
+<aside aria-label="Tools">
+<div class="tabs"><div class="strip" role="tablist"><button class="tab on" role="tab" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Side chat</button></div><button class="ib" aria-label="Add a tool" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="head"><h2>Side chat</h2><button class="ib" aria-label="Close tools"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM15 4v16M8 9l3 3-3 3"/></svg></button></div>
+<div class="scrim"></div>
+<div class="menu" role="menu" aria-label="Add a tool">
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Side chat<small>Ask the agent a side question. The task does not change.</small></span></button>
+<button class="entry hot" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span>Preview<small>The web page this task serves from its machine</small></span></button>
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM12 8v6M9 11h6M9 17h6"/></svg><span>Diff<small>The files this task changed, file by file</small></span></button>
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg><span>Files<small>Every file this task made, newest first</small></span></button>
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M7 2h10v20H7zM11 18h2"/></svg><span>Simulator<small>The phone app this task builds, on an emulator</small></span></button>
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 6l2 2 3-3M4 16l2 2 3-3M12 7h8M12 17h8"/></svg><span>Checks<small>Check results and what happens next</small></span></button>
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M9 15l6-6M8 11l-3 3a3.5 3.5 0 005 5l3-3M16 13l3-3a3.5 3.5 0 00-5-5l-3 3"/></svg><span>Related<small>Revisions and items related to this task</small></span></button>
+<button class="entry" role="menuitem"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 9l3 3-3 3M13 15h4"/></svg><span>Run<small>Switch steps, read raw output and see the run details</small></span></button>
+</div>
+</aside>
+</body>
+</html>

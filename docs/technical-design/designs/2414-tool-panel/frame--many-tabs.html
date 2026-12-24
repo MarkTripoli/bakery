@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Many open tools</title>
+<style>
+:root{color-scheme:light dark;--bg:#eeeef0;--card:#fff;--fg:#282a30;--mut:#5c5b63;--line:#e9e8ea;--acc:#5560cc}
+@media (prefers-color-scheme:dark){:root{--bg:#08090a;--card:#101112;--fg:#f7f8f8;--mut:#8a8f98;--line:#23252a;--acc:#828fff}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/19px Inter,system-ui,sans-serif}
+.side{width:204px;flex:none;padding:16px;border-right:1px solid var(--line);color:var(--mut)}
+main{flex:1;min-width:0;padding:16px}
+aside{width:544px;min-width:0;flex:none;background:var(--card);border-left:1px solid var(--line)}
+.tabs{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.strip{display:flex;flex:1;min-width:0;overflow-x:auto;mask-image:linear-gradient(to right,#000 90%,#0000)}
+.tab{flex:none;display:flex;align-items:center;gap:4px;min-height:32px;padding:0 8px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mut);font:inherit;white-space:nowrap}
+.tab.on{color:var(--fg);border-bottom-color:var(--acc)}
+.head{display:flex;align-items:center;min-height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--line)}
+h2{flex:1;margin:0;font-size:15px;line-height:21px}
+.item{min-height:44px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ib{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;background:none;color:var(--mut)}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){.side,main{display:none}aside{width:100%;border:0}.ib{width:44px;height:44px}.tab{min-height:44px}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Main"><b>Northwind Labs</b><p>Inbox</p><p><b>Tasks</b></p></nav>
+<main>Work / <b>Add Apple Pay to checkout</b></main>
+<aside aria-label="Tools">
+<div class="tabs"><div class="strip" role="tablist"><button class="tab on" role="tab" aria-selected="true">Checks</button><button class="ib" aria-label="Close Checks"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="tab" role="tab">Side chat</button><button class="tab" role="tab">Preview</button><button class="tab" role="tab">Diff</button><button class="tab" role="tab">Files</button><button class="tab" role="tab">Simulator</button><button class="tab" role="tab">Related</button><button class="tab" role="tab">Run</button><button class="tab" role="tab">Release notes</button></div><button class="ib" aria-label="Add a tool"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="head"><h2>Checks</h2><button class="ib" aria-label="Close tools"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM15 4v16M8 9l3 3-3 3"/></svg></button></div>
+<div class="item">✓ Format passed</div><div class="item">✓ Lint passed</div><div class="item">✓ 214 tests passed</div>
+</aside>
+</body>
+</html>
