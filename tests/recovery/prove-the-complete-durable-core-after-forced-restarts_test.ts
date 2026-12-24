@@ -493,23 +493,16 @@ async function readAttemptObservations(
 type LossObservation = {
   readonly taskId: string;
   readonly jobId: string;
-  readonly jobStatus: string;
   readonly runId: string;
-  readonly runStatus: string;
   readonly runStepId: string;
-  readonly runStepStatus: string;
-  readonly stepErrorCode: string | null;
+  readonly replacementAttemptId: string;
   readonly attemptStatuses: readonly string[];
 };
 
-/**
- * Waits for a plan run whose only attempt was lost to fail, and returns what
- * the database holds then. The attempt statuses come back in attempt order, so a
- * redelivered step would show as a second entry.
- */
-async function waitForLossWithoutReplacement(
+async function waitForReplacementSuccess(
   stack: DurableCoreStack,
   scenario: RealWorkerScenario,
+  lostAttemptId: string,
 ): Promise<LossObservation> {
   const deadline = Date.now() + 180_000;
   let last: unknown;
@@ -517,10 +510,15 @@ async function waitForLossWithoutReplacement(
     const rows = await stack.psql<
       Omit<LossObservation, "attemptStatuses"> & { attempts: string | null }
     >(
-      `select task.id as "taskId", job.id as "jobId", job.status as "jobStatus",
-              run.id as "runId", run.status as "runStatus",
-              step.id as "runStepId", step.status as "runStepStatus",
-              step.error->>'code' as "stepErrorCode",
+      `select task.id as "taskId", job.id as "jobId", run.id as "runId",
+              step.id as "runStepId",
+              (select event.attempt_id::text
+                 from bakery.attempt_events event
+                 join bakery.job_attempts attempt
+                   on attempt.id = event.attempt_id
+                where attempt.job_id = job.id
+                  and event.event_type = 'job.succeeded'
+                limit 1) as "replacementAttemptId",
               (select string_agg(attempt.status, ',' order by attempt.attempt_no)
                  from bakery.job_attempts attempt
                 where attempt.job_id = job.id) as attempts
@@ -538,13 +536,17 @@ async function waitForLossWithoutReplacement(
       [scenario.clients.identity.organizationId, scenario.job.jobId],
     );
     last = rows[0];
-    if (rows[0]?.runStatus === "failed") {
+    const replacement = rows[0]?.replacementAttemptId;
+    if (replacement) {
+      assert(replacement !== lostAttemptId, "the killed attempt succeeded");
       const { attempts, ...rest } = rows[0];
       return { ...rest, attemptStatuses: attempts ? attempts.split(",") : [] };
     }
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`DURABLE_CORE_WORKER_LOSS_TIMEOUT:${JSON.stringify(last)}`);
+  throw new Error(
+    `DURABLE_CORE_WORKER_REPLACEMENT_TIMEOUT:${JSON.stringify(last)}`,
+  );
 }
 
 async function observeTerminal(
@@ -894,7 +896,7 @@ async function readOnlyLifecycleSnapshot(
   if (!snapshot) throw new Error("DURABLE_CORE_READ_ONLY_SNAPSHOT_MISSING");
   return snapshot;
 }
-test("durable core keeps a worker-produced checkpoint and fails the run across a real worker process kill", async () => {
+test("durable core keeps a worker-produced checkpoint and requeues the step across a real worker process kill", async () => {
   const stack = await upDurableCoreStack("durable-core-worker-boundary");
   let scenario: RealWorkerScenario | undefined;
   let firstChild: ChildProcess | undefined;
@@ -928,23 +930,29 @@ test("durable core keeps a worker-produced checkpoint and fails the run across a
     await stopRealWorker(firstChild, "SIGKILL");
     firstStopped = true;
     await writeWorkerRelease(scenario.releasePath);
+    await writeWorkerRelease(scenario.replacementReleasePath);
     secondChild = spawnRealWorker(scenario);
-    const loss = await waitForLossWithoutReplacement(stack, scenario);
-    assertEquals(loss.attemptStatuses.length, 1, "no replacement attempt");
+    const loss = await waitForReplacementSuccess(
+      stack,
+      scenario,
+      firstMarker.first.attemptId,
+    );
+    assertEquals(loss.attemptStatuses.length, 2, "one replacement attempt");
     const lostStatus = loss.attemptStatuses[0];
     assert(
       lostStatus === "lost" || lostStatus === "quarantined",
       `the killed attempt was not closed: ${lostStatus}`,
     );
-    assertEquals(loss.jobStatus, "failed");
-    assertEquals(loss.runStatus, "failed");
-    assertEquals(loss.runStepStatus, "failed");
-    assertEquals(loss.stepErrorCode, "ATTEMPT_BUDGET_EXHAUSTED");
     const markerAfter = await waitForWorkerMarker(scenario.markerPath);
     assertEquals(
       markerAfter.latest.attemptId,
-      firstMarker.first.attemptId,
-      "the restarted worker must not hold the step again",
+      loss.replacementAttemptId,
+      "the restarted worker holds the requeued step",
+    );
+    assertEquals(
+      markerAfter.artifact,
+      firstMarker.artifact,
+      "the replacement reuses the checkpointed artifact",
     );
     const checkpointAfter = await waitForPersistedCheckpoint({
       stack,
@@ -994,15 +1002,12 @@ test("durable core keeps a worker-produced checkpoint and fails the run across a
       lost: {
         attemptId: firstMarker.first.attemptId,
         attemptStatus: lostStatus,
-        attemptCount: 1,
+        attemptCount: 2,
+        replacementAttemptId: loss.replacementAttemptId,
         taskId: loss.taskId,
         jobId: loss.jobId,
-        jobStatus: "failed",
         runId: loss.runId,
-        runStatus: "failed",
         runStepId: loss.runStepId,
-        runStepStatus: "failed",
-        stepErrorCode: "ATTEMPT_BUDGET_EXHAUSTED",
       },
       artifact: {
         ref: firstMarker.artifact,

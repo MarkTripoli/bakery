@@ -343,19 +343,15 @@ function boundary(
     },
     ...(kind === "worker"
       ? {
-        // A plan run does not redeliver a lost effectful attempt: it fails.
         lost: {
           attemptId: checkpointAttemptId,
           attemptStatus: "lost" as const,
-          attemptCount: 1 as const,
+          attemptCount: 2 as const,
+          replacementAttemptId: terminalAttemptId,
           taskId: UUIDS.task,
           jobId: UUIDS.job,
-          jobStatus: "failed" as const,
           runId,
-          runStatus: "failed" as const,
           runStepId: UUIDS.runStep,
-          runStepStatus: "failed" as const,
-          stepErrorCode: "ATTEMPT_BUDGET_EXHAUSTED" as const,
         },
       }
       : {
@@ -1383,8 +1379,12 @@ registerDurableCoreTest(
   },
 );
 
+function checkpointAttemptIdOf(proof: unknown): string {
+  return (proof as { lost: { attemptId: string } }).lost.attemptId;
+}
+
 registerDurableCoreTest(
-  "a worker boundary proof states the plan outcome: one attempt, a failed run, the named budget",
+  "a worker boundary proof states the requeue: a lost attempt and one replacement",
   () => {
     const valid = boundary("worker", UUIDS.workerRun);
     assertDurableCoreBoundaryProof(valid, {
@@ -1395,22 +1395,20 @@ registerDurableCoreTest(
       ...valid,
       lost: { ...(valid as unknown as { lost: object }).lost, ...change },
     });
-    // A second attempt means the step was redelivered, which a plan run never does.
     assertThrows(() =>
-      assertDurableCoreBoundaryProof(lost({ attemptCount: 2 }))
+      assertDurableCoreBoundaryProof(lost({ attemptCount: 1 }))
     );
-    // The run must have failed, and for the named reason.
     assertThrows(() =>
-      assertDurableCoreBoundaryProof(lost({ runStatus: "completed" }))
+      assertDurableCoreBoundaryProof(
+        lost({ replacementAttemptId: checkpointAttemptIdOf(valid) }),
+      )
     );
     assertThrows(() =>
       assertDurableCoreBoundaryProof(lost({ stepErrorCode: "WORKER_FAILED" }))
     );
-    // The attempt that was lost is the one that checkpointed.
     assertThrows(() =>
       assertDurableCoreBoundaryProof(lost({ attemptId: UUIDS.attemptNew }))
     );
-    // A successful terminal or a replacement attempt is no longer part of this proof.
     assertThrows(() =>
       assertDurableCoreBoundaryProof({
         ...valid,

@@ -19,7 +19,8 @@ import {
   fastSleep,
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
-import { prepareScratchRepository } from "../helpers/harness.ts";
+import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+import { openObservedRepositoryFixture } from "../helpers/observed-repository.ts";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
   SYNTHETIC_CLAUDE_CREDENTIALS,
@@ -55,6 +56,7 @@ async function runTeardownScenario(
   const fixture = await openWorkerFixture();
   const directory = await mkdtemp(join(tmpdir(), "bakery-claude-teardown-"));
   let scratchDir: string | undefined;
+  let closeObserved: (() => Promise<void>) | undefined;
   try {
     const worker = await registeredWorker(fixture, {
       name: "claude-teardown-regression",
@@ -63,15 +65,18 @@ async function runTeardownScenario(
       "bakery-claude-teardown-scratch-",
     );
     scratchDir = scratch.dir;
+    const { observed, close } = await openObservedRepositoryFixture(fixture);
+    closeObserved = close;
+    await gitText(scratch.dir, ["fetch", observed.bareRepositoryPath, "main"]);
     const stateDir = `${directory}/worker-state`;
-    const repositoryId = crypto.randomUUID();
     const job = await seedFundedModelJob(
       fixture.pgDatabase,
       fixture.organizationId,
       fixture.principalId,
       {
+        observedRepository: observed,
         input: {
-          repositoryId,
+          repositoryId: observed.repositoryId,
           planArtifact: crypto.randomUUID(),
         },
         agentConfig: modelKeyReadable
@@ -330,6 +335,7 @@ async function runTeardownScenario(
     assertEquals(manifestResponse.status, 200, manifestText);
     assert(manifestText.includes('"segments"'));
   } finally {
+    await closeObserved?.();
     if (scratchDir) {
       await rm(scratchDir, { recursive: true }).catch(() => undefined);
     }
