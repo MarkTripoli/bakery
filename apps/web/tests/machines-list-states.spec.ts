@@ -303,6 +303,29 @@ test.describe("machines list states", () => {
     },
   );
 
+  test("a machine signed out of Claude says so with a one-line fix", async ({ page }) => {
+    await open(page, {
+      workers: [
+        machine("build-linux-01"),
+        machine("expired-linux-02", { signedOutAgentKeys: ["claude_code"] }),
+      ],
+    });
+    const row = rowOf(page, "expired-linux-02");
+    await expect(row.locator("[data-slot=machine-row-summary]")).toHaveText(
+      "Signed out",
+    );
+    await expect(row).toContainText(
+      "Claude is signed out. Run claude auth login on the machine, or sign in again under Accounts.",
+    );
+    await expect(row.locator("[data-slot=machine-row-action]")).toHaveText(
+      "Fix",
+    );
+    await expect(rowOf(page, "build-linux-01")).not.toContainText(
+      "signed out",
+    );
+    await still(page, "machines-list-signed-out");
+  });
+
   test("a retired machine is found by the Retired filter", async ({ page }) => {
     await open(page, {
       workers: [

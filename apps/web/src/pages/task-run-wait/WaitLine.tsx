@@ -25,14 +25,19 @@ export function WaitLine(
       </Button>
     </div>
   );
+  const canRunOn = (machines: readonly string[]) =>
+    t("tasks.run.line.canRunOn", { machines: machines.join(", ") });
   const withMachines = (
     sentence: string,
     machines: readonly string[] | undefined,
-  ) => {
-    if (machines === undefined) return sentence;
-    const names = machines.join(", ");
-    return `${sentence} ${t("tasks.run.line.canRunOn", { machines: names })}`;
-  };
+  ) =>
+    machines === undefined ? sentence : `${sentence} ${canRunOn(machines)}`;
+  const noEligibleMachine = (placement: "line" | "detail") => (
+    <div data-placement={placement} className="flex flex-col gap-2">
+      <p className="text-sm">{t("tasks.run.line.noEligibleMachine")}</p>
+      {openMachines(t("tasks.run.action.openMachines"))}
+    </div>
+  );
   switch (wait.kind) {
     case "queued":
       return (
@@ -55,12 +60,11 @@ export function WaitLine(
         </div>
       );
     case "noEligibleMachine":
-      return (
-        <div data-placement="line" className="flex flex-col gap-2">
-          <p className="text-sm">{t("tasks.run.line.noEligibleMachine")}</p>
-          {openMachines(t("tasks.run.action.openMachines"))}
-        </div>
-      );
+      return noEligibleMachine("line");
+    case "laterStep":
+      return wait.machines.length === 0
+        ? noEligibleMachine("detail")
+        : <p data-placement="detail">{canRunOn(wait.machines)}</p>;
     case "noMachine":
       return (
         <div data-placement="line" className="flex flex-col gap-2">

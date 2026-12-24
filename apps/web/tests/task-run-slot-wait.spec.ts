@@ -242,6 +242,62 @@ test("a run further back in line reads its place", async ({ page }) => {
   );
 });
 
+const shownText = (page: Page, text: string) =>
+  page.getByText(text).filter({ visible: true });
+
+const startedLine = (page: Page) =>
+  page.locator('[data-placement="line"]').filter({
+    hasText: /^Started /,
+    visible: true,
+  });
+
+const runState = (page: Page) =>
+  page.locator('[data-slot="run-state"]').filter({ visible: true });
+
+test("a queued run says which machines can take it", async ({ page }) => {
+  await open(page, {
+    run: runOf({
+      status: "queued",
+      startedAt: null,
+      createdAt: new Date().toISOString(),
+      eligibleMachines: [MACHINE],
+    }),
+    steps: [stepOf(22, "team@2.builder", "pending", { startedAt: null })],
+  });
+  await expect(
+    shownText(
+      page,
+      "Waiting for a machine to pick it up. Can run on: Mac mini.",
+    ),
+  ).toBeVisible();
+  await still(page, "run-queued-eligible-machines");
+});
+
+const runningWithNextStep = (eligibleMachines: string[]): World => ({
+  run: runOf({ eligibleMachines }),
+  steps: [
+    stepOf(21, "team@1.planner", "running"),
+    stepOf(22, "team@2.builder", "pending", { startedAt: null }),
+  ],
+});
+
+test("a queued later step keeps the run running and names its machines", async ({ page }) => {
+  await open(page, runningWithNextStep([MACHINE]));
+  await expect(shownText(page, "Can run on: Mac mini.")).toBeVisible();
+  await expect(startedLine(page)).toBeVisible();
+  await expect(runState(page)).toHaveText("Running");
+  await still(page, "run-running-next-step-machines");
+});
+
+test("a queued later step no machine can take keeps the run running", async ({ page }) => {
+  await open(page, runningWithNextStep([]));
+  await expect(
+    shownText(page, "No online machine can take this run right now."),
+  ).toBeVisible();
+  await expect(startedLine(page)).toBeVisible();
+  await expect(runState(page)).toHaveText("Running");
+});
+
 test("once the slot frees the waiting run reads running", async ({ page }) => {
   const world = waitingWorld();
   await open(page, world);

@@ -133,11 +133,16 @@ test("a later queued step still says which machines can take it", () => {
     stepStarted: true,
   };
   assertEquals(runWaitOf({ ...facts, eligibleMachines: ["mini"] }), {
-    kind: "queued",
+    kind: "laterStep",
     machines: ["mini"],
   });
   assertEquals(runWaitOf({ ...facts, eligibleMachines: [] }), {
-    kind: "noEligibleMachine",
+    kind: "laterStep",
+    machines: [],
   });
+  assertEquals(
+    runWaitOf({ ...facts, eligibleMachines: [], explainedElsewhere: true }),
+    null,
+  );
   assertEquals(runWaitOf(facts), null);
 });

@@ -518,6 +518,7 @@ export function TaskRunSection(
         : hasStartedStep(steps.data.items),
     })
     : null;
+  const blockingWait = wait?.kind === "laterStep" ? null : wait;
   const [restartAsk, setRestartAsk] = useState(0);
   const waiting = useWaitingOffers({
     runId,
@@ -1130,13 +1131,13 @@ export function TaskRunSection(
         </p>
       );
     }
-    if (wait !== null) {
+    if (blockingWait !== null) {
       return (
         <WaitLine
           onStartAgain={startAgain === null || !controlsShown
             ? null
             : () => setRestartAsk((count) => count + 1)}
-          wait={wait}
+          wait={blockingWait}
         />
       );
     }
@@ -1166,11 +1167,16 @@ export function TaskRunSection(
       case "running":
       case "waiting_input":
         return (
-          <p data-placement="line" className={LINE}>
-            {t("tasks.run.line.started", {
-              time: timeOf(current.startedAt ?? current.createdAt),
-            })}
-          </p>
+          <>
+            <p data-placement="line" className={LINE}>
+              {t("tasks.run.line.started", {
+                time: timeOf(current.startedAt ?? current.createdAt),
+              })}
+            </p>
+            {wait === null
+              ? null
+              : <WaitLine wait={wait} onStartAgain={null} />}
+          </>
         );
       case "paused":
         return (
@@ -1568,17 +1574,17 @@ export function TaskRunSection(
     ? t("tasks.agentWait.badge")
     : waitingOnModel
     ? t("tasks.waiting.badge")
-    : wait?.kind === "stalled"
+    : blockingWait?.kind === "stalled"
     ? t("tasks.run.status.stalled")
-    : wait?.kind === "noSignIn"
+    : blockingWait?.kind === "noSignIn"
     ? t("tasks.run.status.waitingSignIn")
-    : wait?.kind === "slot"
+    : blockingWait?.kind === "slot"
     ? t("tasks.run.status.waitingSlot")
-    : wait !== null
+    : blockingWait !== null
     ? t("tasks.run.status.queued")
     : t(`tasks.run.status.${run.data.status}`);
   const lineDocked = validRun && run.data !== undefined &&
-    LIVE_RUN_STATUSES.has(run.data.status) && wait === null &&
+    LIVE_RUN_STATUSES.has(run.data.status) && blockingWait === null &&
     outcome === null && lapsed === null && stop === null && !recutStopped;
   const [stepsToggled, setStepsToggled] = useState<boolean | null>(null);
   const [seenUnfinished, setSeenUnfinished] = useState(false);
@@ -1612,7 +1618,7 @@ export function TaskRunSection(
             {statusWord}
           </span>
           {lineDocked ? runLine : null}
-          {validRun && wait === null && run.data?.placementReason
+          {validRun && blockingWait === null && run.data?.placementReason
             ? <PlacementNotice reason={run.data.placementReason} />
             : null}
           {seatWaitSentence}

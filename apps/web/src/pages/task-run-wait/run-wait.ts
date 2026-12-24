@@ -161,6 +161,7 @@ export type RunWait =
     { kind: "stalled"; minutes: number; machines?: readonly string[] }
   >
   | Readonly<{ kind: "noEligibleMachine" }>
+  | Readonly<{ kind: "laterStep"; machines: readonly string[] }>
   | Readonly<{ kind: "noMachine" }>
   | Readonly<{ kind: "noSignIn" }>
   | Readonly<{ kind: "slot" } & SlotWait>;
@@ -198,13 +199,18 @@ export function runWaitOf(facts: RunWaitFacts): RunWait | null {
     return { kind: "slot", ...facts.slotWait };
   }
   const eligible = facts.eligibleMachines ?? null;
-  if (eligible?.length === 0 && !facts.explainedElsewhere) {
+  const noneEligible = eligible?.length === 0;
+  const underWay = facts.status === "running" && facts.stepStarted;
+  if (underWay) {
+    if (eligible === null || (noneEligible && facts.explainedElsewhere)) {
+      return null;
+    }
+    return { kind: "laterStep", machines: eligible };
+  }
+  if (noneEligible && !facts.explainedElsewhere) {
     return { kind: "noEligibleMachine" };
   }
   const canRunOn = eligible?.length ? { machines: eligible } : {};
-  if (facts.status === "running" && facts.stepStarted) {
-    return eligible?.length ? { kind: "queued", ...canRunOn } : null;
-  }
   const waited = facts.now - Date.parse(facts.queuedAt);
   if (Number.isFinite(waited) && waited >= STALLED_AFTER_MS) {
     return {
