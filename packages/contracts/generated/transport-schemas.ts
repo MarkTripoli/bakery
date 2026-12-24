@@ -6425,12 +6425,22 @@ const transportSchemas = {
       "description": "Query for the Admin list of every coding-agent sign-in on the organization's machines, sorted by person name, then machine name, then sign-in id."
     },
     "WorkerProviderAuthAttemptCreate": {
-      "fields": [],
+      "fields": [
+        {
+          "name": "browserPublicKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 87
+          },
+          "description": "The starting browser's fresh P-256 public key, uncompressed and base64url. Without it the attempt gets the terminal steps."
+        }
+      ],
       "rules": [
         "The binding must be enabled and its component must declare a supported remote-login capability; terminal-only adapters return an explicit terminal handoff instead of a fabricated remote flow.",
         "Only the initiating signed-in session receives the protected challenge; other views receive safe state, and the challenge response is session-scoped, non-cacheable and never an event."
       ],
-      "description": "Empty Admin creation body for POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts: starts a scoped expiring provider-login attempt bound to the binding, the host generation and the requesting principal."
+      "description": "Creation body for POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts: starts a scoped expiring provider-login attempt bound to the binding, the host generation and the requesting principal."
     },
     "WorkerProviderAuthAttemptReport": {
       "fields": [
@@ -6447,9 +6457,55 @@ const transportSchemas = {
           "enum": [
             "challenge_requested",
             "completion",
-            "failure"
+            "failure",
+            "link_ready",
+            "signed_in",
+            "failed_with_reason"
           ],
           "description": "Protocol phase the worker reports for the attempt."
+        },
+        {
+          "name": "link",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 2048
+          },
+          "description": "For link_ready: the https sign-in page the worker checked against the provider's host list. It never contains a one-time code."
+        },
+        {
+          "name": "codeNeeded",
+          "type": "boolean",
+          "required": false,
+          "description": "For link_ready: whether the waiting login may ask for a code from the provider's page."
+        },
+        {
+          "name": "workerPublicKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 87
+          },
+          "description": "For link_ready when a code may be needed: the worker's fresh public key for this attempt, uncompressed P-256 in base64url."
+        },
+        {
+          "name": "deviceCodeEnvelope",
+          "type": "SignInCodeEnvelope",
+          "required": false,
+          "description": "For link_ready on a device flow: the provider's device code, encrypted to the starting browser's public key."
+        },
+        {
+          "name": "reason",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "code_refused",
+            "expired",
+            "command_failed",
+            "link_refused",
+            "worker_stopped"
+          ],
+          "description": "For failed_with_reason: why the login on the machine ended without signing in."
         },
         {
           "name": "result",
@@ -6466,6 +6522,49 @@ const transportSchemas = {
         "A winning completion is one transaction; replay protection returns the same stored result, never a second issuance."
       ],
       "description": "Worker protocol report for one provider auth attempt; challenge/completion payloads pass strict redaction before encrypted temporary storage."
+    },
+    "SignInCodeEnvelope": {
+      "fields": [
+        {
+          "name": "ephemeralPublicKey",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 87
+          },
+          "description": "The sender's one-use P-256 public key, uncompressed and base64url."
+        },
+        {
+          "name": "iv",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 16
+          },
+          "description": "Random 12-byte AES-GCM initialization vector in base64url."
+        },
+        {
+          "name": "sealed",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 704
+          },
+          "description": "The one-time code encrypted with AES-256-GCM, with its tag, in base64url. The server cannot read it."
+        }
+      ],
+      "description": "One one-time sign-in code encrypted between a person's browser and their machine, bound to the attempt, machine, person and direction."
+    },
+    "WorkerProviderAuthCodeSubmit": {
+      "fields": [
+        {
+          "name": "codeEnvelope",
+          "type": "SignInCodeEnvelope",
+          "required": true,
+          "description": "The code from the provider's page, encrypted to the worker's public key for this attempt. A readable code field is refused."
+        }
+      ],
+      "description": "The starting person's encrypted one-time code for one waiting sign-in; accepted once."
     },
     "WorkerRegistration": {
       "fields": [
@@ -32073,7 +32172,19 @@ const transportSchemas = {
         "state",
         "expiresAt",
         "challenge",
-        "result"
+        "result",
+        "link",
+        "codeNeeded",
+        "workerPublicKey",
+        "deviceCodeEnvelope",
+        "reason"
+      ],
+      "optionalFields": [
+        "link",
+        "codeNeeded",
+        "workerPublicKey",
+        "deviceCodeEnvelope",
+        "reason"
       ],
       "nullableFields": [
         "challenge",
@@ -32087,7 +32198,12 @@ const transportSchemas = {
         "state": "enum(pending|challenge_issued|completed|failed|canceled|expired|terminal)",
         "expiresAt": "timestamp",
         "challenge": "json",
-        "result": "json"
+        "result": "json",
+        "link": "string",
+        "codeNeeded": "boolean",
+        "workerPublicKey": "string",
+        "deviceCodeEnvelope": "SignInCodeEnvelope",
+        "reason": "enum(code_refused|expired|command_failed|link_refused|worker_stopped)"
       },
       "description": "One scoped expiring provider-login attempt in safe projection: flow and derived state with a bounded safe result. The protected challenge appears only in the challenge_requested report response delivered to the authenticated worker; Admin reads never include it and it is never an event. A terminal state marks the explicit handoff to the adapter's local terminal-login instructions for adapters without a supported remote flow.",
       "fieldDescriptions": {
@@ -32098,7 +32214,78 @@ const transportSchemas = {
         "state": "Derived attempt state; terminal marks the explicit local-login handoff.",
         "expiresAt": "UTC timestamp after which the attempt can no longer be completed.",
         "challenge": "One-time challenge payload returned to the worker's challenge_requested report; null in every other projection.",
-        "result": "Safe redacted completion result (display identity, quota observation); never credential material."
+        "result": "Safe redacted completion result (display identity, quota observation); never credential material.",
+        "link": "The provider's sign-in page reported by the machine; present only while the attempt is open.",
+        "codeNeeded": "Whether the waiting login may ask for a code from the provider's page; present only while the attempt is open.",
+        "workerPublicKey": "The key to encrypt that code to; present only while the attempt is open and a code may be needed.",
+        "deviceCodeEnvelope": "The provider's device code encrypted to the starting browser; present only while the attempt is open.",
+        "reason": "Why a remote sign-in ended without signing in."
+      }
+    },
+    "WorkerProviderAuthAssignment": {
+      "fields": [
+        "authAttemptId",
+        "bindingId",
+        "workerHostId",
+        "personId",
+        "agentKey",
+        "flow",
+        "state",
+        "expiresAt",
+        "browserPublicKey",
+        "codeWaiting"
+      ],
+      "fieldTypes": {
+        "authAttemptId": "uuid",
+        "bindingId": "uuid",
+        "workerHostId": "uuid",
+        "personId": "uuid",
+        "agentKey": "enum(claude_code|codex)",
+        "flow": "enum(remote_device|remote_browser)",
+        "state": "enum(pending|challenge_issued)",
+        "expiresAt": "timestamp",
+        "browserPublicKey": "string",
+        "codeWaiting": "boolean"
+      },
+      "description": "One open remote sign-in the calling machine should run or is running. It carries no code, credential or account identity.",
+      "fieldDescriptions": {
+        "authAttemptId": "Stable UUID of the sign-in attempt.",
+        "bindingId": "The placement whose account folder the login runs in.",
+        "workerHostId": "The calling machine; part of what each encrypted code is bound to.",
+        "personId": "The person who started the sign-in; part of what each encrypted code is bound to.",
+        "agentKey": "The coding agent whose own login command the worker runs.",
+        "flow": "remote_device for a device-code login; remote_browser for a login that may take a code.",
+        "state": "pending until the worker reports the link; challenge_issued afterwards.",
+        "expiresAt": "When the login command must be stopped.",
+        "browserPublicKey": "The starting browser's public key, for encrypting a device code to it.",
+        "codeWaiting": "True when an encrypted code is waiting to be claimed."
+      }
+    },
+    "WorkerProviderAuthAttemptList": {
+      "fields": [
+        "attempts"
+      ],
+      "fieldTypes": {
+        "attempts": "WorkerProviderAuthAssignment[]"
+      },
+      "bounds": {
+        "attemptsMaxItems": 20
+      },
+      "description": "The open remote sign-ins of the calling machine, read with its own credential. A sign-in missing here has ended and its login must be stopped.",
+      "fieldDescriptions": {
+        "attempts": "Open remote sign-ins, oldest first."
+      }
+    },
+    "WorkerProviderAuthCodeClaim": {
+      "fields": [
+        "codeEnvelope"
+      ],
+      "fieldTypes": {
+        "codeEnvelope": "SignInCodeEnvelope"
+      },
+      "description": "The encrypted code handed to the machine once and removed from the server in the same transaction.",
+      "fieldDescriptions": {
+        "codeEnvelope": "The code encrypted to the worker's public key for this attempt."
       }
     },
     "WorkerProviderAuthAttemptCreated": {

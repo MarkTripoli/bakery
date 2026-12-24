@@ -7539,6 +7539,32 @@
     {
       "group": "Providers",
       "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts/{authAttemptId}/codes",
+      "action": "workerProviderAuth.submitCode",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "WorkerProviderAuthCodeSubmit",
+      "output": "WorkerProviderAuthAttempt",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Accepted once per attempt; a second code is STATE_CONFLICT and nothing is kept for replay",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "BODY_TOO_LARGE",
+        "UNSUPPORTED_MEDIA_TYPE",
+        "MALFORMED_JSON",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context"
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
       "path": "/v1/workers/{id}/provider-bindings/{bindingId}/checks",
       "action": "workerProviderBindings.check",
       "access": "Developer",
@@ -7746,6 +7772,43 @@
         "STATE_CONFLICT",
         "BODY_TOO_LARGE",
         "IDEMPOTENCY_PAYLOAD_MISMATCH"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-auth-attempts",
+      "action": "worker.listProviderAuthAttempts",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderAuthAttemptList",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/provider-auth-attempts/{id}/code-claims",
+      "action": "worker.claimProviderAuthCode",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderAuthCodeClaim",
+      "event": "",
+      "mcp": null,
+      "idempotency": "One claim returns the code and removes it",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "MALFORMED_REQUEST"
       ]
     },
     {

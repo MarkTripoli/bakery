@@ -10094,6 +10094,48 @@
           "type": "timestamp?",
           "nullable": true,
           "references": null
+        },
+        {
+          "name": "browser_public_key",
+          "type": "text?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "worker_public_key",
+          "type": "text?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "link",
+          "type": "text?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "code_needed",
+          "type": "boolean?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "device_code_envelope",
+          "type": "jsonb?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "code_envelope",
+          "type": "jsonb?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "code_received_at",
+          "type": "timestamp?",
+          "nullable": true,
+          "references": null
         }
       ],
       "constraints": "One active attempt per binding (partial unique index over pending/challenge_issued); bounded lifetime and one winning completion. protected_state holds encrypted temporary protocol state and is never returned raw; login challenge/reveal responses are session-scoped, non-cacheable and never events. A winning completion authenticates the identity and binds the account inside the same organization transaction; raw claims never create a verified account identity, cross-binding completion is refused, and terminal-only adapters record the explicit local handoff instead of a fabricated remote flow. Duplicate exact reports replay the same acknowledgment. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",

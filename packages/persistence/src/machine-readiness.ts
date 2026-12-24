@@ -23,8 +23,10 @@ import {
   nextAggregateVersion,
 } from "./event-audit.ts";
 import {
+  SIGN_IN_RELAY_CLEARED_SQL,
   WORKER_CHECK_EXPIRY_SECONDS,
   WORKER_OFFLINE_AFTER_SECONDS,
+  WORKER_PROVIDER_AUTH_ASSIGNMENTS_MAX,
   WORKER_PROVIDER_AUTH_TTL_SECONDS,
   WORKER_STALE_AFTER_SECONDS,
 } from "./constants.ts";
@@ -124,6 +126,7 @@ async function refuseCompletionForAnotherOwner(
   await transaction.query(
     `update bakery.worker_provider_auth_attempts
      set state = 'failed', result = $2::jsonb, protected_state = null,
+         ${SIGN_IN_RELAY_CLEARED_SQL},
          completed_at = clock_timestamp(), updated_at = current_timestamp,
          version = version + 1
      where id = $1`,
@@ -191,6 +194,7 @@ async function supersedeAnotherPersonsAttempt(
   await transaction.query(
     `update bakery.worker_provider_auth_attempts
      set state = 'canceled', result = $2::jsonb, protected_state = null,
+         ${SIGN_IN_RELAY_CLEARED_SQL},
          completed_at = clock_timestamp(), updated_at = current_timestamp,
          version = version + 1
      where id = $1`,
@@ -307,8 +311,8 @@ async function cancelOpenAttempts(
 ): Promise<void> {
   await transaction.query(
     `update bakery.worker_provider_auth_attempts
-     set state = 'canceled', updated_at = current_timestamp,
-         version = version + 1
+     set state = 'canceled', ${SIGN_IN_RELAY_CLEARED_SQL},
+         updated_at = current_timestamp, version = version + 1
      where worker_provider_binding_id = $1
        and state in ('pending', 'challenge_issued')`,
     [bindingId],
@@ -594,11 +598,541 @@ export type ClaimGate = {
   blockedCapabilities: readonly string[];
 };
 
+export const SIGN_IN_FAILURE_REASONS = Object.freeze(
+  [
+    "code_refused",
+    "expired",
+    "command_failed",
+    "link_refused",
+    "worker_stopped",
+  ] as const,
+);
+export type SignInFailureReason = typeof SIGN_IN_FAILURE_REASONS[number];
+
+export type SignInEnvelopeInput = {
+  ephemeralPublicKey: string;
+  iv: string;
+  sealed: string;
+};
+
 export type ProviderAuthAttemptReportInput = {
   reportId: string;
-  phase: "challenge_requested" | "completion" | "failure";
+  phase:
+    | "challenge_requested"
+    | "completion"
+    | "failure"
+    | "link_ready"
+    | "signed_in"
+    | "failed_with_reason";
   result?: unknown;
+  link?: string;
+  codeNeeded?: boolean;
+  workerPublicKey?: string;
+  deviceCodeEnvelope?: SignInEnvelopeInput;
+  reason?: SignInFailureReason;
 };
+
+export type SignInAssignmentRow = {
+  authAttemptId: string;
+  bindingId: string;
+  workerHostId: string;
+  personId: string;
+  componentKey: string;
+  flow: string;
+  state: string;
+  expiresAt: string;
+  browserPublicKey: string;
+  codeWaiting: boolean;
+};
+
+type ReportPhase = ProviderAuthAttemptReportInput["phase"];
+
+const REPORT_FIELDS_BY_PHASE: Readonly<Record<ReportPhase, readonly string[]>> =
+  Object.freeze({
+    challenge_requested: ["result"],
+    completion: ["result"],
+    failure: ["result"],
+    link_ready: [
+      "link",
+      "codeNeeded",
+      "workerPublicKey",
+      "deviceCodeEnvelope",
+    ],
+    signed_in: [],
+    failed_with_reason: ["reason"],
+  });
+
+function assertReportFields(input: ProviderAuthAttemptReportInput): void {
+  const allowed = ["reportId", "phase", ...REPORT_FIELDS_BY_PHASE[input.phase]];
+  const unexpected = Object.entries(input).some(([field, value]) =>
+    value !== undefined && !allowed.includes(field)
+  );
+  if (unexpected) throw new StandardError({ code: "UNPROCESSABLE" });
+}
+
+function remoteSignInComponents(): string[] {
+  return [agentComponentKey("claude_code"), agentComponentKey("codex")];
+}
+
+function isOpenAttempt(state: string): boolean {
+  return state === "pending" || state === "challenge_issued";
+}
+
+function hasExpired(expiresAt: Date | string, now: Date): boolean {
+  return new Date(expiresAt).getTime() <= now.getTime();
+}
+
+type AttemptViewSource = {
+  id: string;
+  worker_provider_binding_id: string;
+  worker_host_id: string;
+  flow: string;
+  expires_at: Date | string;
+};
+
+type RelayColumns = {
+  link: string | null;
+  code_needed: boolean | null;
+  worker_public_key: string | null;
+  device_code_envelope: unknown;
+};
+
+function signInReason(
+  flow: string,
+  state: string,
+  result: unknown,
+): SignInFailureReason | undefined {
+  if (flow === "terminal") return undefined;
+  if (state === "expired") return "expired";
+  const reason = recordValue(result) ? result.reason : undefined;
+  return SIGN_IN_FAILURE_REASONS.find((known) => known === reason);
+}
+
+function relayView(
+  state: string,
+  relay: RelayColumns | undefined,
+): Record<string, unknown> {
+  if (!relay?.link || !isOpenAttempt(state)) return {};
+  return {
+    link: relay.link,
+    codeNeeded: relay.code_needed === true,
+    ...(relay.worker_public_key
+      ? { workerPublicKey: relay.worker_public_key }
+      : {}),
+    ...(relay.device_code_envelope
+      ? { deviceCodeEnvelope: relay.device_code_envelope }
+      : {}),
+  };
+}
+
+function attemptView(
+  attempt: AttemptViewSource,
+  state: string,
+  result: unknown = null,
+): Record<string, unknown> {
+  const reason = signInReason(attempt.flow, state, result);
+  return {
+    id: attempt.id,
+    bindingId: attempt.worker_provider_binding_id,
+    workerHostId: attempt.worker_host_id,
+    flow: attempt.flow,
+    state,
+    challenge: null,
+    expiresAt: new Date(attempt.expires_at).toISOString(),
+    result: result ?? null,
+    ...(reason ? { reason } : {}),
+  };
+}
+
+type ReportingHost = {
+  id: string;
+  organizationId: string;
+  principalId: string;
+};
+
+type ReportedAttempt = AttemptViewSource & {
+  requesting_principal_id: string;
+  state: string;
+  result: unknown;
+};
+
+type ReportedBinding = {
+  id: string;
+  provider: string;
+  billing_route: string;
+  auth_mode: string;
+  model_provider_account_id: string | null;
+};
+
+async function announceAttempt(
+  transaction: PgTransactionClient,
+  {
+    hostRow,
+    attempt,
+    metadata,
+    details,
+  }: {
+    hostRow: ReportingHost;
+    attempt: AttemptViewSource;
+    metadata: RequestMetadata;
+    details: Record<string, unknown>;
+  },
+): Promise<void> {
+  await appendDomainEvent(transaction, {
+    organizationId: hostRow.organizationId,
+    eventType: "worker.provider_binding_changed",
+    aggregateId: attempt.worker_provider_binding_id,
+    aggregateVersion: await bindingEventVersion(
+      transaction,
+      hostRow.organizationId,
+      attempt.worker_provider_binding_id,
+    ),
+    workerHostId: hostRow.id,
+    payload: { resourceId: attempt.id, resourceVersion: 1 },
+    traceId: metadata.traceId,
+  });
+  await appendAudit(transaction, {
+    organizationId: hostRow.organizationId,
+    principalId: hostRow.principalId,
+    operation: "worker.reportProviderAuth",
+    resourceType: "worker_provider_auth_attempt",
+    resourceId: attempt.id,
+    requestId: metadata.requestId,
+    traceId: metadata.traceId,
+    details,
+  });
+}
+
+async function recordCompletedSignIn(
+  transaction: PgTransactionClient,
+  {
+    hostRow,
+    attempt,
+    accountId,
+    account,
+    metadata,
+  }: {
+    hostRow: ReportingHost;
+    attempt: AttemptViewSource;
+    accountId: string;
+    account: {
+      displayIdentity: string;
+      quotaSource: string | null;
+      quotaRemaining: string | null;
+    };
+    metadata: RequestMetadata;
+  },
+): Promise<Record<string, unknown>> {
+  const bindingUpdate = await refuseDuplicatePlacement(() =>
+    transaction.query<{ auth_generation: number }>(
+      `update bakery.worker_provider_bindings
+       set model_provider_account_id = $3, auth_generation = auth_generation + 1,
+           last_checked_at = clock_timestamp(), safe_problem = null,
+           signed_out_by_principal_id = null, signed_out_at = null,
+           updated_at = current_timestamp,
+           version = version + 1
+       where organization_id = $1 and id = $2
+       returning auth_generation`,
+      [hostRow.organizationId, attempt.worker_provider_binding_id, accountId],
+    )
+  );
+  const safeResult = {
+    accountId,
+    ...account,
+    bindingAuthGeneration: bindingUpdate.rows[0]?.auth_generation ?? null,
+  };
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = 'completed', completed_at = clock_timestamp(),
+         result = $2::jsonb, protected_state = null,
+         ${SIGN_IN_RELAY_CLEARED_SQL},
+         updated_at = current_timestamp, version = version + 1
+     where id = $1`,
+    [attempt.id, JSON.stringify(safeResult)],
+  );
+  await announceAttempt(transaction, {
+    hostRow,
+    attempt,
+    metadata,
+    details: { phase: "completion", accountId },
+  });
+  return attemptView(attempt, "completed", safeResult);
+}
+
+async function storeLinkReady(
+  transaction: PgTransactionClient,
+  {
+    hostRow,
+    attempt,
+    input,
+    metadata,
+  }: {
+    hostRow: ReportingHost;
+    attempt: ReportedAttempt;
+    input: ProviderAuthAttemptReportInput;
+    metadata: RequestMetadata;
+  },
+): Promise<Record<string, unknown>> {
+  if (attempt.state !== "pending") {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
+  const { link, codeNeeded, workerPublicKey, deviceCodeEnvelope } = input;
+  const fitsDeviceFlow = codeNeeded === false && !workerPublicKey &&
+    !!deviceCodeEnvelope;
+  const fitsBrowserFlow = codeNeeded !== undefined && !deviceCodeEnvelope &&
+    codeNeeded === !!workerPublicKey;
+  const fits = attempt.flow === "remote_device"
+    ? fitsDeviceFlow
+    : fitsBrowserFlow;
+  if (!link || !fits) throw new StandardError({ code: "UNPROCESSABLE" });
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = 'challenge_issued', link = $2, code_needed = $3,
+         worker_public_key = $4, device_code_envelope = $5::jsonb,
+         updated_at = current_timestamp, version = version + 1
+     where id = $1`,
+    [
+      attempt.id,
+      link,
+      codeNeeded,
+      workerPublicKey ?? null,
+      deviceCodeEnvelope ? JSON.stringify(deviceCodeEnvelope) : null,
+    ],
+  );
+  await announceAttempt(transaction, {
+    hostRow,
+    attempt,
+    metadata,
+    details: { phase: "link_ready" },
+  });
+  return attemptView(attempt, "challenge_issued");
+}
+
+async function storeSignInFailure(
+  transaction: PgTransactionClient,
+  {
+    hostRow,
+    attempt,
+    reason,
+    metadata,
+  }: {
+    hostRow: ReportingHost;
+    attempt: ReportedAttempt;
+    reason: SignInFailureReason;
+    metadata: RequestMetadata;
+  },
+): Promise<Record<string, unknown>> {
+  const state = reason === "expired" ? "expired" : "failed";
+  const result = { reason };
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = $2, result = $3::jsonb, protected_state = null,
+         ${SIGN_IN_RELAY_CLEARED_SQL},
+         completed_at = clock_timestamp(), updated_at = current_timestamp,
+         version = version + 1
+     where id = $1`,
+    [attempt.id, state, JSON.stringify(result)],
+  );
+  await announceAttempt(transaction, {
+    hostRow,
+    attempt,
+    metadata,
+    details: { phase: "failed_with_reason", reason },
+  });
+  return attemptView(attempt, state, result);
+}
+
+async function signedInAccount(
+  transaction: PgTransactionClient,
+  {
+    organizationId,
+    binding,
+    ownerPrincipalId,
+    hash,
+  }: {
+    organizationId: string;
+    binding: ReportedBinding;
+    ownerPrincipalId: string;
+    hash: (value: string) => Promise<string>;
+  },
+): Promise<{ accountId: string; displayIdentity: string } | null> {
+  const billingIdentity = `placement:${binding.id}`;
+  const identityHash = await hash(billingIdentity);
+  const known = await transaction.query<{
+    id: string;
+    owner_principal_id: string | null;
+    display_identity: string;
+  }>(
+    `select id, owner_principal_id, display_identity
+     from bakery.model_provider_accounts
+     where organization_id = $1
+       and case when $2::uuid is null
+             then provider = $3 and identity_hash = $4
+             else id = $2 end
+     for update`,
+    [
+      organizationId,
+      binding.model_provider_account_id,
+      binding.provider,
+      identityHash,
+    ],
+  );
+  const existing = known.rows[0];
+  if (existing) {
+    if (existing.owner_principal_id !== ownerPrincipalId) return null;
+    await transaction.query(
+      `update bakery.model_provider_accounts
+       set verified_at = clock_timestamp(), auth_state = 'signed_in',
+           last_checked_at = clock_timestamp(),
+           updated_at = current_timestamp, version = version + 1
+       where organization_id = $1 and id = $2`,
+      [organizationId, existing.id],
+    );
+    return {
+      accountId: existing.id,
+      displayIdentity: existing.display_identity,
+    };
+  }
+  const displayIdentity = `${binding.provider} subscription`;
+  const inserted = await transaction.query<{ id: string }>(
+    `insert into bakery.model_provider_accounts (
+       organization_id, provider, billing_identity, identity_hash,
+       billing_route, display_identity, verified_at, auth_state,
+       last_checked_at, owner_principal_id, kind
+     ) values ($1, $2, $3, $4, $5, $6, clock_timestamp(), 'signed_in',
+       clock_timestamp(), $7, $8)
+     returning id`,
+    [
+      organizationId,
+      binding.provider,
+      billingIdentity,
+      identityHash,
+      binding.billing_route,
+      displayIdentity,
+      ownerPrincipalId,
+      providerAccountKindOf(binding.auth_mode),
+    ],
+  );
+  const accountId = inserted.rows[0]?.id;
+  if (!accountId) throw new Error("MODEL_PROVIDER_ACCOUNT_UPSERT_FAILED");
+  return { accountId, displayIdentity };
+}
+
+async function reportRemoteSignIn(
+  transaction: PgTransactionClient,
+  {
+    config,
+    hostRow,
+    attempt,
+    binding,
+    input,
+    metadata,
+    now,
+  }: {
+    config: MachineReadinessOptions;
+    hostRow: ReportingHost;
+    attempt: ReportedAttempt;
+    binding: ReportedBinding;
+    input: ProviderAuthAttemptReportInput;
+    metadata: RequestMetadata;
+    now: Date;
+  },
+): Promise<MutationWorkflowResult> {
+  if (attempt.flow === "terminal") {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
+  const digest = await config.hash(canonicalJson(input));
+  const replay = await transaction.query<
+    { request_digest: string; response: Record<string, unknown> }
+  >(
+    `select request_digest, response from bakery.worker_provider_auth_reports
+     where worker_provider_auth_attempt_id = $1 and report_id = $2
+       and expires_at > clock_timestamp()`,
+    [attempt.id, input.reportId],
+  );
+  const stored = replay.rows[0];
+  if (stored) {
+    if (stored.request_digest !== digest) {
+      throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
+    }
+    return { response: stored.response, replayed: true };
+  }
+  const reportsExpiry = input.phase === "failed_with_reason" &&
+    input.reason === "expired";
+  if (reportsExpiry && attempt.state === "expired") {
+    return {
+      response: attemptView(attempt, "expired", attempt.result),
+      replayed: false,
+    };
+  }
+  if (
+    !isOpenAttempt(attempt.state) ||
+    (hasExpired(attempt.expires_at, now) && !reportsExpiry)
+  ) {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
+  let response: Record<string, unknown>;
+  if (input.phase === "link_ready") {
+    response = await storeLinkReady(transaction, {
+      hostRow,
+      attempt,
+      input,
+      metadata,
+    });
+  } else if (input.phase === "failed_with_reason") {
+    if (!input.reason) throw new StandardError({ code: "UNPROCESSABLE" });
+    response = await storeSignInFailure(transaction, {
+      hostRow,
+      attempt,
+      reason: input.reason,
+      metadata,
+    });
+  } else {
+    if (attempt.state !== "challenge_issued") {
+      throw new StandardError({ code: "STATE_CONFLICT" });
+    }
+    const account = await signedInAccount(transaction, {
+      organizationId: hostRow.organizationId,
+      binding,
+      ownerPrincipalId: attempt.requesting_principal_id,
+      hash: config.hash,
+    });
+    if (!account) {
+      return await refuseCompletionForAnotherOwner(transaction, {
+        attempt,
+        hostRow,
+        metadata,
+      });
+    }
+    response = await recordCompletedSignIn(transaction, {
+      hostRow,
+      attempt,
+      accountId: account.accountId,
+      account: {
+        displayIdentity: account.displayIdentity,
+        quotaSource: null,
+        quotaRemaining: null,
+      },
+      metadata,
+    });
+  }
+  await transaction.query(
+    `insert into bakery.worker_provider_auth_reports (
+       organization_id, worker_provider_auth_attempt_id, report_id,
+       request_digest, response, expires_at
+     ) values ($1, $2, $3, $4, $5::jsonb,
+       clock_timestamp() + ($6::integer * interval '1 second'))`,
+    [
+      hostRow.organizationId,
+      attempt.id,
+      input.reportId,
+      digest,
+      JSON.stringify(response),
+      config.replayTtlSeconds,
+    ],
+  );
+  return { response, replayed: false };
+}
 
 /** Binding aggregates emit one event per mutation; the event stream version is
  * the next free version, not the row version, because attempt lifecycle events
@@ -1148,7 +1682,35 @@ export type MachineReadinessWorkflows = {
     principalId: string;
     workerHostId: string;
     bindingId: string;
+    browserPublicKey: string | null;
     metadata: RequestMetadata;
+    now: Date;
+  }): Promise<MutationWorkflowResult>;
+  submitSignInCode(options: {
+    organizationId: string;
+    principalId: string;
+    workerHostId: string;
+    bindingId: string;
+    authAttemptId: string;
+    codeEnvelope: SignInEnvelopeInput;
+    metadata: RequestMetadata;
+    now: Date;
+  }): Promise<MutationWorkflowResult>;
+  listOpenSignInAttempts(options: {
+    host: {
+      id: string;
+      organizationId: string;
+      credentialGeneration: number;
+    };
+    now: Date;
+  }): Promise<SignInAssignmentRow[]>;
+  claimSignInCode(options: {
+    host: {
+      id: string;
+      organizationId: string;
+      credentialGeneration: number;
+    };
+    authAttemptId: string;
     now: Date;
   }): Promise<MutationWorkflowResult>;
   checkProviderBinding(options: {
@@ -2580,6 +3142,7 @@ export function createMachineReadinessWorkflows(
       principalId,
       workerHostId,
       bindingId,
+      browserPublicKey,
       metadata,
       now,
     }) {
@@ -2587,11 +3150,13 @@ export function createMachineReadinessWorkflows(
         id: string;
         component_key: string;
         provider: string;
+        billing_route: string;
         enabled: boolean;
         model_provider_account_id: string | null;
         account_owner_principal_id: string | null;
       }>(
         `select binding.id, binding.component_key, binding.provider,
+                binding.billing_route,
                 binding.enabled, binding.model_provider_account_id,
                 account.owner_principal_id as account_owner_principal_id
          from bakery.worker_provider_bindings as binding
@@ -2617,8 +3182,11 @@ export function createMachineReadinessWorkflows(
       const hosts = await transaction.query<{
         credential_generation: number;
         status: string;
+        heard: boolean;
       }>(
-        `select credential_generation, status from bakery.worker_hosts
+        `select credential_generation, status,
+                ${machineHeardSql("host")} as heard
+         from bakery.worker_hosts host
          where organization_id = $1 and id = $2`,
         [organizationId, workerHostId],
       );
@@ -2631,8 +3199,8 @@ export function createMachineReadinessWorkflows(
       }
       await transaction.query(
         `update bakery.worker_provider_auth_attempts
-         set state = 'expired', updated_at = current_timestamp,
-             version = version + 1
+         set state = 'expired', ${SIGN_IN_RELAY_CLEARED_SQL},
+             updated_at = current_timestamp, version = version + 1
          where worker_provider_binding_id = $1
            and state in ('pending', 'challenge_issued')
            and expires_at <= $2`,
@@ -2676,7 +3244,13 @@ export function createMachineReadinessWorkflows(
       const expiresAt = new Date(
         now.getTime() + WORKER_PROVIDER_AUTH_TTL_SECONDS * 1000,
       ).toISOString();
-      if (remoteLogin !== "device" && remoteLogin !== "browser") {
+      const remoteFlowAvailable =
+        (remoteLogin === "device" || remoteLogin === "browser") &&
+        browserPublicKey !== null &&
+        binding.billing_route === "subscription" &&
+        hosts.rows[0]?.heard === true &&
+        remoteSignInComponents().includes(binding.component_key);
+      if (!remoteFlowAvailable) {
         // Terminal-only adapter: record the explicit handoff, never fabricate
         // a remote login flow.
         const inserted = await transaction.query<{ id: string }>(
@@ -2742,8 +3316,9 @@ export function createMachineReadinessWorkflows(
       const inserted = await transaction.query<{ id: string }>(
         `insert into bakery.worker_provider_auth_attempts (
            organization_id, worker_provider_binding_id, worker_host_id,
-           host_generation, requesting_principal_id, flow, state, expires_at
-         ) values ($1, $2, $3, $4, $5, $6, 'pending', $7)
+           host_generation, requesting_principal_id, flow, state, expires_at,
+           browser_public_key
+         ) values ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)
          returning id`,
         [
           organizationId,
@@ -2753,6 +3328,7 @@ export function createMachineReadinessWorkflows(
           principalId,
           remoteLogin === "device" ? "remote_device" : "remote_browser",
           expiresAt,
+          browserPublicKey,
         ],
       );
       const attemptId = inserted.rows[0]?.id;
@@ -3116,14 +3692,12 @@ export function createMachineReadinessWorkflows(
       authAttemptId,
       now,
     }) {
-      const attempts = await transaction.query<{
-        id: string;
-        state: string;
-        flow: string;
-        expires_at: Date | string;
-        result: unknown;
-      }>(
-        `select id, state, flow, expires_at, result
+      const attempts = await transaction.query<
+        AttemptViewSource & RelayColumns & { state: string; result: unknown }
+      >(
+        `select id, worker_provider_binding_id, worker_host_id, state, flow,
+                expires_at, result, link, code_needed, worker_public_key,
+                device_code_envelope
          from bakery.worker_provider_auth_attempts
          where organization_id = $1 and worker_provider_binding_id = $2
            and worker_host_id = $3 and id = $4
@@ -3133,14 +3707,11 @@ export function createMachineReadinessWorkflows(
       const attempt = attempts.rows[0];
       if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       let state = attempt.state;
-      if (
-        (state === "pending" || state === "challenge_issued") &&
-        new Date(attempt.expires_at).getTime() <= now.getTime()
-      ) {
+      if (isOpenAttempt(state) && hasExpired(attempt.expires_at, now)) {
         await transaction.query(
           `update bakery.worker_provider_auth_attempts
-           set state = 'expired', updated_at = current_timestamp,
-               version = version + 1
+           set state = 'expired', ${SIGN_IN_RELAY_CLEARED_SQL},
+               updated_at = current_timestamp, version = version + 1
            where id = $1 and state in ('pending', 'challenge_issued')`,
           [attempt.id],
         );
@@ -3148,15 +3719,149 @@ export function createMachineReadinessWorkflows(
       }
       return {
         response: {
-          id: attempt.id,
-          bindingId,
-          workerHostId,
-          flow: attempt.flow,
-          state,
-          challenge: null,
-          expiresAt: new Date(attempt.expires_at).toISOString(),
-          result: attempt.result ?? null,
+          ...attemptView(attempt, state, attempt.result),
+          ...relayView(state, attempt),
         },
+        replayed: false,
+      };
+    },
+
+    async submitSignInCode({
+      organizationId,
+      principalId,
+      workerHostId,
+      bindingId,
+      authAttemptId,
+      codeEnvelope,
+      metadata,
+      now,
+    }) {
+      const attempts = await transaction.query<
+        AttemptViewSource & RelayColumns & {
+          state: string;
+          code_received_at: Date | null;
+        }
+      >(
+        `select id, worker_provider_binding_id, worker_host_id, state, flow,
+                expires_at, link, code_needed, worker_public_key,
+                device_code_envelope, code_received_at
+         from bakery.worker_provider_auth_attempts
+         where organization_id = $1 and worker_provider_binding_id = $2
+           and worker_host_id = $3 and id = $4
+           and requesting_principal_id = $5
+         for update`,
+        [organizationId, bindingId, workerHostId, authAttemptId, principalId],
+      );
+      const attempt = attempts.rows[0];
+      if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      const waitingForCode = attempt.state === "challenge_issued" &&
+        attempt.code_needed === true && attempt.code_received_at === null &&
+        !hasExpired(attempt.expires_at, now);
+      if (!waitingForCode) {
+        throw new StandardError({ code: "STATE_CONFLICT" });
+      }
+      await transaction.query(
+        `update bakery.worker_provider_auth_attempts
+         set code_envelope = $2::jsonb, code_received_at = $3,
+             updated_at = current_timestamp, version = version + 1
+         where id = $1`,
+        [attempt.id, JSON.stringify(codeEnvelope), now.toISOString()],
+      );
+      await appendAudit(transaction, {
+        organizationId,
+        principalId,
+        operation: "workerProviderAuth.submitCode",
+        resourceType: "worker_provider_auth_attempt",
+        resourceId: attempt.id,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+      });
+      return {
+        response: {
+          ...attemptView(attempt, attempt.state),
+          ...relayView(attempt.state, attempt),
+        },
+        replayed: false,
+      };
+    },
+
+    async listOpenSignInAttempts({ host, now }) {
+      const attempts = await transaction.query<
+        Omit<SignInAssignmentRow, "expiresAt"> & { expiresAt: Date | string }
+      >(
+        `select attempt.id as "authAttemptId",
+                attempt.worker_provider_binding_id as "bindingId",
+                attempt.worker_host_id as "workerHostId",
+                attempt.requesting_principal_id as "personId",
+                binding.component_key as "componentKey",
+                attempt.flow, attempt.state,
+                attempt.expires_at as "expiresAt",
+                attempt.browser_public_key as "browserPublicKey",
+                attempt.code_envelope is not null as "codeWaiting"
+         from bakery.worker_provider_auth_attempts attempt
+         join bakery.worker_provider_bindings binding
+           on binding.organization_id = attempt.organization_id
+          and binding.id = attempt.worker_provider_binding_id
+         where attempt.organization_id = $1 and attempt.worker_host_id = $2
+           and attempt.host_generation = $3
+           and attempt.state in ('pending', 'challenge_issued')
+           and attempt.expires_at > $4
+           and attempt.browser_public_key is not null
+           and binding.enabled
+           and binding.component_key = any($5::text[])
+         order by attempt.created_at, attempt.id
+         limit $6`,
+        [
+          host.organizationId,
+          host.id,
+          host.credentialGeneration,
+          now.toISOString(),
+          remoteSignInComponents(),
+          WORKER_PROVIDER_AUTH_ASSIGNMENTS_MAX,
+        ],
+      );
+      return attempts.rows.map((row) => ({
+        ...row,
+        expiresAt: new Date(row.expiresAt).toISOString(),
+      }));
+    },
+
+    async claimSignInCode({ host, authAttemptId, now }) {
+      const attempts = await transaction.query<{
+        worker_host_id: string;
+        host_generation: number;
+        state: string;
+        expires_at: Date | string;
+        code_envelope: SignInEnvelopeInput | null;
+      }>(
+        `select worker_host_id, host_generation, state, expires_at,
+                code_envelope
+         from bakery.worker_provider_auth_attempts
+         where organization_id = $1 and id = $2
+         for update`,
+        [host.organizationId, authAttemptId],
+      );
+      const attempt = attempts.rows[0];
+      if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      if (attempt.worker_host_id !== host.id) {
+        throw new StandardError({ code: "AUTH_FORBIDDEN" });
+      }
+      assertHostGeneration(host, attempt.host_generation);
+      if (
+        !isOpenAttempt(attempt.state) ||
+        hasExpired(attempt.expires_at, now) || !attempt.code_envelope
+      ) {
+        throw new StandardError({ code: "STATE_CONFLICT" });
+      }
+      await transaction.query(
+        `update bakery.worker_provider_auth_attempts
+         set code_envelope = null, updated_at = current_timestamp,
+             version = version + 1
+         where id = $1`,
+        [authAttemptId],
+      );
+      return {
+        response: { codeEnvelope: attempt.code_envelope },
         replayed: false,
       };
     },
@@ -3191,8 +3896,8 @@ export function createMachineReadinessWorkflows(
       }
       await transaction.query(
         `update bakery.worker_provider_auth_attempts
-         set state = 'canceled', updated_at = current_timestamp,
-             version = version + 1
+         set state = 'canceled', ${SIGN_IN_RELAY_CLEARED_SQL},
+             updated_at = current_timestamp, version = version + 1
          where id = $1`,
         [attempt.id],
       );
@@ -3269,14 +3974,10 @@ export function createMachineReadinessWorkflows(
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
       assertHostGeneration(hostRow, unlockedAttempt.host_generation);
-      const bindings = await transaction.query<{
-        id: string;
-        provider: string;
-        billing_route: string;
-        auth_mode: string;
-        auth_generation: number;
-      }>(
-        `select id, provider, billing_route, auth_mode, auth_generation
+      assertReportFields(input);
+      const bindings = await transaction.query<ReportedBinding>(
+        `select id, provider, billing_route, auth_mode,
+                model_provider_account_id
          from bakery.worker_provider_bindings
          where organization_id = $1 and id = $2
          for update`,
@@ -3297,6 +3998,21 @@ export function createMachineReadinessWorkflows(
       );
       const attempt = { ...unlockedAttempt, ...locked.rows[0] };
       const expired = new Date(attempt.expires_at).getTime() <= now.getTime();
+
+      if (
+        input.phase === "link_ready" || input.phase === "signed_in" ||
+        input.phase === "failed_with_reason"
+      ) {
+        return await reportRemoteSignIn(transaction, {
+          config,
+          hostRow,
+          attempt,
+          binding,
+          input,
+          metadata,
+          now,
+        });
+      }
 
       if (input.phase === "challenge_requested") {
         const replay = await transaction.query<{ response: unknown }>(
@@ -3404,8 +4120,8 @@ export function createMachineReadinessWorkflows(
         }
         await transaction.query(
           `update bakery.worker_provider_auth_attempts
-           set state = 'failed', updated_at = current_timestamp,
-               version = version + 1
+           set state = 'failed', ${SIGN_IN_RELAY_CLEARED_SQL},
+               updated_at = current_timestamp, version = version + 1
            where id = $1`,
           [attempt.id],
         );
@@ -3565,73 +4281,13 @@ export function createMachineReadinessWorkflows(
         );
       }
       if (!accountId) throw new Error("MODEL_PROVIDER_ACCOUNT_UPSERT_FAILED");
-      const bindingUpdate = await refuseDuplicatePlacement(() =>
-        transaction.query<
-          { auth_generation: number }
-        >(
-          `update bakery.worker_provider_bindings
-         set model_provider_account_id = $3, auth_generation = auth_generation + 1,
-             last_checked_at = clock_timestamp(), safe_problem = null,
-             signed_out_by_principal_id = null, signed_out_at = null,
-             updated_at = current_timestamp,
-             version = version + 1
-         where organization_id = $1 and id = $2
-         returning auth_generation`,
-          [
-            hostRow.organizationId,
-            attempt.worker_provider_binding_id,
-            accountId,
-          ],
-        )
-      );
-      const safeResult = {
+      const response = await recordCompletedSignIn(transaction, {
+        hostRow,
+        attempt,
         accountId,
-        displayIdentity,
-        quotaSource,
-        quotaRemaining,
-        bindingAuthGeneration: bindingUpdate.rows[0]?.auth_generation ?? null,
-      };
-      await transaction.query(
-        `update bakery.worker_provider_auth_attempts
-         set state = 'completed', completed_at = clock_timestamp(),
-             result = $2::jsonb, protected_state = null,
-             updated_at = current_timestamp, version = version + 1
-         where id = $1`,
-        [attempt.id, JSON.stringify(safeResult)],
-      );
-      await appendDomainEvent(transaction, {
-        organizationId: hostRow.organizationId,
-        eventType: "worker.provider_binding_changed",
-        aggregateId: attempt.worker_provider_binding_id,
-        aggregateVersion: await bindingEventVersion(
-          transaction,
-          hostRow.organizationId,
-          attempt.worker_provider_binding_id,
-        ),
-        workerHostId: hostRow.id,
-        payload: { resourceId: attempt.id, resourceVersion: 1 },
-        traceId: metadata.traceId,
+        account: { displayIdentity, quotaSource, quotaRemaining },
+        metadata,
       });
-      await appendAudit(transaction, {
-        organizationId: hostRow.organizationId,
-        principalId: hostRow.principalId,
-        operation: "worker.reportProviderAuth",
-        resourceType: "worker_provider_auth_attempt",
-        resourceId: attempt.id,
-        requestId: metadata.requestId,
-        traceId: metadata.traceId,
-        details: { phase: "completion", accountId },
-      });
-      const response = {
-        id: attempt.id,
-        bindingId: attempt.worker_provider_binding_id,
-        workerHostId: attempt.worker_host_id,
-        flow: attempt.flow,
-        state: "completed",
-        challenge: null,
-        expiresAt: new Date(attempt.expires_at).toISOString(),
-        result: safeResult,
-      };
       await transaction.query(
         `insert into bakery.worker_provider_auth_reports (
            organization_id, worker_provider_auth_attempt_id, report_id,

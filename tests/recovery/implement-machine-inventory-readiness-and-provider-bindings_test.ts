@@ -14,9 +14,159 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { browserStartBody } from "../helpers/browser-sign-in.ts";
+import { sweepExecutionRetention } from "../../apps/server/src/modules/execution/coordination.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import {
+  cancelSignIn,
+  claimCode,
+  CLEARED_RELAY,
+  readSignIn,
+  relayColumns,
+  reportClaudeLink,
+  reportSignIn,
+  sealedCode,
+  sendCode,
+  type SignInMachine,
+  signInMachine,
+  startRemoteSignIn,
+} from "../helpers/remote-sign-in.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 const PROTOCOL = { "X-Bakery-Worker-Protocol-Version": "2" };
+
+async function waitingWithCode(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  machine: SignInMachine,
+) {
+  const signIn = await startRemoteSignIn(fixture, machine);
+  const worker = await reportClaudeLink(fixture, machine, signIn.authAttemptId);
+  const sent = await sendCode(
+    fixture,
+    machine,
+    signIn.authAttemptId,
+    await sealedCode(signIn.binding, worker.publicKey, "made-up-code-3310"),
+  );
+  assertEquals(sent.status, 200, await sent.clone().text());
+  await sent.body?.cancel();
+  return signIn.authAttemptId;
+}
+
+async function expire(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  authAttemptId: string,
+) {
+  await fixture.pgDatabase.query(
+    `update bakery.worker_provider_auth_attempts
+        set expires_at = clock_timestamp() - interval '1 second'
+      where id = $1`,
+    [authAttemptId],
+  );
+}
+
+async function reasonOf(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  machine: SignInMachine,
+  authAttemptId: string,
+) {
+  const read = await readSignIn(fixture, machine, authAttemptId);
+  const body = await read.json() as { state: string; reason?: string };
+  return [body.state, body.reason];
+}
+
+test("every way a remote sign-in ends removes the relayed data and allows another", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-rec-endings");
+
+    const refused = await waitingWithCode(fixture, machine);
+    const report = await reportSignIn(fixture, machine, refused, {
+      phase: "failed_with_reason",
+      reason: "code_refused",
+    });
+    assertEquals(report.status, 200, await report.clone().text());
+    assertEquals(await reasonOf(fixture, machine, refused), [
+      "failed",
+      "code_refused",
+    ]);
+    assertEquals(await relayColumns(fixture, refused), CLEARED_RELAY);
+
+    const readExpired = await waitingWithCode(fixture, machine);
+    await expire(fixture, readExpired);
+    assertEquals((await claimCode(fixture, machine, readExpired)).status, 409);
+    assertEquals(await reasonOf(fixture, machine, readExpired), [
+      "expired",
+      "expired",
+    ]);
+    assertEquals(await relayColumns(fixture, readExpired), CLEARED_RELAY);
+    const late = await reportSignIn(fixture, machine, readExpired, {
+      phase: "failed_with_reason",
+      reason: "expired",
+    });
+    assertEquals(late.status, 200, await late.clone().text());
+
+    const swept = await waitingWithCode(fixture, machine);
+    await expire(fixture, swept);
+    await withPgTransaction(
+      fixture.runtimePgDatabase,
+      (transaction) => sweepExecutionRetention(transaction),
+    );
+    assertEquals(await relayColumns(fixture, swept), CLEARED_RELAY);
+
+    const replaced = await waitingWithCode(fixture, machine);
+    await expire(fixture, replaced);
+    const canceled = await waitingWithCode(fixture, machine);
+    assertEquals(await relayColumns(fixture, replaced), CLEARED_RELAY);
+    assertEquals(
+      (await cancelSignIn(fixture, machine, canceled)).status,
+      200,
+    );
+    assertEquals(await relayColumns(fixture, canceled), CLEARED_RELAY);
+    assertEquals((await claimCode(fixture, machine, canceled)).status, 409);
+
+    const signedOut = await waitingWithCode(fixture, machine);
+    const turnedOff = await adminRequest(
+      fixture,
+      `/v1/workers/${machine.hostId}/provider-bindings/${machine.bindingId}/turn-offs`,
+      {},
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(turnedOff.status, 200, await turnedOff.clone().text());
+    assertEquals(await relayColumns(fixture, signedOut), CLEARED_RELAY);
+  }));
+
+test("a replayed link report is answered once and a changed one is refused", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-rec-replay");
+    const signIn = await startRemoteSignIn(fixture, machine);
+    const reportId = crypto.randomUUID();
+    const body = {
+      reportId,
+      phase: "link_ready",
+      link: "https://claude.ai/oauth/authorize?state=first",
+      codeNeeded: false,
+    };
+    const first = await reportSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+      body,
+    );
+    assertEquals(first.status, 200, await first.clone().text());
+    const replay = await reportSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+      body,
+    );
+    assertEquals(replay.status, 200, await replay.clone().text());
+    const changed = await reportSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+      { ...body, link: "https://claude.ai/oauth/authorize?state=second" },
+    );
+    assertEquals(changed.status, 409);
+  }));
 
 function inventoryBody(
   hostGeneration: number,
@@ -214,7 +364,7 @@ test("provider auth report replays re-deliver the active challenge and store no 
     const attempt = await adminRequest(
       fixture,
       `/v1/workers/${worker.registration.workerHostId}/provider-bindings/${bindingBody.id}/auth-attempts`,
-      {},
+      await browserStartBody(fixture, worker.registration.workerHostId),
       { method: "POST", idempotencyKey: crypto.randomUUID() },
     );
     assertEquals(attempt.status, 201);
@@ -385,7 +535,7 @@ test("challenge replay after a terminal state returns the attempt without a nonc
     const attempt = await adminRequest(
       fixture,
       `/v1/workers/${worker.registration.workerHostId}/provider-bindings/${bindingBody.id}/auth-attempts`,
-      {},
+      await browserStartBody(fixture, worker.registration.workerHostId),
       { method: "POST", idempotencyKey: crypto.randomUUID() },
     );
     assertEquals(attempt.status, 201);

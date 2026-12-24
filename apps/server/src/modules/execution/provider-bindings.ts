@@ -36,6 +36,11 @@ import {
 } from "./machines.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import { workerTransaction } from "./shared.ts";
+import {
+  parseProviderAuthReport,
+  parseSignInCodeSubmission,
+  requireBrowserPublicKey,
+} from "./provider-sign-in-relay.ts";
 
 export async function listModelProviderAccounts(
   context: Context<{ Variables: AuthVariables }>,
@@ -295,7 +300,13 @@ export async function createProviderAuthAttempt(
 ): Promise<Response> {
   const workerHostId = context.req.param("id") ?? "";
   const bindingId = context.req.param("bindingId") ?? "";
-  await parseContract(context, contractSchemas.WorkerProviderAuthAttemptCreate);
+  const input = await parseContract(
+    context,
+    contractSchemas.WorkerProviderAuthAttemptCreate,
+  );
+  const browserPublicKey = await requireBrowserPublicKey(
+    input.browserPublicKey,
+  );
   const metadata = requestMetadataLocal(context);
   return await machineTransaction(
     context,
@@ -309,6 +320,7 @@ export async function createProviderAuthAttempt(
         principalId: principal.principalId,
         workerHostId,
         bindingId,
+        browserPublicKey,
         metadata,
         now: new Date(),
       });
@@ -522,7 +534,41 @@ export async function getProviderAuthAttempt(
       const response = contractSchemas.WorkerProviderAuthAttempt.parse(
         result.response,
       );
-      return jsonResponse(response, 200, result.replayed);
+      return noStoreJsonResponse(response, 200);
+    },
+  );
+}
+
+export async function submitProviderSignInCode(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  const workerHostId = context.req.param("id") ?? "";
+  const bindingId = context.req.param("bindingId") ?? "";
+  const authAttemptId = context.req.param("authAttemptId") ?? "";
+  const codeEnvelope = await parseSignInCodeSubmission(context);
+  const metadata = requestMetadataLocal(context);
+  return await machineTransaction(
+    context,
+    options,
+    "providerAccount:manageOwn",
+    "workerProviderAuth.submitCode",
+    async (transaction, organization, principal) => {
+      const workflows = readinessWorkflows(transaction, options);
+      const result = await workflows.submitSignInCode({
+        organizationId: organization,
+        principalId: principal.principalId,
+        workerHostId,
+        bindingId,
+        authAttemptId,
+        codeEnvelope,
+        metadata,
+        now: new Date(),
+      });
+      return noStoreJsonResponse(
+        contractSchemas.WorkerProviderAuthAttempt.parse(result.response),
+        200,
+      );
     },
   );
 }
@@ -565,10 +611,7 @@ export async function reportProviderAuth(
   options: ExecutionRouteOptions,
 ): Promise<Response> {
   const authAttemptId = context.req.param("id") ?? "";
-  const input = await parseContract(
-    context,
-    contractSchemas.WorkerProviderAuthAttemptReport,
-  );
+  const input = await parseProviderAuthReport(context);
   const metadata = requestMetadataLocal(context);
   const result = await workerTransaction(
     options.database,

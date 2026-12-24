@@ -24,8 +24,45 @@ import {
   readPage,
   signIn,
 } from "../helpers/provider-sign-ins.ts";
+import { browserStartBody } from "../helpers/browser-sign-in.ts";
+import {
+  claimCode,
+  listSignIns,
+  readSignIn,
+  reportClaudeLink,
+  sealedCode,
+  sendCode,
+  signInMachine,
+  startRemoteSignIn,
+} from "../helpers/remote-sign-in.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
+
+test("remote sign-in entries answer their generated contracts", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-contract");
+    const signIn = await startRemoteSignIn(fixture, machine);
+    contractSchemas.WorkerProviderAuthAttemptList.parse(
+      await (await listSignIns(fixture, machine)).json(),
+    );
+    const worker = await reportClaudeLink(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+    );
+    const read = await readSignIn(fixture, machine, signIn.authAttemptId);
+    assertEquals(read.headers.get("Cache-Control"), "no-store");
+    contractSchemas.WorkerProviderAuthAttempt.parse(await read.json());
+    const body = contractSchemas.WorkerProviderAuthCodeSubmit.parse(
+      await sealedCode(signIn.binding, worker.publicKey, "made-up-code-1188"),
+    );
+    const sent = await sendCode(fixture, machine, signIn.authAttemptId, body);
+    assertEquals(sent.status, 200, await sent.clone().text());
+    contractSchemas.WorkerProviderAuthAttempt.parse(await sent.json());
+    const claimed = await claimCode(fixture, machine, signIn.authAttemptId);
+    assertEquals(claimed.status, 200, await claimed.clone().text());
+    contractSchemas.WorkerProviderAuthCodeClaim.parse(await claimed.json());
+  }));
 
 test("enrollment contract entries round-trip status, cancel and replace", () =>
   withWorkerFixture(async (fixture) => {
@@ -719,7 +756,7 @@ test("provider auth attempt entries round-trip create, read, report and cancel",
     const attempt = await adminRequest(
       fixture,
       `/v1/workers/${hostId}/provider-bindings/${binding.id}/auth-attempts`,
-      {},
+      await browserStartBody(fixture, hostId),
       { method: "POST", idempotencyKey: crypto.randomUUID() },
     );
     assertEquals(attempt.status, 201);
@@ -827,7 +864,7 @@ test("a signed-in provider account reads back with its owner, kind and plan and 
     const attempt = await adminRequest(
       fixture,
       `/v1/workers/${hostId}/provider-bindings/${binding.id}/auth-attempts`,
-      {},
+      await browserStartBody(fixture, hostId),
       { method: "POST", idempotencyKey: crypto.randomUUID() },
     );
     assertEquals(attempt.status, 201);
