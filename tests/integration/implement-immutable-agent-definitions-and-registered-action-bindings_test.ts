@@ -23,6 +23,7 @@ import {
   apiCall,
   createPresetTask,
   expectJson,
+  presetAgentBindings,
   presetBilling,
   presetBudgetEnv,
   type PresetRepository,
@@ -324,7 +325,7 @@ async function addProfileRevision(
     workflow: { kind: "fixed" },
     branches: { base: "main", allowedPatterns: ["feature/*"] },
     worktree: { root: ".bakery/worktrees" },
-    agentBindings: { "harness.implement": agentVersionId },
+    agentBindings: presetAgentBindings(agentVersionId),
   };
   const profileDigest = await sha256Hex(canonicalJson(config));
   await database.query(
