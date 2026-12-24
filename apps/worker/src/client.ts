@@ -2209,6 +2209,59 @@ export class WorkerApiClient {
     );
   }
 
+  async openSignInAttempts(signal?: AbortSignal) {
+    const response = await this.request<unknown>(
+      "GET",
+      "/v1/worker/provider-auth-attempts",
+      { authenticated: true, signal, successStatuses: [200] },
+    );
+    return parseResponse(
+      contractSchemas.WorkerProviderAuthAttemptList,
+      response.value,
+      "WORKER_RESPONSE_SIGN_IN_ATTEMPTS_INVALID",
+    );
+  }
+
+  async claimSignInCode(authAttemptId: string, signal?: AbortSignal) {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/provider-auth-attempts/${
+        encodeURIComponent(authAttemptId)
+      }/code-claims`,
+      { body: {}, authenticated: true, signal, successStatuses: [200] },
+    );
+    return parseResponse(
+      contractSchemas.WorkerProviderAuthCodeClaim,
+      response.value,
+      "WORKER_RESPONSE_SIGN_IN_CODE_INVALID",
+    );
+  }
+
+  async reportSignIn(
+    authAttemptId: string,
+    report: Readonly<{ reportId: string; phase: string }>,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    validateLegacyCompatibleRequest(
+      contractSchemas.WorkerProviderAuthAttemptReport,
+      report,
+    );
+    await this.request<unknown>(
+      "POST",
+      `/v1/worker/provider-auth-attempts/${
+        encodeURIComponent(authAttemptId)
+      }/reports`,
+      {
+        body: report,
+        idempotencyKey: report.reportId,
+        authenticated: true,
+        signal,
+        successStatuses: [200],
+        rideOutRestart: "unreached-server-only",
+      },
+    );
+  }
+
   async attemptAccountPlacement(
     attemptId: string,
     proof: AttemptProof,

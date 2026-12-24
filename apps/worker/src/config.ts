@@ -14,6 +14,7 @@ import {
 } from "./stdio-mcp.ts";
 import { endpointKey, parseEgressList } from "./egress.ts";
 import { EGRESS_GATEWAY_KEY } from "./egress-gateway.ts";
+import { SCRIPT_EXECUTABLE } from "./script-executable.ts";
 import {
   ANDROID_EMULATOR_CAPABILITY,
   ANDROID_EMULATOR_TOOLCHAIN,
@@ -925,7 +926,12 @@ export function readWorkerLaunchPermissions(
   const android = process.platform === "linux"
     ? androidLaunchGrants(env)
     : { read: [], run: [], net: [] };
+  const signInPrograms = process.platform === "linux" &&
+      enablesHarness(codingHarnesses, "claude")
+    ? [SCRIPT_EXECUTABLE]
+    : [];
   const readPaths = new Set([
+    ...signInPrograms,
     ...android.read,
     pathUnder(root, "apps/worker"),
     pathUnder(root, "packages/config"),
@@ -1010,6 +1016,7 @@ export function readWorkerLaunchPermissions(
         process.execPath,
         ...codingHarnesses.map((harness) => harness.executable),
       ),
+      ...signInPrograms,
       ...android.run,
       ...stdio.allowlist.map((digest) =>
         stdioInstalledCopy(stdio.workDir, digest)

@@ -104,6 +104,7 @@ export class AccountFolders {
     | ((assignment: JobAssignment) => Promise<string | null>)
     | null;
   #synced: readonly ProviderPlacement[] | null = null;
+  #syncTail: Promise<unknown> = Promise.resolve();
 
   constructor(options: AccountFoldersOptions) {
     this.#root = resolve(options.stateDir, "accounts");
@@ -120,10 +121,30 @@ export class AccountFolders {
     this.#attemptPlacement = options.attemptPlacement ?? null;
   }
 
-  async sync(signal: AbortSignal): Promise<boolean> {
+  sync(signal: AbortSignal): Promise<boolean> {
+    const run = this.#syncTail.then(() => this.#syncOnce(signal));
+    this.#syncTail = run.catch(() => undefined);
+    return run;
+  }
+
+  async #syncOnce(signal: AbortSignal): Promise<boolean> {
     if (this.#placements === null) return false;
     const list = await this.#placements(signal);
     return await this.apply(list.placements);
+  }
+
+  targetFor(
+    agentKey: CodingAgentKey,
+    placementId: string,
+  ): AgentProbeTarget | null {
+    const agent = this.#agents.get(agentKey);
+    const listed = this.#synced?.some((placement) =>
+      placement.id === placementId && placement.agentKey === agentKey &&
+      !placement.signedOut
+    );
+    return agent === undefined || !listed
+      ? null
+      : this.#targetIn(agent, this.folderOf(agentKey, placementId));
   }
 
   folderOf(agentKey: CodingAgentKey, placementId: string): string {
