@@ -4240,7 +4240,7 @@ const transportSchemas = {
           "bounds": {
             "maxItems": 10
           },
-          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
+          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments."
         },
         {
           "name": "request",

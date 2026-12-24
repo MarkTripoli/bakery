@@ -61,9 +61,11 @@ import type {
   OrganizationActor,
 } from "../auth/application/authority.ts";
 import {
+  fitDefaultAttachments,
   pinDeclaredRunInputs,
   recordInputPaths,
   recordRunAttachments,
+  requestedAttachmentIds,
   resolveInputPaths,
   resolveRunAttachments,
 } from "./run-input-pins.ts";
@@ -1881,7 +1883,12 @@ export async function createRunCommand(
     principalId,
     context,
     taskId: task.id,
-    versionIds: input.attachmentVersionIds ?? [],
+    skipUnusable: input.attachmentVersionIds === undefined,
+    versionIds: await requestedAttachmentIds(transaction, {
+      organizationId,
+      taskId: task.id,
+      named: input.attachmentVersionIds,
+    }),
   });
 
   const pinBeforeAdmission = {
@@ -1972,13 +1979,19 @@ export async function createRunCommand(
     })),
     now: new Date(),
   });
-  const attachments = withTargetFirst(
+  const supplied = withTargetFirst(
     await resolveRunTarget(context, {
       taskId: task.id,
       document: planAdmission.document,
       blobStore: options.blobStore,
     }),
-    withTargetFirst(references.files, uploaded),
+    references.files,
+  );
+  const attachments = withTargetFirst(
+    supplied,
+    input.attachmentVersionIds === undefined
+      ? fitDefaultAttachments(supplied, uploaded)
+      : uploaded,
   );
   const filesWorkspaces = await admitFilesWorkspaces(transaction, {
     organizationId,
