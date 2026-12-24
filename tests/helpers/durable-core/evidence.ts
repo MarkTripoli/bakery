@@ -206,24 +206,15 @@ type DurableCoreBoundaryProofBase = {
   };
 };
 
-/**
- * What a plan run guarantees when the worker holding an effectful step is
- * killed: the step has one attempt, so the lost attempt is not redelivered,
- * the run fails naming the exhausted budget, and what the worker checkpointed
- * before it died stays durable.
- */
 type DurableCoreLostAttemptProof = {
   readonly attemptId: string;
   readonly attemptStatus: "lost" | "quarantined";
-  readonly attemptCount: 1;
+  readonly attemptCount: 2;
+  readonly replacementAttemptId: string;
   readonly taskId: string;
   readonly jobId: string;
-  readonly jobStatus: "failed";
   readonly runId: string;
-  readonly runStatus: "failed";
   readonly runStepId: string;
-  readonly runStepStatus: "failed";
-  readonly stepErrorCode: "ATTEMPT_BUDGET_EXHAUSTED";
 };
 
 type DurableCoreWorkerBoundaryProof =
@@ -1133,19 +1124,17 @@ export function assertDurableCoreBoundaryProof(
         "attemptId",
         "attemptStatus",
         "attemptCount",
+        "replacementAttemptId",
         "taskId",
         "jobId",
-        "jobStatus",
         "runId",
-        "runStatus",
         "runStepId",
-        "runStepStatus",
-        "stepErrorCode",
       ],
     );
     for (
       const field of [
         "attemptId",
+        "replacementAttemptId",
         "taskId",
         "jobId",
         "runId",
@@ -1162,20 +1151,11 @@ export function assertDurableCoreBoundaryProof(
     if (lost.attemptStatus !== "lost" && lost.attemptStatus !== "quarantined") {
       throw new Error("DURABLE_CORE_PROOF_LOST_ATTEMPT_STATUS_INVALID");
     }
-    if (lost.attemptCount !== 1) {
-      throw new Error("DURABLE_CORE_PROOF_LOST_ATTEMPT_REPLACED");
+    if (lost.attemptCount !== 2) {
+      throw new Error("DURABLE_CORE_PROOF_LOST_ATTEMPT_NOT_REQUEUED");
     }
-    for (
-      const field of ["jobStatus", "runStatus", "runStepStatus"] as const
-    ) {
-      if (lost[field] !== "failed") {
-        throw new Error(
-          `DURABLE_CORE_PROOF_LOST_${field.toUpperCase()}_INVALID`,
-        );
-      }
-    }
-    if (lost.stepErrorCode !== "ATTEMPT_BUDGET_EXHAUSTED") {
-      throw new Error("DURABLE_CORE_PROOF_LOST_STEP_ERROR_CODE_INVALID");
+    if (lost.replacementAttemptId === lost.attemptId) {
+      throw new Error("DURABLE_CORE_PROOF_REPLACEMENT_ATTEMPT_ID_REUSED");
     }
     if (lost.attemptId !== checkpointRecord.attemptId) {
       throw new Error("DURABLE_CORE_PROOF_LOST_ATTEMPT_ID_MISMATCH");

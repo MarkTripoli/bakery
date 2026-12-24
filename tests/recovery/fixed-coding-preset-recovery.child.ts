@@ -1,5 +1,5 @@
 import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
-import { readFile, rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { upDurableCoreStack } from "../helpers/durable-core/stack.ts";
 import { killOwnedSystemdUnit } from "../helpers/owned-process-group.ts";
 import {
@@ -62,7 +62,7 @@ async function pendingHeartbeatLeftBehind(
   }
 }
 
-test("a killed worker's held implement step is not run again: the plan run fails with the exhausted attempt budget", async () => {
+test("a killed worker's held implement step is requeued and the restarted worker completes it", async () => {
   let stack: DurableCoreStack | undefined;
   let lease:
     | Awaited<ReturnType<typeof provisionDelegatedCgroupV2>>
@@ -124,10 +124,17 @@ test("a killed worker's held implement step is not run again: the plan run fails
       name: firstWorker.name,
     });
     const restarted = worker;
-    // A plan run gives the effectful implement step one attempt (the action's
-    // registered retry is maxAttempts 1), so a lost attempt is not redelivered:
-    // the restarted worker never takes the step, and the run ends failed with
-    // the exhausted budget named. The flat executor re-ran it once.
+    const replacementAttemptId = await until(
+      "the restarted worker holds the requeued implement step",
+      180_000,
+      async () =>
+        (await fileExists(`${scriptedDir}/${jobId}.started`))
+          ? (await readFile(`${scriptedDir}/${jobId}.started`, "utf8")).trim()
+          : undefined,
+      () => assertWorkerRunning(restarted),
+    );
+    assertNotEquals(replacementAttemptId, before[0].id);
+    await writeFile(`${scriptedDir}/${jobId}.release`, "release\n");
     const terminal = await waitForTerminalRun(
       stack,
       world,
@@ -135,12 +142,7 @@ test("a killed worker's held implement step is not run again: the plan run fails
       180_000,
       () => assertWorkerRunning(restarted),
     );
-    assertEquals(terminal.run_status, "failed");
-    assertEquals(
-      await fileExists(`${scriptedDir}/${jobId}.started`),
-      false,
-      "the restarted worker must not hold the step again",
-    );
+    assertEquals(terminal.run_status, "completed");
 
     const attempts = await stack.psql<AttemptRow>(
       `select id, attempt_no, status, worker_session_id,
@@ -151,15 +153,11 @@ test("a killed worker's held implement step is not run again: the plan run fails
           order by attempt_no`,
       [world.organizationId, jobId],
     );
-    assertEquals(attempts.length, 1, "no second attempt is taken");
+    assertEquals(attempts.length, 2, "one replacement attempt");
     assertEquals(attempts[0].id, before[0].id);
     assertNotEquals(attempts[0].status, "completed");
-    const job = await stack.psql<{ status: string }>(
-      `select status from bakery.jobs
-          where organization_id = $1 and id = $2`,
-      [world.organizationId, jobId],
-    );
-    assertEquals(job[0].status, "failed");
+    assertEquals(attempts[1].id, replacementAttemptId);
+    assertEquals(attempts[1].status, "completed");
     const implementStepId = await presetImplementStepId(stack, world, run);
     const implement = await stack.psql<
       { status: string; code: string | null }
@@ -168,8 +166,7 @@ test("a killed worker's held implement step is not run again: the plan run fails
           where organization_id = $1 and id = $2`,
       [world.organizationId, implementStepId],
     );
-    assertEquals(implement[0].status, "failed");
-    assertEquals(implement[0].code, "ATTEMPT_BUDGET_EXHAUSTED");
+    assertEquals(implement[0].status, "completed");
     const patches = await stack.psql<{ count: string }>(
       `select count(*)::text as count
            from bakery.artifact_versions version
@@ -180,7 +177,7 @@ test("a killed worker's held implement step is not run again: the plan run fails
             and artifact.artifact_type = 'patch'`,
       [world.organizationId, implementStepId],
     );
-    assertEquals(patches[0].count, "0");
+    assertEquals(patches[0].count, "1");
     const sessions = await stack.psql<{ count: string }>(
       `select count(*)::text as count from bakery.agent_sessions
           where organization_id = $1 and run_step_id = $2`,
@@ -189,13 +186,13 @@ test("a killed worker's held implement step is not run again: the plan run fails
     assertEquals(sessions[0].count, "1");
 
     console.log(JSON.stringify({
-      evidence: "FIXED_CODING_PRESET_RECOVERY_REFUSES_REDELIVERY",
+      evidence: "FIXED_CODING_PRESET_RECOVERY_REQUEUES_AFTER_RESTART",
       composeProject: stack.project,
       runId: run.runId,
       attempts: attempts.length,
       runStatus: terminal.run_status,
       stepCode: implement[0].code,
-      patchArtifactVersions: 0,
+      patchArtifactVersions: 1,
       agentSessions: 1,
       pendingAtRelaunch,
     }));
