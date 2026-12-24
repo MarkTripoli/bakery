@@ -150,6 +150,17 @@ export type KindNameKey =
   | `files.kind.artifact.${(typeof ARTIFACT_KINDS)[number]}`
   | `files.library.kind.${(typeof LIBRARY_KINDS)[number]}`;
 
+export function isLibraryModelPath(path: string): boolean {
+  return path === "/library/agents" || path.startsWith("/library/agents/");
+}
+
+export function isLibraryModel(
+  item: { readonly path: string; readonly kind: string | null },
+): boolean {
+  return isLibraryModelPath(item.path) ||
+    (item.path.startsWith("/library/") && item.kind === "agent");
+}
+
 export function sentenceCased(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

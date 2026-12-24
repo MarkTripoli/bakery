@@ -37,6 +37,7 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
+  isLibraryModel,
   kindText,
   searchPlace,
   sentenceCased,
@@ -507,44 +508,24 @@ export function FileSearchControls(
   );
 }
 
-/**
- * Where a Library hit opens: its own page for a workflow or an agent, which is
- * what the folder table opens too. Any other hit has no page of its own and
- * opens the folder it sits in, as does a hit with no id.
- */
-export function libraryItemTarget(hit: FileSearchHit):
-  | {
-    readonly to: "/library/workflows/$workflowId";
-    readonly params: { readonly workflowId: string };
-  }
-  | {
-    readonly to: "/library/agents/$agentId";
-    readonly params: { readonly agentId: string };
-  }
-  | null {
-  if (hit.source !== "library" || hit.itemId === null) return null;
-  if (hit.kind === "workflow") {
-    return {
-      to: "/library/workflows/$workflowId",
-      params: { workflowId: hit.itemId },
-    };
-  }
-  if (hit.kind === "agent") {
-    return {
-      to: "/library/agents/$agentId",
-      params: { agentId: hit.itemId },
-    };
-  }
-  return null;
+export function libraryItemTarget(hit: FileSearchHit): {
+  readonly to: "/library/workflows/$workflowId";
+  readonly params: { readonly workflowId: string };
+} | null {
+  if (
+    hit.source !== "library" || hit.itemId === null || hit.kind !== "workflow"
+  ) return null;
+  return {
+    to: "/library/workflows/$workflowId",
+    params: { workflowId: hit.itemId },
+  };
 }
 
-/** The address of that page, for the link's own href. */
 export function libraryItemHref(hit: FileSearchHit): string | null {
   const target = libraryItemTarget(hit);
-  if (target === null) return null;
-  return target.to === "/library/workflows/$workflowId"
-    ? `/library/workflows/${target.params.workflowId}`
-    : `/library/agents/${target.params.agentId}`;
+  return target === null
+    ? null
+    : `/library/workflows/${target.params.workflowId}`;
 }
 
 export function FileSearchResults(
@@ -571,7 +552,14 @@ export function FileSearchResults(
     }),
     enabled: scope.organizationId !== null,
   });
-  const hits = search.data?.pages.flatMap((page) => page.items) ?? [];
+  const hits = (search.data?.pages.flatMap((page) => page.items) ?? [])
+    .filter((hit) => !isLibraryModel(hit));
+  const onlyModelsSoFar = hits.length === 0 && search.hasNextPage &&
+    !search.isError;
+  const { fetchNextPage, isFetchingNextPage } = search;
+  useEffect(() => {
+    if (onlyModelsSoFar && !isFetchingNextPage) void fetchNextPage();
+  }, [onlyModelsSoFar, isFetchingNextPage, fetchNextPage]);
   if (search.isError && refuses(search.error)) {
     return (
       <PageNoAccess
@@ -592,7 +580,7 @@ export function FileSearchResults(
       />
     );
   }
-  if (search.isPending) {
+  if (search.isPending || onlyModelsSoFar) {
     return (
       <LoadingArea page>
         <LoadingRows label={translate("files.loading")} />

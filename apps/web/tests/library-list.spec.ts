@@ -81,7 +81,7 @@ for (
       await expect(page.getByRole("heading", { name: "Library", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
-        "Workflows, skills and agents your tasks use.",
+        "Workflows and skills your tasks use.",
       )).toBeVisible();
       const builtIn = section(page, "library-built-in");
       await expect(builtIn).toContainText("Built in");
@@ -180,67 +180,39 @@ for (
       ).toHaveCount(0);
     });
 
-    test("the Agents tab lists the organization's agents, and says so when there are none", async ({ page }) => {
+    test("no tab of the Library lists models", async ({ page }) => {
       await open(page);
-      await page.getByRole("tab", { name: "Agents" }).click();
-      await expect(page).toHaveURL(/\/library\?tab=agents$/);
-      const own = section(page, "library-organization");
-      await expect(own).toContainText("Code writer");
-      await expect(own).toContainText("In use");
-      await expect(own).toContainText("Reviewer");
-      await expect(own).toContainText("Turned off");
-      await expect(section(page, "library-built-in")).toHaveCount(0);
-      await page.mouse.move(700, 700);
-      await shot(page, "library-agents");
-      // Back to Workflows drops the query.
-      await page.getByRole("tab", { name: "Workflows" }).click();
-      await expect(page).toHaveURL(/\/library$/);
-      await expect(section(page, "library-built-in")).toBeVisible();
+      await expect(page.getByRole("tab")).toHaveText([
+        "Workflows",
+        "Skills",
+        "Memory",
+        "Evaluations",
+      ]);
+      await expect(page.getByText("Code writer")).toHaveCount(0);
     });
 
-    test("an agent with a blank name reads Unnamed agent and still opens", async ({ page }) => {
-      await open(
-        page,
-        { agents: [definition(22, "   ", { description: null })] },
+    for (
+      const address of [
         "/library?tab=agents",
-      );
-      const name = page.getByRole("tabpanel").getByText("Unnamed agent");
-      await expect(name).toBeVisible();
-      await expect(name).toHaveClass(/text-subtle/);
-      await shot(page, "library-agents-unnamed");
-      await expect(
-        page.getByRole("link", { name: "Open Unnamed agent" }),
-      ).toBeVisible();
-    });
-
-    test("a deep link to ?tab=agents opens the Agents tab, and an empty list says so", async ({ page }) => {
-      await open(page, { agents: [] }, "/library?tab=agents");
-      await expect(page.getByRole("tab", { name: "Agents", selected: true }))
-        .toBeVisible();
-      await expect(page.getByText("No agents yet")).toBeVisible();
-      await expect(page.getByText("Add a workflow and the agents it uses"))
-        .toBeVisible();
-      await shot(page, "library-agents-empty");
-      await page.getByRole("button", { name: "Go to Workflows" }).click();
-      await expect(page).toHaveURL(/\/library$/);
-      await expect(page.getByRole("tab", { name: "Workflows", selected: true }))
-        .toBeVisible();
-    });
-
-    test("an empty Agents tab tells a member who can add a workflow", async ({ page }) => {
-      await open(
-        page,
-        { agents: [], role: "developer" },
-        "/library?tab=agents",
-      );
-      await expect(
-        page.getByText("Ask an organization admin to add a workflow"),
-      )
-        .toBeVisible();
-      await shot(page, "library-agents-empty-member");
-      await expect(page.getByRole("button", { name: "Go to Workflows" }))
-        .toBeVisible();
-    });
+        `/library/agents/${definition(20, "Code writer").id}`,
+        `/library/agents/${definition(20, "Code writer").id}?version=${
+          definition(21, "Reviewer").id
+        }`,
+      ]
+    ) {
+      test(`the old address ${address} opens Workflows, and Back does not loop`, async ({ page }) => {
+        await open(page, WORLD, "/library?tab=skills");
+        await expect(page.getByRole("tab", { name: "Skills", selected: true }))
+          .toBeVisible();
+        await page.goto(address);
+        await expect(page).toHaveURL(/\/library$/);
+        await expect(
+          page.getByRole("tab", { name: "Workflows", selected: true }),
+        ).toBeVisible();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/library\?tab=skills$/);
+      });
+    }
 
     test("a failed read is an error with Try again, and Try again recovers", async ({ page }) => {
       const seen = await open(page, { ...WORLD, failing: "workflows" });

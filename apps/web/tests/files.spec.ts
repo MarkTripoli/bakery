@@ -929,14 +929,23 @@ for (
       await expect(page).toHaveURL(/\/library$/);
     });
 
-    test("an agent's Library folder links its agents, and the Kinds folder stays plain text", async ({ page }) => {
+    test("the Library copy leaves models out, and the Kinds folder stays plain text", async ({ page }) => {
       await filesFixture(page);
-      await page.goto("/files/library/agents");
+      await page.goto("/files/library");
+      const listing = page.getByTestId("files-page");
       await expect(
-        page.getByText("Open an agent to see or change it in the Library."),
-      ).toBeVisible();
-      await expect(page.getByRole("link", { name: "Coder" }))
-        .toHaveAttribute("href", `/library/agents/${uuid(7003)}`);
+        listing.getByRole("link", { name: "Workflows", exact: true }),
+      )
+        .toBeVisible();
+      await expect(listing.getByRole("link", { name: /^(Models|agents)$/ }))
+        .toHaveCount(0);
+      await page.getByRole("searchbox", { name: "Search files by name" })
+        .fill("coder");
+      await expect(page.getByText("Nothing matches")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Coder" })).toHaveCount(0);
+      await page.goto("/files/library/agents");
+      await expect(page.getByText("This folder was not found")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Coder" })).toHaveCount(0);
       await page.goto("/files/library/kinds");
       await expect(
         page.locator("td, li, [role=listitem]").filter({ hasText: "Plan" })
@@ -1729,9 +1738,8 @@ for (
       });
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       const panel = page.getByTestId("file-details");
-      // Never the person's own: the agent, and whose access it used.
       await expect(panel).toContainText(
-        "Reviewer, an agent working for Ana Reyes",
+        "Reviewer, a model working for Ana Reyes",
       );
       await expect(panel).toContainText(
         "Written with Ana Reyes's access to this folder.",
@@ -1746,7 +1754,7 @@ for (
         .toBeVisible();
       await expect(panel.getByText("Agent", { exact: true })).toHaveCount(1);
       await expect(panel).toContainText(
-        "Reviewer, an agent working for Ana Reyes",
+        "Reviewer, a model working for Ana Reyes",
       );
     });
 
@@ -1754,7 +1762,7 @@ for (
       await filesFixture(page, { versions: AGENT_NO_PERSON_VERSIONS });
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       const panel = page.getByTestId("file-details");
-      await expect(panel).toContainText("Reviewer, an agent");
+      await expect(panel).toContainText("Reviewer, a model");
       await expect(panel).toContainText(
         "Whose access it used was not recorded.",
       );
@@ -1790,7 +1798,7 @@ for (
       await panel.getByRole("button", { name: "About agent versions" }).click();
       await expect(
         page.getByRole("dialog").getByText(
-          "An agent wrote this version. The line below names the agent and whose access it used.",
+          "An agent wrote this version. The line below names the model and whose access it used.",
           { exact: true },
         ),
       ).toBeVisible();

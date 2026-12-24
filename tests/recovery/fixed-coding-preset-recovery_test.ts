@@ -37,7 +37,7 @@ async function runBounded(
 }
 
 test(
-  "a killed worker held implement step is not run again by the restarted worker",
+  "a killed worker held implement step is requeued to the restarted worker",
   async () => {
     const dockerHost = process.env.DOCKER_HOST?.trim();
     if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");

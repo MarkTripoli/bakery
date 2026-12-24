@@ -19,7 +19,6 @@ import { SearchField } from "@/components/search-field";
 import { SkillCrumbs, SkillNotice } from "@/components/skills/skill-layout";
 import { useTabStrip } from "@/hooks/use-tab-strip";
 import type {
-  AgentDefinitionResponse,
   MemoryEntryResponse,
   WorkflowDefinitionResponse,
 } from "../api/client.ts";
@@ -29,7 +28,6 @@ import { useLiveEvents } from "../api/use-live-events.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import {
   effectiveAccessQueryOptions,
-  libraryAgentsQueryOptions,
   libraryMemoriesQueryOptions,
   libraryRepositoriesQueryOptions,
   libraryWorkflowsQueryOptions,
@@ -51,7 +49,6 @@ import {
   libraryTab,
   workflowsMatching,
 } from "./library/library-state.ts";
-import { displayAgentName } from "./library/agent-state.ts";
 import { EvaluationsTab } from "./library/EvaluationsTab.tsx";
 import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { SkillsTab } from "./library/SkillsTab.tsx";
@@ -106,10 +103,6 @@ export function LibraryPage() {
     ...workflowPresetsQueryOptions(api, scope, null),
     enabled: ready && (tab === "workflows" || creating),
   });
-  const agents = useQuery({
-    ...libraryAgentsQueryOptions(api, scope),
-    enabled: ready && tab === "agents",
-  });
   const memories = useQuery({
     ...libraryMemoriesQueryOptions(api, scope),
     enabled: ready && tab === "memory",
@@ -147,7 +140,7 @@ export function LibraryPage() {
     ? [workflows, presets]
     : tab === "memory"
     ? [memories]
-    : [agents];
+    : [];
   const failure = active.find((query) => query.isError)?.error;
   const refuses = useAccessRefusal();
   const forbidden = failure !== undefined && refuses(failure);
@@ -177,7 +170,7 @@ export function LibraryPage() {
     : null;
 
   const badgeRow = (
-    definition: WorkflowDefinitionResponse | AgentDefinitionResponse,
+    definition: WorkflowDefinitionResponse,
     href: string,
   ): LibraryRow => {
     const badge = definitionBadge(definition);
@@ -349,21 +342,11 @@ export function LibraryPage() {
       when: changedWhen(row.updatedAt, new Date(), locale, timeZone),
     }),
   }));
-  const unnamedAgent = translate("library.agent.unnamed" as never);
-  const agentRows = byName(agents.data?.items ?? []).map((row) => ({
-    ...badgeRow(
-      { ...row, name: displayAgentName(row.name, unnamedAgent) },
-      `/library/agents/${row.id}`,
-    ),
-    muted: row.name.trim() === "",
-  }));
   const memoryEntries = orderMemories(memories.data?.items ?? []);
   const memoryRows = memoryEntries.map(memoryRow);
   const truncated = tab === "workflows"
     ? workflows.data?.truncated
-    : tab === "memory"
-    ? memories.data?.truncated
-    : agents.data?.truncated;
+    : memories.data?.truncated;
 
   const newWorkflowButton = (variant: "default" | "outline") => (
     <Button
@@ -508,16 +491,14 @@ export function LibraryPage() {
                 )}
               </ListSection>
             )
-          : tab === "workflows" && offlineNow && presets.isPending &&
-              workflows.isPending
+          : offlineNow && presets.isPending && workflows.isPending
           ? (
             <OfflineRead
               message={translate("shell.states.areaOfflineLibrary" as never)}
               page
             />
           )
-          : tab === "workflows"
-          ? (
+          : (
             <>
               {workflows.isPending
                 ? regionLoading(
@@ -610,39 +591,6 @@ export function LibraryPage() {
                   </ListSection>
                 )}
             </>
-          )
-          : agentRows.length > 0
-          ? section(
-            "library-organization",
-            translate("library.agents.yours" as never),
-            undefined,
-            agentRows,
-            translate("library.agents.listLabel" as never),
-          )
-          : (
-            <ListSection
-              data-testid="library-organization"
-              title={translate("library.agents.yours" as never)}
-            >
-              {empty(
-                translate("library.agents.emptyTitle"),
-                translate(
-                  canManage
-                    ? "library.agents.emptyDescription"
-                    : "library.agents.emptyDescriptionMember",
-                ),
-                <Button
-                  variant={canManage ? "default" : "outline"}
-                  onClick={() =>
-                    void navigate({
-                      to: "/library",
-                      search: {},
-                    })}
-                >
-                  {translate("library.agents.emptyAction")}
-                </Button>,
-              )}
-            </ListSection>
           )}
       </div>
     );
@@ -705,7 +653,6 @@ export function LibraryPage() {
     : null;
   const libraryTabs = [
     { id: "workflows", label: translate("library.tab.workflows" as never) },
-    { id: "agents", label: translate("library.tab.agents" as never) },
     { id: "skills", label: translate("library.tab.skills") },
     { id: "memory", label: translate("library.tab.memory" as never) },
     { id: "evaluations", label: translate("library.tab.evaluations" as never) },
@@ -767,11 +714,10 @@ export function LibraryPage() {
                 void navigate({
                   to: "/library",
                   search: {
-                    tab:
-                      id === "agents" || id === "skills" || id === "memory" ||
+                    tab: id === "skills" || id === "memory" ||
                         id === "evaluations"
-                        ? id
-                        : undefined,
+                      ? id
+                      : undefined,
                   },
                   replace: true,
                 })}

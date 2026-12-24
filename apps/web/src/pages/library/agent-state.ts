@@ -1,9 +1,5 @@
 import type { AgentVersionResponse } from "../../api/client.ts";
 
-export function displayAgentName(name: string, unnamed: string): string {
-  return name.trim() === "" ? unnamed : name;
-}
-
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -69,22 +65,4 @@ export function harnessOfVersion(
     return null;
   }
   return harnesses[agentVersionId];
-}
-
-/** The versions newest first (highest revision), so the one just made leads. */
-export function newestFirst(
-  versions: readonly AgentVersionResponse[],
-): AgentVersionResponse[] {
-  return [...versions].sort((a, b) =>
-    b.revision - a.revision || b.id.localeCompare(a.id)
-  );
-}
-
-/** The version a page shows by default: the one in use, else the newest. */
-export function defaultVersion(
-  versions: readonly AgentVersionResponse[],
-  activeVersionId: string | null,
-): AgentVersionResponse | null {
-  return versions.find((version) => version.id === activeVersionId) ??
-    versions[0] ?? null;
 }

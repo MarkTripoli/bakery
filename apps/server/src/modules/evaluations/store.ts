@@ -1668,7 +1668,7 @@ async function dispatchModelScore(
   const agent = await loadScorerAgent(tx, organizationId, scorer.data);
   if (!agent.ok) {
     return await fail(
-      `The scorer's agent version cannot pay for it: ${agent.reason}.`,
+      `The scorer's model version cannot pay for it: ${agent.reason}.`,
     );
   }
   const outputVersionId = result.input_artifact_version_id;

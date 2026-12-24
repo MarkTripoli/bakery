@@ -332,6 +332,7 @@ export async function openRepositoryInspectionHarness(
         repositoryId: repository.id,
         baselineProfileId: profile.id,
         snapshotSha,
+        bareRepositoryPath,
         config,
       };
     },

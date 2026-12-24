@@ -712,7 +712,7 @@ for (
       expect(sent.preset).toBe("fixed-coding-reviewed");
     });
 
-    test("Written content is offered in name order, says it changes no code, and a save without default agents says where to set them", async ({ page }) => {
+    test("Written content is offered in name order, says it changes no code, and a save without default models says where to set them", async ({ page }) => {
       await settingsFixture(page, { save: "agentsRequired" });
       await openSettings(page);
       const choice = workflowBox(page).getByLabel("Workflow");
@@ -729,9 +729,9 @@ for (
       await page.getByRole("button", { name: "Save" }).click();
       const refusal = workflowBox(page).getByRole("alert");
       await expect(refusal).toHaveText(
-        "Written content needs default agents. Set them in Default agents.",
+        "Written content needs default models. Set them in Default models.",
       );
-      await expect(refusal.getByRole("link", { name: "Default agents" }))
+      await expect(refusal.getByRole("link", { name: "Default models" }))
         .toHaveAttribute("href", "/settings/organization/default-agents");
       await expect(choice).toHaveAttribute("aria-invalid", "true");
       await choice.selectOption("fixed-coding");

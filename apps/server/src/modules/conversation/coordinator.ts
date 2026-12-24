@@ -122,7 +122,7 @@ export function createUnavailableCoordinatorExecutor(): CoordinatorTurnExecutor 
       Promise.resolve({
         status: "failed",
         code: "coordinator_unavailable",
-        detail: "No coordinator agent harness is configured",
+        detail: "No coordinator model is configured",
       }),
   };
 }

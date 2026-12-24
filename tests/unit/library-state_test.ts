@@ -6,8 +6,8 @@ import {
   libraryTab,
 } from "../../apps/web/src/pages/library/library-state.ts";
 
-test("the tab is Agents only when asked for, otherwise Workflows", () => {
-  assertEquals(libraryTab("agents"), "agents");
+test("the Library has no models tab, so its old value names Workflows", () => {
+  assertEquals(libraryTab("agents"), "workflows");
   assertEquals(libraryTab("workflows"), "workflows");
   assertEquals(libraryTab(undefined), "workflows");
   assertEquals(libraryTab("anything else"), "workflows");
