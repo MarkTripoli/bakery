@@ -163,7 +163,7 @@ export const UNVERIFIED_STOP_SENTENCE =
   "The final check still asked for changes after every fix try. No pull request was opened, so read the check, then start a new run.";
 
 export const FAILED_MERGE_CHECK_STOP_SENTENCE =
-  "The required checks did not pass after the target branch was merged in, so nothing was pushed.";
+  "The required checks did not pass on the commit that was about to be pushed, so nothing was pushed.";
 
 export function reviewStopSentence(subject: "outline" | "plan"): string {
   return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;

@@ -78,6 +78,7 @@ export type BaseBundleGrant = {
   continued: string | null;
   requested: string | null;
   mergeBaseOnly: boolean;
+  mergedTarget: string | null;
 };
 
 export type BaseBundleRead = {
@@ -125,7 +126,20 @@ export async function authorizeBaseBundle(
   const continued = continuedHead(row);
   const servesPinned = !mergeBaseOnly &&
     (requested === null || requested === pinned.baseSha);
-  if (!servesPinned && continued === null) unavailable("base_not_pinned");
+  const mergedTarget = !mergeBaseOnly && !servesPinned &&
+      requested !== continued && row.action === "quality.check" &&
+      requested !== null &&
+      await isRunMergedTarget(
+        transaction,
+        attempt.organization_id,
+        attemptId,
+        requested,
+      )
+    ? requested
+    : null;
+  if (!servesPinned && continued === null && mergedTarget === null) {
+    unavailable("base_not_pinned");
+  }
   if (mergeBaseOnly && requested !== continued) {
     unavailable("base_not_pinned");
   }
@@ -150,7 +164,39 @@ export async function authorizeBaseBundle(
     continued,
     requested,
     mergeBaseOnly,
+    mergedTarget,
   };
+}
+
+async function isRunMergedTarget(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  attemptId: string,
+  commit: string,
+): Promise<boolean> {
+  const found = await transaction.query(
+    `select 1
+       from bakery.job_attempts reader
+       join bakery.jobs job
+         on job.organization_id = reader.organization_id
+        and job.id = reader.job_id
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+       join bakery.run_steps target_step
+         on target_step.organization_id = step.organization_id
+        and target_step.run_id = step.run_id
+       join bakery.jobs target_job
+         on target_job.organization_id = target_step.organization_id
+        and target_job.run_step_id = target_step.id
+      where reader.organization_id = $1 and reader.id = $2
+        and target_job.action = 'delivery.merge_target'
+        and target_step.status = 'completed'
+        and target_step.output->>'targetSha' = $3
+      limit 1`,
+    [organizationId, attemptId, commit],
+  );
+  return found.rows.length > 0;
 }
 
 export async function resolveBaseBundle(
@@ -170,6 +216,7 @@ export async function resolveBaseBundle(
   if (!mergeBaseOnly && (requested === null || requested === pinnedSha)) {
     return served(pinnedSha, null);
   }
+  if (grant.mergedTarget !== null) return served(grant.mergedTarget, null);
   if (continued === null) return unavailable("base_not_pinned");
   if (!mergeBaseOnly && requested === continued) {
     return served(continued, null);

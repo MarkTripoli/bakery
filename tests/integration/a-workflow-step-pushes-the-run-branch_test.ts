@@ -334,7 +334,7 @@ async function mergeMovedTarget(remote: Remote) {
     `^${remote.headSha}`,
     `^${targetSha}`,
   ]);
-  return { mergedSha, bundle: new Uint8Array(await readFile(file)) };
+  return { mergedSha, targetSha, bundle: new Uint8Array(await readFile(file)) };
 }
 
 async function seedMergeAttempt(
@@ -534,6 +534,24 @@ test("a merged head is pushed and opened with the pre-merge evidence", async () 
       bundle: merged.bundle,
     });
     await setAttemptStatus(fixture, mergeAttemptId, "completed");
+    await fixture.pgDatabase.query(
+      `update bakery.run_steps set status = 'completed', output = $3::jsonb
+        where organization_id = $1 and run_id = $2
+          and step_key = 'merge_target'`,
+      [
+        seed.organizationId,
+        runId,
+        JSON.stringify({
+          repositoryId: seed.repositoryId,
+          headSha: merged.mergedSha,
+          previousHeadSha: remote.headSha,
+          targetSha: merged.targetSha,
+          changed: true,
+          conflictingFiles: [],
+          omittedConflictingFiles: 0,
+        }),
+      ],
+    );
     const registration = {
       database: fixture.runtimePgDatabase!,
       github: fixture.github.client,

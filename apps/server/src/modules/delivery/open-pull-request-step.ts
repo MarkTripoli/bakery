@@ -22,6 +22,7 @@ import {
   readVerificationEvidence,
 } from "./verification-evidence.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
+import { readRecordedTargetMerge } from "./recorded-target-merge.ts";
 import {
   openPullRequestForRun,
   type PullRequestRegistrationDependencies,
@@ -79,29 +80,16 @@ async function verifiedHeadOf(
   request: EngineStepRequest,
   headSha: string,
 ): Promise<string> {
-  return await withPgTransaction(database, async (transaction) => {
-    const merged = await transaction.query<{ previousHeadSha: string | null }>(
-      `select version.subject_base_revision as "previousHeadSha"
-         from bakery.artifact_versions version
-         join bakery.job_attempts attempt
-           on attempt.organization_id = version.organization_id
-          and attempt.id = version.attempt_id
-         join bakery.jobs job
-           on job.organization_id = attempt.organization_id
-          and job.id = attempt.job_id
-        where version.organization_id = $1 and version.run_id = $2
-          and version.subject_revision = $3
-          and version.media_type = 'application/x-git-bundle'
-          and version.publication_status = 'current'
-          and version.purged_at is null
-          and job.action = 'delivery.merge_target'
-          and attempt.status = 'completed'
-        order by version.created_at desc, version.id desc
-        limit 1`,
-      [request.organizationId, request.runId, headSha],
-    );
-    return merged.rows[0]?.previousHeadSha ?? headSha;
-  });
+  const merge = await withPgTransaction(
+    database,
+    async (transaction) =>
+      await readRecordedTargetMerge(transaction, {
+        organizationId: request.organizationId,
+        runId: request.runId,
+        headSha,
+      }),
+  );
+  return merge?.verifiedHeadSha ?? headSha;
 }
 
 async function runOpen(

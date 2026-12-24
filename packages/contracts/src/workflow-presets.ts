@@ -398,7 +398,7 @@ export const FIXED_CODING_PRESET: WorkflowPresetDefinition = Object.freeze({
     "          then:",
     "            - id: stop_on_failed_merge_check",
     "              uses: workflow.stop",
-    '              with: { outcome: needs_human, reason: "The required checks did not pass after the target branch was merged in, so nothing was pushed." }',
+    '              with: { outcome: needs_human, reason: "The required checks did not pass on the commit that was about to be pushed, so nothing was pushed." }',
     "          else: []",
     "      - id: push",
     "        needs: [merge_result]",

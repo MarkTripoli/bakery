@@ -923,9 +923,9 @@ function failedMergeCheckStop(): Json {
       then: Object.freeze([
         Object.freeze({
           id: "stop_on_failed_merge_check",
-          name: "Check the merged change passed",
+          name: "Check the final change passed",
           description:
-            "Stops the run before the pull request when the checks fail on the merged change.",
+            "Stops the run before the pull request when the required checks fail on the final change.",
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",

@@ -524,6 +524,7 @@ export async function main(
         repository: codingHarness.repository,
         stateDir: config.stateDir,
         publishFor: publishArtifactFor,
+        readBaseBundle,
         commandTimeLimitMs: codingHarness.timeLimitMs,
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
@@ -555,6 +556,7 @@ export async function main(
     const readTargetHead: TargetHeadReader = async (
       assignment,
       destination,
+      signal,
     ) => {
       if (
         assignment.workerSessionId === undefined ||
@@ -569,6 +571,7 @@ export async function main(
           workerSessionGeneration: String(assignment.workerSessionGeneration),
         },
         destination,
+        signal,
       );
       return baseSha;
     };

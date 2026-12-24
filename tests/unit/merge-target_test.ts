@@ -1,7 +1,15 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
+import { WorkerRequestError } from "../../apps/worker/src/client.ts";
+import {
+  completedResult,
+  faultCode,
+  runCheckExecutor,
+  sh,
+} from "../helpers/deterministic-checks/runner-fixture.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 import {
   listedConflicts,
   MERGE_TARGET_ACTION,
@@ -205,6 +213,129 @@ test("a continued run that lacks the pinned base merges from the server's merge 
       content,
     );
   }
+});
+
+async function mergeAfterTargetHeadFailure(
+  failure: unknown,
+  signal = new AbortController().signal,
+) {
+  const commits = await movedTarget("run.txt", "target.txt");
+  const profile = await reviewProfile({ baseSha: commits.base });
+  return await mergeTarget(
+    {
+      repository: commits.dir,
+      readTargetHead: () => Promise.reject(failure),
+      publishFor: () => () => Promise.reject(new Error("nothing to publish")),
+    },
+    {
+      ...localAssignment(),
+      action: MERGE_TARGET_ACTION,
+      input: {
+        repositoryId: profile.context.repositoryId,
+        headSha: commits.head,
+        repositoryProfile: profile.context,
+      },
+    } as JobAssignment,
+    signal,
+  );
+}
+
+for (
+  const [name, failure, cause] of [
+    [
+      "a server refusal",
+      new WorkerRequestError("STATE_CONFLICT", 409, false, undefined, {
+        reason: "source_unreadable",
+      }),
+      "STATE_CONFLICT: source_unreadable",
+    ],
+    [
+      "a timeout",
+      new WorkerRequestError("WORKER_REQUEST_ABORTED", null, false),
+      "WORKER_REQUEST_ABORTED",
+    ],
+    [
+      "an invalid bundle",
+      new WorkerRequestError("BASE_BUNDLE_RESPONSE_INVALID", 200, false),
+      "BASE_BUNDLE_RESPONSE_INVALID",
+    ],
+  ] as const
+) {
+  test(`${name} while reading the target head is a retryable refusal`, async () => {
+    const outcome = await mergeAfterTargetHeadFailure(failure);
+    assert(outcome.status === "failed", JSON.stringify(outcome));
+    assertEquals(outcome.fault.code, "MERGE_TARGET_HEAD_UNAVAILABLE");
+    assertEquals(outcome.fault.retryable, true);
+    assert(String(outcome.fault.detail).includes(cause));
+  });
+}
+
+test("an abort while reading the target head is thrown as it is", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const aborted = new WorkerRequestError("WORKER_REQUEST_ABORTED", null, false);
+  const thrown = await mergeAfterTargetHeadFailure(aborted, controller.signal)
+    .then(() => null, (error: unknown) => error);
+  assertEquals(thrown, aborted);
+});
+
+async function candidateBundle(
+  repository: string,
+  commit: string,
+  excluded: readonly string[] = [],
+): Promise<Uint8Array> {
+  const file = join(await makeTempDir({ prefix: "bakery-bundle-" }), "b");
+  await gitText(repository, ["update-ref", "refs/bakery/candidate", commit]);
+  await gitText(repository, [
+    "bundle",
+    "create",
+    "-q",
+    file,
+    "refs/bakery/candidate",
+    ...excluded.map((sha) => `^${sha}`),
+  ]);
+  return new Uint8Array(await readFile(file));
+}
+
+test("a check on a machine holding neither parent is supplied the merged commit", async () => {
+  const { dir, baseSha } = await prepareScratchRepository(
+    "bakery-merge-origin-",
+  );
+  const other = join(await makeTempDir({ prefix: "bakery-other-" }), "clone");
+  await gitText(dir, ["clone", "-q", "--no-local", dir, other]);
+  await gitText(dir, ["checkout", "-q", "-b", "run"]);
+  const head = await commitFile(dir, "run.txt", "run\n");
+  await gitText(dir, ["checkout", "-q", "main"]);
+  const target = await commitFile(dir, "target.txt", "target\n");
+  const merge = await runMerge(dir, { base: baseSha, head, target });
+  const merged = completed(merge.outcome).headSha;
+  const served = new Map([
+    [merged, merge.published[0]!.bytes],
+    [head, await candidateBundle(dir, head, [baseSha])],
+    [target, await candidateBundle(dir, target)],
+  ]);
+  const checkOnOtherMachine = async (offered: ReadonlySet<string>) =>
+    await runCheckExecutor({
+      scratch: {
+        dir: other,
+        baseSha,
+        revision: merged,
+        markers: await makeTempDir({ prefix: "bakery-markers-" }),
+      },
+      commands: [{ id: "unit", argv: sh("cat run.txt target.txt") }],
+      readBaseBundle: async (_assignment, sha, destination) => {
+        const bytes = offered.has(sha) ? served.get(sha) : undefined;
+        if (bytes === undefined) return false;
+        await writeFile(destination, bytes);
+        return true;
+      },
+    });
+
+  const withoutTarget = await checkOnOtherMachine(new Set([merged, head]));
+  assertEquals(faultCode(withoutTarget.outcome), "CHECK_REVISION_UNAVAILABLE");
+
+  const supplied = await checkOnOtherMachine(new Set(served.keys()));
+  assertEquals(completedResult(supplied.outcome).allRequired, true);
 });
 
 test("a shallow copy with no shared history merges from the pinned base", async () => {

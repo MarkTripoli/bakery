@@ -57,6 +57,7 @@ type Scenario = {
   attempt?: Record<string, unknown>;
   job?: Record<string, unknown> | null;
   published?: Record<string, unknown>;
+  mergedTarget?: boolean;
 };
 
 async function transactionFor(scenario: Scenario) {
@@ -95,6 +96,11 @@ async function transactionFor(scenario: Scenario) {
       queries.push(sql);
       if (sql.includes("from bakery.job_attempts attempt")) {
         return Promise.resolve({ rows: [attempt] });
+      }
+      if (sql.includes("target_step.output->>'targetSha'")) {
+        return Promise.resolve({
+          rows: scenario.mergedTarget === true ? [{}] : [],
+        });
       }
       if (sql.includes("from bakery.artifact_versions version")) {
         return Promise.resolve({
@@ -527,6 +533,29 @@ test("a merge-target job takes the merge base of its own run head", async () => 
     comparing(FORK, []),
   );
   assertEquals(fork.baseSha, FORK);
+});
+
+const checkJob = {
+  status: "running",
+  cancel_requested_at: null,
+  action: "quality.check",
+  input: {
+    repositoryProfile: { repositoryId: REPOSITORY, baseSha: PINNED },
+  },
+};
+
+test("a check job is served the target commit its run merged, and no other", async () => {
+  const served = await authorize(
+    { job: checkJob, mergedTarget: true },
+    lease,
+    FORK,
+  );
+  assertEquals(served.baseSha, FORK);
+  const error = await assertRejects(
+    () => authorize({ job: checkJob }, lease, FORK),
+    StandardError,
+  );
+  assertEquals((error.params as { reason?: string }).reason, "base_not_pinned");
 });
 
 function targetHead(

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { isNotFound } from "@bakery/config/process";
 import { MERGE_CONFLICT_FILE_LIMITS } from "../../../packages/contracts/src/merge-conflict-limits.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
+import { WorkerRequestError } from "./client.ts";
 import {
   boundedNativeDiagnostic,
   enforceWorkerFixedPolicy,
@@ -42,6 +43,7 @@ const SHA = /^[0-9a-f]{40}$/;
 export type TargetHeadReader = (
   assignment: JobAssignment,
   destination: string,
+  signal?: AbortSignal,
 ) => Promise<string | null>;
 
 export type MergeTargetOptions = {
@@ -133,14 +135,30 @@ async function supplyRunHead(
   }
 }
 
+function targetHeadUnavailable(cause: string): MergeRefused {
+  return new MergeRefused(refusal(
+    "MERGE_TARGET_HEAD_UNAVAILABLE",
+    `This machine could not get the target branch head: ${cause}.`,
+  ));
+}
+
+function refuseUnreadTargetHead(error: unknown, signal: AbortSignal): never {
+  if (signal.aborted || !(error instanceof WorkerRequestError)) throw error;
+  throw targetHeadUnavailable(
+    error.reason === undefined ? error.code : `${error.code}: ${error.reason}`,
+  );
+}
+
 async function supplyTargetHead(
   options: MergeTargetOptions,
   assignment: JobAssignment,
+  signal: AbortSignal,
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "bakery-target-"));
   try {
     const bundle = join(directory, "target.bundle");
-    const targetSha = await options.readTargetHead(assignment, bundle);
+    const targetSha = await options.readTargetHead(assignment, bundle, signal)
+      .catch((error: unknown) => refuseUnreadTargetHead(error, signal));
     const missing = targetSha === null
       ? "there is no worker session to ask with"
       : await supplyMissingCommit(
@@ -152,10 +170,7 @@ async function supplyTargetHead(
         },
       );
     if (targetSha === null || missing !== null) {
-      throw new MergeRefused(refusal(
-        "MERGE_TARGET_HEAD_UNAVAILABLE",
-        `This machine could not get the target branch head: ${missing}.`,
-      ));
+      throw targetHeadUnavailable(String(missing));
     }
     return targetSha;
   } finally {
@@ -381,7 +396,7 @@ export async function mergeTarget(
   const { repositoryId, headSha } = request;
   try {
     await supplyRunHead(options, assignment, headSha);
-    const targetSha = await supplyTargetHead(options, assignment);
+    const targetSha = await supplyTargetHead(options, assignment, signal);
     const completed = (
       mergedHead: string,
       conflicts: readonly string[] = [],
