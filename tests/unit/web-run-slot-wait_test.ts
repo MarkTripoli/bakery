@@ -33,7 +33,9 @@ test("a run read with a slot wait yields the machine and the place in line", () 
     { machine: "Mac mini", place: 2 },
   );
   assertEquals(slotWaitOf({}), null);
-  assertEquals(slotWaitOf({ slotWaitMachine: "Mac mini" }), null);
+  assertEquals(slotWaitOf({ slotWaitMachine: "Mac mini" }), {
+    machine: "Mac mini",
+  });
 });
 
 test("a second run pinned to a full machine reads waiting for a slot, not running", () => {

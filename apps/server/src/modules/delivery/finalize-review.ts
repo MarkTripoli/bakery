@@ -8,6 +8,7 @@ import {
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { candidateHeadSha } from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 import type {
   AttemptRow,
   RequestMetadata,
@@ -145,11 +146,24 @@ async function loadReviewJob(
   };
 }
 
-function refuse(reason: string, subReason?: string): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: subReason === undefined ? { reason } : { reason, subReason },
-  });
+function refuse(
+  reason: string,
+  path: readonly string[],
+  message: string,
+  subReason?: string,
+): never {
+  return refuseFields(
+    [fieldIssue(path, message)],
+    subReason === undefined ? { reason } : { reason, subReason },
+  );
+}
+
+function refuseUnresolvedCandidate(): never {
+  return refuse(
+    REVIEW_CANDIDATE_UNRESOLVED_REASON,
+    ["run", "candidate"],
+    "the run must have a candidate commit to review",
+  );
 }
 
 /**
@@ -164,10 +178,16 @@ function requireCandidate(facts: RunLoopFacts, pins: ReviewPins): void {
   } catch (error) {
     if (
       error instanceof Error && error.message === "WORKFLOW_INPUT_UNRESOLVED"
-    ) refuse(REVIEW_CANDIDATE_UNRESOLVED_REASON);
+    ) refuseUnresolvedCandidate();
     throw error;
   }
-  if (candidate !== pins.headSha) refuse(REVIEW_CANDIDATE_MOVED_REASON);
+  if (candidate !== pins.headSha) {
+    refuse(
+      REVIEW_CANDIDATE_MOVED_REASON,
+      ["job", "revision"],
+      "must still be the run's candidate commit",
+    );
+  }
 }
 
 /**
@@ -247,7 +267,12 @@ export async function finalizeReview(
   requireCandidate(facts, pins);
   const implementer = candidateImplementer(facts);
   if (implementer === null || implementer.workerPrincipalId === null) {
-    refuse(REVIEW_NOT_INDEPENDENT_REASON, "implementer_unknown");
+    refuse(
+      REVIEW_NOT_INDEPENDENT_REASON,
+      ["run", "implementingSessions"],
+      "the run must name the session and worker that implemented the candidate",
+      "implementer_unknown",
+    );
   }
 
   const ordinal = facts.cycleCount;
@@ -644,7 +669,7 @@ export async function recordReviewJobFailure(
         !(error instanceof Error) ||
         error.message !== "WORKFLOW_INPUT_UNRESOLVED"
       ) throw error;
-      refuse(REVIEW_CANDIDATE_UNRESOLVED_REASON);
+      refuseUnresolvedCandidate();
     }
     // The pins are best effort: a failed job may be exactly one whose policy
     // could not be read, and the stop must still be recorded.

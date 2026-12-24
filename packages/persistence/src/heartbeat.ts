@@ -28,7 +28,33 @@ export type HeartbeatInput = {
     detail?: string;
     reason?: string;
   };
+  renewalDeadlines?: readonly RenewalDeadlineReport[];
 };
+
+export type RenewalDeadlineReport = { attemptId: string; count: number };
+
+export async function recordRenewalDeadlines(
+  transaction: PgTransactionClient,
+  host: { id: string; organizationId: string },
+  reports: readonly RenewalDeadlineReport[],
+  receivedAt: Date,
+): Promise<void> {
+  for (const report of reports) {
+    await transaction.query(
+      `update bakery.job_attempts
+       set renewal_deadline_count = $4, last_renewal_deadline_at = $5
+       where organization_id = $1 and worker_host_id = $2 and id = $3
+         and renewal_deadline_count < $4`,
+      [
+        host.organizationId,
+        host.id,
+        report.attemptId,
+        report.count,
+        receivedAt,
+      ],
+    );
+  }
+}
 
 /** Closed steering-capability vocabulary a worker session may advertise. */
 export const ADAPTER_CAPABILITIES: readonly string[] = [
@@ -483,6 +509,12 @@ export function createHeartbeatRepository(
           });
         }
       }
+      await recordRenewalDeadlines(
+        transaction,
+        identity.host,
+        input.renewalDeadlines ?? [],
+        heartbeatTime,
+      );
       const pending = await transaction.query<{
         id: string;
         attempt_id: string;

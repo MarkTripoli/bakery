@@ -1,4 +1,4 @@
-import { StandardError } from "@bakery/contracts/http";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 import {
   type CheckPins,
   type CommandPin,
@@ -53,10 +53,12 @@ export async function deriveReviewPins(jobInput: unknown): Promise<ReviewPins> {
   for (const command of profile.policyCommands) {
     const mode = modeById.get(command.id);
     if (mode === undefined) {
-      throw new StandardError({
-        code: "VALIDATION_FAILED",
-        params: { reason: REVIEW_POLICY_MISSING_REASON },
-      });
+      refuseFields([
+        fieldIssue(
+          ["job", "checkPolicy"],
+          "the job's check policy must hold a decision for every command",
+        ),
+      ], { reason: REVIEW_POLICY_MISSING_REASON });
     }
     commands.push(await pinCommand(command, mode, profile.entries));
   }

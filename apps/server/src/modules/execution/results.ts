@@ -17,6 +17,7 @@ import {
 import { publishInspection } from "../projects/inspection-publication.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import { problemResponse, StandardError } from "@bakery/contracts/http";
+import { refuseFields, schemaIssues } from "../../platform/refusal.ts";
 import {
   assertActiveLease,
   compareExistingEvent,
@@ -442,8 +443,11 @@ export async function resultRoute(
                 action: jobRow.action,
                 resultPayload,
               });
-            } else if (!outputSchema.safeParse(resultPayload).success) {
-              throw new StandardError({ code: "VALIDATION_FAILED" });
+            } else {
+              const parsed = outputSchema.safeParse(resultPayload);
+              if (!parsed.success) {
+                refuseFields(schemaIssues(parsed.error, ["result"]));
+              }
             }
             // A check report is a claim until the server has recomputed every
             // identity and the verdict from its own pins. The rows it writes

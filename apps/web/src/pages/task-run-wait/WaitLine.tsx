@@ -57,10 +57,12 @@ export function WaitLine(
           data-ui-region="run-slot-wait"
           className="text-sm"
         >
-          {t("tasks.run.line.slotWait", {
-            machine: wait.machine,
-            place: wait.place,
-          })}
+          {wait.place === undefined
+            ? t("tasks.run.line.commitHolderWait", { machine: wait.machine })
+            : t("tasks.run.line.slotWait", {
+              machine: wait.machine,
+              place: wait.place,
+            })}
         </p>
       );
     case "noSignIn":

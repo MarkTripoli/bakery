@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { StandardError } from "@bakery/contracts/http";
+import {
+  fieldIssue,
+  refuseFields,
+  schemaIssues,
+} from "../../platform/refusal.ts";
 import {
   assertFindingsLimits,
   FINDINGS_SUB_REASONS,
@@ -64,11 +68,20 @@ export type ReviewReportFinding = ReviewReport["findings"][number];
 /** The bounds `verifyReviewReport` enforces; frozen into a run at admission. */
 export type ReviewReportLimits = FindingsLimits;
 
-function reject(subReason: ReviewReportSubReason): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: { reason: REVIEW_REPORT_INVALID_REASON, subReason },
-  });
+function refusalParams(subReason: ReviewReportSubReason) {
+  return { reason: REVIEW_REPORT_INVALID_REASON, subReason };
+}
+
+function requirePinned(
+  report: ReviewReport,
+  pins: Pick<ReviewPins, "headSha" | "baseSha" | "policyDigest">,
+  field: "headSha" | "baseSha" | "policyDigest",
+  subReason: ReviewReportSubReason,
+): void {
+  if (report[field] === pins[field]) return;
+  refuseFields([
+    fieldIssue(["result", field], "must equal the value pinned for the job"),
+  ], refusalParams(subReason));
 }
 
 /**
@@ -79,7 +92,12 @@ function reject(subReason: ReviewReportSubReason): never {
  */
 export function parseReviewReport(payload: unknown): ReviewReport {
   const parsed = ReviewReportSchema.safeParse(payload);
-  if (!parsed.success) reject("shape");
+  if (!parsed.success) {
+    refuseFields(
+      schemaIssues(parsed.error, ["result"]),
+      refusalParams("shape"),
+    );
+  }
   return parsed.data;
 }
 
@@ -99,8 +117,8 @@ export function verifyReviewReport(
   // A bad limit is a programming error before it is a bad report, so it is
   // checked before the pins, as it was before the split.
   assertFindingsLimits(limits);
-  if (report.headSha !== pins.headSha) reject("head_mismatch");
-  if (report.baseSha !== pins.baseSha) reject("base_mismatch");
-  if (report.policyDigest !== pins.policyDigest) reject("policy_mismatch");
+  requirePinned(report, pins, "headSha", "head_mismatch");
+  requirePinned(report, pins, "baseSha", "base_mismatch");
+  requirePinned(report, pins, "policyDigest", "policy_mismatch");
   verifyFindings(report, limits);
 }

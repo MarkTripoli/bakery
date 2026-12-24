@@ -4229,7 +4229,7 @@
           "bounds": {
             "maxItems": 10
           },
-          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
+          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments."
         },
         {
           "name": "request",
@@ -5647,6 +5647,15 @@
           "type": "WorkerUpdateReport",
           "required": false,
           "description": "Where this worker stands in updating itself to the build this server hands out; omitted by workers that do not update themselves."
+        },
+        {
+          "name": "renewalDeadlines",
+          "type": "WorkerRenewalDeadline[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 100
+          },
+          "description": "Lease renewal deadlines this worker observed per attempt, kept after an attempt is released until a heartbeat delivers them."
         }
       ],
       "rules": [
@@ -5655,6 +5664,27 @@
         "pendingClaimKey is a prior claimKey whose response may have been lost; when its replay is still retained, the server atomically rebinds the live replayed attempt to the authenticated current session before reconciliation so it cannot be quarantined."
       ],
       "description": "Periodic liveness report from a worker host; the server derives connectivity state from its own receipt time rather than any value the worker reports, maps the two disjoint terminal-outcome lists to durable command state, and returns queued commands plus typed outcome records in the response."
+    },
+    "WorkerRenewalDeadline": {
+      "fields": [
+        {
+          "name": "attemptId",
+          "type": "uuid",
+          "required": true,
+          "description": "Attempt whose lease renewals exceeded the worker's request deadline."
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1,
+            "max": 2147483647
+          },
+          "description": "Total renewal requests for this attempt that exceeded the deadline; a repeated or lower total changes nothing."
+        }
+      ],
+      "description": "Cumulative renewal deadline total for one attempt, reported by the worker because the server cannot observe a request that timed out."
     },
     "WorkerPreview": {
       "fields": [
@@ -24389,7 +24419,7 @@
       ],
       "fieldTypes": {
         "resultStatus": "enum(completed|failed|canceled|timed_out)|null",
-        "reasonCode": "enum(timeout|lease_expired|lease_lost|quota_exceeded)|null",
+        "reasonCode": "enum(timeout|lease_expired|lease_lost|quota_exceeded|renewal_deadline|lease_fenced)|null",
         "exitCode": "integer|null",
         "processExited": "boolean|null",
         "terminationStatus": "enum(pending|confirmed|unknown)|null",
@@ -27633,8 +27663,8 @@
         "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read.",
         "workflowId": "workflow_versions.workflow_id of the run's version, read in the same join as workflowName. Served on the run read.",
         "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get.",
-        "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed. Absent otherwise. Served on the run read.",
-        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent. Served on the run read."
+        "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed. Failing that, worker_hosts.name of the machine holding the run's commit while a queued quality.check of a running step waits for it and no job of the step is claimed. Absent otherwise. Served on the run read.",
+        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent or names the machine holding the run's commit. Served on the run read."
       },
       "fieldDescriptions": {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
@@ -27683,8 +27713,8 @@
         "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
         "workflowId": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
         "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
-        "slotWaitMachine": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
-        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses."
+        "slotWaitMachine": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
+        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
@@ -29891,7 +29921,8 @@
         "signedOutAgentKeys",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "renewalDeadlines"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -29923,7 +29954,8 @@
         "serverWorkerVersion": "string|null",
         "workerUpdate": "WorkerHostUpdate|null",
         "waitingRunNames": "json",
-        "signedOutAgentKeys": "json"
+        "signedOutAgentKeys": "json",
+        "renewalDeadlines": "WorkerHostRenewalDeadlines"
       },
       "nullableFields": [
         "lastHeartbeatAt",
@@ -29965,7 +29997,8 @@
         "serverWorkerVersion": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot.",
         "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one.",
         "waitingRunNames": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it.",
-        "signedOutAgentKeys": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
+        "signedOutAgentKeys": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none.",
+        "renewalDeadlines": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours."
       },
       "optionalFields": [
         "desiredMode",
@@ -29980,7 +30013,8 @@
         "serverWorkerVersion",
         "workerUpdate",
         "waitingRunNames",
-        "signedOutAgentKeys"
+        "signedOutAgentKeys",
+        "renewalDeadlines"
       ]
     },
     "Preview": {
@@ -46636,6 +46670,21 @@
         "detail": "Short plain reason the worker gave for a failure; null when none.",
         "reason": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states.",
         "reportedAt": "Server receipt time of the heartbeat that reported this step."
+      }
+    },
+    "WorkerHostRenewalDeadlines": {
+      "fields": [
+        "count",
+        "lastAt"
+      ],
+      "fieldTypes": {
+        "count": "integer",
+        "lastAt": "timestamp"
+      },
+      "description": "How often lease renewals from one worker machine recently exceeded their request deadline.",
+      "fieldDescriptions": {
+        "count": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours.",
+        "lastAt": "Server receipt time of the latest heartbeat that raised one of those totals."
       }
     },
     "WorkerPreviewProgressResult": {

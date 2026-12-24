@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { StandardError } from "@bakery/contracts/http";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 import {
   isBlockingSeverity,
   REVIEW_FINDING_DETAIL_MAX_LENGTH,
@@ -99,10 +99,14 @@ export type FindingsLimits = {
 };
 
 /** Refuses a report with `VALIDATION_FAILED`, reason `review_report_invalid` and a sub-reason. */
-export function rejectReport(subReason: string): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: { reason: REVIEW_REPORT_INVALID_REASON, subReason },
+export function rejectReport(
+  subReason: string,
+  path: readonly (string | number)[],
+  message: string,
+): never {
+  return refuseFields([fieldIssue(["result", ...path], message)], {
+    reason: REVIEW_REPORT_INVALID_REASON,
+    subReason,
   });
 }
 
@@ -146,38 +150,81 @@ export function verifyFindings(
 ): void {
   assertFindingsLimits(limits);
   if (report.findings.length > limits.maxFindings) {
-    rejectReport("findings_over_limit");
+    rejectReport(
+      "findings_over_limit",
+      ["findings"],
+      `must hold at most ${limits.maxFindings} findings`,
+    );
   }
   const fingerprints = new Set<string>();
   let blocking = 0;
-  for (const finding of report.findings) {
+  for (const [index, finding] of report.findings.entries()) {
+    const rejectField = (
+      subReason: FindingsSubReason,
+      field: keyof ReportFinding,
+      message: string,
+    ): never => rejectReport(subReason, ["findings", index, field], message);
     if (!FINGERPRINT_PATTERN.test(finding.fingerprint)) {
-      rejectReport("fingerprint_invalid");
+      rejectField(
+        "fingerprint_invalid",
+        "fingerprint",
+        "must be 64 lowercase hex characters",
+      );
     }
     if (fingerprints.has(finding.fingerprint)) {
-      rejectReport("fingerprint_duplicate");
+      rejectField(
+        "fingerprint_duplicate",
+        "fingerprint",
+        "must be unique within the report",
+      );
     }
     fingerprints.add(finding.fingerprint);
     if (!isReportText(finding.path, REVIEW_FINDING_PATH_MAX_LENGTH)) {
-      rejectReport("path_invalid");
+      rejectField(
+        "path_invalid",
+        "path",
+        `must be non-blank text of at most ${REVIEW_FINDING_PATH_MAX_LENGTH} characters`,
+      );
     }
     if (!isReportText(finding.detail, REVIEW_FINDING_DETAIL_MAX_LENGTH)) {
-      rejectReport("detail_invalid");
+      rejectField(
+        "detail_invalid",
+        "detail",
+        `must be non-blank text of at most ${REVIEW_FINDING_DETAIL_MAX_LENGTH} characters`,
+      );
     }
     if (
       finding.line !== null &&
       !(Number.isSafeInteger(finding.line) && finding.line >= 1 &&
         finding.line <= LINE_MAX)
-    ) rejectReport("line_invalid");
+    ) {
+      rejectField(
+        "line_invalid",
+        "line",
+        `must be null or from 1 to ${LINE_MAX}`,
+      );
+    }
     if (finding.blocking !== isBlockingSeverity(finding.severity)) {
-      rejectReport("blocking_flag_mismatch");
+      rejectField(
+        "blocking_flag_mismatch",
+        "blocking",
+        "must match what the severity means",
+      );
     }
     if (finding.blocking) blocking++;
   }
   if (report.blockingFindings !== blocking) {
-    rejectReport("blocking_count_mismatch");
+    rejectReport(
+      "blocking_count_mismatch",
+      ["blockingFindings"],
+      "must equal the number of blocking findings",
+    );
   }
   if (serializedBytes(report) > limits.resultByteBudget) {
-    rejectReport("over_budget");
+    rejectReport(
+      "over_budget",
+      ["findings"],
+      `the report must take at most ${limits.resultByteBudget} bytes`,
+    );
   }
 }
