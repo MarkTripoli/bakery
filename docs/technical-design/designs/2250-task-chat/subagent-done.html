@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Subagent done</title>
+<style>
+:root{--side:#f5f5f7;--sur:#fff;--ink:#1a1c20;--mut:#646872;--line:#ebebee;--ctl:#dcdde2;--acc:#5560cc;--ok:#117040}
+@media(prefers-color-scheme:dark){:root{--side:#111216;--sur:#15171c;--ink:#f4f5f7;--mut:#a8adb8;--line:#262932;--ctl:#3d414e;--acc:#828fff;--ok:#34d399}}
+*{box-sizing:border-box;margin:0}html{color-scheme:light dark}body{font:14px/20px Geist,system-ui,sans-serif;background:var(--sur);color:var(--ink);height:100dvh;display:flex;overflow:hidden}a{color:var(--acc);text-decoration:none}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{width:204px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}nav>*{padding:8px}nav .on{background:var(--line);border-radius:6px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}header{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 20px;border-bottom:1px solid var(--line)}h1{font-size:14px;font-weight:500;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ph{display:none}
+.col,footer{width:100%;max-width:736px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:16px 24px}.col{flex:1;justify-content:flex-end}.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;padding:8px;border:1px solid var(--ctl);border-radius:6px;color:var(--ink)}.row span.task{flex:1;min-width:120px}.st{font-size:12px;color:var(--mut)}textarea{width:100%;border:1px solid var(--ctl);border-radius:8px;padding:12px;background:none;color:inherit;font:inherit;resize:none}
+@media(max-width:760px){nav{display:none}.ph{display:inline-flex;align-items:center;min-width:44px;min-height:44px}header{padding:4px 12px}.col,footer{padding-left:16px;padding-right:16px}textarea{font-size:16px}}
+</style>
+<body><nav aria-label="Bakery"><b>Bakery</b><span>Inbox</span><span class="on">Tasks</span><span>Library</span><span>Machines</span><span>Settings</span></nav>
+<main><header><a class="ph" href="index.html" aria-label="Back to tasks">‹</a><h1>Add a readiness check to onboarding</h1></header>
+<div class="col" role="log" aria-label="Task chat"><a class="row" href="subagent-open.html"><b>⑂ Subagent</b><span class="task">Check the phone layout</span><span class="st"><span style="color:var(--ok)">✓</span> Done · 1 min 12 s ›</span></a><p>The phone layout fits. The retry button stays in view.</p></div>
+<footer><textarea rows="2" aria-label="Message the agent" placeholder="Message the agent"></textarea></footer></main></body></html>

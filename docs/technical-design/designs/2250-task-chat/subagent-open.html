@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Subagent messages</title>
+<style>
+:root{--side:#f5f5f7;--sur:#fff;--ink:#1a1c20;--mut:#646872;--line:#ebebee;--ctl:#dcdde2;--acc:#5560cc;--ok:#117040}
+@media(prefers-color-scheme:dark){:root{--side:#111216;--sur:#15171c;--ink:#f4f5f7;--mut:#a8adb8;--line:#262932;--ctl:#3d414e;--acc:#828fff;--ok:#34d399}}
+*{box-sizing:border-box;margin:0}html{color-scheme:light dark}body{font:14px/20px Geist,system-ui,sans-serif;background:var(--sur);color:var(--ink);height:100dvh;display:flex;overflow:hidden}a{color:var(--acc);text-decoration:none}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{width:204px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}nav>*{padding:8px}nav .on{background:var(--line);border-radius:6px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}header{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:52px;padding:4px 20px;border-bottom:1px solid var(--line)}h1{font-size:14px;font-weight:500;flex:1;min-width:120px}
+.log{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column-reverse}.col,footer{width:100%;max-width:736px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:16px 24px}.row{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;list-style:none}.row code{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);font:12px/16px ui-monospace,monospace}.st{font-size:12px;color:var(--mut)}.ok{color:var(--ok)}
+@media(max-width:760px){nav{display:none}header{padding:4px 12px}.col,footer{padding-left:16px;padding-right:16px}.row,header a{min-height:44px}header a{display:inline-flex;align-items:center}}
+</style>
+<body><nav aria-label="Bakery"><b>Bakery</b><span>Inbox</span><span class="on">Tasks</span><span>Library</span><span>Machines</span><span>Settings</span></nav>
+<main><header><a href="scroll-pinned.html">‹ Back to task chat</a><h1>Check the phone layout</h1><span class="st"><span class="ok">✓</span> Done</span></header>
+<div class="log" tabindex="0"><div class="col" role="log" aria-label="Subagent messages"><p class="st">Task from the agent</p><p>Open onboarding at phone width and check that the readiness list and retry button fit.</p>
+<details><summary class="row"><span class="ok">✓</span><b>Run command</b><code>pnpm dev --host</code><span class="st">Done</span></summary></details>
+<details><summary class="row"><span class="ok">✓</span><b>Screenshot</b><code>/onboarding at 390×844</code><span class="st">Done</span></summary></details>
+<details><summary class="row"><span class="ok">✓</span><b>Read</b><code>onboarding/ReadinessList.tsx</code><span class="st">Done</span></summary></details>
+<p>The list fits at 390 px. With six missing tools it scrolls and the retry button stays in view.</p></div></div>
+<footer><p class="st">You’re reading a subagent’s messages. Go back to send a message to the agent.</p></footer></main></body></html>

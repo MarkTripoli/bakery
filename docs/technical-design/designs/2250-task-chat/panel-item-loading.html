@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel: item loading</title>
+<style>
+:root{--side:#f5f5f7;--sur:#fff;--ink:#1a1c20;--mut:#646872;--line:#ebebee;--ctl:#dcdde2;--acc:#5560cc}
+@media(prefers-color-scheme:dark){:root{--side:#111216;--sur:#15171c;--ink:#f4f5f7;--mut:#a8adb8;--line:#262932;--ctl:#3d414e;--acc:#828fff}}
+*{box-sizing:border-box;margin:0}html{color-scheme:light dark}body{font:14px/20px Geist,system-ui,sans-serif;background:var(--sur);color:var(--ink);height:100dvh;display:flex;overflow:hidden}a{color:var(--acc);text-decoration:none}:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+nav.app{width:204px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}nav.app>*{padding:8px}.on{background:var(--line);border-radius:6px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:16px 24px}aside{width:42%;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--sur);min-width:0}
+.head{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 16px;border-bottom:1px solid var(--line)}h2{font-size:14px;font-weight:500;flex:1}.body{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px}.sk{height:16px;border-radius:4px;background:var(--line)}.st{color:var(--mut)}textarea{font:inherit;padding:8px;border-radius:6px;border:1px solid var(--ctl);background:var(--sur);color:var(--ink)}
+@media(max-width:760px){nav.app,main{display:none}aside{width:100%;border:0}.head a{min-height:44px;min-width:44px;display:inline-flex;align-items:center}}
+</style>
+<body><nav class="app" aria-label="Bakery"><b>Bakery</b><span>Inbox</span><span class="on">Tasks</span><span>Library</span><span>Machines</span><span>Settings</span></nav>
+<main aria-label="Task chat"><p>The notes are saved.</p><textarea rows="2" aria-label="Message the agent" placeholder="Message the agent"></textarea></main>
+<aside aria-label="Task tools"><div class="head"><a href="panel-artifacts.html" aria-label="Back to Artifacts">‹</a><h2>Document</h2><a href="panel-full.html">Open full page</a><a href="scroll-pinned.html" aria-label="Close task tools">✕</a></div>
+<div class="body" role="status" aria-busy="true"><p class="st">Loading…</p><div class="sk" style="width:50%"></div><div class="sk"></div><div class="sk" style="width:80%"></div></div></aside></body></html>

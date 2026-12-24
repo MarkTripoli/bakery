@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scrolled up, Jump to latest</title>
+<style>
+:root{--bg:#f9f9fa;--side:#f5f5f7;--sur:#fff;--ink:#1a1c20;--mut:#646872;--line:#ebebee;--ctl:#dcdde2;--acc:#5560cc;--fill:#5e6ad2;--ok:#117040}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0d10;--side:#111216;--sur:#15171c;--ink:#f4f5f7;--mut:#a8adb8;--line:#262932;--ctl:#3d414e;--acc:#828fff;--ok:#34d399}}
+*{box-sizing:border-box;margin:0}html{color-scheme:light dark}body{font:14px/20px Geist,system-ui,sans-serif;background:var(--sur);color:var(--ink);height:100dvh;display:flex;overflow:hidden}a{color:var(--acc);text-decoration:none}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{width:204px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}nav>*{padding:8px}nav .on{background:var(--line);border-radius:6px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}header{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 20px;border-bottom:1px solid var(--line)}h1{font-size:14px;font-weight:500;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ph{display:none}
+.log{flex:1;min-height:0;overflow-y:auto}.col,footer{width:100%;max-width:736px;margin:0 auto;display:flex;flex-direction:column;gap:8px}.col{padding:24px 24px 16px}footer{padding:8px 24px 16px}
+.you{align-self:flex-end;max-width:80%;background:var(--side);border-radius:12px;padding:8px 16px;margin:8px 0}.say{margin:8px 0}
+.row{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--ink);list-style:none}.row code{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);font:12px/16px ui-monospace,monospace}.st{font-size:12px;color:var(--mut);white-space:nowrap}.ok{color:var(--ok)}
+.jump{align-self:center}.box{border:1px solid var(--ctl);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}textarea{width:100%;border:0;background:none;color:inherit;font:inherit;resize:none}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}button{font:inherit;font-size:13px;font-weight:500;min-height:32px;padding:4px 12px;border-radius:6px;border:1px solid var(--ctl);background:var(--sur);color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--line)}.pri{background:var(--fill);border-color:var(--fill);color:#fff;margin-left:auto}
+@media(max-width:760px){nav{display:none}.ph{display:inline-flex;align-items:center}header{padding:4px 12px}.col,footer{padding-left:16px;padding-right:16px}button,.row,header a{min-height:44px;min-width:44px}textarea{font-size:16px}}
+</style>
+<body><nav aria-label="Bakery"><b>Bakery</b><span>Inbox</span><span class="on">Tasks</span><span>Library</span><span>Machines</span><span>Settings</span></nav>
+<main><header><a class="ph" href="index.html" aria-label="Back to tasks">‹</a><h1>Add a readiness check to onboarding</h1><span class="st">● Building</span><a href="panel-run.html">Tools</a></header>
+<div class="log" tabindex="0"><div class="col" role="log" aria-label="Task chat">
+<p class="you">Check the machine’s tools before the first task can be queued. Show every missing tool at once.</p>
+<p class="say">I’ll look at how onboarding queues the first task, then add the check.</p>
+<p class="say">The queue button reads one readiness value today, so a second missing tool only appears after the first is fixed. I’ll collect them into one list.</p>
+<details><summary class="row"><span class="ok">✓</span><b>Read</b><code>apps/web/src/pages/onboarding/Onboarding.tsx</code><span class="st">Done</span></summary></details>
+<details><summary class="row"><span class="ok">✓</span><b>Read</b><code>apps/web/src/pages/onboarding/QueueButton.tsx</code><span class="st">Done</span></summary></details>
+<p class="say">The list component takes one item. I’ll change it to take every item and keep their order stable.</p>
+<a class="row" href="subagent-open.html"><span class="ok">✓</span><b>Subagent</b><code>Map every readiness check</code><span class="st">Done ›</span></a>
+<details><summary class="row"><span class="ok">✓</span><b>Edit</b><code>onboarding/ReadinessList.tsx</code><span class="st">Done</span></summary></details>
+</div></div>
+<footer><button class="jump">↓ Jump to latest</button><div class="bar"><span class="st">● Building · step 2 of 4</span><a href="panel-run.html">View run</a></div>
+<div class="box"><textarea rows="2" aria-label="Message the agent" placeholder="Message the agent"></textarea><div class="bar" role="group" aria-label="Send as"><button aria-pressed="true">Agent</button><button aria-pressed="false">Team note</button><button aria-pressed="false">New run</button><button aria-pressed="false">Plan mode off</button><button class="pri">Send</button></div></div></footer></main></body></html>
