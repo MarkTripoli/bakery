@@ -14,6 +14,7 @@ import {
   apiCall,
   createPresetTask,
   expectJson,
+  presetAgentBindings,
   type PresetRepository,
   type PresetScope,
   seedFundedCodingAgent,
@@ -127,7 +128,7 @@ export async function addProfileRevision(
     branches: { base: "main", allowedPatterns: ["feature/*"] },
     worktree: { root: ".bakery/worktrees" },
     ...(repository.agentVersionId === null ? {} : {
-      agentBindings: { "harness.implement": repository.agentVersionId },
+      agentBindings: presetAgentBindings(repository.agentVersionId),
     }),
     ...(repositoryRules === undefined ? {} : { repositoryRules }),
   };
