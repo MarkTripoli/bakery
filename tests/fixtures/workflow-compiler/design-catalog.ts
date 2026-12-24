@@ -199,6 +199,8 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     previousHeadSha: nonEmpty({ minLength: 40, maxLength: 40 }),
     targetSha: nonEmpty({ minLength: 40, maxLength: 40 }),
     changed: bool(),
+    conflictingFiles: arr(nonEmpty({ maxLength: 500 }), { maxItems: 20 }),
+    omittedConflictingFiles: int({ minimum: 0 }),
   }),
   PushRunBranchInput: obj({
     repositoryId: uuid(),

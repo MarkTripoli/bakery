@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import {
+  listedConflicts,
   MERGE_TARGET_ACTION,
   MERGE_TARGET_MESSAGE,
   mergeTarget,
@@ -16,6 +17,15 @@ import { reviewProfile } from "../helpers/review-repair/worker-fixtures.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 
 type Published = Parameters<PublishArtifact>[0];
+type Merged = {
+  repositoryId: string;
+  headSha: string;
+  previousHeadSha: string;
+  targetSha: string;
+  changed: boolean;
+  conflictingFiles: string[];
+  omittedConflictingFiles: number;
+};
 
 async function commitFile(
   cwd: string,
@@ -87,18 +97,46 @@ async function runMerge(
 
 function completed(
   outcome: Awaited<ReturnType<typeof mergeTarget>>,
-): { headSha: string; changed: boolean } {
+): Merged {
   assert(outcome.status === "completed", JSON.stringify(outcome));
   return workerActionOutputSchema(MERGE_TARGET_ACTION).parse(
     outcome.result,
-  ) as { headSha: string; changed: boolean };
+  ) as Merged;
 }
+
+test("the conflicting file list is bounded and counts what it leaves out", () => {
+  const many = Array.from({ length: 23 }, (_, index) => `file-${index}.txt`);
+  assertEquals(listedConflicts(many), {
+    conflictingFiles: many.slice(0, 20),
+    omittedConflictingFiles: 3,
+  });
+  const long = Array.from(
+    { length: 5 },
+    (_, index) => `${index}${"a".repeat(800)}`,
+  );
+  const bounded = listedConflicts(long);
+  assertEquals(bounded.conflictingFiles.map((path) => path.length), [
+    500,
+    500,
+    500,
+  ]);
+  assert(bounded.conflictingFiles[0]!.endsWith("…"));
+  assertEquals(bounded.omittedConflictingFiles, 2);
+  assertEquals(listedConflicts([]), {
+    conflictingFiles: [],
+    omittedConflictingFiles: 0,
+  });
+});
 
 test("a target that moved without overlap is merged into the run's head", async () => {
   const commits = await movedTarget("run.txt", "target.txt");
   const { outcome, published } = await runMerge(commits.dir, commits);
   const result = completed(outcome);
   assert(result.changed);
+  assertEquals(
+    [result.conflictingFiles, result.omittedConflictingFiles],
+    [[], 0],
+  );
   assertEquals(
     await gitText(commits.dir, ["log", "-1", "--format=%P", result.headSha]),
     `${commits.head} ${commits.target}`,
@@ -124,13 +162,18 @@ test("a target the run's head already contains leaves the head unchanged", async
   assertEquals(published.length, 0);
 });
 
-test("an overlapping edit fails retryably, names the files and writes nothing", async () => {
+test("an overlapping edit completes on the unmerged head, names the files and writes nothing", async () => {
   const commits = await movedTarget("shared.txt", "shared.txt");
   const { outcome, published } = await runMerge(commits.dir, commits);
-  assert(outcome.status === "failed", JSON.stringify(outcome));
-  assertEquals(outcome.fault.code, "MERGE_TARGET_CONFLICT");
-  assertEquals(outcome.fault.retryable, true);
-  assert(outcome.fault.detail!.includes("shared.txt"), outcome.fault.detail);
+  const { repositoryId: _repositoryId, ...result } = completed(outcome);
+  assertEquals(result, {
+    headSha: commits.head,
+    previousHeadSha: commits.head,
+    targetSha: commits.target,
+    changed: false,
+    conflictingFiles: ["shared.txt"],
+    omittedConflictingFiles: 0,
+  });
   assertEquals(published.length, 0);
   assertEquals(
     await gitText(commits.dir, ["for-each-ref", "refs/bakery/"]),

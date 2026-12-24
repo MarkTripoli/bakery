@@ -408,7 +408,105 @@ async function seedVerification(
   return { artifactId, versionId: inserted.rows[0]!.id, sha256: digest };
 }
 
-test("a merged head is pushed and opened with the pre-merge evidence, and a conflicted merge keeps the branch unpushed", async () => {
+test("after a conflicted merge the run's own head is pushed and the pull request names the files", async () => {
+  const fixture = await openGitHubAppFixture();
+  const remote = await openRemote();
+  const served = await serveChallengedGitRepositories(
+    remote.root,
+    (authorization) => passwordOf(authorization) !== null,
+  );
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const attemptId = await seedAttempt(fixture, seed.organizationId, runId);
+    await seedBundle(fixture, seed, runId, attemptId, remote);
+    await setAttemptStatus(fixture, attemptId, "completed");
+    const mergeAttemptId = await seedMergeAttempt(
+      fixture,
+      seed.organizationId,
+      runId,
+      attemptId,
+    );
+    await setAttemptStatus(fixture, mergeAttemptId, "completed");
+    await fixture.pgDatabase.query(
+      `update bakery.run_steps set status = 'completed', output = $3::jsonb
+        where organization_id = $1 and run_id = $2
+          and step_key = 'merge_target'`,
+      [
+        seed.organizationId,
+        runId,
+        JSON.stringify({
+          repositoryId: seed.repositoryId,
+          headSha: remote.headSha,
+          previousHeadSha: remote.headSha,
+          targetSha: remote.baseSha,
+          changed: false,
+          conflictingFiles: ["change.txt"],
+          omittedConflictingFiles: 0,
+        }),
+      ],
+    );
+    const unfinished = postgresUnfinishedRunStore(fixture.runtimePgDatabase!);
+    assertEquals((await unfinished.read(runId))?.headSha, remote.headSha);
+    const registration = {
+      database: fixture.runtimePgDatabase!,
+      github: fixture.github.client,
+      secretsKey: fixture.secretsKey,
+      broker: fixture.broker,
+    };
+    const step = {
+      organizationId: seed.organizationId,
+      runId,
+      taskId: seed.taskId,
+      repositoryId: seed.repositoryId,
+      requestedBy: fixture.adminId,
+      traceId: crypto.randomUUID().replaceAll("-", ""),
+      stepKey: "deliver.push",
+      iteration: 1,
+      action: "delivery.push_run_branch",
+      input: { branch: "bakery/conflicted", headSha: remote.headSha },
+    };
+    const pushed = await createPushRunBranchStepRunner({
+      database: fixture.runtimePgDatabase!,
+      registration,
+      remoteUrl: () => `${served.origin}/remote.git`,
+      git: {
+        approveRemote: (remoteUrl) =>
+          Promise.resolve(`${new URL(remoteUrl).host}:127.0.0.1`),
+      },
+    }).run(step);
+    assertEquals(pushed.kind, "completed", JSON.stringify(pushed));
+    assertEquals(
+      await remoteBranch(remote, "bakery/conflicted"),
+      remote.headSha,
+    );
+    const opened = await createOpenPullRequestStepRunner({
+      database: fixture.runtimePgDatabase!,
+      registration,
+    }).run({
+      ...step,
+      stepKey: "deliver.open",
+      action: "delivery.open_pull_request",
+      input: { headBranch: "bakery/conflicted" },
+    });
+    assertEquals(opened.kind, "completed", JSON.stringify(opened));
+    const [request] = fixture.github.openedPullRequests();
+    assertEquals(request!.head, "bakery/conflicted");
+    assertEquals(request!.body.includes("- `change.txt`"), true, request!.body);
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await served.close();
+    await fixture.finish();
+    await rm(remote.root, { recursive: true });
+  }
+});
+
+test("a merged head is pushed and opened with the pre-merge evidence", async () => {
   const fixture = await openGitHubAppFixture();
   const remote = await openRemote();
   const served = await serveChallengedGitRepositories(
@@ -504,13 +602,6 @@ test("a merged head is pushed and opened with the pre-merge evidence, and a conf
 
     const unfinished = postgresUnfinishedRunStore(fixture.runtimePgDatabase!);
     assertEquals((await unfinished.read(runId))?.headSha, merged.mergedSha);
-    await fixture.pgDatabase.query(
-      `update bakery.job_attempts set status = 'failed',
-         result = '{"fault":{"code":"MERGE_TARGET_CONFLICT"}}'
-       where id = $1`,
-      [mergeAttemptId],
-    );
-    assertEquals((await unfinished.read(runId))?.headSha, null);
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);

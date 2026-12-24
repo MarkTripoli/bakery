@@ -75,6 +75,11 @@ import {
 } from "./pr-evidence-publish.ts";
 import { withVerificationTicksForHead } from "./continued-pull-request-body.ts";
 import {
+  mergeConflictSection,
+  readRunMergeConflict,
+  withMergeConflictSection,
+} from "./merge-conflict-note.ts";
+import {
   classifyReread,
   type PullRequestChange,
   pullRequestChanges,
@@ -588,6 +593,36 @@ async function assertBodyReadBack(
     }
     await settleDelay(signal);
   }
+}
+
+async function amendMergeConflictNote(
+  dependencies: ReconcileDependencies,
+  authority: RegistrationAuthority,
+  generation: number,
+  credentials: Awaited<ReturnType<typeof readAppCredentials>>,
+  update: { number: number; section: string },
+  signal: AbortSignal,
+): Promise<void> {
+  const previous = lineEndingsOf(
+    await readPullRequestBody(
+      dependencies,
+      authority,
+      generation,
+      credentials,
+      update.number,
+      signal,
+    ),
+  );
+  const body = withMergeConflictSection(previous, update.section);
+  if (comparableBody(body) === comparableBody(previous)) return;
+  await replaceBody(
+    dependencies,
+    authority,
+    generation,
+    credentials,
+    { number: update.number, body },
+    signal,
+  );
 }
 
 async function rewriteContinuedDescription(
@@ -1306,6 +1341,11 @@ export async function openPullRequestForRun(
       open.organizationId,
       open.runId,
     ),
+    mergeConflict: await readRunMergeConflict(
+      transaction,
+      open.organizationId,
+      open.runId,
+    ),
     stills: open.headSha === undefined ? [] : await readHeadStills(
       transaction,
       {
@@ -1321,6 +1361,12 @@ export async function openPullRequestForRun(
   ) =>
     target?.repositoryId === open.repositoryId &&
     target.branch === open.headBranch;
+  const defaultBody = read.task.description.slice(0, PULL_REQUEST_BODY_MAX);
+  const conflictSection = mergeConflictSection(read.mergeConflict);
+  const openedBody = withMergeConflictSection(
+    open.body ?? defaultBody,
+    conflictSection,
+  );
   const { number, adopted } = await openOnProvider(
     dependencies,
     read.authority,
@@ -1330,8 +1376,7 @@ export async function openPullRequestForRun(
       repositoryId: open.repositoryId,
       headBranch: open.headBranch,
       title: open.title ?? read.task.title.slice(0, PULL_REQUEST_TITLE_MAX),
-      body: open.body ??
-        read.task.description.slice(0, PULL_REQUEST_BODY_MAX),
+      body: openedBody,
       base: open.baseBranch ?? read.targetBranch,
       ...(open.draft === true ? { draft: true } : {}),
     },
@@ -1340,8 +1385,7 @@ export async function openPullRequestForRun(
   const updatesContinued =
     (isOpenedBranch(read.continued) && number === read.continued?.number) ||
     (adopted && isOpenedBranch(read.pushedNamedBranch));
-  const defaultBody = read.task.description.slice(0, PULL_REQUEST_BODY_MAX);
-  const section = open.headSha === undefined ? "" : await publishStills(
+  const section =open.headSha === undefined ? "" : await publishStills(
     dependencies.github,
     {
       token: await evidenceToken(
@@ -1359,10 +1403,27 @@ export async function openPullRequestForRun(
     },
     signal,
   );
-  const intendedBody = section === ""
+  const ownBody = section === ""
     ? open.body
     : withStillsSection(open.body ?? defaultBody, section);
-  if (section !== "" && !updatesContinued) {
+  const intendedBody = ownBody === undefined
+    ? undefined
+    : withMergeConflictSection(ownBody, conflictSection);
+  const replacesBody = section !== "" && !updatesContinued;
+  const rewritesBody = updatesContinued && intendedBody !== undefined;
+  if (
+    adopted && !replacesBody && !rewritesBody && read.mergeConflict !== null
+  ) {
+    await amendMergeConflictNote(
+      dependencies,
+      read.authority,
+      generation,
+      read.credentials,
+      { number, section: conflictSection },
+      signal,
+    );
+  }
+  if (replacesBody) {
     await replaceBody(
       dependencies,
       read.authority,
@@ -1395,7 +1456,7 @@ export async function openPullRequestForRun(
       read.credentials,
       number,
       {
-        body: rewritten?.sent ?? intendedBody ?? defaultBody,
+        body: rewritten?.sent ?? intendedBody ?? openedBody,
         replaced: rewritten?.replaced ?? null,
       },
       signal,

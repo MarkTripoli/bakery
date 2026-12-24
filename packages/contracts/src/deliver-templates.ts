@@ -974,7 +974,7 @@ function tail(afterSignoff: string): Json[] {
       id: "merge_target",
       name: "Merge the target branch",
       description:
-        "Merges the current target branch into the run's work, and stops with the names of the conflicting files when they overlap.",
+        "Merges the current target branch into the run's work. When files conflict, the work stays unmerged and the pull request names those files.",
       needs: Object.freeze(["pr_description"]),
       uses: "delivery.merge_target",
       with: Object.freeze({

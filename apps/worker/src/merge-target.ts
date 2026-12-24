@@ -2,6 +2,7 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isNotFound } from "@bakery/config/process";
+import { MERGE_CONFLICT_FILE_LIMITS } from "../../../packages/contracts/src/merge-conflict-limits.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
   boundedNativeDiagnostic,
@@ -36,8 +37,6 @@ export const MERGED_TARGET_REFS = "refs/bakery/merged-target/";
 
 const BUNDLE_REF = "refs/bakery/candidate";
 const FAULT_TITLE = "The target branch could not be merged";
-const LISTED_CONFLICT_LIMIT = 20;
-const LISTED_CONFLICT_CHARACTERS = 1_500;
 const SHA = /^[0-9a-f]{40}$/;
 
 export type TargetHeadReader = (
@@ -211,37 +210,44 @@ async function explicitMergeBase(
   ));
 }
 
-export function conflictDetail(
-  headSha: string,
-  targetSha: string,
-  files: readonly string[],
-): string {
+function boundedPath(path: string): string {
+  const { pathCharacters } = MERGE_CONFLICT_FILE_LIMITS;
+  if (path.length <= pathCharacters) return path;
+  const kept = path.slice(0, pathCharacters - 1)
+    .replace(/[\uD800-\uDBFF]$/, "");
+  return `${kept}…`;
+}
+
+export function listedConflicts(files: readonly string[]): {
+  conflictingFiles: string[];
+  omittedConflictingFiles: number;
+} {
   const listed: string[] = [];
   let characters = 0;
-  for (const file of files) {
-    characters += file.length + 2;
+  for (const path of files.map(boundedPath)) {
+    characters += path.length;
     if (
-      listed.length === LISTED_CONFLICT_LIMIT ||
-      (listed.length > 0 && characters > LISTED_CONFLICT_CHARACTERS)
+      listed.length === MERGE_CONFLICT_FILE_LIMITS.files ||
+      characters > MERGE_CONFLICT_FILE_LIMITS.listedCharacters
     ) break;
-    listed.push(file.slice(0, LISTED_CONFLICT_CHARACTERS));
+    listed.push(path);
   }
-  const omitted = files.length - listed.length;
-  return `The target branch head ${
-    targetSha.slice(0, 12)
-  } conflicts with the run's commit ${headSha.slice(0, 12)} in: ${
-    listed.join(", ")
-  }${
-    omitted === 0 ? "" : ` (and ${omitted} more)`
-  }. Nothing was pushed and no pull request was opened.`;
+  return {
+    conflictingFiles: listed,
+    omittedConflictingFiles: files.length - listed.length,
+  };
 }
+
+type MergedTree =
+  | { readonly tree: string }
+  | { readonly conflicts: readonly string[] };
 
 async function mergedTree(
   options: MergeTargetOptions,
   assignment: JobAssignment,
   request: MergeRequest,
   targetSha: string,
-): Promise<string> {
+): Promise<MergedTree> {
   const { repository } = options;
   const mergeBase = await explicitMergeBase(
     options,
@@ -261,13 +267,8 @@ async function mergedTree(
   ]);
   const [tree = "", ...files] = new TextDecoder().decode(ran.stdout)
     .split("\0").filter((part) => part !== "");
-  if (ran.code === 0) return tree;
-  if (ran.code === 1 && files.length > 0) {
-    throw new MergeRefused(refusal(
-      "MERGE_TARGET_CONFLICT",
-      conflictDetail(request.headSha, targetSha, files),
-    ));
-  }
+  if (ran.code === 0) return { tree };
+  if (ran.code === 1 && files.length > 0) return { conflicts: files };
   const version = await git(repository, ["version"]);
   throw new MergeRefused(
     mergeBase !== null && !mergeTreeTakesMergeBase(version)
@@ -381,7 +382,10 @@ export async function mergeTarget(
   try {
     await supplyRunHead(options, assignment, headSha);
     const targetSha = await supplyTargetHead(options, assignment);
-    const completed = (mergedHead: string): ExecutionOutcome => ({
+    const completed = (
+      mergedHead: string,
+      conflicts: readonly string[] = [],
+    ): ExecutionOutcome => ({
       status: "completed",
       result: {
         repositoryId,
@@ -389,6 +393,7 @@ export async function mergeTarget(
         previousHeadSha: headSha,
         targetSha,
         changed: mergedHead !== headSha,
+        ...listedConflicts(conflicts),
       },
     });
     const contained = await succeeds(repository, [
@@ -398,8 +403,10 @@ export async function mergeTarget(
       headSha,
     ]);
     if (contained) return completed(headSha);
-    const tree = await mergedTree(options, assignment, request, targetSha);
-    if (tree === await git(repository, ["rev-parse", `${headSha}^{tree}`])) {
+    const merge = await mergedTree(options, assignment, request, targetSha);
+    if ("conflicts" in merge) return completed(headSha, merge.conflicts);
+    const { tree } = merge;
+    if (tree ===await git(repository, ["rev-parse", `${headSha}^{tree}`])) {
       return completed(headSha);
     }
     if (signal.aborted) return harnessCanceledOutcome("not-needed");

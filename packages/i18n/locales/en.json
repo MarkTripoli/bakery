@@ -1303,6 +1303,8 @@
   "tasks.run.step.running": "Running",
   "tasks.run.step.waiting": "Waiting",
   "tasks.run.step.completed": "Completed",
+  "tasks.run.step.mergeConflicts": "Conflicts with the target branch in: {files}",
+  "tasks.run.step.mergeConflictsMore": "Conflicts with the target branch in: {files}, and {count, plural, one {# more file} other {# more files}}",
   "tasks.run.step.failed": "Failed",
   "tasks.run.step.skipped": "Skipped",
   "tasks.run.step.canceled": "Canceled",

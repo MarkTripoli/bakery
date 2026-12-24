@@ -20,6 +20,7 @@ import {
 import { implementedActions as implementedActionNames } from "./implemented-actions.ts";
 import { descriptionDefectKind } from "./description-quality.ts";
 import { CHECK_OBSERVATION_MAX_ITEMS } from "./check-evidence.ts";
+import { MERGE_CONFLICT_FILE_LIMITS } from "./merge-conflict-limits.ts";
 import {
   DOCUMENT_MAX_CONTENT_BYTES,
   DOCUMENT_MAX_TITLE_LENGTH,
@@ -1302,6 +1303,13 @@ function primitive(
       ),
     ).max(20);
   }
+  if (path === "MergeTargetOutput.conflictingFiles") {
+    schema = z.array(
+      z.string().min(1).max(MERGE_CONFLICT_FILE_LIMITS.pathCharacters).describe(
+        "One conflicting repository path, cut short with an ellipsis when it is too long to keep whole.",
+      ),
+    ).max(MERGE_CONFLICT_FILE_LIMITS.files);
+  }
   if (path === "RepositoryRulePreviewSample.pullRequestTitle") {
     schema = repositoryRuleFreeText(
       z.string().max(300).describe(
@@ -1890,19 +1898,27 @@ const actionSpecs: Record<
       previousHeadSha: "string",
       targetSha: "string",
       changed: "boolean",
+      conflictingFiles: "string[]",
+      omittedConflictingFiles: "nonnegativeInteger",
     },
     bounds: {
       headSha: { minLength: 40, maxLength: 40 },
       previousHeadSha: { minLength: 40, maxLength: 40 },
       targetSha: { minLength: 40, maxLength: 40 },
+      conflictingFiles: { maxItems: MERGE_CONFLICT_FILE_LIMITS.files },
     },
     meanings: {
       repositoryId: "Repository whose target branch was merged.",
       headSha:
         "Full commit SHA to push: the merge commit, or the run's own head when the merge changed nothing.",
       previousHeadSha: "Full commit SHA of the run's head before the merge.",
-      targetSha: "Full commit SHA of the target branch head that was merged.",
+      targetSha:
+        "Full commit SHA of the target branch head the run's head was merged with.",
       changed: "Whether the merge produced a new commit to check and push.",
+      conflictingFiles:
+        "Repository paths that stopped the target branch from being merged in, so headSha is the run's own unmerged head and someone must resolve them; empty when there was no conflict.",
+      omittedConflictingFiles:
+        "Count of conflicting files left out of conflictingFiles to keep it bounded; zero when that list is complete.",
     },
   },
   CheckoutPullRequestOutput: {

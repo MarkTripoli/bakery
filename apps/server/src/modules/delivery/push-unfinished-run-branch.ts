@@ -48,21 +48,6 @@ export type UnfinishedRunBranchDependencies = Readonly<{
   retry?: Readonly<{ attempts: number; delayMs: number }>;
 }>;
 
-const latestMergeFaultSql = (run: string) =>
-  `select merge_attempt.result->'fault'->>'code'
-     from bakery.job_attempts merge_attempt
-     join bakery.jobs job
-       on job.organization_id = merge_attempt.organization_id
-      and job.id = merge_attempt.job_id
-     join bakery.run_steps step
-       on step.organization_id = job.organization_id
-      and step.id = job.run_step_id
-    where step.organization_id = ${run}.organization_id
-      and step.run_id = ${run}.id
-      and job.action = 'delivery.merge_target'
-    order by merge_attempt.created_at desc, merge_attempt.id desc
-    limit 1`;
-
 const candidateHeadSql = (run: string) =>
   `select version.subject_revision
      from bakery.artifact_versions version
@@ -75,9 +60,7 @@ const candidateHeadSql = (run: string) =>
       and version.publication_status = 'current'
       and version.purged_at is null
       and version.subject_revision is distinct from version.subject_base_revision
-      and ${attemptProducedCandidateSql("attempt")}
-      and (${latestMergeFaultSql(run)}) is distinct from 'MERGE_TARGET_CONFLICT'
-    order by version.created_at desc, version.id desc
+      and ${attemptProducedCandidateSql("attempt")}    order by version.created_at desc, version.id desc
     limit 1`;
 
 export function postgresUnfinishedRunStore(
