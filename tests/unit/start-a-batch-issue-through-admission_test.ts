@@ -245,6 +245,7 @@ test("candidates are the repository's open issues in number order, minus those t
   // Anything the batch took and did not merely pass over is excluded; a passed-over
   // issue stays a candidate because GitHub is read again each time.
   assertEquals(/taken\.state <> 'passed_over'/.test(sql), true);
+  assertEquals(/named\.external_ticket_ids/.test(sql), true);
 });
 
 test("an issue this batch admitted on an earlier tick that lost its transaction is taken back as the started one", async () => {

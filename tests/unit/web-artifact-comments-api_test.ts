@@ -227,6 +227,8 @@ test("sends selected root versions when agent request is created", async () => {
     sequence: "1",
     intent: "agent_request",
     commentContext: null,
+    reasoning: null,
+    reasoningDurationMs: null,
   };
   const { client, requests } = transport(message);
   const input = {

@@ -1234,7 +1234,8 @@ function primitive(
   // `Page<Job>` items and `JobAssignment.action` all lost their enum and became
   // unconstrained 64 KiB strings. The exemption is one path, not the rule.
   const workerActionField = path.endsWith(".action") &&
-    !path.endsWith("IntegrationAction.action");
+    !path.endsWith("IntegrationAction.action") &&
+    path !== "InactiveAgentBinding.action";
   if (path === "JobAssignment.action" && record(source.workerActions)) {
     schema = z.enum(Object.keys(source.workerActions) as [string, ...string[]]);
   } else if (
@@ -1880,6 +1881,45 @@ const actionSpecs: Record<
         "Branch that now exists on GitHub at headSha; a following delivery.open_pull_request step opens its pull request from it.",
       headSha:
         "Full commit SHA the branch points at, the head the run published in its git bundle.",
+    },
+  },
+  CheckoutPullRequestOutput: {
+    fields: {
+      repositoryId: "uuid",
+      number: "integer",
+      headSha: "string",
+    },
+    bounds: {
+      number: { min: 1 },
+      headSha: { minLength: 40, maxLength: 40 },
+    },
+    meanings: {
+      repositoryId: "Repository the pull request belongs to.",
+      number: "Number of the open pull request that was read.",
+      headSha:
+        "Full commit SHA of the pull request's head; the review step judges exactly this revision.",
+    },
+  },
+  PostPullRequestReviewOutput: {
+    fields: {
+      repositoryId: "uuid",
+      number: "integer",
+      headSha: "string",
+      providerReviewId: "string",
+      findingCount: "integer",
+    },
+    bounds: {
+      number: { min: 1 },
+      headSha: { minLength: 40, maxLength: 40 },
+      providerReviewId: { minLength: 1 },
+      findingCount: { min: 0 },
+    },
+    meanings: {
+      repositoryId: "Repository the review was posted in.",
+      number: "Pull request the review was posted on.",
+      headSha: "Commit the posted review is attached to.",
+      providerReviewId: "Identifier GitHub gave the posted review.",
+      findingCount: "How many findings the posted review lists.",
     },
   },
   MergeOutput: {

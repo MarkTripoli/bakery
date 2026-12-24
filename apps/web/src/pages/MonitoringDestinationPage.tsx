@@ -73,10 +73,12 @@ function DestinationEditor(
   const [togglePending, setTogglePending] = useState(false);
   const [done, setDone] = useState(false);
   const loadedFor = useRef<string | null>(null);
+  const loadedVersion = useRef<number | null>(null);
+  const reloadAsked = useRef(false);
 
-  // The draft is read from the server once per destination, and again on Reload.
   const loadDraft = () => {
     if (kind === null) return;
+    loadedVersion.current = editing?.version ?? null;
     const next = editing === null
       ? blankDraft(kind, measurements, provider?.prefill)
       : draftOfDestination(editing, kind);
@@ -88,8 +90,12 @@ function DestinationEditor(
   };
   const key = destinationId ?? `new:${provider?.key ?? kindId ?? ""}`;
   useEffect(() => {
-    if (loadedFor.current === key || kind === null) return;
+    if (kind === null) return;
+    const newerRead = reloadAsked.current &&
+      (editing?.version ?? null) !== loadedVersion.current;
+    if (loadedFor.current === key && !newerRead) return;
     loadedFor.current = key;
+    reloadAsked.current = false;
     loadDraft();
   });
   useEffect(() => {
@@ -218,12 +224,8 @@ function DestinationEditor(
         onCancel={() => void navigate({ to: LIST })}
         onChange={change}
         onReload={() => {
-          // The draft is rebuilt only once the newer read is in, so Reload
-          // never shows the old values under the new version.
-          void refresh().then(() => {
-            loadedFor.current = null;
-            setDraft(null);
-          });
+          reloadAsked.current = true;
+          void refresh();
         }}
         onRemove={() => void remove()}
         onRemoveAsk={setRemoving}

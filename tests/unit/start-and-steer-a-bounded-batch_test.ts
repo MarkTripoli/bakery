@@ -31,6 +31,7 @@ type Options = {
   taking?: boolean;
   role?: string;
   insertError?: string;
+  openTickets?: string[];
 };
 
 function stand(options: Options = {}) {
@@ -111,6 +112,14 @@ function stand(options: Options = {}) {
       if (sql.includes("from bakery.repositories")) {
         const ok = options.repository !== false;
         return Promise.resolve({ rows: ok ? [{}] : [], rowCount: ok ? 1 : 0 });
+      }
+      if (sql.includes("from bakery.external_tickets as ticket")) {
+        const asked = values[2] as string[];
+        const open = options.openTickets ?? asked;
+        const rows = asked.filter((id) => open.includes(id)).map((id) => ({
+          id,
+        }));
+        return Promise.resolve({ rows, rowCount: rows.length });
       }
       if (sql.includes("from bakery.ticket_sources")) {
         const ok = options.taking !== false;
@@ -241,7 +250,75 @@ test("a start with the smallest positive amount is accepted and stored with the 
     8,
     "0.000001",
     "ask_first",
+    null,
   ]);
+});
+
+test("a start that names issues stores exactly those, and one that names none stores none", async () => {
+  const named = [
+    "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  ];
+  const withIssues = stand();
+  await createBatch(
+    withIssues.context,
+    { ...valid, externalTicketIds: named } as never,
+  );
+  const insert = withIssues.writes.find((w) =>
+    /insert into bakery\.batches/i.test(w.sql)
+  )!;
+  assertEquals(insert.values[8], named);
+  const without = stand();
+  await createBatch(without.context, valid as never);
+  const plain = without.writes.find((w) =>
+    /insert into bakery\.batches/i.test(w.sql)
+  )!;
+  assertEquals(plain.values[8], null);
+});
+
+test("a start checks every named issue and refuses, naming each one it cannot start, before anything is stored", async () => {
+  const named = Array.from(
+    { length: 20 },
+    (_, index) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, "0")}`,
+  );
+  const closed = [named[3]!, named[19]!];
+  const { context, writes } = stand({
+    openTickets: named.filter((id) => !closed.includes(id)),
+  });
+  const error = await assertRejects(
+    () => createBatch(context, { ...valid, externalTicketIds: named } as never),
+    StandardError,
+  );
+  assertEquals(error.code, "UNPROCESSABLE");
+  assertEquals(
+    (error.params as { issues: { path: unknown[]; code: string }[] }).issues,
+    [
+      {
+        path: ["externalTicketIds", 3],
+        code: "issue_not_startable",
+        message: "issue not startable",
+      },
+      {
+        path: ["externalTicketIds", 19],
+        code: "issue_not_startable",
+        message: "issue not startable",
+      },
+    ],
+  );
+  assertEquals(writes, []);
+});
+
+test("a start that names an issue twice stores it once", async () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const { context, writes } = stand();
+  await createBatch(
+    context,
+    { ...valid, externalTicketIds: [id, id] } as never,
+  );
+  const insert = writes.find((w) =>
+    /insert into bakery\.batches/i.test(w.sql)
+  )!;
+  assertEquals(insert.values[8], [id]);
 });
 
 test("a start names a built-in workflow, and a missing or unknown one is refused before anything is stored", async () => {

@@ -103,6 +103,33 @@ export function runStartPointOf(snapshot: unknown): RunStartPointCode | null {
   return isStartFromBaseReason(reason) ? reason : null;
 }
 
+export type NamedStartBranch = Readonly<{ branch: string; pushes: boolean }>;
+
+export function namedStartBranchOf(snapshot: unknown): NamedStartBranch | null {
+  if (
+    snapshot === null || typeof snapshot !== "object" || Array.isArray(snapshot)
+  ) return null;
+  const named = (snapshot as Record<string, unknown>).startBranch;
+  if (named === null || typeof named !== "object") return null;
+  const { branch, pushes } = named as Record<string, unknown>;
+  return typeof branch === "string" && isGitBranchName(branch) &&
+      typeof pushes === "boolean"
+    ? { branch, pushes }
+    : null;
+}
+
+export function namedStartRevision(snapshot: unknown): string | null {
+  return namedStartBranchOf(snapshot) === null
+    ? null
+    : runContinuesFrom(snapshot);
+}
+
+export function takesStartRevision(action: string, input: object): boolean {
+  const { repositoryId, revision } = input as Record<string, unknown>;
+  return action === "agent.freeform" && repositoryId !== undefined &&
+    (revision === undefined || revision === null);
+}
+
 export function runContinuesFrom(snapshot: unknown): string | null {
   if (
     snapshot === null || typeof snapshot !== "object" || Array.isArray(snapshot)

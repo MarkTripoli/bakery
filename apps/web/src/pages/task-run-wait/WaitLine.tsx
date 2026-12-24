@@ -50,6 +50,21 @@ export function WaitLine(
           {openMachines(t("tasks.run.action.openMachines"))}
         </div>
       );
+    case "slot":
+      return (
+        <p
+          data-placement="line"
+          data-ui-region="run-slot-wait"
+          className="text-sm"
+        >
+          {wait.place === undefined
+            ? t("tasks.run.line.commitHolderWait", { machine: wait.machine })
+            : t("tasks.run.line.slotWait", {
+              machine: wait.machine,
+              place: wait.place,
+            })}
+        </p>
+      );
     case "noSignIn":
       return (
         <div data-placement="line" className="flex flex-col gap-2">

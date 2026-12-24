@@ -524,7 +524,7 @@ export function registerWorkerRepairCases(): void {
           assert(result.headSha !== repository.revision);
           assertEquals(
             await gitText(repository.dir, ["log", "-1", "--format=%s"]),
-            `fix: repair ${repository.revision}`,
+            "fix: the feature returns a constant instead of the computed value",
           );
           assertEquals(
             await gitText(repository.dir, ["rev-parse", "HEAD~1"]),
@@ -1082,8 +1082,8 @@ export function registerWorkerRepairCases(): void {
           ],
         );
         assertEquals(
-          repairCommitMessage(request.revision),
-          `fix: repair ${repository.revision}`,
+          repairCommitMessage(request),
+          "fix: the feature returns a constant instead of the computed value",
         );
         const prompt = buildRepairPrompt(request);
         assertStringIncludes(prompt, '"deno"');
@@ -1528,6 +1528,54 @@ export function registerWorkerRepairCases(): void {
         const prompt = buildRepairPrompt(request);
         assertStringIncludes(prompt, "the old path must not exist afterwards");
         assertStringIncludes(prompt, "moved <old path> -> <new path>");
+      } finally {
+        await disposeRepository(repository);
+      }
+    },
+  );
+
+  repairTest(
+    "the repair prompt carries each open finding as a constraint and keeps removed code removed",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const request = readRepairInput(
+          repairAssignment(
+            profile,
+            inputFor(repository, {
+              findings: [
+                finding({
+                  detail: "Remove the legacy fallback.",
+                  fingerprint: fingerprintOf(1),
+                }),
+                finding({
+                  detail: "Delete the unused cache.",
+                  fingerprint: fingerprintOf(2),
+                }),
+              ],
+              failedChecks: [],
+            }),
+          ),
+          { prefix: "TEST_HARNESS" },
+        );
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        const prompt = buildRepairPrompt(request);
+        assertStringIncludes(
+          prompt,
+          "Code that a finding asked to remove stays removed",
+        );
+        assertStringIncludes(prompt, "change the check or test instead");
+        assertStringIncludes(prompt, '"findingId": "F1"');
+        assertStringIncludes(
+          prompt,
+          '"mustNotUndo": "Remove the legacy fallback."',
+        );
+        assertStringIncludes(prompt, '"findingId": "F2"');
+        assertStringIncludes(
+          prompt,
+          '"mustNotUndo": "Delete the unused cache."',
+        );
       } finally {
         await disposeRepository(repository);
       }

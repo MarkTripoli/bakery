@@ -97,6 +97,8 @@ const message = (
   sequence: String(sequence),
   intent: messageType === "assistant" ? "agent_output" : "agent_request",
   commentContext: null,
+  reasoning: null,
+  reasoningDurationMs: null,
 });
 
 const brief = message(

@@ -262,6 +262,20 @@ test("a failed step of a finished run offers Try again and the run takes the new
   await still(page, "run-retry-worked");
 });
 
+test("a canceled run offers Try again on its canceled step", async ({ page }) => {
+  const world = failedWorld();
+  world.run = runOf(RUN, { status: "canceled", finishedAt: stamp(30) });
+  world.steps = [
+    stepOf(RUN.runId, 21, "team@1.writer", "completed"),
+    stepOf(RUN.runId, 22, "team@2.reviewer", "canceled", {
+      finishedAt: stamp(25),
+    }),
+  ];
+  await open(page, world, ["run:control"]);
+  await expect(tryAgain(page)).toHaveCount(1);
+  await still(page, "run-retry-offered-canceled");
+});
+
 test("a refused retry says so under the step and keeps Try again", async ({ page }) => {
   const world = failedWorld();
   await open(page, world, ["run:control"]);

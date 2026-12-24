@@ -5,6 +5,7 @@ import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type BaseRefreshOutcome,
   createRunStartBase,
+  RUN_START_BASE_EXPECTED_CHECK_SECONDS,
   type RunStartBase,
   type RunStartBaseResult,
   runStartWaitMs,
@@ -111,7 +112,8 @@ test("a run whose base refresh is refused fails to start instead of using the ol
     () => refreshBaseForRun(refresh, scope, live()),
     StandardError,
   );
-  assertEquals(error.params?.reason, "base_refresh_failed");
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_machine_offline");
   assertEquals(error.params?.outcome, "check_refused");
 });
 
@@ -129,6 +131,37 @@ test("a slow check start cannot use up the request deadline and answers retryabl
   );
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
   assertEquals(error.params?.retryAfterSeconds, 15);
+});
+
+test("a run start waiting on a running check is refused with the time left on that check", async () => {
+  const elapsedSeconds = 30;
+  const refresh = createRunStartBase({
+    transact: transactAnswering((sql) =>
+      sql.includes("extract(epoch")
+        ? [{ elapsed: String(elapsedSeconds) }]
+        : observedAnswers(() => observed)(sql)
+    ),
+    connected: readingHead(moved),
+    budgetMs: 200,
+    reserveMs: 100,
+    startCheck: () => new Promise(() => undefined),
+  });
+  const result = await refresh(scope, live());
+  assertEquals(result.check, "timed_out");
+  assertEquals(
+    result.retryAfterSeconds,
+    RUN_START_BASE_EXPECTED_CHECK_SECONDS - elapsedSeconds,
+  );
+  const error = await assertRejects(
+    () => refreshBaseForRun(() => Promise.resolve(result), scope, live()),
+    StandardError,
+  );
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_in_progress");
+  assertEquals(
+    error.params?.retryAfterSeconds,
+    RUN_START_BASE_EXPECTED_CHECK_SECONDS - elapsedSeconds,
+  );
 });
 
 type Pins = Awaited<ReturnType<ResolveBinding>>;
@@ -315,7 +348,7 @@ test("run start refreshes the base after its read transaction closes and before 
 test("a refused base refresh stops run start before the run transaction opens", async () => {
   const harness = runStartHarness("check_refused");
   const error = await assertRejects(() => harness.execute(), StandardError);
-  assertEquals(error.params?.reason, "base_refresh_failed");
+  assertEquals(error.params?.reason, "repository_check_refused");
   assertEquals(harness.events, [
     "open",
     "read task",
@@ -486,6 +519,34 @@ test("after a retryable answer, the retry creates the run once", async () => {
   });
   const error = await assertRejects(() => harness.execute(), StandardError);
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(created, 0);
+  await harness.execute().catch(() => undefined);
+  assertEquals(created, 1);
+  assertEquals(calls, 2);
+});
+
+test("a run start refused for a missing machine names it, and the retry creates the run once", async () => {
+  let created = 0;
+  let calls = 0;
+  const runStartBase: RunStartBase = () => {
+    calls += 1;
+    return Promise.resolve(
+      calls === 1
+        ? {
+          outcome: "check_refused",
+          check: null,
+          refusal: "repository_check_no_machine",
+        }
+        : { outcome: "current", check: null },
+    );
+  };
+  const harness = runStartHarness("current", runStartBase, () => {
+    created += 1;
+    return "create run";
+  });
+  const error = await assertRejects(() => harness.execute(), StandardError);
+  assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
+  assertEquals(error.params?.reason, "repository_check_no_machine");
   assertEquals(created, 0);
   await harness.execute().catch(() => undefined);
   assertEquals(created, 1);

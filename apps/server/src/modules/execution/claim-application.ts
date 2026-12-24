@@ -1,4 +1,8 @@
-import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
+import {
+  hostAllowedCapabilities,
+  isHarnessCapability,
+} from "@bakery/contracts/workflow-action-registry";
+import { blockedHarnessAgentKeys } from "@bakery/persistence/machine-readiness";
 import { z } from "zod";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { sha256Hex } from "../../platform/canonical-json.ts";
@@ -50,6 +54,8 @@ import {
 } from "./shared.ts";
 import { meteredModelWorkOnly } from "@bakery/persistence/model-key-coverage";
 import { readRepositoryCheckHostsForJob } from "../projects/check-hosts.ts";
+
+const REPOSITORY_INSPECT_ACTION = "repository.inspect";
 
 export type ClaimInput = z.output<typeof contractSchemas.WorkerClaim>;
 
@@ -253,10 +259,24 @@ export async function executeClaim(
         input.workerSessionId,
         input.workerSessionGeneration,
       );
-      const replay = await persistence.loadReplay(
+      let replay = await persistence.loadReplay(
         identity.host.id,
         input.claimKey,
       );
+      let storedAssignment: Assignment | null = null;
+      if (
+        replay !== null && replay.requestDigest === digest &&
+        replay.responseStatus === 200 && replay.responseCiphertext !== null
+      ) {
+        storedAssignment = contractSchemas.JobAssignment.parse(
+          await unprotect(options.secret, replay.responseCiphertext),
+        ) as Assignment;
+        if (new Date(storedAssignment.leaseExpiresAt).getTime() <= Date.now()) {
+          await persistence.discardReplay(identity.host.id, input.claimKey);
+          replay = null;
+          storedAssignment = null;
+        }
+      }
       if (replay) {
         if (replay.requestDigest !== digest) {
           throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
@@ -280,7 +300,7 @@ export async function executeClaim(
         }
         if (replay.responseStatus === 200) {
           if (
-            replay.responseCiphertext === null ||
+            storedAssignment === null ||
             replay.attemptId === null
           ) {
             throw new Error("WORKER_CLAIM_REPLAY_INVALID");
@@ -294,9 +314,7 @@ export async function executeClaim(
           }
           await persistence.rebindLiveAttempt(replay.attemptId);
           await persistence.rebindPreparedIdentityOperation(replay.attemptId);
-          const replayed = contractSchemas.JobAssignment.parse(
-            await unprotect(options.secret, replay.responseCiphertext),
-          ) as Assignment;
+          const replayed = storedAssignment;
           // The stored ciphertext carries the token the first claim minted, so
           // re-serving it would make "returned once" false. The old credential
           // is revoked and a fresh one minted for the response alone: a worker
@@ -374,7 +392,14 @@ export async function executeClaim(
         });
         return { status: 204 as const, replayed: false };
       };
-      if (activeAttempts >= BigInt(identity.host.slots)) {
+      const slots = BigInt(identity.host.slots);
+      const reservedForInspect = activeAttempts >= slots;
+      if (
+        reservedForInspect &&
+        (activeAttempts > slots ||
+          (supportedActions !== undefined &&
+            !supportedActions.includes(REPOSITORY_INSPECT_ACTION)))
+      ) {
         return await saveNoAssignmentReplay();
       }
       // One dispatch decision shared with the dispatch-blockers projection:
@@ -384,9 +409,15 @@ export async function executeClaim(
       const gate = await persistence.readinessGate();
       const keyCoversModel = gate.blockedCapabilities.includes("model") &&
         meteredModelWorkOnly(gate, await persistence.holdsModelKey());
+      const blockedHarnesses = blockedHarnessAgentKeys(gate);
+      const claimableCapabilities = requestedCapabilities.filter(
+        (capability) =>
+          !(isHarnessCapability(capability) &&
+            gate.blockedCapabilities.includes(capability)),
+      );
       if (
         gate.allBlocked ||
-        requestedCapabilities.some((capability) =>
+        claimableCapabilities.some((capability) =>
           gate.blockedCapabilities.includes(capability) &&
           !(capability === "model" && keyCoversModel)
         )
@@ -396,12 +427,16 @@ export async function executeClaim(
       const job = await persistence.findClaimableJob({
         organizationId: identity.host.organizationId,
         requestedCapabilities: keyCoversModel
-          ? [...new Set([...requestedCapabilities, "model"])]
-          : requestedCapabilities,
-        supportedActions,
+          ? [...new Set([...claimableCapabilities, "model"])]
+          : claimableCapabilities,
+        supportedActions: reservedForInspect
+          ? [REPOSITORY_INSPECT_ACTION]
+          : supportedActions,
+        reservedForInspect,
         metadata,
         principalId: identity.host.principalId,
         meteredModelOnly: keyCoversModel,
+        blockedHarnesses,
       });
       if (!job) {
         return await saveNoAssignmentReplay();

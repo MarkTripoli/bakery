@@ -10,6 +10,7 @@ import {
   type DeliverTemplateId,
 } from "./deliver-templates.ts";
 import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
+import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 import {
   VIDEO_FACTORY_DEFINITION,
   VIDEO_FACTORY_MEDIA_READ,
@@ -24,6 +25,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
     "fixed-coding",
     "fixed-coding-reviewed",
+    "review-pull-request",
     "deliver-oneshot",
     "deliver-lean",
     "deliver-full",
@@ -227,7 +229,7 @@ export const FIXED_CODING_DEFINITION: WorkflowPresetDocument = Object.freeze({
   kind: "workflow" as const,
   name: "fixed-coding",
   description:
-    "Freeze the task brief, then implement it as one bounded candidate.",
+    "Freeze the task brief, implement it, check and review the candidate, push the branch and open a pull request.",
   inputs: Object.freeze({
     repositoryId: Object.freeze({ type: "uuid", required: true }),
     brief: Object.freeze({ type: "TaskBrief", required: true }),
@@ -255,24 +257,64 @@ export const FIXED_CODING_DEFINITION: WorkflowPresetDocument = Object.freeze({
             instructions: "$input.instructions",
           }),
         }),
+        Object.freeze({
+          id: "check",
+          needs: Object.freeze(["implement"]),
+          uses: "quality.check",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            revision: "$step.flow.implement.headSha",
+            checks: "$delivery.checkIds",
+          }),
+        }),
+        Object.freeze({
+          id: "review",
+          needs: Object.freeze(["check"]),
+          uses: "review.independent",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            revision: "$step.flow.implement.headSha",
+            evidence: "$step.flow.check.checkRunIds",
+          }),
+        }),
+        Object.freeze({
+          id: "push",
+          needs: Object.freeze(["review"]),
+          uses: "delivery.push_run_branch",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            headSha: "$delivery.headSha",
+          }),
+          effectKey: Object.freeze(["push", "$task.id", "$delivery.headSha"]),
+        }),
+        Object.freeze({
+          id: "open_pull_request",
+          needs: Object.freeze(["push"]),
+          uses: "delivery.open_pull_request",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            headBranch: "$step.flow.push.branch",
+            headSha: "$delivery.headSha",
+          }),
+          effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
+        }),
       ]),
     }),
   ]),
 });
 
-/** The one fixed coding workflow: freeze the task brief, then implement it. */
 export const FIXED_CODING_PRESET: WorkflowPresetDefinition = Object.freeze({
   id: "fixed-coding",
-  revision: 3,
+  revision: 4,
   slug: "preset:fixed-coding",
   nameKey: "workflowPresets.fixedCoding.name",
-  defaultBudgetLimitUsd: "5.00",
-  digest: "4a63e08a69d0d7f2aefaea23a85646302f886d65c21f0fb8601d8275c9e6e1be",
+  defaultBudgetLimitUsd: "12.00",
+  digest: "88f436e6a6fb34e0038cc33591016d1464242fd5b3608af184d9f4783f269748",
   sourceYaml: [
     "apiVersion: bakery.dev/v1",
     "kind: workflow",
     "name: fixed-coding",
-    "description: Freeze the task brief, then implement it as one bounded candidate.",
+    "description: Freeze the task brief, implement it, check and review the candidate, push the branch and open a pull request.",
     "inputs:",
     "  repositoryId: { type: uuid, required: true }",
     "  brief: { type: TaskBrief, required: true }",
@@ -287,6 +329,24 @@ export const FIXED_CODING_PRESET: WorkflowPresetDefinition = Object.freeze({
     "        needs: [brief]",
     "        uses: harness.implement",
     "        with: { repositoryId: $input.repositoryId, planArtifact: $step.flow.brief.artifact.versionId, instructions: $input.instructions }",
+    "      - id: check",
+    "        needs: [implement]",
+    "        uses: quality.check",
+    "        with: { repositoryId: $input.repositoryId, revision: $step.flow.implement.headSha, checks: $delivery.checkIds }",
+    "      - id: review",
+    "        needs: [check]",
+    "        uses: review.independent",
+    "        with: { repositoryId: $input.repositoryId, revision: $step.flow.implement.headSha, evidence: $step.flow.check.checkRunIds }",
+    "      - id: push",
+    "        needs: [review]",
+    "        uses: delivery.push_run_branch",
+    "        with: { repositoryId: $input.repositoryId, headSha: $delivery.headSha }",
+    "        effectKey: [push, $task.id, $delivery.headSha]",
+    "      - id: open_pull_request",
+    "        needs: [push]",
+    "        uses: delivery.open_pull_request",
+    "        with: { repositoryId: $input.repositoryId, headBranch: $step.flow.push.branch, headSha: $delivery.headSha }",
+    "        effectKey: [pr, $task.id, $delivery.headSha]",
     "",
   ].join("\n"),
   spec: FIXED_CODING_DEFINITION,
@@ -547,6 +607,96 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
     stages: FIXED_CODING_STAGES,
   });
 
+export const REVIEW_PULL_REQUEST_DEFINITION: WorkflowPresetDocument = Object
+  .freeze({
+    apiVersion: "bakery.dev/v1" as const,
+    kind: "workflow" as const,
+    name: "review-pull-request",
+    description:
+      "Check out the head of an open pull request, review it independently and post the findings as a pull request review. Nothing is implemented, pushed or opened.",
+    inputs: Object.freeze({
+      repositoryId: Object.freeze({ type: "uuid", required: true }),
+      pullRequest: Object.freeze({ type: "string", required: true }),
+    }),
+    steps: Object.freeze([
+      Object.freeze({
+        id: "flow",
+        steps: Object.freeze([
+          Object.freeze({
+            id: "checkout",
+            uses: "delivery.checkout_pull_request",
+            with: Object.freeze({
+              repositoryId: "$input.repositoryId",
+              pullRequest: "$input.pullRequest",
+            }),
+          }),
+          Object.freeze({
+            id: "review",
+            needs: Object.freeze(["checkout"]),
+            uses: "review.independent",
+            with: Object.freeze({
+              repositoryId: "$input.repositoryId",
+              revision: "$step.flow.checkout.headSha",
+            }),
+          }),
+          Object.freeze({
+            id: "post",
+            needs: Object.freeze(["review"]),
+            uses: "delivery.post_pull_request_review",
+            with: Object.freeze({
+              repositoryId: "$input.repositoryId",
+              number: "$step.flow.checkout.number",
+              headSha: "$step.flow.checkout.headSha",
+              findings: "$step.flow.review.findings",
+            }),
+            effectKey: Object.freeze([
+              "review",
+              "$task.id",
+              "$step.flow.checkout.headSha",
+            ]),
+          }),
+        ]),
+      }),
+    ]),
+  });
+
+export const REVIEW_PULL_REQUEST_PRESET: WorkflowPresetDefinition = Object
+  .freeze({
+    id: "review-pull-request",
+    revision: 1,
+    slug: "preset:review-pull-request",
+    nameKey: "workflowPresets.reviewPullRequest.name",
+    defaultBudgetLimitUsd: "6.00",
+    digest: await sha256Hex(canonicalJson(REVIEW_PULL_REQUEST_DEFINITION)),
+    sourceYaml: [
+      "apiVersion: bakery.dev/v1",
+      "kind: workflow",
+      "name: review-pull-request",
+      "description: Check out the head of an open pull request, review it independently and post the findings as a pull request review. Nothing is implemented, pushed or opened.",
+      "inputs:",
+      "  repositoryId: { type: uuid, required: true }",
+      "  pullRequest: { type: string, required: true }",
+      "steps:",
+      "  - id: flow",
+      "    steps:",
+      "      - id: checkout",
+      "        uses: delivery.checkout_pull_request",
+      "        with: { repositoryId: $input.repositoryId, pullRequest: $input.pullRequest }",
+      "      - id: review",
+      "        needs: [checkout]",
+      "        uses: review.independent",
+      "        with: { repositoryId: $input.repositoryId, revision: $step.flow.checkout.headSha }",
+      "      - id: post",
+      "        needs: [review]",
+      "        uses: delivery.post_pull_request_review",
+      "        with: { repositoryId: $input.repositoryId, number: $step.flow.checkout.number, headSha: $step.flow.checkout.headSha, findings: $step.flow.review.findings }",
+      "        effectKey: [review, $task.id, $step.flow.checkout.headSha]",
+      "",
+    ].join("\n"),
+    spec: REVIEW_PULL_REQUEST_DEFINITION,
+    stages: Object.freeze([]),
+  });
+
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
@@ -615,6 +765,7 @@ export const WORKFLOW_PRESETS: readonly WorkflowPresetDefinition[] = Object
   .freeze([
     FIXED_CODING_PRESET,
     FIXED_CODING_REVIEWED_PRESET,
+    REVIEW_PULL_REQUEST_PRESET,
     ...DELIVER_TEMPLATE_IDS.map(deliverPreset),
     contentFactoryPreset(),
     videoFactoryPreset(),

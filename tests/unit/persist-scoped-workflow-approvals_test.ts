@@ -37,8 +37,8 @@ test("a missing stored policy reads as the automatic legacy policy", () => {
   assertThrows(() => parseApprovalPolicy({ plan: "automatic", extra: true }));
 });
 
-test("the fixed coding preset is revision 3 and its digest covers instructions", async () => {
-  assertEquals(FIXED_CODING_PRESET.revision, 3);
+test("the fixed coding preset is revision 4 and its digest covers instructions", async () => {
+  assertEquals(FIXED_CODING_PRESET.revision, 4);
   const flow = FIXED_CODING_PRESET.spec.steps.find((step) =>
     step.id === "flow"
   ) as { steps: { id: string; with: Record<string, string> }[] };

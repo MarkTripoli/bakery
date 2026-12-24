@@ -59,6 +59,7 @@ export const DELIVERY_CANDIDATE_BLOCKED_REASON = "delivery_candidate_blocked";
 export const DELIVERY_BLOCKED_REASONS = Object.freeze(
   [
     "no_decision",
+    "run_step_failed",
     "decision_stop",
     "decision_repair_pending",
     "candidate_moved",
@@ -330,6 +331,20 @@ async function stageApprovalReason(
   return "approval_pending";
 }
 
+async function latestFailedStepKey(
+  transaction: PgTransactionClient,
+  input: { readonly organizationId: string; readonly runId: string },
+): Promise<string | null> {
+  const failed = await transaction.query<{ step_key: string }>(
+    `select step_key from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and status = 'failed'
+      order by iteration desc, position desc, id desc
+      limit 1`,
+    [input.organizationId, input.runId],
+  );
+  return failed.rows[0]?.step_key ?? null;
+}
+
 /**
  * Decides, from stored facts, whether the run's candidate may merge. The
  * candidate is the head of the last harness step that reported one. The
@@ -390,8 +405,14 @@ export async function evaluateDeliveryCandidate(
   let checks: CandidateChecksVerdict | null = null;
   let review: StoredCycle | null = null;
 
-  if (decision === null) reasons.push("no_decision");
-  else if (decision.decision === "stop") {
+  if (decision === null) {
+    const failedStepKey = await latestFailedStepKey(transaction, input);
+    reasons.push(
+      failedStepKey === null
+        ? "no_decision"
+        : `run_step_failed:${failedStepKey}`,
+    );
+  } else if (decision.decision === "stop") {
     reasons.push(`decision_stop:${decision.reason}`);
   } else if (decision.decision === "repair") {
     reasons.push("decision_repair_pending");

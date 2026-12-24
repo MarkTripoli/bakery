@@ -296,6 +296,27 @@ test("only a seat stopped by its limit is told to raise it", () => {
   );
 });
 
+test("a step stopped at its spend limit says so on its row and in the run result", () => {
+  const stopped = step("research", {
+    stepKey: "research",
+    status: "failed",
+    error: { code: "FREEFORM_STOPPED_AT_SPEND_LIMIT" },
+  });
+  assertEquals(
+    stepTimelineEvents([stopped], t)[0]!.reason,
+    "tasks.run.stepReason.spendLimit",
+  );
+  assertEquals(
+    endedRunLine(
+      t,
+      { status: "failed", seatLimitStop: false },
+      [stopped],
+      true,
+    ),
+    { kind: "reason", text: "tasks.run.stepReason.spendLimit" },
+  );
+});
+
 test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
   const fileName = "freeform-0b9f3f3e-6c3e-4c8e-9d7f-1a2b3c4d5e6f-1.md";
   assertEquals(
@@ -1149,4 +1170,48 @@ test("a Deliver sign-off is named for what it approves, never for its step key (
   );
   assertEquals(custom.title, "Release approve");
   assertEquals(custom.review, "Review the release approve");
+});
+
+test("a step the agent machine refused names the stored reason instead of couldn't tell why", () => {
+  const english = createTranslator({ locale: "en", surface: "unit" });
+  const reason =
+    "The step's instructions are longer than the 65,536 characters an agent accepts.";
+  for (
+    const code of [
+      "CLAUDE_HARNESS_INPUT_INVALID",
+      "CODEX_HARNESS_INPUT_INVALID",
+      "PI_HARNESS_INPUT_INVALID",
+    ]
+  ) {
+    const step = {
+      stepKey: "verification",
+      status: "failed" as const,
+      passes: [],
+      error: { code, detail: reason },
+    };
+    assertEquals(
+      knownFailureWords(english, step),
+      `Bakery couldn't start the agent for this step: ${reason}`,
+    );
+    for (const content of [true, false]) {
+      assertEquals(
+        endedRunLine(
+          english,
+          { status: "failed", seatLimitStop: false },
+          [step] as never,
+          content,
+        ),
+        {
+          kind: "reason",
+          text: `Bakery couldn't start the agent for this step: ${reason}`,
+        },
+      );
+    }
+  }
+  assertEquals(
+    knownFailureWords(english, {
+      error: { code: "CLAUDE_HARNESS_INPUT_INVALID", detail: " " },
+    }),
+    undefined,
+  );
 });

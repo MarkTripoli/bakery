@@ -322,6 +322,7 @@ type Options = {
   feedStatus?: number;
   feedItems?: unknown[];
   archivedStream?: boolean;
+  outputClosed?: () => boolean;
   streamStatus?: number | "pending";
   stepError?: unknown;
 };
@@ -379,7 +380,7 @@ async function prepare(page: Page, options: Options = {}) {
     return route.fulfill({
       json: {
         items: [
-          options.archivedStream
+          (options.outputClosed?.() ?? options.archivedStream)
             ? archivedStreamFor(runStepId)
             : streamFor(runStepId),
         ],
@@ -612,6 +613,44 @@ test("a failed step with no kept messages still says why it failed (#2257)", asy
   await expect(
     thread(page).locator("[data-thread-failure]"),
   ).toHaveText(documentRefusal);
+});
+
+test("a failed step read while its output was open shows the agent's transcript once it closes (#2302)", async ({ page }) => {
+  let closed = false;
+  const reads = await prepare(page, {
+    stepStatuses: ["failed", "failed"],
+    sessionsByStep: {
+      [runningStepId]: [session(runningStepId, "failed")],
+      [doneStepId]: [session(doneStepId, "failed")],
+    },
+    feedItems: [],
+    outputClosed: () => closed,
+    stepError: {
+      code: "CLAUDE_HARNESS_NO_CHANGES",
+      detail:
+        "The agent finished without changing any file. Read its transcript.",
+      retryable: false,
+    },
+  });
+  await page.goto(`/tasks/${taskId}`);
+  await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  await expect(
+    thread(page).getByText("This step failed. Bakery kept no messages for it."),
+  ).toBeVisible();
+  closed = true;
+  const fold = thread(page).getByRole("button", {
+    name: /2 messages · 1 tool call · 4 s/,
+  });
+  await expect(fold).toBeVisible({ timeout: 15_000 });
+  await fold.click();
+  await expect(
+    thread(page).getByText("Bakery now writes text content for tasks."),
+  ).toBeVisible();
+  await expect(thread(page).getByText("/work/brief.md")).toBeVisible();
+  expect(reads).toContain(`/v1/output-streams/${streamId}`);
+  await still(page, "failed-step-transcript-after-close", undefined, {
+    scrollTo: thread(page),
+  });
 });
 
 test("another pass selected: the line names the running pass", async ({ page }) => {

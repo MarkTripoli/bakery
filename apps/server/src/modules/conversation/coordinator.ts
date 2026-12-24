@@ -26,7 +26,11 @@ export type { CoordinatorEffect } from "@bakery/contracts/coordinator-turn";
 import {
   type CoordinatorEffect,
   CoordinatorEffectSchema,
+  type CoordinatorReasoning,
+  CoordinatorReasoningSchema,
   type CoordinatorTaskState,
+  type CoordinatorTurnWork,
+  CoordinatorTurnWorkSchema,
   type CoordinatorWorkflowDraft,
 } from "@bakery/contracts/coordinator-turn";
 
@@ -41,8 +45,14 @@ export const CoordinatorScriptSchema = z.object({
   effects: z.array(CoordinatorEffectSchema).max(20).default([]).describe(
     "Effects the scripted executor returns for a matching turn.",
   ),
+  reasoning: CoordinatorReasoningSchema.optional().describe(
+    "Reasoning the scripted turn reports, stored on its first reply.",
+  ),
   failure: CoordinatorFailureSchema.optional().describe(
     "When present the scripted turn fails with this failure instead.",
+  ),
+  work: CoordinatorTurnWorkSchema.optional().describe(
+    "Tools and changed files the scripted turn reports doing.",
   ),
 }).strict().describe("Test-only scripted coordinator turn outcome.");
 
@@ -75,6 +85,7 @@ export type CoordinatorTurnInput = Readonly<{
     revision: number;
     config: unknown;
   }>;
+  model?: string | null;
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
   workflowDrafts: readonly CoordinatorWorkflowDraft[];
@@ -85,7 +96,12 @@ export type CoordinatorTurnInput = Readonly<{
 }>;
 
 export type CoordinatorTurnResult =
-  | Readonly<{ status: "completed"; effects: readonly CoordinatorEffect[] }>
+  | Readonly<{
+    status: "completed";
+    effects: readonly CoordinatorEffect[];
+    reasoning?: CoordinatorReasoning;
+    work?: CoordinatorTurnWork;
+  }>
   | Readonly<{ status: "failed"; code: string; detail: string }>;
 
 /** Provider-neutral seam; Bakery applies returned effects, never the executor. */
@@ -178,7 +194,14 @@ export function createScriptedCoordinatorExecutor(
         }
         return parsed.data.failure
           ? { status: "failed", ...parsed.data.failure }
-          : { status: "completed", effects: parsed.data.effects };
+          : {
+            status: "completed",
+            effects: parsed.data.effects,
+            ...(parsed.data.reasoning
+              ? { reasoning: parsed.data.reasoning }
+              : {}),
+            ...(parsed.data.work ? { work: parsed.data.work } : {}),
+          };
       }
       return {
         status: "failed",

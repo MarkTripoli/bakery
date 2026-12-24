@@ -76,8 +76,54 @@ test("an edited pull request routes to metadata only, every other action keeps i
   assertEquals(routeForEventAction("full", "push", "edited"), "full");
   assertEquals(
     routeForEventAction("docs", "pull_request", "edited"),
+    "docs",
+  );
+});
+
+test("the #2205 sequence routes the push to the gate and the body edit to metadata", () => {
+  assertEquals(
+    routeForEventAction(
+      routeForEvent("full", "pull_request"),
+      "pull_request",
+      "synchronize",
+    ),
+    "gate",
+  );
+  assertEquals(
+    routeForEventAction(
+      routeForEvent("full", "pull_request"),
+      "pull_request",
+      "edited",
+    ),
     "metadata",
   );
+});
+
+test("every gate lane carries its checked verdict on a metadata run instead of skipping", async () => {
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
+  const gateLanes = [
+    "fast / backend rails",
+    "fast / format",
+    "fast / typecheck",
+    "fast / contract descriptions",
+    "fast / contract descriptions b",
+    "fast / contract descriptions c",
+    "fast / focused unit",
+    "fast / focused unit b",
+    "fast / provider conformance",
+    "ui / theme and build",
+    "ui / reachability sweep",
+  ];
+  const jobs = workflow.split(/\n {2}(?=[a-z_0-9]+:\n)/);
+  for (const lane of gateLanes) {
+    const job = jobs.find((block) => block.includes(`\n    name: ${lane}\n`));
+    assert(job !== undefined, `no job named ${lane}`);
+    assertStringIncludes(job, "needs.changes.outputs.route == 'metadata')");
+    assertStringIncludes(job, `LANE_JOB: "${lane}"`);
+    assertStringIncludes(job, "scripts/ci/prior-gate-verdict.ts");
+    assertStringIncludes(job, "actions: read");
+  }
+  assertStringIncludes(workflow, "- name: Mark a metadata run");
 });
 
 test("the live aggregate admits docs and keeps full lanes fail-closed", async () => {

@@ -6,9 +6,11 @@ import {
   git,
   prepareAttemptRoot,
   removeAttempt,
+  removeTree,
   sweepAttempts,
+  TREE_REMOVAL_RETRY,
 } from "../../apps/worker/src/attempt-worktree.ts";
-import { chmod, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 
@@ -229,6 +231,70 @@ test("an attempt whose worktree was added is still removed as before", async () 
   } finally {
     await f.dispose();
   }
+});
+
+test("a leftover non-empty attempt root is cleared when the attempt id is reused", async () => {
+  const f = await fixture();
+  try {
+    const attemptId = crypto.randomUUID();
+    const first = await prepareAttemptRoot(f.options, scope, attemptId);
+    await mkdir(`${first.root}/leftover/deep`, { recursive: true });
+    await writeFile(`${first.root}/leftover/deep/file.txt`, "stale\n");
+    await chmod(`${first.root}/leftover/deep`, 0o500);
+    const second = await prepareAttemptRoot(f.options, scope, attemptId);
+    assertEquals(second.root, first.root);
+    assertEquals(
+      await stat(`${second.root}/leftover`).then(
+        () => true,
+        () => false,
+      ),
+      false,
+    );
+    await removeAttempt(f.options, second, false);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("tree removal retries on ENOTEMPTY and busy directories and clears a nested tree", async () => {
+  assertEquals(TREE_REMOVAL_RETRY.maxRetries > 0, true);
+  assertEquals(TREE_REMOVAL_RETRY.retryDelay > 0, true);
+  const dir = await makeTempDir({ prefix: "attempt-wt-tree-" });
+  await mkdir(`${dir}/a/b/c`, { recursive: true });
+  await writeFile(`${dir}/a/b/c/file.txt`, "x\n");
+  await removeTree(dir);
+  assertEquals(
+    await stat(dir).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+});
+
+test("tree removal succeeds after a concurrent writer makes the first attempt hit ENOTEMPTY", async () => {
+  const dir = await makeTempDir({ prefix: "attempt-wt-busy-tree-" });
+  const writerWindowMs = TREE_REMOVAL_RETRY.retryDelay * 2;
+  const deadline = Date.now() + writerWindowMs;
+  let written = 0;
+  const writer = (async () => {
+    while (Date.now() < deadline) {
+      await writeFile(`${dir}/late-${written}.txt`, "x\n").catch(
+        () => undefined,
+      );
+      written += 1;
+    }
+  })();
+  await removeTree(dir);
+  await writer;
+  assertEquals(written > 0, true);
+  assertEquals(
+    await stat(dir).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
 });
 
 test("adding the attempt worktree does not run the repository post-checkout hook", async () => {

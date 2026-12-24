@@ -2,6 +2,7 @@ import type { PgTransactionClient } from "@bakery/persistence";
 import { declaredArtifactVersionIds } from "./declared-input-versions.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
+import { readsByRange } from "@bakery/contracts/worker-input-read";
 import { isOrganizationAdmin } from "../knowledge/folder-access-store.ts";
 import { readableEntry } from "../knowledge/storage-reads.ts";
 import { readStorageLimits } from "../knowledge/storage-working-areas.ts";
@@ -15,6 +16,7 @@ import {
 import {
   type FolderRefusal,
   type FolderSnapshot,
+  MAX_RUN_INPUT_WHOLE_BYTES,
   recordInputFolder,
   runExceedsInputBounds,
   snapshotInputFolder,
@@ -444,11 +446,85 @@ export async function attachmentByteLimit(
   return (await readStorageLimits(transaction, organizationId)).maxFileBytes;
 }
 
+export const MAX_DEFAULT_ATTACHMENTS = 10;
+
+export async function readTaskAttachmentVersionIds(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; taskId: string }>,
+): Promise<string[]> {
+  const found = await transaction.query<{ id: string }>(
+    `select version.id
+       from bakery.artifacts artifact
+       join bakery.artifact_versions version
+         on version.organization_id = artifact.organization_id
+        and version.id = artifact.current_version_id
+       join bakery.storage_entries entry
+         on entry.organization_id = artifact.organization_id
+        and entry.artifact_id = artifact.id
+        and entry.trashed_at is null
+      where artifact.organization_id = $1 and artifact.task_id = $2
+        and artifact.artifact_type = 'attachment'
+        and version.metadata -> 'reference' is null
+        and version.metadata -> 'targetVersionId' is null
+      order by artifact.created_at asc, artifact.id asc`,
+    [options.organizationId, options.taskId],
+  );
+  return found.rows.map((row) => row.id);
+}
+
+export async function requestedAttachmentIds(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    taskId: string;
+    named: readonly string[] | undefined;
+  }>,
+): Promise<readonly string[]> {
+  return options.named ??
+    await readTaskAttachmentVersionIds(transaction, options);
+}
+
+export function fitDefaultAttachments(
+  taken: readonly RunAttachment[],
+  defaults: readonly RunAttachment[],
+): readonly RunAttachment[] {
+  const present = new Set(taken.map((item) => item.versionId));
+  const wholeBytes = (item: RunAttachment) =>
+    readsByRange(item.sizeBytes) ? 0 : item.sizeBytes;
+  let total = taken.reduce((sum, item) => sum + wholeBytes(item), 0);
+  const fitted: RunAttachment[] = [];
+  for (const item of defaults) {
+    if (fitted.length === MAX_DEFAULT_ATTACHMENTS) break;
+    if (present.has(item.versionId)) continue;
+    const bytes = wholeBytes(item);
+    if (bytes > 0 && total + bytes > MAX_RUN_INPUT_WHOLE_BYTES) continue;
+    total += bytes;
+    fitted.push(item);
+  }
+  return fitted;
+}
+
+async function attachableByCaller(
+  transaction: PgTransactionClient,
+  options: Parameters<typeof resolveRunAttachments>[1],
+  entryId: string,
+): Promise<boolean> {
+  try {
+    return await readableByCaller(transaction, options, entryId);
+  } catch (error) {
+    const forbidden = error instanceof StandardError &&
+      error.code === "AUTH_FORBIDDEN";
+    if (forbidden && options.skipUnusable) return false;
+    throw error;
+  }
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {
     taskId: string;
     versionIds: readonly string[];
+    skipUnusable?: boolean;
   },
 ): Promise<readonly RunAttachment[]> {
   const attachments: RunAttachment[] = [];
@@ -483,12 +559,17 @@ export async function resolveRunAttachments(
     const version = found.rows[0];
     if (
       !version ||
-      !await readableByCaller(transaction, options, version.entry_id)
+      !await attachableByCaller(transaction, options, version.entry_id)
     ) {
+      if (options.skipUnusable) continue;
       throw unprocessable(path, "attachment_unavailable");
     }
-    assertPinnableVersion(path, version);
     const sizeBytes = Number(version.size_bytes);
+    if (
+      options.skipUnusable &&
+      (version.publication_status !== "current" || sizeBytes > maxFileBytes)
+    ) continue;
+    assertPinnableVersion(path, version);
     if (sizeBytes > maxFileBytes) {
       throw unprocessable(path, "attachment_too_large");
     }

@@ -101,6 +101,12 @@ export async function listBatchCandidates(
         and source.enabled and ticket.state = 'open'
         and ticket.number ~ '^[0-9]+$'
         and not exists (
+          select 1 from bakery.batches as named
+           where named.organization_id = ticket.organization_id
+             and named.id = $3
+             and not (ticket.id = any(named.external_ticket_ids))
+        )
+        and not exists (
           select 1 from bakery.batch_issues as taken
            where taken.organization_id = ticket.organization_id
              and taken.batch_id = $3 and taken.external_ticket_id = ticket.id

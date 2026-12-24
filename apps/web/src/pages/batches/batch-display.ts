@@ -743,13 +743,22 @@ export function validateStart(
   return errors;
 }
 
-export function startBody(form: StartForm, spendRequired = true): {
+function cappedIssues(typed: number, chosen: readonly string[]): number {
+  return chosen.length === 0 ? typed : Math.min(typed, chosen.length);
+}
+
+export function startBody(
+  form: StartForm,
+  spendRequired = true,
+  chosen: readonly string[] = [],
+): {
   repositoryId: string;
   presetId: NonNullable<BatchResponse["presetId"]>;
   maxIssues: number;
   maxHours: number;
   maxSpendUsd?: string;
   continueMode: ContinueMode;
+  externalTicketIds?: string[];
 } | null {
   if (Object.keys(validateStart(form, null, spendRequired)).length > 0) {
     return null;
@@ -758,11 +767,33 @@ export function startBody(form: StartForm, spendRequired = true): {
   return {
     repositoryId: form.repositoryId,
     presetId: form.presetId as NonNullable<BatchResponse["presetId"]>,
-    maxIssues: Number(form.maxIssues.trim()),
+    maxIssues: cappedIssues(Number(form.maxIssues.trim()), chosen),
     maxHours: Number(form.maxHours.trim()),
     ...(spend === null ? {} : { maxSpendUsd: spend.toFixed(2) }),
     continueMode: form.continueMode as ContinueMode,
+    ...(chosen.length === 0 ? {} : { externalTicketIds: [...chosen] }),
   };
+}
+
+export function chosenIssueIds(asked: readonly string[]): string[] {
+  return [...new Set(asked)];
+}
+
+export function unlistedIssueCount(
+  chosen: readonly string[],
+  listed: readonly { externalTicketId: string }[],
+): number {
+  const shown = new Set(listed.map((issue) => issue.externalTicketId));
+  return chosen.filter((id) => !shown.has(id)).length;
+}
+
+export function askedIssueIds(value: unknown): string[] {
+  const text = Array.isArray(value)
+    ? value.join(",")
+    : typeof value === "string"
+    ? value
+    : "";
+  return text.split(",").map((id) => id.trim()).filter((id) => id !== "");
 }
 
 /** True when the person has changed anything from the form's opening values. */
@@ -784,10 +815,18 @@ export function planValues(
   form: StartForm,
   repositoryName: string | null,
   locale: string,
+  chosen: readonly string[] = [],
 ): Record<"issues" | "hours" | "spend" | "mode", string> & {
   repository: string | null;
 } {
-  const issues = wholeIn(form.maxIssues, LIMITS.issues.min, LIMITS.issues.max);
+  const typedIssues = wholeIn(
+    form.maxIssues,
+    LIMITS.issues.min,
+    LIMITS.issues.max,
+  );
+  const issues = typedIssues === null
+    ? null
+    : cappedIssues(typedIssues, chosen);
   const hours = wholeIn(form.maxHours, LIMITS.hours.min, LIMITS.hours.max);
   const spend = parseSpend(form.maxSpend);
   return {
@@ -811,10 +850,13 @@ export type StartableView = Readonly<{
 }>;
 
 /** What the "It would start with" list shows of one page of the server's answer. */
-export function startableView(data: BatchStartableResponse): StartableView {
-  // The read asks for one page of STARTABLE_PAGE_SIZE; the slice and the
-  // length check guard a server that sends more than it was asked for.
-  const issues = data.items.slice(0, STARTABLE_PAGE_SIZE);
+export function startableView(
+  data: BatchStartableResponse,
+  chosen: readonly string[] = [],
+): StartableView {
+  const issues = data.items.filter((issue, index) =>
+    index < STARTABLE_PAGE_SIZE || chosen.includes(issue.externalTicketId)
+  );
   let checkedAt: string | null = null;
   for (const issue of issues) {
     if (
@@ -824,7 +866,7 @@ export function startableView(data: BatchStartableResponse): StartableView {
   }
   return {
     issues,
-    more: data.nextCursor !== null || data.items.length > STARTABLE_PAGE_SIZE,
+    more: data.nextCursor !== null || data.items.length > issues.length,
     checkedAt,
   };
 }

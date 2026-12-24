@@ -1,9 +1,18 @@
-import { WorkerRequestError } from "./client.ts";
+import {
+  ASSIGNMENT_INVALID_CODE,
+  WorkerAssignmentUnreadableError,
+  WorkerRequestError,
+} from "./client.ts";
 import { isHarnessEditAction } from "./harness-common.ts";
 import { RPI_RESEARCH_ACTION } from "./harness-rpi.ts";
 import { publicationAuthorityForAssignment } from "./supervisor-recovery.ts";
-import type { JobAssignment, PersistedActiveAssignment } from "./types.ts";
+import type {
+  JobAssignment,
+  PersistedActiveAssignment,
+  WorkerResultRequest,
+} from "./types.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
+import { recordRenewalDeadline } from "./renewal-deadlines.ts";
 import {
   claimableCapabilities,
   claimHeldForReadiness,
@@ -13,6 +22,7 @@ import {
   canPublishActiveAssignment,
   isAlreadyTerminal,
   isLeaseLoss,
+  leaseLossReleaseCode,
   isTransientControlPlaneFailure,
   leaseDeadline,
   leaseDeadlineFromAuthoritativeServerTime,
@@ -21,6 +31,9 @@ import {
   reconcileLeaseResponse,
   requiredAssignmentTiming,
 } from "./supervisor-support.ts";
+
+const RENEWAL_RETRY_BASE_MS = 1_000;
+const RENEWAL_RETRY_CEILING_MS = 5_000;
 
 export type ClaimCallbacks = {
   withControlPlane: <T>(
@@ -70,6 +83,82 @@ export function supportedActions(
   }
   const open = [...actions].filter((action) => !usesSharedWorkspace(action));
   return open.length > 0 ? open : null;
+}
+
+export async function handUnreadableAssignment(
+  state: SupervisorState,
+  error: WorkerAssignmentUnreadableError,
+): Promise<boolean> {
+  console.warn(JSON.stringify({
+    component: "worker-supervisor",
+    event: "assignment_unreadable",
+    code: error.code,
+    attemptId: error.attemptId ?? null,
+    workerVersion: state.config.version,
+    serverBuild: state.latestWorkerBuild?.version ?? null,
+  }));
+  await returnUnreadableAssignment(state, error);
+  state.registration = await state.registrationStore.savePendingClaimKey(
+    undefined,
+  );
+  if (state.latestWorkerBuild === null) {
+    state.lastFailure = "ASSIGNMENT_UNREADABLE_SERVER_BUILD_UNKNOWN";
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "assignment_unreadable_build_unknown",
+      workerVersion: state.config.version,
+    }));
+    return false;
+  }
+  await state.workerUpdate?.accept(state.latestWorkerBuild)
+    .catch(() => undefined);
+  return true;
+}
+
+async function returnUnreadableAssignment(
+  state: SupervisorState,
+  error: WorkerAssignmentUnreadableError,
+): Promise<void> {
+  if (error.attemptId === undefined || error.lease === undefined) {
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "assignment_hand_back_without_lease_proof",
+      attemptId: error.attemptId ?? null,
+    }));
+    return;
+  }
+  try {
+    const retryableResult = {
+      leaseToken: error.lease.leaseToken,
+      fence: error.lease.fence,
+      localSeq: state.spool.journalState(error.attemptId).nextLocalSeq,
+      workerSessionId: state.processSessionId,
+      workerSessionGeneration: state.processSessionGeneration,
+      status: "failed",
+      fault: {
+        type: "about:blank",
+        title: "Worker cannot read the assignment",
+        status: 500,
+        detail: "The worker is out of date and cannot read this assignment.",
+        code: ASSIGNMENT_INVALID_CODE,
+        requestId: crypto.randomUUID(),
+        retryable: true,
+      },
+    } as WorkerResultRequest;
+    await state.client.postResult(
+      error.attemptId,
+      retryableResult,
+      crypto.randomUUID(),
+      state.lifecycleController.signal,
+    );
+  } catch (failure) {
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "assignment_hand_back_failed",
+      attemptId: error.attemptId,
+      code: failure instanceof WorkerRequestError ? failure.code : null,
+    }));
+  }
 }
 
 export async function runClaimLoop(
@@ -270,6 +359,16 @@ export async function runClaimLoop(
       state.lastFailure = error instanceof Error
         ? error.message
         : "CLAIM_FAILED";
+      if (error instanceof WorkerAssignmentUnreadableError) {
+        const buildKnown = await handUnreadableAssignment(state, error);
+        await state.sleep(
+          buildKnown
+            ? state.config.claimBackoffBaseMs
+            : state.config.claimBackoffMaxMs,
+          state.lifecycleController.signal,
+        );
+        continue;
+      }
       if (
         error instanceof WorkerRequestError &&
         !isTransientControlPlaneFailure(error)
@@ -309,6 +408,16 @@ export async function runLeaseRenewalLoop(
         state.config.heartbeatIntervalMs,
       ),
     );
+  let failedRenewals = 0;
+  const renewalPause = (remainingMs: number): number => {
+    const cadence = leaseCadence(remainingMs);
+    const wanted = failedRenewals === 0 ? cadence : Math.min(
+      cadence,
+      RENEWAL_RETRY_BASE_MS * 2 ** (failedRenewals - 1),
+      RENEWAL_RETRY_CEILING_MS,
+    );
+    return Math.min(wanted, Math.max(0, Math.floor(remainingMs - 100)));
+  };
   while (
     !state.stopping &&
     state.active.get(active.assignment.attemptId) === active &&
@@ -322,12 +431,8 @@ export async function runLeaseRenewalLoop(
       );
       return;
     }
-    const renewalDelay = Math.min(
-      leaseCadence(remaining),
-      Math.max(0, Math.floor(remaining - 100)),
-    );
     await state.sleep(
-      renewalDelay,
+      renewalPause(remaining),
       active.renewalController.signal,
     );
     if (
@@ -408,7 +513,13 @@ export async function runLeaseRenewalLoop(
         authority,
       );
       active.renewalKey = undefined;
+      failedRenewals = 0;
     } catch (error) {
+      recordRenewalDeadline(
+        state.renewalDeadlines,
+        active.assignment.attemptId,
+        error,
+      );
       if (active.renewalController.signal.aborted || state.stopping) return;
       if (isAlreadyTerminal(error)) {
         await callbacks.releaseAttempt(
@@ -420,7 +531,7 @@ export async function runLeaseRenewalLoop(
       if (isLeaseLoss(error)) {
         await callbacks.releaseAttempt(
           active.assignment.attemptId,
-          error.code,
+          leaseLossReleaseCode(error),
         );
         return;
       }
@@ -445,15 +556,12 @@ export async function runLeaseRenewalLoop(
         );
         return;
       }
-      const retryDelay = Math.max(
-        1,
-        Math.min(
-          leaseCadence(retryRemaining),
-          Math.floor(retryRemaining - 100),
-        ),
+      failedRenewals += 1;
+      logControlPlaneRetry(
+        "lease_renewal",
+        error,
+        renewalPause(retryRemaining),
       );
-      logControlPlaneRetry("lease_renewal", error, retryDelay);
-      await state.sleep(retryDelay, active.renewalController.signal);
     }
   }
 }

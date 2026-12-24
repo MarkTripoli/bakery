@@ -188,10 +188,53 @@ export const CoordinatorModelOutputSchema = z.object({
   "Structured coordinator turn answer emitted by the model.",
 );
 
-/** Worker result for one coordinator turn. */
+export const COORDINATOR_REASONING_MAX_CHARS = 8_000;
+
+export const CoordinatorReasoningSchema = z.object({
+  text: z.string().min(1).max(COORDINATOR_REASONING_MAX_CHARS).describe(
+    "The model's reasoning for this turn as the harness streamed it, trimmed to the most recent characters that fit.",
+  ),
+  durationMs: z.number().int().min(0).max(24 * 60 * 60 * 1000).describe(
+    "Milliseconds the model spent reasoning before it answered.",
+  ),
+}).strict().describe(
+  "Reasoning the agent showed while it worked on one turn; Bakery stores it on the turn's first reply so people can see how the agent got there.",
+);
+export type CoordinatorReasoning = z.infer<typeof CoordinatorReasoningSchema>;
+
+export const COORDINATOR_WORK_TOOLS_MAX = 100;
+export const COORDINATOR_WORK_FILES_MAX = 200;
+export const COORDINATOR_WORK_PATH_MAX_CHARS = 1_000;
+
+export const CoordinatorTurnWorkSchema = z.object({
+  toolsUsed: z.array(
+    z.string().min(1).max(200).describe(
+      "Name of one tool the agent called during the turn.",
+    ),
+  ).max(COORDINATOR_WORK_TOOLS_MAX).describe(
+    "Distinct tools the agent called during the turn, in first-use order.",
+  ),
+  filesChanged: z.array(
+    z.string().min(1).max(COORDINATOR_WORK_PATH_MAX_CHARS).describe(
+      "Repository-relative path of one file the turn changed.",
+    ),
+  ).max(COORDINATOR_WORK_FILES_MAX).describe(
+    "Distinct files the turn changed, in first-change order.",
+  ),
+}).strict().describe(
+  "What the agent did while answering one turn: the tools it called and the files it changed.",
+);
+export type CoordinatorTurnWork = z.infer<typeof CoordinatorTurnWorkSchema>;
+
 export const CoordinatorTurnJobOutputSchema = z.object({
   effects: z.array(CoordinatorAgentEffectSchema).max(20).describe(
     "Ordered effects Bakery applies for this turn; at most twenty.",
+  ),
+  reasoning: CoordinatorReasoningSchema.optional().describe(
+    "Reasoning the model streamed for this turn; omitted when the harness streamed none.",
+  ),
+  work: CoordinatorTurnWorkSchema.optional().describe(
+    "Tools called and files changed during the turn; omitted when the harness does not report them.",
   ),
   model: z.string().min(1).max(200).describe(
     "Model identifier that produced the answer.",
@@ -271,6 +314,7 @@ export type CoordinatorWorkflowDraft = z.infer<
 
 export const COORDINATOR_TASK_BRIEF_MAX_CHARS = 8_000;
 export const COORDINATOR_TASK_PLAN_MAX_CHARS = 10_000;
+export const COORDINATOR_TASK_APPROVAL_NOTE_MAX_CHARS = 2_000;
 export const COORDINATOR_TASK_STEPS_MAX = 40;
 export const COORDINATOR_TASK_REASON_MAX_CHARS = 400;
 export const COORDINATOR_TASK_QUESTIONS_MAX = 20;
@@ -296,6 +340,25 @@ export const CoordinatorTaskStateSchema = z.object({
         "Plan text, cut at the limit.",
       ),
       truncated: z.boolean().describe("True when the plan text was cut."),
+      approval: orNull(
+        z.object({
+          decidedAt: orNull(
+            z.string().max(40).describe(
+              "When the person approved the plan, as an ISO 8601 time.",
+            ),
+            "When the person approved the plan, or null when not recorded.",
+          ),
+          note: orNull(
+            z.string().max(COORDINATOR_TASK_APPROVAL_NOTE_MAX_CHARS).describe(
+              "Conditions or comments the person gave with the approval, cut at the limit.",
+            ),
+            "Conditions or comments given with the approval, or null when none.",
+          ),
+        }).strict().describe("The person's approval of this plan."),
+        "The person's approval of this plan, or null when it is not approved.",
+      ).optional().describe(
+        "The person's approval of this plan; null when not approved, absent from older turns.",
+      ),
     }).strict().describe("Latest plan of the task."),
     "Latest plan of the task, or null when it has none.",
   ),
@@ -392,6 +455,11 @@ export const CoordinatorTurnJobInputSchema = z.object({
   taskState: CoordinatorTaskStateSchema.optional().describe(
     "The task's real state; omitted when the conversation has no task.",
   ),
+  model: z.string().min(1).max(200).describe(
+    "Model name the turn runs on, chosen in the task's chat.",
+  ).optional().describe(
+    "Model the worker runs the turn on instead of the agent's own model; omitted when the task has no chat model and the agent's model applies.",
+  ),
   sideChat: z.object({
     taskMessages: z.array(CoordinatorTurnMessageSchema).max(1000).describe(
       "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`.",
@@ -448,6 +516,7 @@ export type CoordinatorTurnSource = Readonly<{
   currentPlanRevision: unknown | null;
   workflowDrafts?: readonly CoordinatorWorkflowDraft[];
   taskState?: CoordinatorTaskState | null;
+  model?: string | null;
   sideChat?: Readonly<{
     taskMessages: CoordinatorTurnSource["messages"];
   }>;
@@ -506,6 +575,7 @@ export function buildCoordinatorTurnJobInput(
         }
         : {}),
       ...(source.taskState ? { taskState: source.taskState } : {}),
+      ...(source.model ? { model: source.model } : {}),
       ...(source.sideChat
         ? { sideChat: { taskMessages: keptTaskMessages } }
         : {}),

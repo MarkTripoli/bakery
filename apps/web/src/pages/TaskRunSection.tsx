@@ -45,6 +45,8 @@ import {
   hasStartedStep,
   type RunWait,
   runWaitOf,
+  slotWaitOf,
+  slotWaitStatusOf,
   type StepFault,
   stepFaultOf,
 } from "./task-run-wait/run-wait.ts";
@@ -148,6 +150,7 @@ import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { RetryStepButton } from "./task-run-retry/RetryStepButton.tsx";
+import { offersStepRetry } from "./task-run-retry/retry-offer.ts";
 import { useRetryStep } from "./task-run-retry/use-retry-step.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
@@ -505,6 +508,7 @@ export function TaskRunSection(
     ? runWaitOf({
       status: run.data.status,
       placementReason: run.data.placementReason,
+      slotWait: slotWaitOf(run.data),
       queuedAt: run.data.createdAt,
       now,
       stepStarted: steps.data === undefined
@@ -571,7 +575,7 @@ export function TaskRunSection(
     },
   });
   const signInRetry = signInStep !== undefined && mayRetrySteps &&
-      run.data?.status === "failed"
+      offersStepRetry(run.data?.status, signInStep)
     ? {
       busy: signInRetryMutation.isPending,
       refused: signInRetryMutation.isError,
@@ -627,14 +631,13 @@ export function TaskRunSection(
     run.data?.endReason,
     steps.data?.items ?? [],
   );
-  const endReasonText = stop === null
-    ? endReasonLine(
-      t,
-      run.data?.status,
-      run.data?.endReason,
-      endedByStep === null ? null : labels.get(endedByStep.id) ?? null,
-    )
-    : null;
+  const endReasonText = endReasonLine(
+    t,
+    run.data?.status,
+    stop === null ? run.data?.endReason : null,
+    endedByStep === null ? null : labels.get(endedByStep.id) ?? null,
+    run.data?.unfinishedBranch,
+  );
   const timeStop = stop === null || stop.fromDecision
     ? null
     : timeStopParts(stop.reason);
@@ -1395,12 +1398,12 @@ export function TaskRunSection(
   const withRetry = (row: RunStepRow): RunStepRow => {
     const step = stepOf(row.id);
     if (
-      !mayRetrySteps || run.data?.status !== "failed" ||
-      step?.status !== "failed"
+      !mayRetrySteps || step === undefined ||
+      !offersStepRetry(run.data?.status, step)
     ) return row;
     const name = labels.get(row.id)!;
     return withMore(
-      row,
+      { ...row, offersAction: true },
       "retry",
       <RetryStepButton
         onRetried={() => setRetriedStep({ stepKey: step.stepKey, name })}
@@ -1567,6 +1570,12 @@ export function TaskRunSection(
     ? t("tasks.run.status.stalled")
     : wait?.kind === "noSignIn"
     ? t("tasks.run.status.waitingSignIn")
+    : wait?.kind === "slot"
+    ? slotWaitStatusOf(wait) === "waitingForCommitHolder"
+      ? t("tasks.conversation.status.waitingForCommitHolder", {
+        machine: wait.machine,
+      })
+      : t("tasks.run.status.waitingSlot")
     : wait !== null
     ? t("tasks.run.status.queued")
     : t(`tasks.run.status.${run.data.status}`);
@@ -1585,6 +1594,7 @@ export function TaskRunSection(
   const lineFollowsSteps = run.data?.status === "completed";
   const stepSelectId = useId();
   const stepCount = steps.data?.items.length ?? 0;
+  const runBaseSha = run.data?.workspaceBaseSha ?? run.data?.baseSha ?? null;
   return (
     <section
       aria-labelledby="task-run-heading"
@@ -1633,6 +1643,18 @@ export function TaskRunSection(
         : null}
       {validRun && run.data?.parentRun != null
         ? <ParentRunLine parent={run.data.parentRun} />
+        : null}
+      {validRun && runBaseSha !== null
+        ? (
+          <p data-testid="run-base-commit" className={LINE}>
+            <ReferenceText
+              known={knownCommits([runBaseSha])}
+              text={t("tasks.run.baseCommit", {
+                sha: shortCommit(runBaseSha),
+              })}
+            />
+          </p>
+        )
         : null}
       {lineDocked || lineFollowsSteps ? null : runLine}
       {finishedText !== undefined && stepEvents === null

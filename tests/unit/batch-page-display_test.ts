@@ -6,8 +6,10 @@ import type {
   BatchStartableResponse,
 } from "../../apps/web/src/api/client.ts";
 import {
+  askedIssueIds,
   type BannerFacts,
   bannerFor,
+  chosenIssueIds,
   currentIssue,
   finishReasonKey,
   formatBatchTime,
@@ -28,6 +30,7 @@ import {
   stopChoices,
   tableIssues,
   timeAgo,
+  unlistedIssueCount,
   validateStart,
   type WaitingFacts,
   waitingNames,
@@ -469,6 +472,42 @@ test("the amount may carry a dollar sign and thousands commas and is sent with t
   assertEquals(startBody(START_DEFAULTS), null);
 });
 
+test("the start request and the plan carry exactly the chosen issues, capped by their count", () => {
+  const form = {
+    ...START_DEFAULTS,
+    repositoryId: "r-1",
+    presetId: "fixed-coding" as const,
+    maxSpend: "40",
+    continueMode: "carry_on" as const,
+  };
+  const body = startBody(form, true, ["a", "b"]);
+  assertEquals(body?.externalTicketIds, ["a", "b"]);
+  assertEquals(body?.maxIssues, 2);
+  assertEquals(planValues(form, "acme/web", "en-US", ["a", "b"]).issues, "2");
+  assertEquals(planValues(form, "acme/web", "en-US").issues, "5");
+  assertEquals(startBody(form, true, [])?.externalTicketIds, undefined);
+  assertEquals(startBody(form, true, [])?.maxIssues, 5);
+  assertEquals(
+    startBody({ ...form, maxIssues: "1" }, true, ["a", "b"])?.maxIssues,
+    1,
+  );
+});
+
+test("the asked issues are all kept, once each, in the order asked, even ones the page has not listed", () => {
+  assertEquals(askedIssueIds("a, b,,c"), ["a", "b", "c"]);
+  assertEquals(askedIssueIds(undefined), []);
+  assertEquals(askedIssueIds(["a", "b"]), ["a", "b"]);
+  assertEquals(chosenIssueIds(["b", "x", "a", "b"]), ["b", "x", "a"]);
+  assertEquals(chosenIssueIds([]), []);
+  assertEquals(
+    unlistedIssueCount(["b", "x", "a"], [
+      { externalTicketId: "a" },
+      { externalTicketId: "b" },
+    ]),
+    1,
+  );
+});
+
 test("leaving is only asked about when something was changed", () => {
   assertEquals(isDirty(START_DEFAULTS, "", ""), false);
   assertEquals(
@@ -550,6 +589,15 @@ test("a refused start is told apart by the rule the server names", () => {
     createRefusal(problem({ status: 403, code: "AUTH_FORBIDDEN" })),
     "notAllowed",
   );
+  assertEquals(
+    createRefusal(problem({
+      status: 422,
+      code: "UNPROCESSABLE",
+      issueCodes: ["issue_not_startable", "issue_not_startable"],
+    })),
+    "notStartable",
+  );
+  assertEquals(createRefusalPlace("notStartable"), "notice");
   assertEquals(createRefusal(problem({ reason: "something_new" })), "failed");
   assertEquals(createRefusal({ kind: "network" }), "failed");
   assertEquals(createRefusal(new Error("boom")), "failed");
@@ -645,6 +693,20 @@ test("the start list shows the first five, says when more can start and dates it
   const mixed = startable([1, 2]);
   mixed.items[0]!.checkedAt = "2026-11-21T12:00:00Z";
   assertEquals(startableView(mixed).checkedAt, "2026-11-21T10:01:00Z");
+});
+
+test("the start list also shows a chosen issue beyond the first five", () => {
+  const seven = startable([1, 2, 3, 4, 5, 6, 7]);
+  const view = startableView(seven, ["ticket-7"]);
+  assertEquals(view.issues.map((item) => item.number), [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "7",
+  ]);
+  assertEquals(view.more, true);
 });
 
 test("the smallest spend is a number of dollars, or null while unknown and when no work can start", () => {

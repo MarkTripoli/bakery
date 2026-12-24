@@ -156,6 +156,91 @@ test("a cancel reaches every live attempt of a plan run and ends its queued jobs
     assertEquals((await taskRead(fixture, seeded)).stopped, false);
   }));
 
+const auditOperations = async (fixture: WorkerFixture, runId: string) =>
+  (await fixture.pgDatabase.query<{ operation: string }>(
+    `select operation from bakery.audit_events
+      where organization_id = $1 and resource_id = $2`,
+    [fixture.organizationId, runId],
+  )).rows.map((row) => row.operation);
+
+test("a cancel that commits while a step is running ends the run Canceled with no failure", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedGroup(fixture, [
+      lane("lane_a", [check("a1")]),
+      lane("lane_b", [check("b1")]),
+    ]);
+    const set = await seeded.repository.findNextSet(
+      seeded.job.runId,
+      seeded.owner,
+    );
+    await seeded.repository.admitSet(set, seeded.owner);
+    const worker = await registeredWorker(fixture, {
+      name: "cancel-mid-step",
+      slots: 1,
+    });
+    await claimAssignment(fixture, worker);
+
+    const response = await adminRequest(
+      fixture,
+      `/v1/runs/${seeded.job.runId}/controls`,
+      { action: "cancel" },
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(response.status, 201, await response.clone().text());
+    assertEquals(
+      (await response.json() as { status: string }).status,
+      "canceled",
+    );
+    assertEquals((await state(fixture, seeded)).run.status, "canceled");
+    const operations = await auditOperations(fixture, seeded.job.runId);
+    assert(operations.includes("runs.control"), operations.join(","));
+    assertEquals(operations.includes("workflow.plan_failed"), false);
+    assert(
+      (await rows(fixture, seeded)).every((row) => row.status === "canceled"),
+    );
+  }));
+
+test("a refused cancel says the run was not canceled and leaves no control row", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedGroup(fixture, [
+      lane("lane_a", [check("a1")]),
+    ]);
+    const set = await seeded.repository.findNextSet(
+      seeded.job.runId,
+      seeded.owner,
+    );
+    await seeded.repository.admitSet(set, seeded.owner);
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs set status = 'failed' where id = $1`,
+      [seeded.job.runId],
+    );
+
+    const response = await adminRequest(
+      fixture,
+      `/v1/runs/${seeded.job.runId}/controls`,
+      { action: "cancel" },
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(response.status, 409);
+    const problem = await response.json() as {
+      code: string;
+      issues: { code: string; message: string }[];
+    };
+    assertEquals(problem.code, "ALREADY_TERMINAL");
+    assertEquals(
+      problem.issues.map((issue) => issue.code),
+      ["cancel_refused"],
+    );
+    assert(problem.issues[0].message.startsWith("Bakery did not cancel"));
+    assertEquals((await state(fixture, seeded)).run.status, "failed");
+    assertEquals(
+      (await auditOperations(fixture, seeded.job.runId)).includes(
+        "runs.control",
+      ),
+      false,
+    );
+  }));
+
 test("a cancel of a plan run that no worker holds ends its queued jobs and its waits as well", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGroup(fixture, [

@@ -85,6 +85,14 @@ import {
   createWorkflowDraftRevisionsListHandler,
   undoWorkflowDraft,
 } from "./draft-history.ts";
+import { compileWorkflowDocument } from "@bakery/contracts/workflow-compiler";
+import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
+import {
+  testRunCompiledWorkflow,
+  testRunWithoutWalk,
+  WorkflowTestRunOutcome,
+  type WorkflowTestRunSampleOutput,
+} from "./test-run.ts";
 
 const DEFINITIONS_ORDERING = "createdAt:desc,id:desc";
 const VERSIONS_ORDERING = "revision:desc,id:desc";
@@ -1899,6 +1907,53 @@ export async function validateWorkflowDocument(
   };
 }
 
+export async function createWorkflowTestRun(
+  context: ActionContext,
+  input: unknown,
+) {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  const { definition, inputs, stepOutputs } = input as {
+    definition: JsonValue;
+    inputs?: JsonValue;
+    stepOutputs?: readonly WorkflowTestRunSampleOutput[];
+  };
+  const validation = await validateWorkflowDocument(transaction, {
+    organizationId,
+    principalId,
+    definition,
+  });
+  if (!validation.valid) {
+    return {
+      ...testRunWithoutWalk(WorkflowTestRunOutcome.Invalid),
+      validation,
+    };
+  }
+  const catalog = defaultWorkflowCompilerCatalog();
+  const compiled = await compileWorkflowDocument(definition, {
+    catalog,
+    workflows: await loadCalledWorkflows(
+      transaction,
+      organizationId,
+      definition,
+    ),
+  });
+  if (!compiled.ok) {
+    return {
+      ...testRunWithoutWalk(WorkflowTestRunOutcome.Unsupported),
+      validation,
+    };
+  }
+  return {
+    ...testRunCompiledWorkflow(compiled.document, catalog, {
+      inputs,
+      stepOutputs,
+    }),
+    validation,
+  };
+}
+
 export function createWorkflowsHandlers(
   secret: string,
   publicBaseUrl: string,
@@ -1923,6 +1978,7 @@ export function createWorkflowsHandlers(
     publishVersion: publishWorkflowVersion,
     activate: activateWorkflowVersion,
     validate: validateWorkflow,
+    testRun: createWorkflowTestRun,
     createListing: createWorkflowListing,
     getProposal: getWorkflowDefinitionProposal,
     decideProposal: decideWorkflowDefinitionProposal,

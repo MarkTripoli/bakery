@@ -89,6 +89,10 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowValidation>,
   ) => Promise<z.output<typeof contractSchemas.ValidationReport>>;
+  testRun: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowTestRunCreate>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowTestRun>>;
   createListing: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowListingCreate>,
@@ -335,6 +339,16 @@ export function createWorkflowsActionRegistry(
     policy: validatePolicy,
     successStatus: 200,
     handler: handlers.validate,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowTestRunsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflow-test-runs",
+    input: contractSchemas.WorkflowTestRunCreate,
+    output: contractSchemas.WorkflowTestRun,
+    policy: validatePolicy,
+    successStatus: 200,
+    handler: handlers.testRun,
   });
 
   registry.register({

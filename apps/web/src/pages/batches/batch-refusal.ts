@@ -23,6 +23,7 @@ export type CreateRefusal =
   | "spendLow"
   | "spendRequired"
   | "notAllowed"
+  | "notStartable"
   | "failed";
 
 export function createRefusal(error: unknown): CreateRefusal {
@@ -41,6 +42,9 @@ export function createRefusal(error: unknown): CreateRefusal {
   }
   if (problem.issueCodes?.includes("max_spend_required")) {
     return "spendRequired";
+  }
+  if (problem.issueCodes?.includes("issue_not_startable")) {
+    return "notStartable";
   }
   return problem.status === 403 || problem.code === "AUTH_FORBIDDEN"
     ? "notAllowed"
@@ -71,6 +75,7 @@ export const CREATE_REFUSAL_KEY: Record<CreateRefusal, string> = {
   spendLow: "batches.start.error.maxSpendLowNoAmount",
   spendRequired: "batches.start.error.maxSpend",
   notAllowed: "batches.start.error.forbidden",
+  notStartable: "batches.start.error.notStartable",
   failed: "batches.start.error.failed",
 };
 

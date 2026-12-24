@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { InlineLink } from "@/components/ui/inline-link";
+import { EmptyState } from "@/components/ui/list-state";
 import { HelpTip } from "../../components/help-tip.tsx";
 import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
@@ -386,9 +387,10 @@ export function AgentSkills(
 
   const body = rows.length === 0
     ? (
-      <p className="text-sm text-foreground/70">
-        {translate("library.agent.skills.empty", { agent: agentName })}
-      </p>
+      <EmptyState
+        body={translate("library.agent.skills.emptyBody")}
+        title={translate("library.agent.skills.empty", { agent: agentName })}
+      />
     )
     : phone
     ? (

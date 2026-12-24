@@ -1,6 +1,7 @@
 import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
 import {
   REPOSITORY_CHECK_IN_PROGRESS,
+  REPOSITORY_CHECK_REFUSAL_REASONS,
   SOURCE_UNAVAILABLE_REASONS,
 } from "@bakery/contracts/source-reasons";
 import {
@@ -113,6 +114,8 @@ export type WorkflowVersionCreate = ClientInputMap["WorkflowVersionCreate"];
 export type WorkflowValidationInput = ClientInputMap["WorkflowValidation"];
 export type WorkflowDraftUpdate = ClientInputMap["WorkflowDraftUpdate"];
 export type ValidationReportResponse = ClientOutputMap["ValidationReport"];
+export type WorkflowTestRunInput = ClientInputMap["WorkflowTestRunCreate"];
+export type WorkflowTestRunResponse = ClientOutputMap["WorkflowTestRun"];
 export type TaskResponse = ClientOutputMap["Task"];
 export type RunListResponse = ClientOutputMap["Page<Run>"];
 export type RunRequestsResponse = ClientOutputMap["RunRequests"];
@@ -674,6 +677,7 @@ export type QuestionListResponse = ClientOutputMap["Page<Question>"];
 export type QuestionAnswer = ClientInputMap["QuestionAnswer"];
 export type ConversationParticipantListResponse =
   ClientOutputMap["Page<ConversationParticipant>"];
+export type TaskModelListResponse = ClientOutputMap["TaskModelList"];
 export type CoordinationPlanResponse = ClientOutputMap["CoordinationPlan"];
 export type CoordinationPlanListResponse =
   ClientOutputMap["Page<CoordinationPlan>"];
@@ -3176,6 +3180,12 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ValidationReportResponse>>;
+  readonly testRunWorkflow: (options: {
+    readonly organizationId: string;
+    readonly input: WorkflowTestRunInput;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowTestRunResponse>>;
   /** The versions of one agent, one page of a cursor list. */
   readonly listAgentVersions: (options: {
     readonly organizationId: string;
@@ -3727,6 +3737,11 @@ export type BakeryApiClient = {
     readonly conversationId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ConversationParticipantListResponse>>;
+  readonly listTaskModels: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<TaskModelListResponse>>;
   readonly listCoordinationPlans: (options: {
     readonly organizationId: string;
     readonly parentTaskId: string;
@@ -3832,6 +3847,7 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
           typeof problem.reason === "string" &&
           (SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
             problem.reason === REPOSITORY_CHECK_IN_PROGRESS ||
+            REPOSITORY_CHECK_REFUSAL_REASONS.has(problem.reason) ||
             problem.reason === SKILL_FILE_STORAGE_UNCONFIGURED) ||
         problem.code === "AUTH_FORBIDDEN" &&
           FORBIDDEN_REASONS.has(problem.reason)
@@ -8160,6 +8176,21 @@ export function createBakeryApiClient({
       }
     },
 
+    async listTaskModels(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskModels.list"](
+          { id: options.taskId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async listCoordinationPlans(options) {
       organizationId = options.organizationId;
       try {
@@ -10212,6 +10243,24 @@ export function createBakeryApiClient({
           idempotencyKey: options.idempotencyKey,
           signal: options.signal,
         });
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async testRunWorkflow(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowTestRuns.create"](
+          options.input,
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);

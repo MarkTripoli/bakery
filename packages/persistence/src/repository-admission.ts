@@ -1,5 +1,9 @@
 import { StandardError } from "@bakery/contracts/http";
-import { runContinuesFrom } from "@bakery/contracts/continued-pull-request";
+import {
+  namedStartRevision,
+  runContinuesFrom,
+  takesStartRevision,
+} from "@bakery/contracts/continued-pull-request";
 import { parseStepKey } from "@bakery/contracts/workflow-compiler";
 import {
   CHECK_OBSERVATION_MAX_ITEMS,
@@ -94,6 +98,8 @@ const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "stepNotes",
   "startFresh",
   "continueFrom",
+  "startRevision",
+  "stepTimeLimitMs",
   "bakeryRunId",
 ];
 
@@ -123,6 +129,19 @@ function continueFromMatchesRun(
   return headSha !== null && action === "harness.implement"
     ? input.continueFrom === headSha
     : !Object.hasOwn(input, "continueFrom");
+}
+
+export function startRevisionMatchesRun(
+  input: Record<string, unknown>,
+  snapshot: unknown,
+  action: string,
+): boolean {
+  const startRevision = namedStartRevision(snapshot);
+  return startRevision !== null &&
+      Object.hasOwn(input, "repositoryProfile") &&
+      takesStartRevision(action, input)
+    ? input.startRevision === startRevision
+    : !Object.hasOwn(input, "startRevision");
 }
 
 /**
@@ -2061,6 +2080,11 @@ export async function admitRepositoryExecutionJob(
         row.action,
       ) ||
       !continueFromMatchesRun(
+        input as Record<string, unknown>,
+        row.snapshot,
+        row.action,
+      ) ||
+      !startRevisionMatchesRun(
         input as Record<string, unknown>,
         row.snapshot,
         row.action,

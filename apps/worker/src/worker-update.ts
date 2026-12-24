@@ -31,6 +31,7 @@ import {
   type VerifiedManifest,
   verifySignedManifest,
 } from "../../../packages/worker-bootstrap/src/manifest.ts";
+import { WORKER_BUILD_VERSION } from "../../../packages/config/src/worker-build.ts";
 import { BootstrapError } from "../../../packages/worker-bootstrap/src/errors.ts";
 import { ROOT_SETUP_FILE } from "../../../packages/worker-bootstrap/src/service-bwrap.ts";
 
@@ -48,6 +49,7 @@ export const UPDATE_RETRY_AFTER_MS = 5 * 60_000;
 export const KEY_CHANGED_MESSAGE =
   "The Bakery server signing key changed: link this machine again to get updates";
 
+const CHECKOUT_REFUSED_FILE = "update-refused.json";
 const MANIFEST_PATH = "/v1/worker/build/manifest.json";
 const FILE_PATH = "/v1/worker/build/bakery-worker";
 const MAX_MANIFEST_BYTES = 128 * 1024;
@@ -91,6 +93,7 @@ export type WorkerUpdateEnvironment = Readonly<{
   autoUpdate?: string;
   buildTrustFile?: string;
   startPath?: string;
+  checkoutCommit?: string;
   protocol: number;
   fetch: typeof fetch;
   now: () => Date;
@@ -101,6 +104,7 @@ export type WorkerUpdateEnvironment = Readonly<{
 export type WorkerUpdateHost = Readonly<{
   isIdle: () => boolean;
   beginRestart: () => Promise<boolean>;
+  endRestart: () => Promise<void>;
   restart: () => void;
 }>;
 
@@ -405,13 +409,116 @@ export function runSelfCheck(binaryPath: string): Promise<boolean> {
   });
 }
 
+function checkoutTarget(version: string): string | null {
+  return WORKER_BUILD_VERSION.test(version)
+    ? version.slice(version.lastIndexOf(".") + 1)
+    : null;
+}
+
+function createCheckoutUpdater(
+  env: WorkerUpdateEnvironment,
+  host: WorkerUpdateHost,
+): WorkerUpdater {
+  let report: WorkerUpdateReport = { state: "current" };
+  let closed = false;
+  let busy = false;
+  let failedVersion: string | null = null;
+  let failedAt = 0;
+
+  const settle = (next: WorkerUpdateReport) => {
+    report = next;
+    closed = next.state === "waiting_for_idle" ||
+      next.state === "restarting";
+  };
+
+  const fail = (target: string, detail: string) => {
+    failedVersion = target;
+    failedAt = env.now().getTime();
+    settle({ state: "failed", targetVersion: target, detail });
+  };
+
+  const step = async (build: ServerWorkerBuild | null | undefined) => {
+    if (!build || build.version === env.version) {
+      settle({ state: "current" });
+      return;
+    }
+    const target = build.version;
+    const commit = checkoutTarget(target);
+    if (commit === null) {
+      fail(target, "The server's worker build is not a checkout build");
+      return;
+    }
+    const refused = recordOf(
+      await readSmallJson(join(env.stateDir, CHECKOUT_REFUSED_FILE)),
+    );
+    const refusedAt = refused?.at;
+    const refusedRecently = typeof refusedAt === "number" &&
+      env.now().getTime() - refusedAt * 1000 < UPDATE_RETRY_AFTER_MS;
+    if (refused?.checkout === commit && refusedRecently) {
+      const detail = typeof refused.detail === "string"
+        ? refused.detail
+        : "The checkout could not be updated";
+      settle({ state: "failed", targetVersion: target, detail });
+      return;
+    }
+    if (failedVersion === target) {
+      if (env.now().getTime() - failedAt < UPDATE_RETRY_AFTER_MS) return;
+      failedVersion = null;
+    }
+    if (!host.isIdle() || !(await host.beginRestart())) {
+      settle({ state: "waiting_for_idle", targetVersion: target });
+      return;
+    }
+    const requestPath = join(env.stateDir, UPDATE_REQUEST_FILE);
+    try {
+      await writeAtomically(
+        requestPath,
+        JSON.stringify({ checkout: commit }) + "\n",
+      );
+    } catch (error) {
+      await rm(requestPath, { force: true });
+      fail(target, failureDetail(error).slice(0, 200));
+      await host.endRestart();
+      return;
+    }
+    settle({ state: "restarting", targetVersion: target });
+    host.restart();
+  };
+
+  return {
+    report: () => report,
+    claimsClosed: () => closed,
+    async accept(build) {
+      if (
+        build && build.version !== env.version &&
+        failedVersion !== build.version
+      ) closed = true;
+      if (busy || report.state === "restarting") return;
+      busy = true;
+      try {
+        await step(build);
+      } catch (error) {
+        settle({
+          state: "failed",
+          ...(build ? { targetVersion: build.version } : {}),
+          detail: failureDetail(error).slice(0, 200),
+        });
+      } finally {
+        busy = false;
+      }
+    },
+  };
+}
+
 export async function createWorkerUpdater(
   env: WorkerUpdateEnvironment,
   host: WorkerUpdateHost,
 ): Promise<WorkerUpdater | null> {
   if (env.platform !== "linux" || env.autoUpdate === "off") return null;
   const managed = await managedRoot(env.stateDir, env.startPath);
-  if (managed === null) return null;
+  if (managed === null) {
+    return env.checkoutCommit ? createCheckoutUpdater(env, host) : null;
+  }
   const origin = new URL(env.serverUrl).origin;
   let report: WorkerUpdateReport = { state: "current" };
   let closed = false;

@@ -6,6 +6,7 @@ import {
   CLAUDE_UUID_PATTERN,
   claudeConfigDirectory,
   type ClaudeHarnessOptions,
+  claudeModelFor,
   ClaudeStreamParser,
   type ClaudeStreamState,
   type JsonObject,
@@ -50,20 +51,32 @@ export type ClaudeStructuredCallRequest = Readonly<{
   /** Comma-separated tool names, or "" for no tools at all. */
   tools: string;
   effort: string;
+  model?: string;
   timeLimitMs: number;
   /** Extra fixed child environment entries (for example an output-token cap). */
   environment?: Readonly<Record<string, string>>;
   signal: AbortSignal;
   output?: NativeOutputSink;
+  resumeSessionId?: string;
 }>;
+
+function validSessionId(sessionId: string | undefined): string | undefined {
+  return sessionId !== undefined && CLAUDE_UUID_PATTERN.test(sessionId)
+    ? sessionId
+    : undefined;
+}
 
 export type ClaudeStructuredCallResult =
   | Readonly<{ kind: "credential_unavailable" }>
   | Readonly<{ kind: "canceled" }>
   | Readonly<{ kind: "timeout" }>
-  | Readonly<{ kind: "exit_nonzero"; code: number }>
+  | Readonly<{
+    kind: "exit_nonzero";
+    code: number;
+    sessionId?: string | undefined;
+  }>
   | Readonly<{ kind: "usage_limited" }>
-  | Readonly<{ kind: "invalid_stream" }>
+  | Readonly<{ kind: "invalid_stream"; sessionId?: string | undefined }>
   | Readonly<{ kind: "credential_rejected"; sessionId: string }>
   | Readonly<{ kind: "failure_result"; sessionId: string }>
   | Readonly<{
@@ -135,6 +148,7 @@ export async function runClaudeStructuredCall(
     } catch {
       return { kind: "credential_unavailable" };
     }
+    const model = request.model ?? claudeModelFor(assignment, options.model);
     const parser = new ClaudeStreamParser(options.eventRecorder);
     const args = [
       "-p",
@@ -150,9 +164,12 @@ export async function runClaudeStructuredCall(
       "none",
       "--json-schema",
       JSON.stringify(request.jsonSchema),
-      ...(options.model === undefined ? [] : ["--model", options.model]),
+      ...(model === undefined ? [] : ["--model", model]),
       "--effort",
       request.effort,
+      ...(request.resumeSessionId === undefined
+        ? []
+        : ["--resume", request.resumeSessionId]),
     ];
     const run = await runBoundedHarness({
       executable: options.claudeExecutable ?? "claude",
@@ -173,13 +190,32 @@ export async function runClaudeStructuredCall(
       args,
     });
     parser.finish();
-    recordClaudeRun(parser.state, options.model);
+    recordClaudeRun(parser.state, model);
     if (request.signal.aborted) return { kind: "canceled" };
     if (run.timedOut) return { kind: "timeout" };
     if (
       parser.state.quota !== undefined && parser.state.terminal !== "success"
     ) return { kind: "usage_limited" };
-    if (run.code !== 0) return { kind: "exit_nonzero", code: run.code };
+    if (run.code !== 0) {
+      const failureText = parser.state.resultRecord?.result;
+      if (
+        parser.state.terminal !== "success" &&
+        typeof failureText === "string" &&
+        CREDENTIAL_FAILURE_PATTERN.test(failureText) &&
+        validSessionId(parser.state.sessionId) !== undefined
+      ) {
+        options.onSignInExpired?.();
+        return {
+          kind: "credential_rejected",
+          sessionId: validSessionId(parser.state.sessionId) as string,
+        };
+      }
+      return {
+        kind: "exit_nonzero",
+        code: run.code,
+        sessionId: validSessionId(parser.state.sessionId),
+      };
+    }
     const state = parser.state;
     const record = state.resultRecord;
     const sessionId = state.sessionId;
@@ -189,7 +225,7 @@ export async function runClaudeStructuredCall(
       !state.claudeCodeVersion || !sessionId ||
       !CLAUDE_UUID_PATTERN.test(sessionId)
     ) {
-      return { kind: "invalid_stream" };
+      return { kind: "invalid_stream", sessionId: validSessionId(sessionId) };
     }
     if (state.terminal !== "success") {
       const text = typeof record.result === "string" ? record.result : "";
@@ -206,7 +242,7 @@ export async function runClaudeStructuredCall(
       state,
       sessionId,
       claudeCodeVersion: state.claudeCodeVersion,
-      model: state.model ?? options.model,
+      model: state.model ?? model,
       usage: claudeCallUsage(record, state.totalCostUsd),
     };
   } finally {

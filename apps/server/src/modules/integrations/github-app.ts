@@ -711,6 +711,11 @@ export type GitHubOpenOutcome =
   | { kind: "refused"; status: number }
   | { kind: "unknown" };
 
+export type GitHubReviewOutcome =
+  | { kind: "posted"; reviewId: string }
+  | { kind: "refused"; status: number }
+  | { kind: "unknown" };
+
 export type GitHubUpdateOutcome =
   | { kind: "updated" }
   | { kind: "refused"; status: number };
@@ -752,6 +757,14 @@ const GitHubOpenedPullRequestSchema = z.object({
     "Number GitHub assigned to the pull request it opened.",
   ),
 }).describe("The part of POST /repos/{owner}/{repo}/pulls Bakery reads.");
+
+const GitHubPostedReviewSchema = z.object({
+  id: z.number().int().positive().describe(
+    "Identifier GitHub assigned to the review it created.",
+  ),
+}).describe(
+  "The part of POST /repos/{owner}/{repo}/pulls/{number}/reviews Bakery reads.",
+);
 
 const GitHubOpenPullRequestListSchema = z.array(
   GitHubOpenedPullRequestSchema,
@@ -818,6 +831,9 @@ const GitHubPullRequestSchema = z.object({
   ),
   head: z.object({
     sha: GitHubCommitShaSchema.describe("Commit at the head of the branch."),
+    ref: z.string().min(1).max(255).optional().describe(
+      "Name of the branch the pull request is opened from.",
+    ),
   }).describe("Head branch of the pull request; other fields are dropped."),
   base: z.object({
     sha: GitHubCommitShaSchema.describe("Commit at the base of the branch."),
@@ -832,6 +848,7 @@ const GitHubPullRequestSchema = z.object({
   state: wire.state,
   merged: wire.merged,
   headSha: wire.head.sha,
+  ...(wire.head.ref === undefined ? {} : { headRef: wire.head.ref }),
   baseSha: wire.base.sha,
   baseRef: wire.base.ref,
   // Only a merged pull request has a merge commit worth recording.
@@ -1680,6 +1697,16 @@ export type GitHubAppClient = {
     },
     signal: AbortSignal,
   ): Promise<GitHubOpenOutcome>;
+  postPullRequestReview(
+    request: {
+      token: string;
+      fullName: string;
+      number: number;
+      headSha: string;
+      body: string;
+    },
+    signal: AbortSignal,
+  ): Promise<GitHubReviewOutcome>;
   findOpenPullRequest(
     request: { token: string; fullName: string; head: string; base: string },
     signal: AbortSignal,
@@ -2702,6 +2729,52 @@ export function createFetchGitHubAppClient(
       const opened = GitHubOpenedPullRequestSchema.safeParse(body);
       return opened.success
         ? { kind: "opened", number: opened.data.number }
+        : { kind: "unknown" };
+    },
+    async postPullRequestReview(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      let status: number;
+      let body: unknown;
+      try {
+        const answer = await readJson(
+          transport,
+          `${GITHUB_API_ORIGIN}${path}/pulls/${request.number}/reviews`,
+          {
+            method: "POST",
+            expectedStatus: 200,
+            absentStatuses: [403, 404, 422],
+            classify: "token",
+            authorization,
+            body: {
+              commit_id: request.headSha,
+              body: request.body,
+              event: "COMMENT",
+            },
+            maxBytes: MAX_SINGLE_READ_BYTES,
+          },
+          signal,
+        );
+        status = answer.status;
+        body = answer.body;
+      } catch (error) {
+        if (
+          error instanceof GitHubReadFailure && error.kind === "timeout"
+        ) {
+          return { kind: "unknown" };
+        }
+        if (
+          error instanceof StandardError &&
+          error.code === "DEPENDENCY_UNAVAILABLE"
+        ) {
+          return { kind: "unknown" };
+        }
+        throw error;
+      }
+      if (status !== 200) return { kind: "refused", status };
+      const posted = GitHubPostedReviewSchema.safeParse(body);
+      return posted.success
+        ? { kind: "posted", reviewId: String(posted.data.id) }
         : { kind: "unknown" };
     },
     async findOpenPullRequest(request, signal) {

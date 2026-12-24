@@ -3,7 +3,6 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon } from "lucide-react";
 import { Notice, Panel } from "@/components/page-layout";
-import { NothingHereState } from "@/components/states";
 import { ToneBadge } from "@/components/tone-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +18,6 @@ import {
   EmptyDescription,
   EmptyHeader,
 } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { EvaluationBatch } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -27,11 +25,7 @@ import {
   evaluationComparisonQueryOptions,
   evaluationResultsQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -68,7 +62,12 @@ import {
   type Words,
 } from "./library/evaluations-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
-import { FailedState } from "@/components/ui/list-state";
+import {
+  EmptyState,
+  FailedState,
+  LoadingRows,
+} from "@/components/ui/list-state";
+import { ListNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 
 const SHORT_ID_LENGTH = 8;
 
@@ -134,7 +133,10 @@ function GroupRows(
           >
             {visible.map((row) => (
               <div data-case={row.caseId} key={key(row)} role="listitem">
-                <StackedRow title={labels.caseName(row.caseId)}>
+                <StackedRow
+                  title={labels.caseName(row.caseId)}
+                  titleLines="wrap"
+                >
                   <p className="text-xs text-muted-foreground">{what(row)}</p>
                 </StackedRow>
               </div>
@@ -214,7 +216,10 @@ function OnlyRows(
       <div aria-label={name} className="flex flex-col" role="list">
         {rows.map((row) => (
           <div data-case={row.caseId} key={key(row)} role="listitem">
-            <StackedRow title={labels.caseName(row.caseId)}>
+            <StackedRow
+              title={labels.caseName(row.caseId)}
+              titleLines="wrap"
+            >
               <p className="text-xs text-muted-foreground">{line(row)}</p>
             </StackedRow>
           </div>
@@ -311,6 +316,7 @@ export function EvaluationComparePage(
   const scope = useProtectedScope();
   const navigate = useNavigate();
   const { translate } = useI18n();
+  const refuses = useAccessRefusal();
   const phone = useShellViewport() === "phone";
   const [picking, setPicking] = useState(false);
   useRestoreOrganizationScope();
@@ -350,8 +356,8 @@ export function EvaluationComparePage(
   const failed = [left, right, comparison].find((query) => query.isError);
   if (failed !== undefined || other === "") {
     const status = failed === undefined ? 404 : failureStatus(failed.error);
-    const missing = failed === undefined || status === 404 ||
-      isForbiddenFailure(failed.error);
+    const refused = failed !== undefined && refuses(failed.error);
+    const missing = !refused && (failed === undefined || status === 404);
     const offline = failed !== undefined && !missing &&
       asyncKindForError(failed.error) === "offline";
     return (
@@ -359,17 +365,18 @@ export function EvaluationComparePage(
         {breadcrumbs}
         <SettingsContent data-testid="evaluation-compare" variant="wide">
           {heading}
-          {missing
+          {refused
+            ? <ListNoAccess page={translate("library.title")} />
+            : missing
             ? (
-              <NothingHereState
+              <EmptyState
+                action={
+                  <Button onClick={back} variant="outline">
+                    {translate("library.evaluation.back")}
+                  </Button>
+                }
+                body={translate("library.evaluation.notFound.description")}
                 title={translate("library.evaluation.notFound.title")}
-                description={translate(
-                  "library.evaluation.notFound.description",
-                )}
-                action={{
-                  label: translate("library.evaluation.back"),
-                  onClick: back,
-                }}
               />
             )
             : (
@@ -408,14 +415,7 @@ export function EvaluationComparePage(
         <SettingsContent data-testid="evaluation-compare" variant="wide">
           {heading}
           <LoadingArea page>
-            <div className="flex flex-col gap-3" aria-busy="true">
-              <p className="text-sm text-muted-foreground" role="status">
-                {translate("library.loading")}
-              </p>
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
+            <LoadingRows label={translate("library.loading")} />
           </LoadingArea>
         </SettingsContent>
       </>
@@ -585,6 +585,7 @@ export function EvaluationComparePage(
                     >
                       <StackedRow
                         title={labels.scorerName(measure.scorerId)}
+                        titleLines="wrap"
                       >
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-col">
@@ -632,9 +633,10 @@ export function EvaluationComparePage(
           >
             {populated.length === 0 && onlyGroups.length === 0
               ? (
-                <p className="text-sm text-muted-foreground">
-                  {translate("library.compare.changes.none")}
-                </p>
+                <EmptyState
+                  body={translate("library.compare.changes.noneBody")}
+                  title={translate("library.compare.changes.none")}
+                />
               )
               : null}
             {populated.map((group) => {

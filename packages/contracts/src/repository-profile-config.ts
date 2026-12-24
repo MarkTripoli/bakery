@@ -215,6 +215,119 @@ export type RepositoryStillsSettings = z.output<
   typeof RepositoryStillsSettingsSchema
 >;
 
+export const REPOSITORY_TOOL_REQUIREMENTS_MAX = 16;
+
+const DOTTED_VERSION_IN_TEXT = /\d+(?:\.\d+)+/;
+
+export const RepositoryToolRequirementSchema = z.object({
+  tool: z.string().min(1).max(64).regex(/^[a-z][a-z0-9._-]*$/).describe(
+    "Name of a tool a machine reports in its inventory, such as git.",
+  ),
+  minimumVersion: z.string().min(1).max(32).regex(/^\d+(?:\.\d+){0,3}$/)
+    .describe(
+      "Lowest dotted version the repository's checks work with, such as 2.40.",
+    ),
+}).strict().describe(
+  "One tool the repository's checks use and the lowest version they need.",
+);
+
+export type RepositoryToolRequirement = z.output<
+  typeof RepositoryToolRequirementSchema
+>;
+
+export const RepositoryToolRequirementsSchema = z.array(
+  RepositoryToolRequirementSchema,
+).min(1).max(REPOSITORY_TOOL_REQUIREMENTS_MAX).refine(
+  (requirements) =>
+    new Set(requirements.map((requirement) => requirement.tool)).size ===
+      requirements.length,
+  { message: "Each tool may be listed once." },
+).describe(
+  "Lowest tool versions the repository's checks need, one entry per tool.",
+);
+
+export type ReportedToolVersion = Readonly<{
+  tool: string;
+  version: string;
+}>;
+
+export type ToolVersionShortfall = Readonly<{
+  tool: string;
+  minimumVersion: string;
+  reportedVersion: string;
+}>;
+
+export function reportedToolVersion(text: string): string | null {
+  return DOTTED_VERSION_IN_TEXT.exec(text)?.[0] ?? null;
+}
+
+function versionParts(version: string): number[] {
+  return version.split(".").map(Number);
+}
+
+export function versionIsAtLeast(version: string, minimum: string): boolean {
+  const left = versionParts(version);
+  const right = versionParts(minimum);
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index++) {
+    const have = left[index] ?? 0;
+    const need = right[index] ?? 0;
+    if (have !== need) return have > need;
+  }
+  return true;
+}
+
+export function toolVersionShortfalls(
+  requirements: readonly RepositoryToolRequirement[],
+  reported: readonly ReportedToolVersion[],
+): ToolVersionShortfall[] {
+  return requirements.flatMap((requirement) => {
+    const found = reported.find((entry) => entry.tool === requirement.tool);
+    const version = found === undefined
+      ? null
+      : reportedToolVersion(found.version);
+    if (
+      version === null ||
+      versionIsAtLeast(version, requirement.minimumVersion)
+    ) {
+      return [];
+    }
+    return [{
+      tool: requirement.tool,
+      minimumVersion: requirement.minimumVersion,
+      reportedVersion: version,
+    }];
+  });
+}
+
+export function toolVersionShortfallMessage(
+  repository: string,
+  shortfall: ToolVersionShortfall,
+): string {
+  return `Runs for ${repository} skip this machine: it has ${shortfall.tool} ${shortfall.reportedVersion}, but the repository needs ${shortfall.tool} ${shortfall.minimumVersion} or newer.`;
+}
+
+export function configToolRequirements(
+  config: unknown,
+): RepositoryToolRequirement[] {
+  if (config === null || typeof config !== "object") return [];
+  const parsed = RepositoryToolRequirementsSchema.safeParse(
+    (config as { toolRequirements?: unknown }).toolRequirements,
+  );
+  return parsed.success ? parsed.data : [];
+}
+
+export function profileToolRequirements(
+  repositoryProfile: unknown,
+): RepositoryToolRequirement[] {
+  if (repositoryProfile === null || typeof repositoryProfile !== "object") {
+    return [];
+  }
+  return configToolRequirements(
+    (repositoryProfile as { config?: unknown }).config,
+  );
+}
+
 const RepositoryProfileBaseConfigSchema = z.object({
   workflow: z.object({
     kind: z.literal("fixed").describe(
@@ -246,6 +359,9 @@ const RepositoryProfileBaseConfigSchema = z.object({
       "Relative worktree root; no absolute path and no '..' segment.",
     ),
   }).strict().describe("Worktree boundary."),
+  toolRequirements: RepositoryToolRequirementsSchema.optional().describe(
+    "Lowest tool versions the repository's checks need; dispatch skips a machine that reports an older version. Absent means no minimum and leaves the profile digest unchanged.",
+  ),
 }).strict().describe("Shared fixed-workflow repository profile fields.");
 
 export const RepositoryProfileConfigSchema = RepositoryProfileBaseConfigSchema

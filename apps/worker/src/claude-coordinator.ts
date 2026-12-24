@@ -6,14 +6,18 @@ import {
   type ClaudeHarnessOptions,
 } from "./claude-harness.ts";
 import {
+  type ClaudeStructuredCallRequest,
+  type ClaudeStructuredCallResult,
   dataBlockJson,
   runClaudeStructuredCall,
 } from "./claude-structured-call.ts";
 import { provenCanceledOutcome } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 import {
+  COORDINATOR_REASONING_MAX_CHARS,
   CoordinatorModelOutputSchema,
   coordinatorOutputJsonSchema,
+  type CoordinatorReasoning,
   type CoordinatorTurnJobInput,
   CoordinatorTurnJobInputSchema,
   CoordinatorTurnJobOutputSchema,
@@ -25,6 +29,7 @@ export const CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS = 180_000;
 /** Default reasoning effort of coordinator turns. */
 export const CLAUDE_COORDINATOR_DEFAULT_EFFORT = "low";
 
+const COORDINATOR_RETRY_DELAYS_MS: readonly number[] = [500, 1_500];
 const COORDINATOR_TOOLS = "Read,Glob,Grep";
 const FAULT_TITLE = "The Claude Code coordinator could not complete the turn";
 
@@ -78,6 +83,23 @@ const SIDE_CHAT_SYSTEM_TEXT = [
   "- Do not include secrets, tokens or credentials in any effect.",
 ].join("\n");
 
+export function coordinatorReasoning(
+  thinkingText: readonly string[],
+  durationMs: number | undefined,
+): CoordinatorReasoning | undefined {
+  const text = thinkingText.map((part) => part.trim()).filter(Boolean).join(
+    "\n\n",
+  );
+  if (text === "") return undefined;
+  const kept = Array.from(text);
+  return {
+    text: kept.length > COORDINATOR_REASONING_MAX_CHARS
+      ? kept.slice(-COORDINATOR_REASONING_MAX_CHARS).join("")
+      : text,
+    durationMs: Math.max(0, Math.round(durationMs ?? 0)),
+  };
+}
+
 /** Builds the stdin prompt; the transcript appears only inside the data block. */
 export function coordinatorPrompt(input: CoordinatorTurnJobInput): string {
   return [
@@ -102,6 +124,56 @@ async function gitDirty(
   } catch {
     return undefined;
   }
+}
+
+type TransientFailure = Extract<
+  ClaudeStructuredCallResult,
+  { kind: "exit_nonzero" | "invalid_stream" }
+>;
+
+function isTransientFailure(
+  call: ClaudeStructuredCallResult,
+): call is TransientFailure {
+  return call.kind === "exit_nonzero" || call.kind === "invalid_stream";
+}
+
+function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, delayMs);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+async function runWithTransientRetries(
+  assignment: JobAssignment,
+  options: ClaudeHarnessOptions,
+  request: ClaudeStructuredCallRequest,
+): Promise<ClaudeStructuredCallResult> {
+  const delays = options.coordinatorRetryDelaysMs ??
+    COORDINATOR_RETRY_DELAYS_MS;
+  let call = await runClaudeStructuredCall(assignment, options, request);
+  let resumeSessionId = request.resumeSessionId;
+  for (const [index, delayMs] of delays.entries()) {
+    if (!isTransientFailure(call)) break;
+    resumeSessionId = call.sessionId ?? resumeSessionId;
+    options.eventRecorder?.record({
+      type: "api_retry",
+      attempt: index + 1,
+      delayMs,
+    });
+    await waitForRetry(delayMs, request.signal);
+    if (request.signal.aborted) return { kind: "canceled" };
+    call = await runClaudeStructuredCall(assignment, options, {
+      ...request,
+      ...(resumeSessionId === undefined ? {} : { resumeSessionId }),
+    });
+  }
+  return call;
 }
 
 /**
@@ -145,12 +217,13 @@ export async function executeClaudeCoordinatorTurn(
     );
   }
 
-  const call = await runClaudeStructuredCall(assignment, options, {
+  const call = await runWithTransientRetries(assignment, options, {
     cwd: worktree,
     prompt: coordinatorPrompt(parsedInput.data),
     jsonSchema: coordinatorOutputJsonSchema(),
     tools: COORDINATOR_TOOLS,
     effort,
+    model: parsedInput.data.model,
     timeLimitMs: options.coordinatorTimeLimitMs ??
       CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS,
     signal,
@@ -206,14 +279,22 @@ export async function executeClaudeCoordinatorTurn(
       );
   }
   const answer = CoordinatorModelOutputSchema.safeParse(call.structured);
-  const result = answer.success && call.model
-    ? CoordinatorTurnJobOutputSchema.safeParse({
-      effects: answer.data.effects,
-      model: call.model,
-      claudeCodeVersion: call.claudeCodeVersion,
-      sessionId: call.sessionId,
-    })
-    : undefined;
+  const reasoning = coordinatorReasoning(
+    call.state.thinkingText,
+    call.state.thinkingFinishedAfterMs,
+  );
+  const outputWith = (withReasoning: boolean) =>
+    answer.success && call.model
+      ? CoordinatorTurnJobOutputSchema.safeParse({
+        effects: answer.data.effects,
+        ...(withReasoning && reasoning ? { reasoning } : {}),
+        model: call.model,
+        claudeCodeVersion: call.claudeCodeVersion,
+        sessionId: call.sessionId,
+      })
+      : undefined;
+  const withReasoning = outputWith(true);
+  const result = withReasoning?.success ? withReasoning : outputWith(false);
   if (!result?.success) {
     // Key names only: never log values from the model or the transcript.
     console.error(

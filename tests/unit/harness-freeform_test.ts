@@ -14,6 +14,7 @@ import {
   parseFreeformTimeout,
   readFreeformRequest,
   renderFreeformAnswer,
+  SPEND_LIMIT_FAULT_CODE,
   statusOfStop,
 } from "../../apps/worker/src/harness-freeform.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
@@ -248,6 +249,16 @@ test("only a document kind's refusal reads as a refused document", async () => {
   assertStringIncludes(refused.detail, reason);
 });
 
+test("a description whose evidence the server refuses reads as a refused document", async () => {
+  const reason =
+    "description_claims_pass_without_result: the unit tests did not pass.";
+  const refused = faultOf(
+    await finish("Answer", { refusal: unprocessable(reason) }),
+  );
+  assertEquals(refused.code, "FREEFORM_DOCUMENT_REFUSED");
+  assertStringIncludes(refused.detail, reason);
+});
+
 const handoffIn = (outcome: ExecutionOutcome) => {
   assert(outcome.status === "completed", JSON.stringify(outcome));
   return (outcome.result as { handoff?: unknown }).handoff;
@@ -319,6 +330,36 @@ test("a visit stopped by a limit before it handed on fails once and names the li
       ),
       fault.detail,
     );
+  }
+});
+
+test("a step stopped at its spend limit fails, says so, and keeps what it wrote", async () => {
+  const fault = faultOf(
+    await finish("Half a comparison.", { stop: "max_cost" }),
+  );
+  assertEquals([fault.code, fault.retryable], [SPEND_LIMIT_FAULT_CODE, false]);
+  assert(
+    fault.detail.startsWith(
+      "Bakery stopped this step at the spend limit: it reached its limit of 1 USD.",
+    ),
+    fault.detail,
+  );
+  assertStringIncludes(
+    fault.detail,
+    "kept in artifact 22222222-2222-4222-8222-222222222222",
+  );
+});
+
+test("a step stopped by a limit other than spend still reports the stop as its status", async () => {
+  for (
+    const [stop, status] of [
+      ["max_turns", "failed"],
+      ["timeout", "timed_out"],
+    ] as const
+  ) {
+    const outcome = await finish("Partial.", { stop });
+    assert(outcome.status === "completed", JSON.stringify(outcome));
+    assertEquals((outcome.result as { status: string }).status, status);
   }
 });
 

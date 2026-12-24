@@ -17,6 +17,7 @@ import {
 import { publishInspection } from "../projects/inspection-publication.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import { problemResponse, StandardError } from "@bakery/contracts/http";
+import { refuseFields, schemaIssues } from "../../platform/refusal.ts";
 import {
   assertActiveLease,
   compareExistingEvent,
@@ -70,6 +71,7 @@ import {
   isBusyFault,
   isDocumentRefusal,
   isPlacementFault,
+  isStreamFault,
   requeueRetryableAttemptFailure,
   withPgTransaction,
 } from "@bakery/persistence";
@@ -77,6 +79,7 @@ import { finalizeOutputTranscript } from "./output-transcript.ts";
 import { withServerWrittenDocument } from "./step-record.ts";
 import { recordAttemptRouteEvidence } from "./attempt-route-evidence.ts";
 import { applyAccountSwitchingRules } from "./account-switch.ts";
+import { markHarnessSignedOutOnLoginExpiry } from "./attempt-sign-in-expiry.ts";
 
 export async function renewLease(
   context: Context,
@@ -415,8 +418,11 @@ export async function resultRoute(
                 action: jobRow.action,
                 resultPayload,
               });
-            } else if (!outputSchema.safeParse(resultPayload).success) {
-              throw new StandardError({ code: "VALIDATION_FAILED" });
+            } else {
+              const parsed = outputSchema.safeParse(resultPayload);
+              if (!parsed.success) {
+                refuseFields(schemaIssues(parsed.error, ["result"]));
+              }
             }
             // A check report is a claim until the server has recomputed every
             // identity and the verdict from its own pins. The rows it writes
@@ -564,7 +570,9 @@ export async function resultRoute(
             fence: String(attempt.fence),
           });
         const mayRequeue = resultInput.status === "failed" &&
-          faultPayload?.retryable === true && !usageSettled;
+          (faultPayload?.retryable === true ||
+            isStreamFault(faultPayload?.code)) &&
+          !usageSettled;
         let transcriptGrantIds: string[] = mayRequeue
           ? []
           : await closeAttemptOutput();
@@ -587,6 +595,13 @@ export async function resultRoute(
             resultInput.fence,
           );
         }
+        await markHarnessSignedOutOnLoginExpiry(transaction, {
+          organizationId: attempt.organization_id,
+          jobId: attempt.job_id,
+          workerHostId: identity.host.id,
+          status: resultInput.status,
+          fault: faultPayload,
+        });
         const routeEvidence = await recordAttemptRouteEvidence(transaction, {
           organizationId: attempt.organization_id,
           jobId: attempt.job_id,
@@ -620,6 +635,9 @@ export async function resultRoute(
             busyFault: isBusyFault(faultPayload?.code),
             documentRefusal: isDocumentRefusal(faultPayload?.code),
             usageRecorded: resultInput.usage !== undefined,
+            faultCode: typeof faultPayload?.code === "string"
+              ? faultPayload.code
+              : undefined,
           });
         const refusal =
           retryQueued && faultPayload?.code === "FREEFORM_DOCUMENT_REFUSED"

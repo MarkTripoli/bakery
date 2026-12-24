@@ -1,6 +1,10 @@
-import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
+import {
+  type ClaudeHarnessEventRecorder,
+  createClaudeHarnessExecutor,
+} from "../../apps/worker/src/claude-harness.ts";
 import { prepareScratchRepository } from "./harness.ts";
 import { makeTempDir } from "./temp.ts";
+import { SYNTHETIC_CLAUDE_CREDENTIALS } from "./harness-auth.ts";
 import { mkdir, writeFile, chmod } from "node:fs/promises";
 
 export const SESSION_ID = "00000000-0000-4000-8000-000000000003";
@@ -17,7 +21,10 @@ export async function fixture(): Promise<Fixture> {
   const scratch = await prepareScratchRepository("bakery-coordinator-repo-");
   const aux = await makeTempDir({ prefix: "bakery-coordinator-aux-" });
   await mkdir(`${aux}/auth-source`, { recursive: true, mode: 0o700 });
-  await writeFile(`${aux}/auth-source/.credentials.json`, "synthetic-oauth");
+  await writeFile(
+    `${aux}/auth-source/.credentials.json`,
+    SYNTHETIC_CLAUDE_CREDENTIALS,
+  );
   return {
     repo: scratch.dir,
     aux,
@@ -78,6 +85,7 @@ export function executorFor(
   options: {
     readonly timeLimitMs?: number;
     readonly authSourceDir?: string;
+    readonly eventRecorder?: ClaudeHarnessEventRecorder;
   } = {},
 ) {
   return createClaudeHarnessExecutor({
@@ -86,7 +94,9 @@ export function executorFor(
     claudeExecutable: executable,
     stateDir: `${f.aux}/worker-state`,
     authSourceDir: options.authSourceDir ?? `${f.aux}/auth-source`,
-    coordinatorTimeLimitMs: options.timeLimitMs ?? 5_000,
+    coordinatorTimeLimitMs: options.timeLimitMs ?? 30_000,
+    coordinatorRetryDelaysMs: [0, 0],
+    eventRecorder: options.eventRecorder,
     model: "claude-opus-5-5",
   });
 }

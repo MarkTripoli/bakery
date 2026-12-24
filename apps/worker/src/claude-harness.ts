@@ -1,4 +1,5 @@
 import { withFailedCheckOutput } from "./repair-check-output.ts";
+import { briefInstructions, implementCommitMessage } from "./commit-message.ts";
 import {
   chmod,
   copyFile,
@@ -12,10 +13,15 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isNotFound } from "@bakery/config/process";
-import { basename, join, relative, resolve } from "node:path";
+import { realpathSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { harnessStepPrompt } from "./step-prompt.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
+import {
+  claudeCredentialSecrets,
+  writeClaudeSignInCopy,
+} from "./claude-credentials.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
@@ -61,7 +67,6 @@ import {
   createHarnessBusyLatch,
   HARNESS_REPAIR_ACTION,
   harnessCanceledOutcome,
-  harnessCredentialSecrets,
   harnessCredentialUnavailable,
   harnessFault as commonHarnessFault,
   harnessHeadRevision,
@@ -91,11 +96,18 @@ import {
   withBaseNotMergedNote,
   startFreshFromPinnedBase,
   runBoundedHarness,
+  keepTimedOutWork,
+  stepBoundTimeLimitMs,
   sweepAttemptRootOnce,
   traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
+import {
+  type AskPerson,
+  parseStepQuestion,
+  STEP_QUESTION_INSTRUCTION,
+} from "./step-question.ts";
 import {
   CHECKPOINT_EDIT_TOOLS,
   checkpointWhile,
@@ -154,6 +166,30 @@ import {
   redactionSourceDir,
 } from "./model-key.ts";
 import { workerActionCapabilities } from "../../../packages/contracts/src/contracts.ts";
+import {
+  FREEFORM_RENDER_TOOL,
+  FREEFORM_STEP_TOOLS,
+  FREEFORM_WEB_TOOLS,
+  FREEFORM_WRITE_TOOLS,
+} from "../../../packages/contracts/src/freeform-tools.ts";
+import {
+  collectFreeformFiles,
+  freeformFileAccess,
+  freeformFilesPrompt,
+  type FreeformFile,
+  isFreeformFileFault,
+  prepareFreeformOutput,
+  redactFreeformFiles,
+} from "./freeform-files.ts";
+import {
+  browserUnavailableFault,
+  type BrowserRunner,
+  DESIGN_TOOL_SERVER_NAME,
+  designMcpServers,
+  playwrightBrowserRunner,
+  RENDER_TOOL_NAME,
+  startDesignToolGateway,
+} from "./mock-render.ts";
 
 const CLAUDE_ACTION = "harness.implement";
 const CLAUDE_MODEL_CHECK_ID = "capability:model";
@@ -169,6 +205,7 @@ const STREAM_LINE_LIMIT_TEXT = `${MAX_STREAM_LINE_BYTES} byte (${
 const MAX_CAPABILITIES = 64;
 const MAX_CAPABILITY_LENGTH = 100;
 const MAX_API_RETRY_EVENTS = 32;
+const MAX_THINKING_BLOCKS = 200;
 const MAX_RETRY_DETAIL_BYTES = 1_800;
 const MAX_NATIVE_STATE_FILES = 256;
 const MAX_NATIVE_STATE_BYTES = 8 * 1024 * 1024;
@@ -240,9 +277,12 @@ export type ClaudeHarnessOptions = {
    * call sent to worker.invokeTool. Absent, sessions get no MCP tools.
    */
   readonly toolGateway?: ToolGatewayFactory;
+  readonly browserRunner?: BrowserRunner;
+  readonly designToolGateway?: typeof startDesignToolGateway;
   /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
   readonly readAttemptContext?: ReadAttemptContext;
   readonly readModelKey?: ReadModelKey;
+  readonly askPersonFor?: (assignment: JobAssignment) => AskPerson | undefined;
   readonly onSignInExpired?: () => void;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
@@ -258,6 +298,7 @@ export type ClaudeHarnessOptions = {
   readonly coordinatorTimeLimitMs?: number;
   /** Reasoning effort of coordinator turns; defaults to `low`. */
   readonly coordinatorEffort?: string;
+  readonly coordinatorRetryDelaysMs?: readonly number[];
   readonly claudeExecutable?: string;
   /** Model selector passed as --model; validated against the CLI's vocabulary. */
   readonly model?: string;
@@ -368,6 +409,8 @@ export type ClaudeStreamState = {
   assistantTurns: number;
   /** Text blocks of the assistant messages, in order, for a freeform answer. */
   answerText: string[];
+  thinkingText: string[];
+  thinkingFinishedAfterMs?: number;
 };
 
 function utf8ByteLength(value: string): number {
@@ -610,7 +653,9 @@ export class ClaudeStreamParser {
     truncated: false,
     assistantTurns: 0,
     answerText: [],
+    thinkingText: [],
   };
+  private readonly startedAt = Date.now();
 
   /** Ids of the assistant messages already counted as a turn. */
   private readonly assistantMessageIds = new Set<string>();
@@ -740,6 +785,7 @@ export class ClaudeStreamParser {
       this.parseAssistantError(value);
       this.countAssistantTurn(value);
       this.collectAnswerText(value);
+      this.collectThinking(value);
       this.trackEditCalls(value);
     } else if (type === "user") this.settleEditCalls(value);
   }
@@ -801,6 +847,25 @@ export class ClaudeStreamParser {
     } else if (!this.assistantMessageIds.has(id)) {
       this.assistantMessageIds.add(id);
       this.state.assistantTurns++;
+    }
+  }
+
+  private collectThinking(value: JsonObject): void {
+    const message = value.message;
+    if (message === null || typeof message !== "object") return;
+    const content = (message as JsonObject).content;
+    if (!Array.isArray(content)) return;
+    for (const block of content) {
+      if (block === null || typeof block !== "object") continue;
+      const { type, thinking } = block as JsonObject;
+      if (
+        type === "thinking" && typeof thinking === "string" &&
+        thinking.trim() !== "" &&
+        this.state.thinkingText.length < MAX_THINKING_BLOCKS
+      ) {
+        this.state.thinkingText.push(thinking);
+        this.state.thinkingFinishedAfterMs = Date.now() - this.startedAt;
+      }
     }
   }
 
@@ -1403,10 +1468,9 @@ export async function prepareClaudeAuth(
   if (!(await claudeAuthSourceAvailable(sourceRoot))) {
     throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
   }
-  const copied = await copyClaudeAllowlist(
-    sourceRoot,
-    destinationRoot,
-    CLAUDE_AUTH_ALLOWLIST,
+  const copied = await writeClaudeSignInCopy(
+    join(sourceRoot, CLAUDE_AUTH_ALLOWLIST[0]),
+    join(destinationRoot, CLAUDE_AUTH_ALLOWLIST[0]),
   );
   if (!copied) throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
 }
@@ -1536,6 +1600,14 @@ export async function claudeConfigDirectory(
   return { root, path, home: await prepareHarnessHome(root) };
 }
 
+export function claudeModelFor(
+  assignment: Pick<JobAssignment, "billing">,
+  workerDefault: string | undefined,
+): string | undefined {
+  const assigned = assignment.billing?.model;
+  return assigned !== undefined && assigned !== "" ? assigned : workerDefault;
+}
+
 function claudeFinalText(
   state: Pick<ClaudeStreamState, "resultRecord" | "answerText">,
 ): string {
@@ -1557,6 +1629,59 @@ export function claudeSkillEditDenials(
   directories: readonly string[],
 ): string[] {
   return directories.map((directory) => `Edit(/${directory}/**)`);
+}
+
+function canonicalDirectory(directory: string): string {
+  const absolute = resolve(directory);
+  try {
+    return realpathSync(absolute);
+  } catch (error) {
+    const parent = dirname(absolute);
+    if (!isNotFound(error) || parent === absolute) return absolute;
+    return join(canonicalDirectory(parent), basename(absolute));
+  }
+}
+
+export function claudeAbsoluteTreeRule(
+  tool: string,
+  directory: string,
+): string {
+  const absolute = canonicalDirectory(directory).replace(/^\/+/, "");
+  return `${tool}(//${absolute}/**)`;
+}
+
+export function claudeWriteDenials(directories: readonly string[]): string[] {
+  return directories.flatMap((directory) =>
+    FREEFORM_WRITE_TOOLS.map((tool) => claudeAbsoluteTreeRule(tool, directory))
+  );
+}
+
+export type ClaudeFreeformPermissions = Readonly<{
+  tools: readonly string[];
+  allowed: readonly string[];
+  denied: readonly string[];
+}>;
+
+export function claudeFreeformPermissions(options: {
+  tools: readonly string[];
+  outDir: string | undefined;
+  protectedDirectories: readonly string[];
+}): ClaudeFreeformPermissions {
+  const writes = (tool: string) =>
+    (FREEFORM_WRITE_TOOLS as readonly string[]).includes(tool);
+  const tools = options.tools.filter((tool) => tool !== FREEFORM_RENDER_TOOL);
+  const outDir = options.outDir;
+  return {
+    tools,
+    allowed: tools.flatMap((tool) =>
+      !writes(tool) ? [tool] : outDir === undefined ? [] : [
+        claudeAbsoluteTreeRule(tool, outDir),
+      ]
+    ),
+    denied: outDir === undefined
+      ? []
+      : claudeWriteDenials(options.protectedDirectories),
+  };
 }
 
 type ClaudeAttemptOptions =
@@ -1666,7 +1791,7 @@ async function executeClaudeHarness(
     publish: options.publishFor(assignment),
     commitMessage: repair === undefined
       ? ""
-      : repairCommitMessage(repair.revision),
+      : repairCommitMessage(repair, briefInstructions(input)),
     commitUserEmail: "bakery-harness@bakery.local",
     commitUserName: "Bakery Claude Code Harness",
     artifactName: `claude-patch-${assignment.jobId}-${assignment.fence}.diff`,
@@ -1701,8 +1826,8 @@ async function executeClaudeHarness(
     baseMerge.skipped(),
   );
   const commitMessage = repair !== undefined
-    ? repairCommitMessage(repair.revision)
-    : `chore: apply bakery plan ${planArtifact}`;
+    ? repairCommitMessage(repair, briefInstructions(input))
+    : implementCommitMessage(planArtifact, briefInstructions(input));
   const config = await claudeConfigDirectory(options, assignment);
   const checkpoints = harnessCheckpoints({
     assignment,
@@ -1712,7 +1837,7 @@ async function executeClaudeHarness(
     source: "claude-harness",
     secrets: async () => [
       ...(restore.secrets ?? []),
-      ...await harnessCredentialSecrets(
+      ...await claudeCredentialSecrets(
         join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
       ),
     ],
@@ -1809,8 +1934,12 @@ async function executeClaudeHarness(
         false,
       );
     }
+    const model = claudeModelFor(assignment, options.model);
     let retried = false;
-    let turnPrompt = `${prompt}${context.promptSection}`;
+    const askPerson = options.askPersonFor?.(assignment);
+    let turnPrompt = `${prompt}${context.promptSection}${
+      askPerson === undefined ? "" : `\n\n${STEP_QUESTION_INSTRUCTION}`
+    }`;
     let patchSecrets: string[] = [];
     for (;;) {
       const args = [
@@ -1831,7 +1960,7 @@ async function executeClaudeHarness(
         ...claudeReadDenials(config.path),
         `Edit(/${resolve(config.path)}/**)`,
         ...claudeSkillEditDenials(context.skillDirectories),
-        ...(options.model === undefined ? [] : ["--model", options.model]),
+        ...(model === undefined ? [] : ["--model", model]),
         ...(options.effort === undefined ? [] : ["--effort", options.effort]),
         ...(resumeSession ? ["--resume", resumeSession] : []),
         ...claudeAddedDirectories(context),
@@ -1840,7 +1969,10 @@ async function executeClaudeHarness(
         executable: claudeExecutable,
         cwd: worktree,
         prompt: turnPrompt,
-        timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        timeLimitMs: stepBoundTimeLimitMs(
+          options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+          assignment.input,
+        ),
         signal,
         output,
         groupKillExecutable: options.groupKillExecutable,
@@ -1852,7 +1984,7 @@ async function executeClaudeHarness(
       });
       const run = await checkpointWhile(checkpoints, null, () => claudeRun);
       parser.finish();
-      recordClaudeRun(parser.state, options.model);
+      recordClaudeRun(parser.state, model);
       const sessionId = parser.state.sessionId;
       if (signal.aborted) return harnessCanceledOutcome(run.teardown);
       if (run.timedOut) {
@@ -1861,12 +1993,47 @@ async function executeClaudeHarness(
         ) {
           return harnessTeardownFault("CLAUDE", run.teardown);
         }
-        return claudeHarnessFault(
-          "CLAUDE_HARNESS_TIMEOUT",
-          "The pinned Claude Code run exceeded its explicit time limit and was stopped.",
-          504,
-          true,
-          parser.state.apiRetryEvents,
+        const timedOutSecrets = [
+          assignment.leaseToken,
+          ...(assignment.sessionCredential === undefined
+            ? []
+            : [assignment.sessionCredential]),
+          ...(options.redactionSecrets ?? []),
+          ...credentialSecrets,
+          ...await claudeCredentialSecrets(
+            join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
+          ).catch(() => []),
+        ];
+        restore.secrets = timedOutSecrets;
+        return await keepTimedOutWork(
+          {
+            assignment,
+            repository: worktree,
+            baseSha,
+            signal,
+            publish: options.publishFor(assignment),
+            commitMessage,
+            commitUserEmail: "bakery-harness@bakery.local",
+            commitUserName: "Bakery Claude Code Harness",
+            artifactName:
+              `claude-patch-${assignment.jobId}-${assignment.fence}.diff`,
+            source: "claude-harness",
+            commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
+            digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+            gitFailurePrefix: "CLAUDE_HARNESS",
+            secrets: timedOutSecrets,
+            restoreTarget: restore,
+            restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+            faultTitle:
+              "The Claude Code harness could not complete the bounded task",
+          },
+          claudeHarnessFault(
+            "CLAUDE_HARNESS_TIMEOUT",
+            "The pinned Claude Code run exceeded its explicit time limit and was stopped.",
+            504,
+            true,
+            parser.state.apiRetryEvents,
+          ),
         );
       }
       const quota = parser.state.quota;
@@ -1937,7 +2104,7 @@ async function executeClaudeHarness(
       if (changed) return changed;
       let refreshedSecrets: readonly string[];
       try {
-        refreshedSecrets = await harnessCredentialSecrets(
+        refreshedSecrets = await claudeCredentialSecrets(
           join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
         );
       } catch {
@@ -1967,6 +2134,38 @@ async function executeClaudeHarness(
         ...refreshedSecrets,
       ];
       restore.secrets = patchSecrets;
+      const question = askPerson === undefined
+        ? undefined
+        : parseStepQuestion(claudeFinalText(parser.state));
+      if (askPerson !== undefined && question !== undefined) {
+        let outcome: Awaited<ReturnType<AskPerson>>;
+        try {
+          outcome = await askPerson({ question, sessionId, signal });
+        } catch {
+          outcome = signal.aborted
+            ? { state: "canceled" }
+            : { state: "terminal", reason: "unreachable" };
+        }
+        if (outcome.state === "canceled" || signal.aborted) {
+          return harnessCanceledOutcome("not-needed");
+        }
+        if (outcome.state === "terminal") {
+          return claudeHarnessFault(
+            "CLAUDE_HARNESS_QUESTION_UNANSWERED",
+            `The question to the person ended without a reply (${outcome.reason}).`,
+            409,
+            true,
+            parser.state.apiRetryEvents,
+          );
+        }
+        turnPrompt = outcome.reply;
+        resumeSession = sessionId;
+        parser = new ClaudeStreamParser(
+          options.eventRecorder,
+          checkpoints.request,
+        );
+        continue;
+      }
       if (repair !== undefined) {
         const stale = await applyRepairMoves(
           worktree,
@@ -2058,8 +2257,7 @@ async function executeClaudeHarness(
   }
 }
 
-/** Read-only file tools a freeform session may be given; nothing that edits or runs. */
-export const CLAUDE_FREEFORM_TOOLS = ["Read", "Glob", "Grep"] as const;
+export const CLAUDE_FREEFORM_TOOLS = FREEFORM_STEP_TOOLS;
 const CLAUDE_FREEFORM_NAMING = Object.freeze({
   prefix: "CLAUDE_HARNESS",
   title: "The Claude Code harness could not complete the bounded task",
@@ -2137,13 +2335,24 @@ async function runClaudeFreeform(
     );
   }
   if (signal.aborted) return provenCanceledOutcome();
+  const access = freeformFileAccess(tools);
+  const browser = access.renders
+    ? options.browserRunner ?? playwrightBrowserRunner()
+    : undefined;
+  if (browser !== undefined && !await browser.available()) {
+    return browserUnavailableFault(CLAUDE_FREEFORM_NAMING);
+  }
 
   const config = await claudeConfigDirectory(options, assignment);
+  let designGateway: ToolGatewaySession | undefined;
   try {
     const workDir = workspace ?? join(config.root, "work");
     if (workspace === undefined) {
       await mkdir(workDir, { recursive: true, mode: 0o700 });
     }
+    const outDir = access.writes
+      ? resolve(await prepareFreeformOutput(config.root))
+      : undefined;
     const context = await prepareHarnessContext({
       assignment,
       attemptRoot: config.root,
@@ -2199,6 +2408,21 @@ async function runClaudeFreeform(
       );
     }
 
+    const secrets = [
+      assignment.leaseToken,
+      ...(assignment.sessionCredential === undefined
+        ? []
+        : [assignment.sessionCredential]),
+      ...credentialSecrets,
+      ...(
+        options.redactionSecrets ?? []
+      ),
+    ];
+    if (browser !== undefined && outDir !== undefined) {
+      const openDesignGateway = options.designToolGateway ??
+        startDesignToolGateway;
+      designGateway = await openDesignGateway(outDir, browser, signal, secrets);
+    }
     const parser = new ClaudeStreamParser(options.eventRecorder);
     // A bound the CLI does not enforce is enforced here: the turns are counted
     // from the stream and the child is stopped the moment one too many starts.
@@ -2206,22 +2430,45 @@ async function runClaudeFreeform(
     const relay = () => stopper.abort();
     signal.addEventListener("abort", relay, { once: true });
     let stop: FreeformStop | undefined;
-    // The gateway's tools reach the session as one MCP server, and no other:
-    // its config lives in the attempt config dir the file tools cannot read.
     let gatewayArgs: string[] = [];
     const sealed = workspace === undefined ? [] : ["--strict-mcp-config"];
-    if (gatewayOffersTools(gateway)) {
+    const sessionServers = gatewayOffersTools(gateway)
+      ? mcpServersOf(gateway.mcpConfig())
+      : {};
+    const mcpServers = {
+      ...sessionServers,
+      ...(designGateway === undefined ? {} : designMcpServers(designGateway)),
+    };
+    if (gatewayOffersTools(gateway) || designGateway !== undefined) {
       const configFile = join(config.path, "tool-gateway.mcp.json");
       await writeFile(
         configFile,
-        JSON.stringify(gateway.mcpConfig()),
+        JSON.stringify({ mcpServers }),
         { mode: 0o600 },
       );
       gatewayArgs = ["--mcp-config", configFile, "--strict-mcp-config"];
     }
-    const allowed = gatewayArgs.length === 0
-      ? tools
-      : [...tools, `mcp__${TOOL_GATEWAY_SERVER_NAME}`];
+    const permissions = claudeFreeformPermissions({
+      tools,
+      outDir,
+      protectedDirectories: [
+        config.path,
+        config.home,
+        ...(context.contextDir === undefined ? [] : [context.contextDir]),
+        ...context.skillDirectories,
+        ...(workspace === undefined ? [] : [workspace]),
+      ],
+    });
+    const allowed = [
+      ...permissions.allowed,
+      ...(gatewayOffersTools(gateway)
+        ? [`mcp__${TOOL_GATEWAY_SERVER_NAME}`]
+        : []),
+      ...(designGateway === undefined
+        ? []
+        : [`mcp__${DESIGN_TOOL_SERVER_NAME}__${RENDER_TOOL_NAME}`]),
+    ];
+    const model = claudeModelFor(assignment, options.model);
     const args = [
       "-p",
       "--output-format",
@@ -2229,7 +2476,7 @@ async function runClaudeFreeform(
       "--verbose",
       "--restricted",
       "--tools",
-      tools.join(","),
+      permissions.tools.join(","),
       "--permission-mode",
       "dontAsk",
       "--permission-prompts",
@@ -2239,18 +2486,27 @@ async function runClaudeFreeform(
       "--disallowedTools",
       ...claudeReadDenials(config.path),
       ...claudeSkillEditDenials(context.skillDirectories),
+      ...permissions.denied,
       "--max-budget-usd",
       String(request.maxCostUsd),
-      ...(options.model === undefined ? [] : ["--model", options.model]),
+      ...(model === undefined ? [] : ["--model", model]),
       ...(options.effort === undefined ? [] : ["--effort", options.effort]),
       ...claudeAddedDirectories(context),
+      ...(outDir === undefined || workspace === undefined
+        ? []
+        : ["--add-dir", outDir]),
     ];
+    const filesSection = outDir === undefined ? "" : freeformFilesPrompt(
+      outDir,
+      access,
+      `mcp__${DESIGN_TOOL_SERVER_NAME}__${RENDER_TOOL_NAME}`,
+    );
     let run;
     try {
       run = await runBoundedHarness({
         executable: claudeExecutable,
         cwd: workDir,
-        prompt: `${request.prompt}${context.promptSection}`,
+        prompt: `${request.prompt}${context.promptSection}${filesSection}`,
         timeLimitMs: Math.min(
           request.timeoutMs,
           options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
@@ -2275,7 +2531,7 @@ async function runClaudeFreeform(
       signal.removeEventListener("abort", relay);
     }
     parser.finish();
-    recordClaudeRun(parser.state, options.model);
+    recordClaudeRun(parser.state, model);
     if (
       run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
     ) return harnessTeardownFault("CLAUDE", run.teardown);
@@ -2324,25 +2580,17 @@ async function runClaudeFreeform(
       );
     }
     let answer = claudeFinalText(parser.state);
-    for (
-      const secret of [
-        assignment.leaseToken,
-        // The session credential is a bearer for this attempt and reaches the
-        // child through a file it can read, so anything it prints must be
-        // redacted exactly as the lease token is.
-        ...(assignment.sessionCredential === undefined
-          ? []
-          : [assignment.sessionCredential]),
-        ...credentialSecrets,
-        ...(
-          options.redactionSecrets ?? []
-        ),
-      ]
-    ) {
+    for (const secret of secrets) {
       if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
     }
     const changed = await changedContextFault(context, CLAUDE_FREEFORM_NAMING);
     if (changed) return changed;
+    let files: readonly FreeformFile[] = [];
+    if (outDir !== undefined) {
+      const collected = await collectFreeformFiles(outDir, assignment);
+      if (isFreeformFileFault(collected)) return collected;
+      files = redactFreeformFiles(collected, secrets);
+    }
     return await freeformOutcome({
       assignment,
       publish: options.publishFor(assignment),
@@ -2363,10 +2611,22 @@ async function runClaudeFreeform(
         model: parser.state.model ?? null,
         telemetry: { total_cost_usd: parser.state.totalCostUsd },
       },
+      files,
     });
   } finally {
+    await designGateway?.close().catch(() => undefined);
     await rm(config.root, { recursive: true }).catch(() => undefined);
   }
+}
+
+function mcpServersOf(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const servers = config["mcpServers"];
+  return servers !== null && typeof servers === "object" &&
+      !Array.isArray(servers)
+    ? servers as Record<string, unknown>
+    : {};
 }
 
 export const CLAUDE_MODEL_KEY_VARIABLES: ModelKeyVariables = {
@@ -2390,7 +2650,7 @@ function claudeCredentials(
     variables: CLAUDE_MODEL_KEY_VARIABLES,
     prepareNative: async () => prepareClaudeAuth(await source(), configPath),
     nativeSecrets: async () =>
-      harnessCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
+      claudeCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
     unavailable: () =>
       harnessCredentialUnavailable(
         "CLAUDE",
@@ -2556,7 +2816,7 @@ export function createClaudeHarnessExecutor(
         assignment,
         options.authSourceDir,
       );
-      return await harnessCredentialSecrets(
+      return await claudeCredentialSecrets(
         join(source, CLAUDE_AUTH_ALLOWLIST[0]),
       );
     },
@@ -2623,6 +2883,7 @@ export function createClaudeHarnessExecutor(
             await executeRpiResearch(assignment, {
               worktree: await options.repositoryFor(assignment),
               failurePrefix: "CLAUDE_HARNESS",
+              webTools: FREEFORM_WEB_TOOLS,
               runFreeform: (derived, workspace) =>
                 executeClaudeFreeform(
                   derived,
@@ -2644,7 +2905,10 @@ export function createClaudeHarnessExecutor(
             assignment,
             (derived) =>
               executeClaudeFreeform(derived, signal, output, attempt),
-            { designToolAvailable: options.designToolAvailable },
+            {
+              designToolAvailable: options.designToolAvailable,
+              webTools: FREEFORM_WEB_TOOLS,
+            },
           );
         }
         const openGateway = options.toolGateway;
@@ -2664,7 +2928,10 @@ export function createClaudeHarnessExecutor(
                   undefined,
                   gateway,
                 ),
-              { designToolAvailable: (gateway?.tools.length ?? 0) > 0 },
+              {
+                designToolAvailable: (gateway?.tools.length ?? 0) > 0,
+                webTools: FREEFORM_WEB_TOOLS,
+              },
             );
           } finally {
             await gateway?.close();

@@ -47,6 +47,10 @@ export type ChecksFixture = {
     query?: { cursor?: string; limit?: number },
     asPrincipalId?: string,
   ): Promise<CheckRunPage>;
+  get(
+    organizationId: string,
+    checkRunId: string,
+  ): Promise<Record<string, unknown>>;
   scope(organizationId?: string): RunScope;
   close(): Promise<void>;
 };
@@ -127,6 +131,27 @@ export async function openChecksFixture(): Promise<ChecksFixture> {
         context,
         query,
       ) as CheckRunPage;
+    },
+    async get(organizationId, checkRunId) {
+      const context: ActionContext = {
+        request: new Request(`http://test/v1/check-runs/${checkRunId}`, {
+          headers: { "Bakery-Organization-Id": organizationId },
+        }),
+        params: { id: checkRunId },
+        requestId: crypto.randomUUID(),
+        traceId: crypto.randomUUID(),
+        signal: new AbortController().signal,
+        principal: {
+          principalId,
+          principalType: "service",
+          displayName: "Check reader",
+        },
+      };
+      return await registry.execute(
+        DeliveryImplementedAction.CheckRunsGet,
+        context,
+        { id: checkRunId },
+      ) as Record<string, unknown>;
     },
     async close() {
       // Organizations first: their conversations and tasks reference the

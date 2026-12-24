@@ -1,5 +1,6 @@
 import { createProviderRunMeter } from "../../apps/worker/src/measured-usage.ts";
 import { largeInputTools } from "../../apps/worker/src/large-inputs.ts";
+import { isStreamFault } from "../../packages/persistence/src/attempts.ts";
 import {
   assert,
   assertEquals,
@@ -35,6 +36,7 @@ import {
   PINNED_SKILL_TEXT,
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
+import { TIMED_OUT_WORK_KEPT_DETAIL } from "../../apps/worker/src/harness-common.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import {
   chmod,
@@ -178,6 +180,11 @@ function executorFor(
   timeLimitMs = 5_000,
   options: {
     readonly publicationCount?: { count: number };
+    readonly requests?: {
+      artifactType: string;
+      mediaType: string;
+      subjectHeadSha?: string | null;
+    }[];
     readonly authSourceDir?: string;
     readonly model?: string;
     readonly effort?: string;
@@ -190,6 +197,7 @@ function executorFor(
       : { onSignInExpired: options.onSignInExpired }),
     publishFor: () => async (request) => {
       if (options.publicationCount) options.publicationCount.count++;
+      options.requests?.push(request);
       return {
         artifactId: crypto.randomUUID(),
         versionId: crypto.randomUUID(),
@@ -862,6 +870,30 @@ test("Other Claude failures keep their code (#425)", async () => {
   }
 });
 
+test("Claude reports a nonzero exit with no result record as a stream fault the step retries by code (#2351)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-nonzero-no-result-",
+    [QUOTA_INIT].join("\n"),
+    1,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  assertEquals(fault.retryable, false);
+  assertEquals(isStreamFault(fault.code), true);
+});
+
+test("Claude reports a stream that ended early with a zero exit as a stream fault the step retries by code (#2351)", async () => {
+  const { outcome } = await runClaudeStream(
+    "bakery-claude-short-stream-",
+    [QUOTA_INIT].join("\n"),
+    0,
+  );
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_EXIT_NONZERO");
+  assertEquals(fault.retryable, false);
+  assertEquals(isStreamFault(fault.code), true);
+});
+
 test("Claude reports an authentication_failed stream as login_expired (#1962)", async () => {
   const { outcome } = await runClaudeStream(
     "bakery-claude-login-expired-",
@@ -966,6 +998,57 @@ sleep 60`,
   assertEquals(fault.retryable, true);
 });
 
+const TIMED_OUT_RUN = `printf '%s\\n' '${QUOTA_INIT}'
+sleep 60`;
+
+test("Claude keeps a timed-out run's changes as the step's candidate", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-timeout-kept-");
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf 'half done\\n' >> "$PWD/notes.txt"\n${TIMED_OUT_RUN}`,
+  );
+  const requests: {
+    artifactType: string;
+    mediaType: string;
+    subjectHeadSha?: string | null;
+  }[] = [];
+  const outcome = await executorFor(scratch.dir, fake, 1_000, { requests })
+    .execute(await assignment(scratch.dir), new AbortController().signal);
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
+  assertEquals(fault.retryable, true);
+  assertEquals(
+    requests.map((request) => request.artifactType),
+    ["patch", "other"],
+  );
+  assertEquals(requests[1].mediaType, "application/x-git-bundle");
+  const head = requests[0].subjectHeadSha;
+  assert(typeof head === "string" && head.length === 40);
+  assert(String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL));
+  assert(String(fault.detail).includes(head));
+  assertEquals(
+    (await gitText(scratch.dir, ["show", `${head}:notes.txt`])).includes(
+      "half done",
+    ),
+    true,
+  );
+});
+
+test("Claude records no candidate when a timed-out run changed nothing", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-timeout-bare-");
+  const fake = await fakeClaude(scratch.dir, TIMED_OUT_RUN);
+  const requests: { artifactType: string; mediaType: string }[] = [];
+  const outcome = await executorFor(scratch.dir, fake, 1_000, { requests })
+    .execute(await assignment(scratch.dir), new AbortController().signal);
+  const fault = claudeFault(outcome);
+  assertEquals(fault.code, "CLAUDE_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 0);
+  assertEquals(
+    String(fault.detail).includes(TIMED_OUT_WORK_KEPT_DETAIL),
+    false,
+  );
+});
+
 test("Claude harness passes model and effort as pinned flags", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-model-");
   const argsPath = `${scratch.dir}/args.txt`;
@@ -984,6 +1067,71 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   const args = await readFile(argsPath, "utf8");
   assert(args.includes("--model\nclaude-opus-5-5\n"));
   assert(args.includes("--effort\nultracode\n"));
+});
+
+function withAssignedModel(value: JobAssignment, model: string): JobAssignment {
+  return {
+    ...value,
+    billing: {
+      provider: "anthropic",
+      billingAccountId: "subscription",
+      model,
+      billingRoute: "subscription",
+      pricingMetadataSnapshot: "unpriced",
+    },
+  } as JobAssignment;
+}
+
+async function launchedModelArgs(
+  prefix: string,
+  workerDefault: string | undefined,
+  assignedModel: string | undefined,
+): Promise<string> {
+  const scratch = await prepareScratchRepository(prefix);
+  const argsPath = `${scratch.dir}/args.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `printf '%s\\n' "$@" > '${argsPath}'
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.296","capabilities":[]}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const base = await assignment(scratch.dir);
+  const value = assignedModel === undefined
+    ? base
+    : withAssignedModel(base, assignedModel);
+  const outcome = await executorFor(scratch.dir, fake, 5_000, {
+    ...(workerDefault === undefined ? {} : { model: workerDefault }),
+  }).execute(value, new AbortController().signal);
+  assertEquals(outcome.status, "completed");
+  return await readFile(argsPath, "utf8");
+}
+
+test("Claude launches the model its assignment names over the worker default", async () => {
+  const args = await launchedModelArgs(
+    "bakery-claude-assigned-model-",
+    "claude-sonnet-5-5",
+    "claude-fable-5-2",
+  );
+  assert(args.includes("--model\nclaude-fable-5-2\n"));
+  assert(!args.includes("claude-sonnet-5-5"));
+});
+
+test("Claude keeps the worker default model when the assignment names none", async () => {
+  const args = await launchedModelArgs(
+    "bakery-claude-default-model-",
+    "claude-sonnet-5-5",
+    undefined,
+  );
+  assert(args.includes("--model\nclaude-sonnet-5-5\n"));
+});
+
+test("Claude passes no model flag when neither the assignment nor the worker names one", async () => {
+  const args = await launchedModelArgs(
+    "bakery-claude-no-model-",
+    undefined,
+    undefined,
+  );
+  assert(!args.includes("--model"));
 });
 
 test("Claude denies tool access to its config dir (#430)", async () => {
@@ -1380,6 +1528,20 @@ test("Claude freeform answers the prompt with read tools only and publishes the 
   ]);
 });
 
+test("Claude freeform gives a step that asks for them web search and web fetch", async () => {
+  const run = await freeformRun(
+    [INIT, assistant("compared"), resultLine()].join("\n"),
+    { allowedTools: ["Read", "WebSearch", "WebFetch"] },
+  );
+  assertEquals(freeformResult(run.outcome).status, "completed");
+  assert(run.args.includes("--tools\nRead,WebSearch,WebFetch\n"), run.args);
+  assert(
+    run.args.includes("--allowedTools\nRead,WebSearch,WebFetch\n"),
+    run.args,
+  );
+  assertFalse(run.args.includes("Bash"));
+});
+
 test("Claude freeform stops a session that starts one turn too many", async () => {
   const run = await freeformRun(
     [
@@ -1440,7 +1602,7 @@ test("Claude freeform counts a second message id as a second turn and stops ther
   assert(run.published[0].includes("limit of 1 turn after 2 turns"));
 });
 
-test("Claude freeform reports a session over its cost limit", async () => {
+test("Claude freeform fails a session over its cost limit and says it stopped at the spend limit", async () => {
   const run = await freeformRun(
     [
       INIT,
@@ -1449,9 +1611,19 @@ test("Claude freeform reports a session over its cost limit", async () => {
     ]
       .join("\n"),
   );
-  const result = freeformResult(run.outcome);
-  assertEquals(result.status, "failed");
+  assertEquals(run.outcome.status, "failed");
+  const fault = (run.outcome as unknown as {
+    fault: { code: string; detail: string; retryable: boolean };
+  }).fault;
+  assertEquals(
+    [fault.code, fault.retryable],
+    ["FREEFORM_STOPPED_AT_SPEND_LIMIT", false],
+  );
+  assert(fault.detail.includes("stopped this step at the spend limit"));
+  assert(fault.detail.includes("limit of 1 USD"));
+  assertEquals(run.published.length, 1);
   assert(run.published[0].includes("limit of 1 USD"));
+  assert(run.published[0].includes("costly"), "the partial answer is kept");
 });
 
 test("Claude freeform reports a session that runs out of time as timed out", async () => {

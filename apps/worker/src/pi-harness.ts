@@ -1,4 +1,5 @@
 import { withFailedCheckOutput } from "./repair-check-output.ts";
+import { briefInstructions, implementCommitMessage } from "./commit-message.ts";
 import {
   chmod,
   copyFile,
@@ -90,6 +91,8 @@ import {
   killHarnessProcessGroup,
   prepareHarnessHome,
   probeHarnessVersion,
+  keepTimedOutWork,
+  stepBoundTimeLimitMs,
   publishHarnessPatch,
   pumpHarnessOutput,
   readRepairInput,
@@ -155,6 +158,7 @@ const PI_AUTH_FILE = "auth.json";
 const PI_MODELS_FILE = "models.json";
 const PI_STOP_GRACE_MS = 1_000;
 const PI_COMMAND_WAIT_MS = 750;
+const PI_START_WAIT_MS = 5_000;
 const PI_VERSION_WAIT_MS = 2_000;
 const PI_TOOLS = "read,edit,write,grep,find,ls";
 
@@ -1927,7 +1931,7 @@ async function executePiHarness(
     publish: options.publishFor(assignment),
     commitMessage: repair === undefined
       ? ""
-      : repairCommitMessage(repair.revision),
+      : repairCommitMessage(repair, briefInstructions(input)),
     commitUserEmail: "bakery-harness@bakery.local",
     commitUserName: "Bakery Pi Harness",
     artifactName: `pi-patch-${assignment.jobId}-${assignment.fence}.diff`,
@@ -1962,8 +1966,8 @@ async function executePiHarness(
     baseMerge.skipped(),
   );
   const commitMessage = repair !== undefined
-    ? repairCommitMessage(repair.revision)
-    : `chore: apply bakery plan ${planArtifact}`;
+    ? repairCommitMessage(repair, briefInstructions(input))
+    : implementCommitMessage(planArtifact, briefInstructions(input));
   const parserRecorder = options.eventRecorder;
   const resumeCheckpoint = matchingPiResumeCheckpoint(
     assignment,
@@ -2087,12 +2091,15 @@ async function executePiHarness(
       () => {
         void rpc?.close("timeout");
       },
-      options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+      stepBoundTimeLimitMs(
+        options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        assignment.input,
+      ),
     ) as unknown as number;
     try {
       const stateResponse = await rpc.send(
         { type: "get_state" },
-        PI_COMMAND_WAIT_MS,
+        PI_START_WAIT_MS,
       );
       if (stateResponse.success !== true) {
         return piHarnessFault(
@@ -2105,7 +2112,7 @@ async function executePiHarness(
       const promptResponse = await rpc.send({
         type: "prompt",
         message: `${prompt}${context.promptSection}`,
-      });
+      }, PI_START_WAIT_MS);
       if (promptResponse.success !== true) {
         return piHarnessFault(
           "PI_HARNESS_INPUT_INVALID",
@@ -2168,11 +2175,45 @@ async function executePiHarness(
       ) {
         return harnessTeardownFault("PI", run.teardown);
       }
-      return piHarnessFault(
-        "PI_HARNESS_TIMEOUT",
-        "The pinned Pi RPC run exceeded its explicit time limit and was stopped.",
-        504,
-        true,
+      const timedOutSecrets = [
+        assignment.leaseToken,
+        ...(assignment.sessionCredential === undefined
+          ? []
+          : [assignment.sessionCredential]),
+        ...(options.redactionSecrets ?? []),
+        ...credentialSecrets,
+        ...await harnessCredentialSecrets(
+          join(config.agentDir, PI_AUTH_FILE),
+        ).catch(() => []),
+      ];
+      restore.secrets = timedOutSecrets;
+      return await keepTimedOutWork(
+        {
+          assignment,
+          repository: worktree,
+          baseSha,
+          signal,
+          publish: options.publishFor(assignment),
+          commitMessage,
+          commitUserEmail: "bakery-harness@bakery.local",
+          commitUserName: "Bakery Pi Harness",
+          artifactName: `pi-patch-${assignment.jobId}-${assignment.fence}.diff`,
+          source: "pi-harness",
+          commitFailureCode: "PI_HARNESS_COMMIT_FAILED",
+          commitFailureRetryable: false,
+          digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+          gitFailurePrefix: "PI_HARNESS",
+          secrets: timedOutSecrets,
+          restoreTarget: restore,
+          restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+          faultTitle: "The Pi harness could not complete the bounded task",
+        },
+        piHarnessFault(
+          "PI_HARNESS_TIMEOUT",
+          "The pinned Pi RPC run exceeded its explicit time limit and was stopped.",
+          504,
+          true,
+        ),
       );
     }
     rpc.parser.finish();
@@ -2596,7 +2637,7 @@ async function executePiFreeform(
     try {
       const stateResponse = await live.send(
         { type: "get_state" },
-        PI_COMMAND_WAIT_MS,
+        PI_START_WAIT_MS,
       );
       if (stateResponse.success !== true) {
         return piHarnessFault(
@@ -2609,7 +2650,7 @@ async function executePiFreeform(
       const promptResponse = await live.send({
         type: "prompt",
         message: `${request.prompt}${context.promptSection}`,
-      });
+      }, PI_START_WAIT_MS);
       if (
         promptResponse.success !== true ||
         live.parser.state.promptDisposition === "handled"

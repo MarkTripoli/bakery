@@ -106,6 +106,7 @@ test("the fixed coding preset digest pins its canonical specification", async ()
   assertEquals(WORKFLOW_PRESET_IDS, [
     "fixed-coding",
     "fixed-coding-reviewed",
+    "review-pull-request",
     "deliver-oneshot",
     "deliver-lean",
     "deliver-full",
@@ -115,7 +116,10 @@ test("the fixed coding preset digest pins its canonical specification", async ()
   ]);
   assertEquals(workflowPresetById("fixed-coding"), FIXED_CODING_PRESET);
   assertEquals(workflowPresetById("unknown"), undefined);
-  assertEquals(FIXED_CODING_PRESET.defaultBudgetLimitUsd, "5.00");
+  assertEquals(FIXED_CODING_PRESET.revision, 4);
+  assertEquals(FIXED_CODING_PRESET.defaultBudgetLimitUsd, "12.00");
+  assert(/^[0-9a-f]{64}$/.test(FIXED_CODING_PRESET.digest));
+  assert(!/^0+$/.test(FIXED_CODING_PRESET.digest));
   const changed = { ...FIXED_CODING_PRESET.spec, steps: [] };
   assertNotEquals(
     await sha256Hex(canonicalJson(changed)),
@@ -128,7 +132,14 @@ test("the preset is a compiled plan whose actions run in authored order", async 
   assertEquals(steps.map((step) => [step.key, step.action]), [
     ["flow.brief", "task.brief"],
     ["flow.implement", "harness.implement"],
+    ["flow.check", "quality.check"],
+    ["flow.review", "review.independent"],
+    ["flow.push", "delivery.push_run_branch"],
+    ["flow.open_pull_request", "delivery.open_pull_request"],
   ]);
+  assert(
+    FIXED_CODING_PRESET.sourceYaml.includes("uses: delivery.open_pull_request"),
+  );
   for (const step of steps) {
     // A compiled site records the capabilities its node requests; asserting the
     // registry accepts them is what keeps a preset from claiming an unknown one.
@@ -352,8 +363,8 @@ const approvedPlan = {
   ],
 };
 
-test("the fixed coding preset is revision 3 and its implement step takes instructions", () => {
-  assertEquals(FIXED_CODING_PRESET.revision, 3);
+test("the fixed coding preset is revision 4 and its implement step takes instructions", () => {
+  assertEquals(FIXED_CODING_PRESET.revision, 4);
   const implement = FIXED_CODING_DEFINITION.steps.find((step) =>
     step.id === "flow"
   ) as { steps: { id: string; with: Record<string, string> }[] };

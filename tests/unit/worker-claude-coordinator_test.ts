@@ -1,13 +1,18 @@
 import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
-import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
+import {
+  ClaudeHarnessEventRecorder,
+  createClaudeHarnessExecutor,
+} from "../../apps/worker/src/claude-harness.ts";
 import { readWorkerConfig } from "../../apps/worker/src/config.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import {
   buildCoordinatorTurnJobInput,
+  COORDINATOR_REASONING_MAX_CHARS,
   COORDINATOR_TURN_ACTION,
   CoordinatorTurnJobOutputSchema,
 } from "../../packages/contracts/src/coordinator-turn.ts";
+import { coordinatorReasoning } from "../../apps/worker/src/claude-coordinator.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import {
   executorFor,
@@ -125,6 +130,81 @@ test("coordinator turn returns validated structured output with a hardened read-
   }
 });
 
+test("a task's chosen chat model runs the coordinator turn instead of the agent's model", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(f, [
+    initLine(),
+    resultLine({
+      result: "ignored prose",
+      structured_output: { effects: [REPLY] },
+    }),
+  ]);
+  const assignment = coordinatorAssignment();
+  const outcome = await executorFor(f, fake).execute(
+    {
+      ...assignment,
+      input: {
+        ...(assignment.input as Record<string, unknown>),
+        model: "claude-haiku-5-5",
+      },
+    } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  const args = (await readFile(f.argsPath, "utf8")).split("\n");
+  assertEquals(args[args.indexOf("--model") + 1], "claude-haiku-5-5");
+});
+
+function thinkingLine(...thoughts: string[]): string {
+  return JSON.stringify({
+    type: "assistant",
+    session_id: SESSION_ID,
+    message: {
+      id: `msg_${crypto.randomUUID()}`,
+      content: thoughts.map((thinking) => ({ type: "thinking", thinking })),
+    },
+  });
+}
+
+test("coordinator turn returns the streamed thinking as its reasoning", async () => {
+  const f = await fixture();
+  const outcome = await run(f, [
+    initLine(),
+    thinkingLine("Read the brief first.", "  "),
+    thinkingLine("Then plan two steps."),
+    resultLine({ structured_output: { effects: [REPLY] } }),
+  ]);
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  const parsed = CoordinatorTurnJobOutputSchema.parse(outcome.result);
+  assertEquals(
+    parsed.reasoning?.text,
+    "Read the brief first.\n\nThen plan two steps.",
+  );
+  assert((parsed.reasoning?.durationMs ?? -1) >= 0);
+});
+
+test("a turn with no thinking carries no reasoning", async () => {
+  const f = await fixture();
+  const outcome = await run(f, [
+    initLine(),
+    resultLine({ structured_output: { effects: [REPLY] } }),
+  ]);
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  assertFalse("reasoning" in (outcome.result as Record<string, unknown>));
+});
+
+test("long reasoning keeps its most recent characters", () => {
+  const reasoning = coordinatorReasoning(
+    ["a".repeat(COORDINATOR_REASONING_MAX_CHARS), "the conclusion"],
+    1_234.6,
+  );
+  assertEquals(reasoning?.text.length, COORDINATOR_REASONING_MAX_CHARS);
+  assert(reasoning?.text.endsWith("the conclusion"));
+  assertEquals(reasoning?.durationMs, 1_235);
+  assertEquals(coordinatorReasoning([" ", ""], 10), undefined);
+});
+
 test("coordinator turn falls back to the single JSON object in result text", async () => {
   const f = await fixture();
   const outcome = await run(f, [
@@ -202,6 +282,86 @@ test("nonzero exit and failure results are non-retryable faults", async () => {
     '{"type":"result"',
   ]);
   assertEquals(faultOf(malformed).code, "CLAUDE_COORDINATOR_EXIT_NONZERO");
+});
+
+async function runCount(f: Fixture): Promise<number> {
+  const log = await readFile(`${f.aux}/runs`, "utf8").catch(() => "");
+  return log.split("\n").filter(Boolean).length;
+}
+
+const COUNT_RUN = (f: Fixture) => `echo run >> '${f.aux}/runs'`;
+
+test("one transient nonzero exit is retried on the same session and then replies normally", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(
+    f,
+    [initLine(), resultLine({ structured_output: { effects: [REPLY] } })],
+    `${COUNT_RUN(f)}
+if [ ! -f '${f.aux}/failed-once' ]; then
+  touch '${f.aux}/failed-once'
+  cat '${f.aux}/stream.jsonl'
+  exit 3
+fi`,
+  );
+  const eventRecorder = new ClaudeHarnessEventRecorder();
+  const outcome = await executorFor(f, fake, { eventRecorder }).execute(
+    coordinatorAssignment(),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  if (outcome.status !== "completed") throw new Error("unreachable");
+  assertEquals(
+    CoordinatorTurnJobOutputSchema.parse(outcome.result).effects,
+    [REPLY],
+  );
+  assertEquals(await runCount(f), 2);
+  assertEquals(eventRecorder.snapshot().length, 1);
+  const args = (await readFile(f.argsPath, "utf8")).split("\n");
+  assertEquals(args[args.indexOf("--resume") + 1], SESSION_ID);
+});
+
+test("three transient failures report the failure after three runs", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(
+    f,
+    [initLine(), resultLine({ structured_output: { effects: [REPLY] } })],
+    COUNT_RUN(f),
+    3,
+  );
+  const eventRecorder = new ClaudeHarnessEventRecorder();
+  const outcome = await executorFor(f, fake, { eventRecorder }).execute(
+    coordinatorAssignment(),
+    new AbortController().signal,
+  );
+  assertEquals(faultOf(outcome).code, "CLAUDE_COORDINATOR_EXIT_NONZERO");
+  assertEquals(await runCount(f), 3);
+  assertEquals(eventRecorder.snapshot().length, 2);
+});
+
+test("a login_expired exit is not retried", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(
+    f,
+    [
+      initLine(),
+      resultLine({
+        subtype: "success",
+        is_error: true,
+        result: "Not logged in - please run /login",
+      }),
+    ],
+    COUNT_RUN(f),
+    1,
+  );
+  const outcome = await executorFor(f, fake).execute(
+    coordinatorAssignment(),
+    new AbortController().signal,
+  );
+  assertEquals(
+    faultOf(outcome).code,
+    "CLAUDE_COORDINATOR_CREDENTIAL_UNAVAILABLE",
+  );
+  assertEquals(await runCount(f), 1);
 });
 
 test("a provider usage limit or rate limit faults USAGE_LIMITED so chat can move to the next agent", async () => {

@@ -6,13 +6,14 @@ import type { SkillMaterializer } from "./skill-materializer.ts";
 import type { RegistrationStore } from "./registration.ts";
 import type { EventSpool } from "./spool.ts";
 import type { RegistryAgentOffer } from "./agent-detection.ts";
+import type { RenewalDeadlineCounts } from "./renewal-deadlines.ts";
 import type {
   ActiveAssignment,
   PendingHeartbeat,
   Sleep,
 } from "./supervisor-support.ts";
 import type { ControlPlaneState } from "./supervisor-control-plane.ts";
-import type { WorkerUpdater } from "./worker-update.ts";
+import type { ServerWorkerBuild, WorkerUpdater } from "./worker-update.ts";
 import {
   type ControlState,
   createControlState,
@@ -45,6 +46,9 @@ export type SupervisorAgentDetection = {
   firstDetection(): Promise<void>;
   setRegistryAgents?(agents: readonly RegistryAgentOffer[]): void;
 };
+export type SupervisorToolchain = {
+  inventoryComponents(observedAt: string): Promise<WorkerInventoryComponent[]>;
+};
 export type SupervisorAccountFolders = {
   sync(signal: AbortSignal): Promise<boolean>;
 };
@@ -60,7 +64,9 @@ export type SupervisorState = {
   skillRecoveryComplete: boolean;
   maintenance: SupervisorMaintenance | null;
   workerUpdate: WorkerUpdater | null;
+  latestWorkerBuild: ServerWorkerBuild | null;
   agentDetection: SupervisorAgentDetection | null;
+  toolchain: SupervisorToolchain | null;
   accountFolders: SupervisorAccountFolders | null;
   sleep: Sleep;
   processSessionId: string;
@@ -87,6 +93,7 @@ export type SupervisorState = {
   abandonmentTasks: Set<Promise<void>>;
   executionTasks: Set<Promise<void>>;
   renewalTasks: Set<Promise<void>>;
+  renewalDeadlines: RenewalDeadlineCounts;
   publicationAuthorities: Map<string, PublicationAuthority>;
   terminationEvidence: Map<string, LocalTerminationEvidence>;
   startedAttemptsAwaitingEvidenceCapacity: Set<string>;
@@ -128,6 +135,7 @@ export function createSupervisorState(options: {
   maintenance?: SupervisorMaintenance;
   workerUpdate?: WorkerUpdater | null;
   agentDetection?: SupervisorAgentDetection;
+  toolchain?: SupervisorToolchain;
   accountFolders?: SupervisorAccountFolders;
   sleep: Sleep;
   monotonicNow?: () => number;
@@ -144,7 +152,9 @@ export function createSupervisorState(options: {
     skillRecoveryComplete: false,
     maintenance: options.maintenance ?? null,
     workerUpdate: options.workerUpdate ?? null,
+    latestWorkerBuild: null,
     agentDetection: options.agentDetection ?? null,
+    toolchain: options.toolchain ?? null,
     accountFolders: options.accountFolders ?? null,
     sleep: options.sleep,
     processSessionId: crypto.randomUUID(),
@@ -169,6 +179,7 @@ export function createSupervisorState(options: {
     abandonmentTasks: new Set(),
     executionTasks: new Set(),
     renewalTasks: new Set(),
+    renewalDeadlines: new Map(),
     publicationAuthorities: new Map(),
     terminationEvidence: new Map(),
     startedAttemptsAwaitingEvidenceCapacity: new Set(),

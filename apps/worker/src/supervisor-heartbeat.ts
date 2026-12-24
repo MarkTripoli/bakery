@@ -22,6 +22,7 @@ import {
   canPublishActiveAssignment,
   isAlreadyTerminal,
   isLeaseLoss,
+  leaseLossReleaseCode,
   isTransientControlPlaneFailure,
   leaseDeadline,
   leaseDeadlineFromAuthoritativeServerTime,
@@ -34,6 +35,11 @@ import {
   requireWorkerSessionTiming,
 } from "./supervisor-support.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
+import {
+  forgetDeliveredRenewalDeadlines,
+  recordRenewalDeadline,
+  renewalDeadlineFields,
+} from "./renewal-deadlines.ts";
 import { retireEvidenceTheServerSettled } from "./supervisor-execution.ts";
 
 export type HeartbeatCallbacks = {
@@ -211,6 +217,7 @@ function createHeartbeatRequest(state: SupervisorState): PendingHeartbeat {
       ? { adapterCapabilities: [...state.config.adapterCapabilities] }
       : {}),
     ...commandOutcomeInputs(state),
+    ...renewalDeadlineFields(state.renewalDeadlines),
     workerVersion: state.config.version,
     ...(state.workerUpdate
       ? { workerUpdate: { ...state.workerUpdate.report() } }
@@ -459,6 +466,11 @@ async function replayPendingRenewals(
       );
       active.renewalKey = undefined;
     } catch (error) {
+      recordRenewalDeadline(
+        state.renewalDeadlines,
+        active.assignment.attemptId,
+        error,
+      );
       if (active.renewalController.signal.aborted || state.stopping) {
         return false;
       }
@@ -472,7 +484,7 @@ async function replayPendingRenewals(
       if (isLeaseLoss(error)) {
         await callbacks.releaseAttempt(
           active.assignment.attemptId,
-          error.code,
+          leaseLossReleaseCode(error),
         );
         continue;
       }
@@ -786,6 +798,11 @@ export async function runHeartbeatLoop(
           callbacks,
         );
         state.pendingHeartbeat = null;
+        forgetDeliveredRenewalDeadlines(
+          state.renewalDeadlines,
+          pending.body.renewalDeadlines ?? [],
+          new Set(activeAttemptIds(state)),
+        );
         await applyCommandAcks(state, result.result.commandAcks);
         await callbacks.retryPendingCleanupEvidence();
         state.healthy = result.result.status === "accepted";
@@ -830,6 +847,7 @@ export async function runHeartbeatLoop(
                 result.result.maintenanceAssignments ?? [],
               ).catch(() => undefined);
             }
+            state.latestWorkerBuild = result.result.workerBuild ?? null;
             if (state.workerUpdate && !result.replayed) {
               void state.workerUpdate.accept(result.result.workerBuild)
                 .catch(() => undefined);

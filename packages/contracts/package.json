@@ -27,6 +27,7 @@
     "./label-rules": "./src/label-rules.ts",
     "./preview-tunnel": "./src/preview-tunnel.ts",
     "./freeform-tools": "./src/freeform-tools.ts",
+    "./design-files": "./src/design-files.ts",
     "./source-reasons": "./src/source-reasons.ts",
     "./task-target-types": "./src/task-target-types.ts",
     "./client-manifest": "./generated/client-manifest.ts",

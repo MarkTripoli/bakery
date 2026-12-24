@@ -49,11 +49,19 @@ import {
   readOpenQuestions,
   taskIdForConversation,
 } from "./questions.ts";
+import type { CoordinatorTurnWork } from "@bakery/contracts/coordinator-turn";
 import type {
   CoordinatorEffect,
   CoordinatorTurnExecutor,
   CoordinatorTurnInput,
+  CoordinatorTurnResult,
 } from "./coordinator.ts";
+import {
+  normalizeTurnWork,
+  recordTurnWork,
+  summarizeTurnWork,
+  type TurnOutcome,
+} from "./work-records.ts";
 
 export const TURN_EVENT = "bakery/conversation.turn_changed.v1";
 const DEFAULT_LEASE_MS = 120_000;
@@ -100,6 +108,7 @@ type TurnRow = {
   version: number;
   context_through_sequence: string | null;
   agent_version_id: string | null;
+  model: string | null;
   lease_expired: boolean;
   author_id: string | null;
 };
@@ -238,6 +247,7 @@ async function rerouteToNextAnswerer(
     triggerMessageId: turn.trigger_message_id,
     contextThroughSequence: turn.context_through_sequence,
     agentVersionId: next.versionId,
+    model: turn.model,
     retryOfTurnId: turn.id,
     traceId,
   });
@@ -266,13 +276,51 @@ async function isSideChat(
   return row.rows[0]?.side === true;
 }
 
+type TurnFailure = ReturnType<typeof problem>;
+
+type FinishExtra = {
+  failure?: TurnFailure;
+  outputMessageId?: string;
+  sessionId?: string;
+  effects?: readonly CoordinatorEffect[];
+  work?: CoordinatorTurnWork;
+};
+
+async function writeTurnWorkRecord(
+  transaction: PgTransactionClient,
+  turn: TurnRow,
+  facts: Readonly<{
+    organizationId: string;
+    conversationId: string;
+    status: TurnOutcome;
+    extra: FinishExtra;
+  }>,
+): Promise<void> {
+  const failure = facts.extra.failure ?? null;
+  await recordTurnWork(transaction, {
+    organizationId: facts.organizationId,
+    conversationId: facts.conversationId,
+    turnId: turn.id,
+    triggerMessageId: turn.trigger_message_id,
+    outputMessageId: facts.extra.outputMessageId ?? null,
+    outcome: facts.status,
+    failureCode: failure?.code ?? null,
+    summary: summarizeTurnWork({
+      outcome: facts.status,
+      effects: facts.extra.effects ?? [],
+      failureDetail: failure?.detail ?? null,
+    }),
+    work: normalizeTurnWork(facts.extra.work),
+  });
+}
+
 async function finishTurn(
   transaction: PgTransactionClient,
   turn: TurnRow,
   organizationId: string,
   conversationId: string,
   status: "failed" | "canceled" | "completed",
-  extra: { failure?: unknown; outputMessageId?: string; sessionId?: string },
+  extra: FinishExtra,
 ): Promise<number> {
   const updated = await transaction.query<{ version: number }>(
     `update bakery.conversation_turns
@@ -293,6 +341,12 @@ async function finishTurn(
   );
   const version = updated.rows[0]?.version;
   if (!version) throw new Error("CONVERSATION_TURN_UPDATE_FAILED");
+  await writeTurnWorkRecord(transaction, turn, {
+    organizationId,
+    conversationId,
+    status,
+    extra,
+  });
   await queueSlackProgressClose(transaction, {
     organizationId,
     conversationId,
@@ -325,9 +379,7 @@ async function finishTurn(
     details: {
       conversationId,
       status,
-      ...(extra.failure === undefined
-        ? {}
-        : { code: (extra.failure as { code: string }).code }),
+      ...(extra.failure === undefined ? {} : { code: extra.failure.code }),
     },
   });
   return version;
@@ -413,6 +465,7 @@ export async function claimNextTurn(
     const turns = await transaction.query<TurnRow>(
       `select turn.id, turn.trigger_message_id, turn.status, turn.version,
               turn.context_through_sequence::text, turn.agent_version_id,
+              turn.model,
               coalesce(turn.lease_expires_at < now(), true) as lease_expired,
               message.author_id
          from bakery.conversation_turns turn
@@ -587,9 +640,10 @@ async function loadInput(
     opened_workflow_drafts: readonly OpenedWorkflowDraft[] | null;
     author_id: string | null;
     side_task_id: string | null;
+    model: string | null;
   }>(
     `select turn.trigger_message_id, trigger.author_id, turn.context_through_sequence::text,
-            turn.opened_workflow_drafts,
+            turn.opened_workflow_drafts, turn.model,
             turn.agent_version_id, version.agent_id, version.revision,
             version.config, conversation.application_id,
             conversation.repository_id, conversation.side_task_id
@@ -676,6 +730,7 @@ async function loadInput(
       revision: row.revision,
       config: row.config,
     },
+    model: row.model,
     openQuestions: await readOpenQuestions(
       database,
       organizationId,
@@ -719,9 +774,7 @@ async function applyOutcome(
     turnId: string;
     claimVersion: number;
   }>,
-  outcome:
-    | { status: "completed"; effects: readonly CoordinatorEffect[] }
-    | { status: "failed"; code: string; detail: string },
+  outcome: CoordinatorTurnResult,
 ): Promise<ProcessResult> {
   const { organizationId, conversationId, turnId } = identity;
   return await withPgTransaction(database, async (transaction) => {
@@ -733,7 +786,7 @@ async function applyOutcome(
     const found = await transaction.query<TurnRow>(
       `select turn.id, turn.trigger_message_id, turn.status, turn.version,
               turn.context_through_sequence::text, turn.agent_version_id,
-              false as lease_expired, null::uuid as author_id
+              turn.model, false as lease_expired, null::uuid as author_id
          from bakery.conversation_turns turn
         where turn.organization_id = $1 and turn.id = $2 for update`,
       [organizationId, turnId],
@@ -783,6 +836,7 @@ async function applyOutcome(
     const effects = sideChat
       ? outcome.effects.filter((effect) => effect.type === "reply")
       : outcome.effects;
+    const work = normalizeTurnWork(outcome.work);
     if (sideChat && effects.length === 0) {
       await finishTurn(
         transaction,
@@ -796,6 +850,7 @@ async function applyOutcome(
             "The agent gave no answer to the side question",
             502,
           ),
+          work,
         },
       );
       return { kind: "processed", turnId, status: "failed" } as const;
@@ -823,6 +878,7 @@ async function applyOutcome(
             "Questions and plan revisions are task-scoped; this conversation has no task",
             422,
           ),
+          work,
         },
       );
       return { kind: "processed", turnId, status: "failed" } as const;
@@ -839,7 +895,10 @@ async function applyOutcome(
         organizationId,
         conversationId,
         "failed",
-        { failure: problem(proposalProblem.code, proposalProblem.detail, 422) },
+        {
+          failure: problem(proposalProblem.code, proposalProblem.detail, 422),
+          work,
+        },
       );
       return { kind: "processed", turnId, status: "failed" } as const;
     }
@@ -874,11 +933,15 @@ async function applyOutcome(
           organizationId,
           conversationId,
         );
+        const reasoning = index === 1 ? outcome.reasoning : undefined;
         const inserted = await transaction.query<{ id: string }>(
           `insert into bakery.messages (
              organization_id, conversation_id, agent_session_id, message_type,
-             body, client_message_id, reply_to_id, sequence, intent
-           ) values ($1, $2, $3, 'assistant', $4, $5, $6, $7, 'agent_output')
+             body, client_message_id, reply_to_id, sequence, intent,
+             reasoning, reasoning_duration_ms
+           ) values (
+             $1, $2, $3, 'assistant', $4, $5, $6, $7, 'agent_output', $8, $9
+           )
            returning id`,
           [
             organizationId,
@@ -888,6 +951,8 @@ async function applyOutcome(
             `turn:${turnId}:reply:${index}`,
             turn.trigger_message_id,
             sequence,
+            reasoning?.text ?? null,
+            reasoning?.durationMs ?? null,
           ],
         );
         const messageId = inserted.rows[0]?.id;
@@ -946,6 +1011,8 @@ async function applyOutcome(
       {
         outputMessageId,
         sessionId,
+        effects,
+        work,
       },
     );
     return { kind: "processed", turnId, status: "completed" } as const;

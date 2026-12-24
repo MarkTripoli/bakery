@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
-import type { RunCreate, TaskResponse } from "../api/client.ts";
+import type { ApiFailure, RunCreate, TaskResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   approvalsQueryOptions,
@@ -56,6 +56,7 @@ import {
 } from "./task-conversation/model.ts";
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import { startRunIntro } from "./start-run-intro.ts";
+import { planGateChoice } from "./plan-gate-choice.ts";
 import { useSpendLimits } from "./use-spend-limits.ts";
 import { useNoMachine } from "./task-run-dock/no-machine.tsx";
 import {
@@ -64,6 +65,12 @@ import {
   type RunAdmissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
+import {
+  RepositoryCheckNextStep,
+  type RepositoryCheckReason,
+  repositoryCheckReasonOf,
+} from "./repository-check-reason.tsx";
+import { runOnCurrentProfile } from "./stale-profile-start.ts";
 
 const DEFAULT_PRESET_ID = "fixed-coding";
 const CHECK_RETRY_SECONDS = 15;
@@ -74,6 +81,7 @@ type Phase =
   | "submitting"
   | "checking"
   | "unknown"
+  | "notStarted"
   | "conflict"
   | "forbidden"
   | "error"
@@ -170,6 +178,9 @@ export function TaskStartRun(
   const [phase, setPhase] = useState<Phase>(() =>
     record.current?.submission ? "unknown" : "idle"
   );
+  const [notStartedReason, setNotStartedReason] = useState<
+    RepositoryCheckReason
+  >(REPOSITORY_CHECK_IN_PROGRESS);
   const alive = useRef(true);
   const checkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const checkRetries = useRef(0);
@@ -211,9 +222,11 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
+  const planned = planGateChoice(task.approvalPolicy);
+  const firstPresetId = planned.presetId ?? DEFAULT_PRESET_ID;
   const fallbackPresetId = restart === undefined ? offered?.[0]?.id : undefined;
   const preselectWanted = preselectPresetId ??
-    (restart === undefined ? DEFAULT_PRESET_ID : undefined);
+    (restart === undefined ? firstPresetId : undefined);
   const preselectOffered =
     offered?.some((item) => item.id === preselectWanted) === true
       ? preselectWanted
@@ -299,9 +312,9 @@ export function TaskStartRun(
       });
       return;
     }
+    const checkReason = repositoryCheckReasonOf(result.error);
     if (
-      result.error.kind === "problem" &&
-      result.error.problem.reason === REPOSITORY_CHECK_IN_PROGRESS &&
+      checkReason === REPOSITORY_CHECK_IN_PROGRESS &&
       checkRetries.current < CHECK_RETRY_LIMIT
     ) {
       checkRetries.current += 1;
@@ -311,11 +324,32 @@ export function TaskStartRun(
         () => {
           if (alive.current) void send(current);
         },
-        (result.error.problem.retryAfterSeconds ?? CHECK_RETRY_SECONDS) * 1000,
+        (retryAfterSecondsOf(result.error) ?? CHECK_RETRY_SECONDS) * 1000,
       );
       return;
     }
     checkRetries.current = 0;
+    const runOnCurrent = await runOnCurrentProfile(api, {
+      organizationId,
+      repositoryId: task.repositoryId,
+      run: current.submission.run,
+      failure: result.error,
+    });
+    if (!alive.current) return;
+    if (runOnCurrent !== null && key !== null) {
+      clearIntent(store, key);
+      const moved = {
+        intent: loadIntent<RunSubmission>(store, key).intent,
+        submission: { ...current.submission, run: runOnCurrent },
+      };
+      record.current = moved;
+      saveIntent(store, key, moved);
+      return void send(moved, replayed);
+    }
+    if (checkReason !== null) {
+      setNotStartedReason(checkReason);
+      return setPhase("notStarted");
+    }
     const failure = classifyFailure(result.error);
     if (failure === "unknown") return setPhase("unknown");
     if (key !== null) clearIntent(store, key);
@@ -369,7 +403,13 @@ export function TaskStartRun(
       ...(spendLimited || restart !== undefined
         ? { budgetLimitUsd: budget.trim() }
         : {}),
-      ...(approvalId === undefined ? {} : { approvalId }),
+      ...(approvalId === undefined ? {} : {
+        approvalId,
+        ...(planned.agentId === undefined ? {} : { agentId: planned.agentId }),
+        ...(planned.workerHostId === undefined
+          ? {}
+          : { workerHostId: planned.workerHostId }),
+      }),
       ...(request.trim() === "" ? {} : { request: request.trim() }),
       ...(startFresh === undefined || profileId === null
         ? {}
@@ -431,7 +471,7 @@ export function TaskStartRun(
     phase === "conflict" || phase === "error" || phase === "forbidden");
 
   const formShown = restart === undefined || restartRefused ||
-    phase === "unknown";
+    phase === "unknown" || phase === "notStarted";
   const offer = workflowOffer({
     failed: presets.isError,
     count: offered?.length,
@@ -448,6 +488,10 @@ export function TaskStartRun(
   }, [opensOnRun, setStarting]);
   const expired = gated && gate?.status === "expired";
   useOfferStartRun(dock !== null && formShown && !expired);
+  useEffect(() => {
+    if (phase !== "notStarted") return;
+    profileRef.current?.scrollIntoView({ block: "nearest" });
+  }, [phase, notStartedReason]);
 
   const briefWritten = refusal?.reason === "brief_required" &&
     task.description.trim() !== "";
@@ -522,6 +566,19 @@ export function TaskStartRun(
     }
     : phase === "unknown"
     ? { tone: "warning" as const, text: t("tasks.startRun.unknown") }
+    : phase === "notStarted"
+    ? {
+      tone: "warning" as const,
+      text: (
+        <span data-ui-region="run-not-started">
+          {t("tasks.startRun.notStarted")}{" "}
+          <RepositoryCheckNextStep
+            reason={notStartedReason}
+            repositoryId={task.repositoryId}
+          />
+        </span>
+      ),
+    }
     : phase === "forbidden"
     ? { tone: "error" as const, text: t("tasks.startRun.forbidden") }
     : phase === "unlisted"
@@ -549,7 +606,7 @@ export function TaskStartRun(
   const budgetError = budgetAsked && budgetMissing
     ? t("tasks.startRun.budgetInvalid")
     : undefined;
-  const actions = phase === "unknown"
+  const actions = phase === "unknown" || phase === "notStarted"
     ? (
       <Button
         type="button"
@@ -732,7 +789,7 @@ export function TaskStartRun(
             ref={profileRef}
             tabIndex={-1}
             data-slot="start-run-notice"
-            className="rounded-lg outline-ring focus:outline-2 focus:outline-solid"
+            className="scroll-mt-2 scroll-mb-16 rounded-lg outline-ring focus:outline-2 focus:outline-solid"
           >
             <Notice role="none" tone={notice.tone}>{notice.text}</Notice>
           </div>
@@ -861,6 +918,12 @@ export function TaskStartRun(
       <InRunDock place="startFields">{fields}</InRunDock>
     </>
   );
+}
+
+function retryAfterSecondsOf(failure: ApiFailure): number | undefined {
+  return failure.kind === "problem"
+    ? failure.problem.retryAfterSeconds
+    : undefined;
 }
 
 function isStaleReplay(runId: string, submission: RunSubmission): boolean {

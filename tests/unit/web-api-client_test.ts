@@ -1057,3 +1057,40 @@ test("a run start refused while the repository check runs keeps its reason and r
     error: { kind: "problem", problem: unbounded },
   });
 });
+
+test("a run start refused because the repository check cannot start keeps the named cause", async () => {
+  const refused = {
+    type: "https://bakery.example/problems/dependency-unavailable",
+    title: "Dependency unavailable",
+    status: 503,
+    detail: "A dependency is unavailable.",
+    code: "DEPENDENCY_UNAVAILABLE",
+    requestId: "00000000-0000-4000-8000-000000000130",
+    traceId: "00000000-0000-4000-8000-000000000131",
+    retryable: true,
+    reason: "repository_check_machine_offline",
+  };
+  const read = (body: unknown) =>
+    createBakeryApiClient({
+      baseUrl: "https://bakery.example",
+      fetchImpl: fetchReturning(() =>
+        Response.json(body, {
+          status: 503,
+          headers: { "content-type": "application/problem+json" },
+        })
+      ),
+    }).getRun({
+      organizationId: "00000000-0000-4000-8000-000000000000",
+      runId: "00000000-0000-4000-8000-000000000099",
+    });
+
+  assertEquals(await read(refused), {
+    ok: false,
+    error: { kind: "problem", problem: refused },
+  });
+  const { reason: _unlisted, ...unnamed } = refused;
+  assertEquals(await read({ ...refused, reason: "made_up_cause" }), {
+    ok: false,
+    error: { kind: "problem", problem: unnamed },
+  });
+});

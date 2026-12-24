@@ -323,7 +323,12 @@ function terminalOutcome(
         "The coordinator worker returned an answer that failed validation; nothing was applied",
       );
     }
-    return { status: "completed", effects: parsed.data.effects };
+    return {
+      status: "completed",
+      effects: parsed.data.effects,
+      ...(parsed.data.reasoning ? { reasoning: parsed.data.reasoning } : {}),
+      ...(parsed.data.work ? { work: parsed.data.work } : {}),
+    };
   }
   if (state.status === "canceled") {
     return failure(

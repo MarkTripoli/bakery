@@ -8,6 +8,12 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  type AffectedTestSource,
+  readLaneTests,
+  selectAffectedTests,
+} from "./check-affected-tests.ts";
+import type { ChangedTestLane } from "./check-changed-tests.ts";
 import type { CheckLaunch } from "./check-network.ts";
 import { tryLockExclusive } from "./os-file-lock.ts";
 import {
@@ -125,18 +131,86 @@ export type BrowserSpecSelection = {
   readonly skipped: number;
 };
 
+export type BrowserSpecStatus =
+  | "passed"
+  | "failed"
+  | "not run"
+  | "operator run";
+
+export type BrowserSpecVerdict = {
+  readonly spec: string;
+  readonly status: BrowserSpecStatus;
+};
+
+const SPEC_STATUS_LINE =
+  /^\[bakery\] changed browser spec (passed|failed|not run|operator run): (\S+)$/gm;
+
+export function isBrowserSpecPath(path: string): boolean {
+  return BROWSER_SPEC.test(path) && !path.split("/").includes("..");
+}
+
+export function changedBrowserSpecs(
+  paths: readonly string[],
+): readonly string[] {
+  return [...new Set(paths)].filter(isBrowserSpecPath).sort();
+}
+
 export function selectChangedBrowserSpecs(
   paths: readonly string[],
 ): BrowserSpecSelection {
-  const specs = [...new Set(paths)]
-    .filter((path) =>
-      BROWSER_SPEC.test(path) && !path.split("/").includes("..")
-    )
-    .sort();
+  const specs = changedBrowserSpecs(paths);
   return {
     run: specs.slice(0, BROWSER_SPEC_FILE_LIMIT),
     skipped: Math.max(0, specs.length - BROWSER_SPEC_FILE_LIMIT),
   };
+}
+
+const BROWSER_SPEC_LANE: ChangedTestLane = {
+  prefixes: [`${WEB_DIRECTORY}tests/`],
+  owns: isBrowserSpecPath,
+};
+
+export function selectBrowserSpecs(
+  changed: readonly string[],
+  sources: readonly AffectedTestSource[],
+): BrowserSpecSelection {
+  const covering = selectAffectedTests({
+    changed: changed.filter((path) => path.startsWith(WEB_DIRECTORY)),
+    tests: sources.filter((source) => isBrowserSpecPath(source.path)),
+  });
+  const coveringFiles = covering.kind === "tests" ? covering.files : [];
+  const coveringOverflow = covering.kind === "tests" ? covering.overflow : 0;
+  const specs = [
+    ...new Set([...changedBrowserSpecs(changed), ...coveringFiles]),
+  ].sort();
+  return {
+    run: specs.slice(0, BROWSER_SPEC_FILE_LIMIT),
+    skipped: Math.max(0, specs.length - BROWSER_SPEC_FILE_LIMIT) +
+      coveringOverflow,
+  };
+}
+
+export async function planBrowserSpecs(input: {
+  readonly worktree: string;
+  readonly changed: readonly string[];
+  readonly gitMs: number;
+  readonly signal: AbortSignal;
+}): Promise<BrowserSpecSelection | "aborted"> {
+  const touchesWeb = input.changed.some((path) =>
+    path.startsWith(WEB_DIRECTORY)
+  );
+  if (!touchesWeb) return selectChangedBrowserSpecs(input.changed);
+  const sources = await readLaneTests(
+    input.worktree,
+    BROWSER_SPEC_LANE,
+    input.gitMs,
+    input.signal,
+  );
+  if (sources === "aborted") return "aborted";
+  return selectBrowserSpecs(
+    input.changed,
+    sources === "unavailable" ? [] : sources,
+  );
 }
 
 export function browserSpecArgv(specs: readonly string[]): string[] {
@@ -159,6 +233,54 @@ export function failingBrowserSpecs(output: string): readonly string[] {
     found.add(`${WEB_DIRECTORY}${match[1]}`);
   }
   return [...found].sort();
+}
+
+function statusOfRanSpec(
+  spec: string,
+  run: BrowserSpecRun | null,
+  hasStack: boolean,
+): BrowserSpecStatus {
+  if (run === null) return hasStack ? "not run" : "operator run";
+  if (run.outcome === "passed") return "passed";
+  if (run.outcome === "stack_unavailable") return "operator run";
+  if (run.outcome !== "failed") return "not run";
+  if (run.failing.includes(spec)) return "failed";
+  return run.failing.length > 0 && !run.timedOut ? "passed" : "failed";
+}
+
+export function browserSpecVerdicts(
+  changedPaths: readonly string[],
+  run: BrowserSpecRun | null,
+  hasStack: boolean,
+): readonly BrowserSpecVerdict[] {
+  const ran = new Set(selectChangedBrowserSpecs(changedPaths).run);
+  return changedBrowserSpecs(changedPaths).map((spec) => ({
+    spec,
+    status: ran.has(spec)
+      ? statusOfRanSpec(spec, run, hasStack)
+      : "operator run",
+  }));
+}
+
+export function browserSpecStatusReport(
+  verdicts: readonly BrowserSpecVerdict[],
+): string {
+  return verdicts.map(({ spec, status }) =>
+    `[bakery] changed browser spec ${status}: ${spec}\n`
+  ).join("");
+}
+
+export function reportedBrowserSpecVerdicts(
+  output: string,
+): readonly BrowserSpecVerdict[] {
+  const latest = new Map<string, BrowserSpecStatus>();
+  for (const match of output.matchAll(SPEC_STATUS_LINE)) {
+    const spec = match[2]!;
+    if (!isBrowserSpecPath(spec)) continue;
+    latest.delete(spec);
+    latest.set(spec, match[1] as BrowserSpecStatus);
+  }
+  return [...latest].map(([spec, status]) => ({ spec, status }));
 }
 
 export function parseStackEnvironment(text: string): Record<string, string> {
@@ -188,7 +310,7 @@ function plural(count: number, word: string): string {
 export function browserSpecsNotRunNotice(count: number): string {
   return `\n[bakery] ${
     plural(count, "changed browser spec")
-  } not run: this worker has no browser stack (set ${BROWSER_STACK_ENVIRONMENT_NAME}=1 on a machine with Docker, pnpm and Chromium).\n`;
+  } not run: this worker has no browser stack (set ${BROWSER_STACK_ENVIRONMENT_NAME}=1 on a machine with Docker, pnpm and Chromium). Marked operator-run.\n`;
 }
 
 export function workerBuildApiNotice(

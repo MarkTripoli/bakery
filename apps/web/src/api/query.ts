@@ -186,6 +186,7 @@ import type {
   SyncResponse,
   TaskCursorQuery,
   TaskListResponse,
+  TaskModelListResponse,
   TaskResponse,
   TaskTarget,
   TelemetryDestinationDetail,
@@ -218,6 +219,8 @@ import type {
   WorkflowStartAddressResponse,
   WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
+  WorkflowTestRunInput,
+  WorkflowTestRunResponse,
   WorkflowValidationInput,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
@@ -4734,6 +4737,8 @@ export function stepSessionsQueryOptions(
   });
 }
 
+const ARCHIVE_SETTLE_POLL_MS = 5000;
+
 export function archivedStepOutputQueryOptions(
   client: Pick<BakeryApiClient, "output">,
   scope: ApiScope,
@@ -4761,16 +4766,22 @@ export function archivedStepOutputQueryOptions(
         }, signal)
       );
       const closed = listed.items.filter((stream) => stream.closed);
-      return await Promise.all(
+      const reads = await Promise.all(
         closed.map(async (stream) =>
           unwrap(
             await client.output.read(organizationId, stream.streamId, signal),
           )
         ),
       );
+      return {
+        reads,
+        settled: closed.length === listed.items.length,
+      };
     },
     retry: retryNetworkOnce,
-    staleTime: Infinity,
+    staleTime: (query) => query.state.data?.settled === true ? Infinity : 0,
+    refetchInterval: (query) =>
+      query.state.data?.settled === false ? ARCHIVE_SETTLE_POLL_MS : false,
   });
 }
 
@@ -4975,6 +4986,30 @@ export function workflowDefinitionCheckQueryOptions(
         await client.validateWorkflow({
           organizationId: requireOrganization(scope),
           input: { definition },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowStepOutputsQueryOptions(
+  client: Pick<BakeryApiClient, "testRunWorkflow">,
+  scope: ApiScope,
+  definitionKey: string,
+  definition: WorkflowTestRunInput["definition"],
+) {
+  return queryOptions<WorkflowTestRunResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowTestRuns.outputs", {
+      definitionKey,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.testRunWorkflow({
+          organizationId: requireOrganization(scope),
+          input: { definition },
+          idempotencyKey: crypto.randomUUID(),
           signal,
         }),
       ),
@@ -5260,6 +5295,25 @@ export function conversationParticipantsQueryOptions(
   });
 }
 
+export function taskModelsQueryOptions(
+  client: Pick<BakeryApiClient, "listTaskModels">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<TaskModelListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskModels.list", { taskId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listTaskModels({
+          organizationId: requireOrganization(scope),
+          taskId,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
 /** Newest plan revision of a parent task, or an empty page. */
 export function coordinationPlansQueryOptions(
   client: Pick<BakeryApiClient, "listCoordinationPlans">,
@@ -5505,6 +5559,8 @@ export function batchesListQueryOptions(
 /** How many startable issues the start page reads and lists; the design shows the first five. */
 export const STARTABLE_PAGE_SIZE = 5;
 
+export const STARTABLE_READ_SIZE = 20;
+
 /**
  * The first page of the issues a batch in one repository would take now, with
  * the smallest spend that can start one. Read again each time the page opens:
@@ -5522,7 +5578,7 @@ export function batchStartableQueryOptions(
         await client.batches.startable({
           organizationId: requireOrganization(scope),
           repositoryId,
-          limit: STARTABLE_PAGE_SIZE,
+          limit: STARTABLE_READ_SIZE,
           signal,
         }),
       ),

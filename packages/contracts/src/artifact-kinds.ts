@@ -633,15 +633,83 @@ export function yieldsDocumentVerdict(
 
 export const DOCUMENT_PHASES_METADATA = "documentPhases";
 export const DOCUMENT_VERDICT_METADATA = "documentVerdict";
+export const WORKFLOW_FILES_METADATA = "workflowFiles";
+export const MAX_WORKFLOW_FILES = 20;
+
+const CANDIDATE_MEDIA_TYPE = "text/x-diff";
+const WORKFLOW_FOLDER = ".github/workflows/";
+const NAMED_WORKFLOW_PATH =
+  /(?<![\w-])\.github\/workflows(?![\w-])(?:\/[\w@.\/-]*\w)?/g;
+const DIFF_HEADER =
+  /^diff --git ("(?:[^"\\]|\\.)*"|a\/.*?) ("(?:[^"\\]|\\.)*"|b\/.*)$/gm;
+const GIT_QUOTED_PART = /\\([0-7]{3})|\\(.)|([^\\]+)/g;
+const GIT_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
+  a: "\x07",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+});
+
+function unquotedGitPath(path: string): string {
+  if (!path.startsWith('"')) return path;
+  const encoder = new TextEncoder();
+  const parts = path.slice(1, -1).matchAll(GIT_QUOTED_PART);
+  const bytes = [...parts].flatMap(([, octal, escaped, plain]) =>
+    octal === undefined
+      ? [...encoder.encode(plain ?? GIT_ESCAPES[escaped!] ?? escaped)]
+      : [Number.parseInt(octal, 8)]
+  );
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
+
+function patchedPaths(patch: string): readonly string[] {
+  return [...patch.matchAll(DIFF_HEADER)].flatMap(([, before, after]) =>
+    [before!, after!].map((side) => unquotedGitPath(side).slice("a/".length))
+  );
+}
+
+function candidateWorkflowFiles(
+  patch: string,
+  omittedPaths: unknown,
+): readonly string[] {
+  const omitted = Array.isArray(omittedPaths)
+    ? omittedPaths.filter((path): path is string => typeof path === "string")
+    : [];
+  return [...patchedPaths(patch), ...omitted].filter((path) =>
+    path.startsWith(WORKFLOW_FOLDER)
+  );
+}
+
+function workflowFilesOf(
+  metadata: Readonly<Record<string, unknown>>,
+  definition: ArtifactKindDefinition | undefined,
+  text: () => string,
+  mediaType: string | undefined,
+): readonly string[] {
+  const isPlan = definition?.rules.some((rule) =>
+    rule.type === "numberedPhases"
+  );
+  const found = mediaType === CANDIDATE_MEDIA_TYPE
+    ? candidateWorkflowFiles(text(), metadata["omittedPaths"])
+    : isPlan
+    ? text().match(NAMED_WORKFLOW_PATH) ?? []
+    : [];
+  return [...new Set(found)].slice(0, MAX_WORKFLOW_FILES);
+}
 
 export function withDocumentReadings(
   metadata: Readonly<Record<string, unknown>>,
   definition: ArtifactKindDefinition | undefined,
   content: Uint8Array,
+  mediaType?: string,
 ): Record<string, unknown> {
   const {
     [DOCUMENT_PHASES_METADATA]: _phases,
     [DOCUMENT_VERDICT_METADATA]: _verdict,
+    [WORKFLOW_FILES_METADATA]: _workflowFiles,
     ...rest
   } = metadata;
   const text = () => new TextDecoder().decode(content);
@@ -651,8 +719,12 @@ export function withDocumentReadings(
   const verdict = definition && yieldsDocumentVerdict(definition)
     ? documentVerdict(text())
     : null;
+  const workflowFiles = workflowFilesOf(rest, definition, text, mediaType);
   return {
     ...rest,
+    ...(workflowFiles.length === 0
+      ? {}
+      : { [WORKFLOW_FILES_METADATA]: workflowFiles }),
     ...(phases === null ? {} : { [DOCUMENT_PHASES_METADATA]: phases }),
     ...(verdict === null ? {} : { [DOCUMENT_VERDICT_METADATA]: verdict }),
   };

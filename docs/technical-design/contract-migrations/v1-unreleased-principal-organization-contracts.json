@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "03a085d208dbd0419c0a3030c2298d03ca641056"
+    "9677b7161ea65824fe216117934263746b47858b"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e",
-  "reason": "Every agent default choice now says whether it can answer a live chat turn, so AgentDefaultChoice gains the required answersChat field (#2012), onto main 03a085d2. The earlier approval for 2b6a6890 is displaced.",
+  "targetCompatibilityDigest": "sha256:a12b61a02d2609de3ffa030352d1c209d99e1078880fde31cad376a03caa533a",
+  "reason": "An agent reply now carries the reasoning the agent streamed before it, so Message and the messages projection gain the nullable reasoning and reasoningDurationMs fields (#2250), onto main 9677b716. The earlier approval for 03a085d2 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "03a085d208dbd0419c0a3030c2298d03ca641056"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:7899d81c9b1f46585e73da6055d8051f3180e7784138d251df98caf8a01b777e",
+      "reason": "Every agent default choice now says whether it can answer a live chat turn, so AgentDefaultChoice gains the required answersChat field (#2012), onto main 03a085d2. The earlier approval for 2b6a6890 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -3,7 +3,11 @@ import { join } from "node:path";
 import process from "node:process";
 import { isNotFound, isPermissionDenied } from "@bakery/config/process";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
-import type { BaseBundleReader, MergeBaseReader } from "./harness-common.ts";
+import {
+  type BaseBundleReader,
+  createHarnessBusyLatch,
+  type MergeBaseReader,
+} from "./harness-common.ts";
 import {
   AgentDetector,
   agentProbeTargets,
@@ -57,7 +61,12 @@ import { createEvaluationExecutor } from "./evaluation-executor.ts";
 import { createPiHarnessExecutor } from "./pi-harness.ts";
 import { designToolAvailableFrom } from "./harness-rpi.ts";
 import { createClaudeHarnessExecutor } from "./claude-harness.ts";
+import {
+  createAskPerson,
+  createStepQuestionTransport,
+} from "./step-question.ts";
 import { createToolGatewayFactory } from "./tool-gateway.ts";
+import { BROWSER_CAPABILITY, playwrightBrowserRunner } from "./mock-render.ts";
 import {
   discoverLocalMcpServers,
   LOCAL_MCP_DISCOVERY_INTERVAL_MS,
@@ -107,6 +116,7 @@ import {
   WorkerShutdownQuiescenceError,
   WorkerSupervisor,
 } from "./supervisor.ts";
+import { createToolchainInventory } from "./toolchain-inventory.ts";
 import {
   forgetModelKeyWhenAttemptEnds,
   readOncePerAttempt,
@@ -392,6 +402,14 @@ export async function main(
     const claudeHarness = harnessNamed("claude");
     const piHarness = harnessNamed("pi");
     const codexHarness = harnessNamed("codex");
+    const browserRunner = playwrightBrowserRunner();
+    if (
+      claudeHarness && !options.executor &&
+      !config.capabilities.includes(BROWSER_CAPABILITY) &&
+      await browserRunner.available()
+    ) {
+      config.capabilities.push(BROWSER_CAPABILITY);
+    }
     // Real coding harnesses are opt-in; every other action stays on the
     // deterministic/native executor.
     const home = optionalEnvironmentValue("HOME");
@@ -597,12 +615,20 @@ export async function main(
         accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
         readModelKey,
+        askPersonFor: (assignment) => {
+          const proof = attemptProofOf(assignment);
+          if (proof === null) return undefined;
+          return createAskPerson(
+            createStepQuestionTransport(client, assignment, proof),
+          );
+        },
         onSignInExpired: claudeSignInRejected,
         // The design tool is a capability binding (#436): a Paper connection
         // bound to the step, its seat or its agent reaches the session through
         // the tool gateway, so the worker's own capability list no longer
         // decides it for the Claude harness.
         toolGateway,
+        browserRunner,
         inner: checkedExecutor,
       })
       : undefined;
@@ -730,6 +756,10 @@ export async function main(
     }
     const agentDetection = new AgentDetector({
       targets: probeTargets,
+      isBusy: () =>
+        codingHarnesses.some((harness) =>
+          createHarnessBusyLatch(harness.repository).isBusy()
+        ),
       placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
       credentialFingerprint: (agentKey) =>
         agentKey === "claude_code"
@@ -761,6 +791,9 @@ export async function main(
       autoUpdate: optionalEnvironmentValue("BAKERY_WORKER_AUTO_UPDATE"),
       buildTrustFile: optionalEnvironmentValue("BAKERY_WORKER_BUILD_TRUST"),
       startPath: optionalEnvironmentValue("BAKERY_WORKER_START"),
+      checkoutCommit: optionalEnvironmentValue(
+        "BAKERY_WORKER_CHECKOUT_COMMIT",
+      ),
       protocol: WORKER_PROTOCOL_VERSION,
       fetch: (input, init) => fetch(input, init),
       now: () => new Date(),
@@ -769,6 +802,7 @@ export async function main(
     }, {
       isIdle: () => supervisor.isIdleForUpdate(),
       beginRestart: () => supervisor.beginRestartForUpdate(),
+      endRestart: () => supervisor.endRestartForUpdate(),
       restart: () => supervisor.restartForUpdate(),
     });
     const supervisor: WorkerSupervisor = new WorkerSupervisor({
@@ -776,6 +810,7 @@ export async function main(
       maintenance,
       workerUpdate,
       agentDetection,
+      toolchain: createToolchainInventory(),
       accountFolders,
       config,
       client,

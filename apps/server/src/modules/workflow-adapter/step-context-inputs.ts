@@ -2,7 +2,10 @@ import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { readsByRange } from "@bakery/contracts/worker-input-read";
-import { FAILED_CHECK_EVIDENCE_SLOT_PREFIX } from "@bakery/contracts/check-evidence";
+import {
+  FAILED_CHECK_EVIDENCE_SLOT_PREFIX,
+  REVIEWED_CHECK_EVIDENCE_SLOT_PREFIX,
+} from "@bakery/contracts/check-evidence";
 import { anyWriterOnlyArtifact } from "../knowledge/reviewer-isolation.ts";
 import {
   folderInputDigest,
@@ -224,10 +227,49 @@ export async function withFailedCheckEvidenceSlots(
   if (options.action !== "harness.repair" || !Array.isArray(failedChecks)) {
     return options.declared;
   }
-  const checkRunIds = failedChecks.flatMap((check) => {
-    const id = (check as { checkRunId?: unknown } | null)?.checkRunId;
-    return typeof id === "string" && UUID_PATTERN.test(id) ? [id] : [];
+  return await withCheckEvidenceSlots(transaction, {
+    ...options,
+    slotPrefix: FAILED_CHECK_EVIDENCE_SLOT_PREFIX,
+    checkRunIds: failedChecks.map((check) =>
+      (check as { checkRunId?: unknown } | null)?.checkRunId
+    ),
   });
+}
+
+export async function withReviewedCheckEvidenceSlots(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    action: string;
+    input: Readonly<Record<string, unknown>>;
+    declared: readonly StepSlot[];
+  },
+): Promise<readonly StepSlot[]> {
+  const evidence = options.input.evidence;
+  if (options.action !== "review.independent" || !Array.isArray(evidence)) {
+    return options.declared;
+  }
+  return await withCheckEvidenceSlots(transaction, {
+    ...options,
+    slotPrefix: REVIEWED_CHECK_EVIDENCE_SLOT_PREFIX,
+    checkRunIds: evidence,
+  });
+}
+
+async function withCheckEvidenceSlots(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    slotPrefix: string;
+    checkRunIds: readonly unknown[];
+    declared: readonly StepSlot[];
+  },
+): Promise<readonly StepSlot[]> {
+  const checkRunIds = options.checkRunIds.flatMap((id) =>
+    typeof id === "string" && UUID_PATTERN.test(id) ? [id] : []
+  );
   if (
     checkRunIds.length === 0 ||
     options.declared.length >= MAX_STEP_CONTEXT_INPUTS
@@ -252,7 +294,7 @@ export async function withFailedCheckEvidenceSlots(
   const slots = [...options.declared];
   for (const [index, checkRunId] of checkRunIds.entries()) {
     const row = versionOf.get(checkRunId);
-    const slot = `${FAILED_CHECK_EVIDENCE_SLOT_PREFIX}${index + 1}`;
+    const slot = `${options.slotPrefix}${index + 1}`;
     if (row === undefined || taken.has(slot)) continue;
     if (slots.length >= MAX_STEP_CONTEXT_INPUTS) break;
     slots.push({

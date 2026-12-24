@@ -90,6 +90,8 @@ export const TaskImplementedAction = Object.freeze(
     TaskDependenciesDelete: "taskDependencies.delete",
     TaskTargetsGet: "taskTargets.get",
     TaskTargetsSave: "taskTargets.save",
+    TaskModelsList: "taskModels.list",
+    TasksTranscript: "tasks.transcript",
     TaskPreviewGet: "taskPreview.get",
     TaskPreviewStart: "taskPreview.start",
     TaskPreviewStop: "taskPreview.stop",
@@ -459,6 +461,7 @@ export const integrationsImplementedActions = Object.freeze(
 export const DeliveryImplementedAction = Object.freeze(
   {
     ChecksList: "checks.list",
+    CheckRunsGet: "checkRuns.get",
     RunReviewsList: "runReviews.list",
     RunReviewsAccept: "runReviews.accept",
     ReviewFindingsList: "reviewFindings.list",
@@ -615,6 +618,7 @@ export const WorkflowImplementedAction = Object.freeze(
     WorkflowVersionsPublish: "workflowVersions.publish",
     WorkflowActivationsCreate: "workflowActivations.create",
     WorkflowsValidate: "workflows.validate",
+    WorkflowTestRunsCreate: "workflowTestRuns.create",
     WorkflowListingsCreate: "workflowListings.create",
     WorkflowDefinitionProposalsGet: "workflowDefinitionProposals.get",
     WorkflowDefinitionProposalDecisionsCreate:
@@ -1247,6 +1251,8 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     DeliveryHealth: "delivery.health",
     DeliveryPushRunBranch: "delivery.push_run_branch",
     DeliveryOpenPullRequest: "delivery.open_pull_request",
+    DeliveryCheckoutPullRequest: "delivery.checkout_pull_request",
+    DeliveryPostPullRequestReview: "delivery.post_pull_request_review",
     // A deterministic call of one pinned tool on a connection, run by the server
     // for the person who started the run (docs/technical-design/25-one-engine.md 15.4).
     ToolCall: "tool.call",
@@ -1281,6 +1287,8 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.DeliveryHealth,
     WorkflowRuntimeImplementedAction.DeliveryPushRunBranch,
     WorkflowRuntimeImplementedAction.DeliveryOpenPullRequest,
+    WorkflowRuntimeImplementedAction.DeliveryCheckoutPullRequest,
+    WorkflowRuntimeImplementedAction.DeliveryPostPullRequestReview,
     WorkflowRuntimeImplementedAction.ToolCall,
     WorkflowRuntimeImplementedAction.CoordinationSplit,
     WorkflowRuntimeImplementedAction.PeopleTag,

@@ -45,7 +45,7 @@ function isDecisionReviewStatus(value: string): value is DecisionReviewStatus {
 }
 
 const CHECK_RUN_ORDERING = "createdAt:asc,id:asc";
-const CHECK_RUN_COLUMNS =
+export const CHECK_RUN_COLUMNS =
   "id, run_id, run_step_id, check_id, kind, rule_key, " +
   "result, reason, blocked_hosts, exit_code, duration_ms, output_digest, evidence_version_id, " +
   "provider_run_id, head_sha, base_sha, profile_digest, policy_digest, " +
@@ -83,13 +83,16 @@ type CheckRunRow = {
   created_at: Date | string;
 };
 
-type KeysetCheckRunRow = CheckRunRow & {
-  cursor_created_at: string;
+export type CheckRunReadRow = CheckRunRow & {
   pull_request_id: string | null;
 };
 
+type KeysetCheckRunRow = CheckRunReadRow & {
+  cursor_created_at: string;
+};
+
 /** The `CheckRun` projection; the generated schema types it only as JSON. */
-type CheckRunOutput = {
+export type CheckRunOutput = {
   readonly id: string;
   readonly runId: string;
   readonly runStepId: string | null;
@@ -119,6 +122,8 @@ type CheckRunOutput = {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly version: 1;
+  readonly failingCommand?: string;
+  readonly failingOutput?: string;
 };
 
 function toIso(value: Date | string): string {
@@ -147,7 +152,7 @@ function checkRunBinding(
  * `version` is 1. `result` and `reason` pass through unchanged: a failed and an
  * unavailable check must stay distinguishable to every reader.
  */
-function toCheckRun(row: KeysetCheckRunRow): CheckRunOutput {
+export function toCheckRun(row: CheckRunReadRow): CheckRunOutput {
   if (
     !isCheckKind(row.kind) || !isCheckResult(row.result) ||
     !isCheckReason(row.reason) ||

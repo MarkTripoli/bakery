@@ -1074,6 +1074,25 @@ function registerReviewerFailureCases(): void {
 
 function registerGateCases(): void {
   loopTest(
+    "the delivery gate names the failed step of a run that took no decision",
+    () =>
+      withReviewedRun(async (world, seeded) => {
+        const owner = world.fixture.pgDatabase;
+        const failedStep = await owner.query<{ step_key: string }>(
+          `update bakery.run_steps set status = 'failed'
+            where organization_id = $1 and id = $2
+        returning step_key`,
+          [world.fixture.organizationId, seeded.stepId],
+        );
+        const stepKey = failedStep.rows[0]!.step_key;
+        const evaluation = await gate(world);
+        assertEquals(evaluation.reasons, [`run_step_failed:${stepKey}`]);
+        assertEquals(evaluation.mergeBlocked, true);
+        assertEquals(evaluation.decision, null);
+      }),
+  );
+
+  loopTest(
     "the delivery gate reads stored facts and names each condition that blocks a proceeded candidate",
     () =>
       withReviewedRun(async (world, seeded) => {

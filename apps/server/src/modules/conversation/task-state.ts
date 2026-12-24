@@ -1,5 +1,6 @@
 import type { PgDatabase } from "../../platform/database.ts";
 import {
+  COORDINATOR_TASK_APPROVAL_NOTE_MAX_CHARS,
   COORDINATOR_TASK_BRIEF_MAX_CHARS,
   COORDINATOR_TASK_PLAN_MAX_CHARS,
   COORDINATOR_TASK_QUESTION_MAX_CHARS,
@@ -8,7 +9,10 @@ import {
   COORDINATOR_TASK_STEPS_MAX,
   type CoordinatorTaskState,
 } from "@bakery/contracts/coordinator-turn";
-import { RUN_PLAN_ARTIFACT_TYPE } from "../work/run-plan-read.ts";
+import {
+  RUN_PLAN_ARTIFACT_TYPE,
+  runPlanVersionSql,
+} from "../work/run-plan-read.ts";
 import { readCurrentPlanRevision } from "./plan-revisions.ts";
 
 type Plan = NonNullable<CoordinatorTaskState["approvedPlan"]>;
@@ -30,32 +34,50 @@ async function readRunPlanText(
   organizationId: string,
   taskId: string,
 ): Promise<Plan | null> {
-  const found = await database.query<
-    { content: Buffer | null; approved: boolean }
-  >(
-    `select version.content, plan.approved
+  const found = await database.query<{
+    content: Buffer | null;
+    approved: boolean;
+    decided_at: Date | string | null;
+    note: string | null;
+  }>(
+    `select version.content, plan.approved, plan.decided_at, plan.note
        from (
-         select question.plan_version_id as version_id, true as approved,
-                question.created_at as at, 0 as rank
+         select coalesce(question.plan_version_id,
+                  case when question.subject_type = 'run_step'
+                       then ${runPlanVersionSql("$1", "question.run_id", "$3")}
+                  end) as version_id,
+                true as approved, question.created_at as at, 0 as rank,
+                question.decided_at,
+                coalesce(nullif(question.decision_comment, ''),
+                         question.answer ->> 'note') as note
            from bakery.questions question
           where question.organization_id = $1 and question.task_id = $2
             and question.kind = 'approval'
-            and question.plan_version_id is not null
             and question.status = 'answered'
             and question.decision = 'approve'
          union all
-         select version.id, false, version.created_at, 1
+         select version.id, false, version.created_at, 1, null, null
            from bakery.artifact_versions version
            join bakery.artifacts artifact
              on artifact.organization_id = version.organization_id
             and artifact.id = version.artifact_id
           where version.organization_id = $1 and version.task_id = $2
             and artifact.artifact_type = $3
+         union all
+         select published.version_id, false, run.created_at, 1, null, null
+           from bakery.workflow_runs run
+          cross join lateral (
+            select ${runPlanVersionSql("$1", "run.id", "$3")} as version_id
+          ) published
+          where run.organization_id = $1 and run.task_id = $2
        ) plan
        join bakery.artifact_versions version
          on version.organization_id = $1 and version.id = plan.version_id
       where version.purged_at is null and version.content is not null
-      order by plan.at desc, plan.rank asc
+        and (plan.rank = 1 or version.created_at <= plan.at)
+      order by case when plan.rank = 1 then version.created_at else plan.at end
+               desc,
+               plan.rank asc
       limit 1`,
     [organizationId, taskId, RUN_PLAN_ARTIFACT_TYPE],
   );
@@ -69,6 +91,14 @@ async function readRunPlanText(
     source: row.approved ? "run_approval" : "run_published",
     approved: row.approved,
     ...text,
+    approval: row.approved
+      ? {
+        decidedAt: row.decided_at === null
+          ? null
+          : new Date(row.decided_at).toISOString(),
+        note: cutOrNull(row.note, COORDINATOR_TASK_APPROVAL_NOTE_MAX_CHARS),
+      }
+      : null,
   };
 }
 
@@ -89,6 +119,9 @@ async function readTaskPlan(
     source: "task_revision",
     approved: revision.status === "approved",
     ...cut(JSON.stringify(revision.body), COORDINATOR_TASK_PLAN_MAX_CHARS),
+    approval: revision.status === "approved"
+      ? { decidedAt: null, note: null }
+      : null,
   };
 }
 

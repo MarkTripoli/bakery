@@ -417,6 +417,8 @@ test("the bundle operations read only run.bundle inside the git directory", () =
   const fetched = gitLauncher.gitPlan(["fetch-bundle", "/r.git"]);
   assertEquals(fetched.command, "/usr/bin/prlimit");
   assert(fetched.args.includes("protocol.allow=never"));
+  assert(fetched.args.includes("maintenance.auto=false"));
+  assert(fetched.args.includes("gc.auto=0"));
   assertEquals(fetched.args.slice(-2), [
     "/r.git/run.bundle",
     "+refs/bakery/candidate:refs/bakery/candidate",

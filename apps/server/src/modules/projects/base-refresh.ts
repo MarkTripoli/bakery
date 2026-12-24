@@ -13,6 +13,7 @@ import {
   type ConnectedTokenMint,
   findConnectedRepository,
 } from "./connected-source.ts";
+import type { RepositoryCheckRefusal } from "@bakery/contracts/source-reasons";
 import { startDefaultBranchCheck } from "./onboarding.ts";
 
 export const BRANCH_HEAD_TIMEOUT_MS = 3_000;
@@ -25,11 +26,13 @@ export type BaseRefreshOutcome =
   | "check_running"
   | "head_unknown"
   | "current"
+  | "head_not_ready"
   | "check_started"
   | "check_refused";
 
 export type BaseRefreshSteps = {
   observedBase(): Promise<string | null>;
+  checkedBase?(): Promise<string | null>;
   checkRunning(): Promise<boolean>;
   readHead(): Promise<string | null>;
   startCheck(): Promise<void>;
@@ -54,6 +57,10 @@ export async function refreshStaleBase(
   }
   if (head === null) return "head_unknown";
   if (head === observed) return "current";
+  const checked = steps.checkedBase === undefined
+    ? null
+    : await steps.checkedBase();
+  if (head === checked) return "head_not_ready";
   try {
     await steps.startCheck();
   } catch (error) {
@@ -63,7 +70,30 @@ export async function refreshStaleBase(
   return "check_started";
 }
 
-async function latestDefaultBranchBase(
+async function activeDefaultBranchBase(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<string | null> {
+  const result = await transaction.query<{ base_sha: string }>(
+    `select o.base_sha
+       from bakery.repositories r
+       join bakery.repository_profiles p
+         on p.organization_id = r.organization_id and p.id = r.active_profile_id
+       join bakery.repository_profile_observations o
+         on o.organization_id = p.organization_id and o.repository_id = r.id
+        and o.profile_id = p.id and o.profile_revision = p.revision
+        and o.profile_digest = p.digest
+      where r.organization_id = $1 and r.id = $2 and r.archived_at is null
+        and p.config->'branches'->>'base' = r.default_branch
+      order by o.observed_at desc, o.id desc
+      limit 1`,
+    [organizationId, repositoryId],
+  );
+  return result.rows[0]?.base_sha ?? null;
+}
+
+async function latestCheckedDefaultBranchBase(
   transaction: PgTransactionClient,
   organizationId: string,
   repositoryId: string,
@@ -76,7 +106,6 @@ async function latestDefaultBranchBase(
        join bakery.repository_profiles p
          on p.organization_id = o.organization_id and p.id = o.profile_id
       where r.organization_id = $1 and r.id = $2 and r.archived_at is null
-        and r.active_profile_id is not null
         and p.config->'branches'->>'base' = r.default_branch
       order by o.observed_at desc, o.id desc
       limit 1`,
@@ -119,6 +148,7 @@ export type RepositoryScope = {
 type Prepared = {
   source: ConnectedRepositoryRow;
   observed: string | null;
+  checked: string | null;
   running: boolean;
   mint: ConnectedTokenMint;
 };
@@ -141,7 +171,12 @@ async function prepare(
     source.installationStatus !== "enabled" || prepareToken === null ||
     dependencies.listBranches === undefined
   ) return null;
-  const observed = await latestDefaultBranchBase(
+  const observed = await activeDefaultBranchBase(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const checked = await latestCheckedDefaultBranchBase(
     transaction,
     scope.organizationId,
     scope.repositoryId,
@@ -154,23 +189,75 @@ async function prepare(
   const mint = observed === null || running
     ? noTokenNeeded
     : await prepareToken(transaction, source);
-  return { source, observed, running, mint };
+  return { source, observed, checked, running, mint };
 }
 
+const MACHINE_REFUSALS: ReadonlyMap<unknown, RepositoryCheckRefusal> = new Map<
+  unknown,
+  RepositoryCheckRefusal
+>([
+  ["no_machine_linked", "repository_check_no_machine"],
+  ["no_machine_ready", "repository_check_machine_offline"],
+]);
+
+const SOURCE_REFUSALS: ReadonlySet<string> = new Set([
+  "source_unreadable",
+  "source_too_large",
+  "source_limit",
+  "branch_not_found",
+]);
+
+const SOURCE_FAULTS: ReadonlySet<string> = new Set([
+  "DEPENDENCY_UNAVAILABLE",
+  "DEPENDENCY_TIMEOUT",
+]);
+
+export function repositoryCheckRefusal(
+  error: StandardError,
+): RepositoryCheckRefusal {
+  const reason = error.params?.reason;
+  const machine = MACHINE_REFUSALS.get(reason);
+  if (machine !== undefined) return machine;
+  if (
+    (typeof reason === "string" && SOURCE_REFUSALS.has(reason)) ||
+    SOURCE_FAULTS.has(error.code)
+  ) {
+    return "repository_check_source_unreadable";
+  }
+  return "repository_check_refused";
+}
+
+export type BaseRefreshResult = Readonly<{
+  outcome: BaseRefreshOutcome;
+  refusal: RepositoryCheckRefusal | null;
+}>;
+
 export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
+  const refresh = createExplainedBaseRefresh(dependencies);
+  return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> =>
+    (await refresh(scope)).outcome;
+}
+
+export function createExplainedBaseRefresh(
+  dependencies: BaseRefreshDependencies,
+) {
   const connected = dependencies.connected;
   const timeoutMs = dependencies.headTimeoutMs ?? BRANCH_HEAD_TIMEOUT_MS;
-  return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> => {
+  return async (scope: RepositoryScope): Promise<BaseRefreshResult> => {
     const signal = new AbortController().signal;
     const prepared = await dependencies.transact((transaction) =>
       prepare(transaction, connected, scope)
     );
     const listBranches = connected.listBranches;
     if (prepared === null || listBranches === undefined) {
-      return "not_connected";
+      return { outcome: "not_connected", refusal: null };
     }
-    return await refreshStaleBase({
+    const refused: { refusal: RepositoryCheckRefusal | null } = {
+      refusal: null,
+    };
+    const outcome = await refreshStaleBase({
       observedBase: () => Promise.resolve(prepared.observed),
+      checkedBase: () => Promise.resolve(prepared.checked),
       checkRunning: () => Promise.resolve(prepared.running),
       readHead: async () => {
         const deadline = new AbortController();
@@ -197,12 +284,23 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
       },
       startCheck: async () => {
         const start = dependencies.startCheck ?? startDefaultBranchCheck;
-        await start(dependencies.transact, connected, {
-          ...scope,
-          signal,
-        });
+        try {
+          await start(dependencies.transact, connected, {
+            ...scope,
+            signal,
+          });
+        } catch (error) {
+          if (error instanceof StandardError) {
+            refused.refusal = repositoryCheckRefusal(error);
+          }
+          throw error;
+        }
       },
     });
+    return {
+      outcome,
+      refusal: outcome === "check_refused" ? refused.refusal : null,
+    };
   };
 }
 
@@ -247,9 +345,53 @@ export async function waitForBaseCheck(
   }
 }
 
+export const RUN_START_BASE_EXPECTED_CHECK_SECONDS = 120;
+export const RUN_START_BASE_MAX_RETRY_SECONDS = 300;
+
+export function checkRetryAfterSeconds(elapsedSeconds: number): number {
+  const remaining = Math.ceil(
+    RUN_START_BASE_EXPECTED_CHECK_SECONDS - Math.max(0, elapsedSeconds),
+  );
+  return Math.min(
+    RUN_START_BASE_MAX_RETRY_SECONDS,
+    Math.max(RUN_START_BASE_RETRY_SECONDS, remaining),
+  );
+}
+
+async function runningCheckElapsedSeconds(
+  transaction: PgTransactionClient,
+  scope: RepositoryScope,
+): Promise<number | null> {
+  const result = await transaction.query<{ elapsed: string }>(
+    `select extract(epoch from (clock_timestamp() - o.created_at))::text as elapsed
+       from bakery.repository_onboardings o
+       join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
+      where o.organization_id = $1 and o.repository_id = $2
+        and j.status not in ('completed', 'failed', 'canceled')
+      order by o.created_at desc limit 1`,
+    [scope.organizationId, scope.repositoryId],
+  );
+  const elapsed = result.rows[0]?.elapsed;
+  return elapsed === undefined ? null : Number(elapsed);
+}
+
+export async function runningCheckRetryAfterSeconds(
+  transact: Transact,
+  scope: RepositoryScope,
+): Promise<number> {
+  const elapsed = await transact((transaction) =>
+    runningCheckElapsedSeconds(transaction, scope)
+  );
+  return elapsed === null
+    ? RUN_START_BASE_RETRY_SECONDS
+    : checkRetryAfterSeconds(elapsed);
+}
+
 export type RunStartBaseResult = {
   outcome: BaseRefreshOutcome;
   check: BaseCheckWait | null;
+  refusal?: RepositoryCheckRefusal;
+  retryAfterSeconds?: number;
 };
 
 export type RunStartBase = (
@@ -317,20 +459,23 @@ export function createRunStartBase(
     reserveMs?: number;
   },
 ): RunStartBase {
-  const refresh = createBaseRefresh(dependencies);
-  return async (scope, signal) => {
-    const startedAt = Date.now();
+  const refresh = createExplainedBaseRefresh(dependencies);
+  const settleOnce = async (
+    scope: RepositoryScope,
+    signal: AbortSignal,
+    startedAt: number,
+  ): Promise<RunStartBaseResult> => {
     const refreshMs = runStartWaitMs({
       capMs: Number.POSITIVE_INFINITY,
       budgetMs: dependencies.budgetMs,
       reserveMs: dependencies.reserveMs,
-      elapsedMs: 0,
+      elapsedMs: Date.now() - startedAt,
     });
     const refreshed = await raceBudget(refresh(scope), refreshMs, signal);
     if (refreshed === "timed_out") {
       return { outcome: "check_running", check: "timed_out" };
     }
-    const outcome = refreshed;
+    const { outcome, refusal } = refreshed;
     const awaited = AWAITED_CHECK.has(outcome) ||
       (outcome === "check_refused" && await dependencies.transact(
         (transaction) =>
@@ -340,7 +485,11 @@ export function createRunStartBase(
             scope.repositoryId,
           ),
       ));
-    if (!awaited) return { outcome, check: null };
+    if (!awaited) {
+      return refusal === null
+        ? { outcome, check: null }
+        : { outcome, check: null, refusal };
+    }
     const waitMs = runStartWaitMs({
       capMs: dependencies.waitMs,
       budgetMs: dependencies.budgetMs,
@@ -361,6 +510,25 @@ export function createRunStartBase(
       throw error;
     }
   };
+  return async (scope, signal) => {
+    const startedAt = Date.now();
+    const first = await settleOnce(scope, signal, startedAt);
+    const settled = settledSomeoneElsesCheck(first)
+      ? await settleOnce(scope, signal, startedAt)
+      : first;
+    if (settled.check !== "timed_out") return settled;
+    return {
+      ...settled,
+      retryAfterSeconds: await runningCheckRetryAfterSeconds(
+        dependencies.transact,
+        scope,
+      ),
+    };
+  };
+}
+
+function settledSomeoneElsesCheck(result: RunStartBaseResult): boolean {
+  return result.outcome === "check_running" && result.check === "settled";
 }
 
 export type BaseRefreshWatcher = Readonly<{

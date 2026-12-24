@@ -2871,12 +2871,97 @@ export async function readRunBudgetSummary(
     [options.organizationId, options.runId],
   );
   const runAccount = result.rows[0];
-  if (!runAccount) return emptySummary(options.runId, options.limitUsd);
+  const ledger = runAccount
+    ? accountSummary(runAccount, Number(runAccount.unknownCount))
+    : null;
+  return runBudgetWithUnreservedUsage(
+    ledger,
+    options.runId,
+    options.limitUsd,
+    await readUnreservedRunUsage(transaction, options),
+  );
+}
+
+export type UnreservedRunUsage = Readonly<{
+  costUsd: string;
+  unknownCount: number;
+  recordCount: number;
+}>;
+
+const NO_UNRESERVED_USAGE: UnreservedRunUsage = {
+  costUsd: "0",
+  unknownCount: 0,
+  recordCount: 0,
+};
+
+function countOf(value: unknown): number {
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count > 0 ? count : 0;
+}
+
+async function readUnreservedRunUsage(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; runId: string }>,
+): Promise<UnreservedRunUsage> {
+  const result = await transaction.query<{
+    costUsd: string | null;
+    unknownCount: string | null;
+    recordCount: string | null;
+  }>(
+    `select coalesce(sum(usage.cost_usd), 0)::text as "costUsd",
+            count(*) filter (where usage.cost_usd is null)::text
+              as "unknownCount",
+            count(*)::text as "recordCount"
+       from bakery.usage_records usage
+      where usage.organization_id = $1
+        and usage.run_id = $2
+        and usage.budget_reservation_id is null`,
+    [options.organizationId, options.runId],
+  );
+  const row = result.rows[0];
+  if (!row) return NO_UNRESERVED_USAGE;
   return {
-    // Installation totals are global deployment enforcement state. They are
-    // deliberately not exposed through ordinary tenant Run reads.
+    costUsd: typeof row.costUsd === "string" ? row.costUsd : "0",
+    unknownCount: countOf(row.unknownCount),
+    recordCount: countOf(row.recordCount),
+  };
+}
+
+function withUnreservedUsage(
+  ledger: BudgetAccountSummary,
+  usage: UnreservedRunUsage,
+): BudgetAccountSummary {
+  const limit = parseMicroUsd(ledger.limitUsd, "account_limit");
+  const reserved = parseMicroUsd(ledger.reservedUsd, "account_reserved");
+  const settled = parseMicroUsd(ledger.settledUsd, "account_settled") +
+    parseMicroUsd(usage.costUsd, "unreserved_usage_cost");
+  const available = limit > reserved + settled
+    ? limit - reserved - settled
+    : 0n;
+  return {
+    ...ledger,
+    settledUsd: formatMicroUsd(settled),
+    availableUsd: formatMicroUsd(available),
+    unknownCount: ledger.unknownCount + usage.unknownCount,
+  };
+}
+
+export function runBudgetWithUnreservedUsage(
+  ledger: BudgetAccountSummary | null,
+  runId: string,
+  limitUsd: string,
+  usage: UnreservedRunUsage,
+): RunBudgetSummary {
+  if (ledger === null && usage.recordCount === 0) {
+    return emptySummary(runId, limitUsd);
+  }
+  const base = ledger ?? {
+    ...emptySummary(runId, limitUsd).run,
+    unknownCount: 0,
+  };
+  return {
     installation: null,
-    run: accountSummary(runAccount, Number(runAccount.unknownCount)),
+    run: withUnreservedUsage(base, usage),
   };
 }
 

@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { InlineLink } from "@/components/ui/inline-link";
 import { Notice } from "../../components/page-layout.tsx";
 import { PageHero } from "@/components/ui/page-hero";
@@ -109,8 +110,8 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
       replace: true,
     });
   };
-  const rows: readonly LibraryEntry[] =
-    list.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows: LibraryEntry[] = list.data?.pages.flatMap((page) => page.items) ??
+    [];
   const section = path.split("/")[2];
   const sectionName = (value: string) =>
     isSection(value)
@@ -205,6 +206,33 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
         </InlineLink>
       )
       : <span className="text-sm">{entry.name}</span>;
+  const columns: DataTableColumn<LibraryEntry>[] = [
+    {
+      id: "name",
+      header: translate("files.table.name"),
+      width: "46%",
+      cell: name,
+    },
+    {
+      id: "kind",
+      header: translate("files.table.kind"),
+      cell: kindName,
+    },
+    {
+      id: "added",
+      header: translate("files.library.added"),
+      cell: (entry) => (
+        <>
+          {entry.createdAt === null ? null : (
+            <span className="md:hidden">
+              {translate("files.library.addedOn", { date: added(entry) })}
+            </span>
+          )}
+          <span className="max-md:hidden">{added(entry)}</span>
+        </>
+      ),
+    },
+  ];
   const refused = list.isError && refuses(list.error);
   const missing = list.isError && list.error.kind === "problem" &&
     list.error.problem.status === 404;
@@ -374,69 +402,13 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : (
             <div className="flex flex-col gap-4">
-              {phone
-                ? (
-                  <ul
-                    className="m-0 flex list-none flex-col divide-y divide-border p-0"
-                    aria-label={translate("files.table.caption")}
-                  >
-                    {rows.map((entry) => (
-                      <li
-                        key={entry.path}
-                        className="flex min-w-0 flex-col gap-1 py-3"
-                      >
-                        <div className="min-w-0 text-sm font-medium break-words">
-                          {name(entry)}
-                        </div>
-                        <p className="m-0 text-xs text-muted-foreground">
-                          {[
-                            kindName(entry),
-                            entry.createdAt === null
-                              ? ""
-                              : translate("files.library.addedOn", {
-                                date: added(entry),
-                              }),
-                          ].filter((part) => part !== "").join(" · ")}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )
-                : (
-                  <table className="w-full border-collapse text-sm">
-                    <caption className="sr-only">
-                      {translate("files.table.caption")}
-                    </caption>
-                    <thead>
-                      <tr className="border-b border-border text-left text-muted-foreground">
-                        <th
-                          scope="col"
-                          className="w-[46%] py-2 pr-4 font-medium"
-                        >
-                          {translate("files.table.name")}
-                        </th>
-                        <th scope="col" className="py-2 pr-4 font-medium">
-                          {translate("files.table.kind")}
-                        </th>
-                        <th scope="col" className="py-2 font-medium">
-                          {translate("files.library.added")}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((entry) => (
-                        <tr
-                          key={entry.path}
-                          className="border-b border-border last:border-b-0"
-                        >
-                          <td className="py-2 pr-4">{name(entry)}</td>
-                          <td className="py-2 pr-4">{kindName(entry)}</td>
-                          <td className="py-2">{added(entry)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
+              <DataTable
+                caption={translate("files.table.caption")}
+                captionHidden
+                columns={columns}
+                getRowKey={(entry) => entry.path}
+                rows={rows}
+              />
               {list.hasNextPage
                 ? (
                   <Button

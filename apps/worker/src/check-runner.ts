@@ -101,7 +101,9 @@ import {
   browserSpecsNotRunNotice,
   browserSpecsOverLimitNotice,
   type BrowserSpecRunner,
-  selectChangedBrowserSpecs,
+  browserSpecStatusReport,
+  browserSpecVerdicts,
+  planBrowserSpecs,
 } from "./check-browser-specs.ts";
 import {
   type CheckLaunch,
@@ -123,6 +125,10 @@ import {
   checkoutScriptPresence,
   isGonePnpmScript,
 } from "./check-script-presence.ts";
+import {
+  CHECK_SETUP_FAILURE_CODE,
+  findSetupFailure,
+} from "./check-setup-failure.ts";
 import {
   enforceWorkerFixedPolicy,
   type ExecutionOutcome,
@@ -156,6 +162,28 @@ const CHECK_ATTEMPT_SCOPE: AttemptScope = Object.freeze({
   unsafeRootCode: "CHECK_ATTEMPT_ROOT_UNSAFE",
 });
 const CHECK_FAULT_TITLE = "The check executor could not run the checks";
+
+export function setupFailureOutcome(failure: string): ExecutionOutcome {
+  return harnessFault(
+    CHECK_SETUP_FAILURE_CODE,
+    `The check worktree failed during environment setup (${failure}), not in the code under test. Another attempt can run.`,
+    503,
+    true,
+    CHECK_FAULT_TITLE,
+  );
+}
+
+function setupFailureOf(run: CommandRun): string | undefined {
+  if (
+    run.kind !== "finished" || run.breach !== null || run.signal !== null ||
+    run.code === 0
+  ) return undefined;
+  const decoder = new TextDecoder();
+  const decoded = [run.stdout, run.stderr].map((tail) =>
+    decoder.decode(tail.bytes())
+  ).join("\n");
+  return findSetupFailure(decoded);
+}
 /**
  * What a check attempt's context index says the step is for.
  *
@@ -438,7 +466,7 @@ function safeSegment(value: string | undefined): value is string {
 }
 
 /** The last bytes of a stream, bounded; the head is dropped as new bytes arrive. */
-class TailBuffer {
+export class TailBuffer {
   #chunks: Uint8Array[] = [];
   #size = 0;
   #truncated = false;
@@ -477,7 +505,7 @@ class TailBuffer {
   }
 }
 
-type CommandRun =
+export type CommandRun =
   | { readonly kind: "not_started" }
   | {
     readonly kind: "aborted";
@@ -642,41 +670,47 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
   }
 }
 
-/**
- * Script that answers whether an argv0 names something runnable, run through
- * the same launcher as the command. The worker's file grants are an exact list,
- * so a file lookup from the worker would throw PermissionDenied for every tool.
- */
-const RESOLVE_SCRIPT = [
+const TEMP_UNUSABLE_EXIT_CODE = 73;
+
+const PREFLIGHT_SCRIPT = [
   'case "$1" in',
-  '  */*) [ -f "$1" ] && [ -x "$1" ] ;;',
-  '  *) found=$(command -v "$1") && [ "${found#/}" != "$found" ] ;;',
+  '  */*) [ -f "$1" ] && [ -x "$1" ] || exit 1 ;;',
+  '  *) found=$(command -v "$1") && [ "${found#/}" != "$found" ] || exit 1 ;;',
   "esac",
+  'probe=$(/usr/bin/mktemp -d "$TMPDIR/bakery-probe.XXXXXX") &&',
+  '  : > "$probe/file" &&',
+  '  /bin/rm -rf "$probe" ||',
+  `  exit ${TEMP_UNUSABLE_EXIT_CODE}`,
 ].join("\n");
 
-/**
- * Asks the launcher whether `argv0` names a runnable tool on the child's PATH
- * or worktree. Returns the abort teardown when the attempt was canceled.
- */
-async function toolResolves(
+type Preflight =
+  | "ready"
+  | "tool_missing"
+  | "temp_unusable"
+  | { readonly teardown: HarnessGroupTeardown | "not-needed" };
+
+async function preflightCommand(
   argv0: string,
   command: Omit<CommandOptions, "argv" | "outputLimitBytes" | "tailBytes">,
   limits: CheckRunnerLimits,
-): Promise<
-  boolean | { readonly teardown: HarnessGroupTeardown | "not-needed" }
-> {
-  if (argv0.startsWith("-")) return false;
+): Promise<Preflight> {
+  if (argv0.startsWith("-")) return "tool_missing";
   const probe = await runCommand({
     ...command,
-    argv: ["/bin/sh", "-c", RESOLVE_SCRIPT, "sh", argv0],
+    argv: ["/bin/sh", "-c", PREFLIGHT_SCRIPT, "sh", argv0],
     deadlineMs: limits.probeMs,
     outputLimitBytes: 4_096,
     tailBytes: 1,
     output: undefined,
   });
   if (probe.kind === "aborted") return { teardown: probe.teardown };
-  return probe.kind === "finished" && probe.code === 0 &&
-    probe.signal === null && probe.breach === null;
+  if (
+    probe.kind !== "finished" || probe.signal !== null || probe.breach !== null
+  ) return "tool_missing";
+  if (probe.code === 0) return "ready";
+  return probe.code === TEMP_UNUSABLE_EXIT_CODE
+    ? "temp_unusable"
+    : "tool_missing";
 }
 
 function redactText(text: string, secrets: readonly string[]): string {
@@ -703,7 +737,7 @@ function evidenceJson(value: unknown): string {
   );
 }
 
-type Observed = {
+export type Observed = {
   readonly result: CheckResult;
   readonly reason: CheckReason;
   readonly exitCode: number | null;
@@ -751,6 +785,36 @@ function observedFrom(
     result: "failed",
     reason: "exit_nonzero",
     exitCode: run.code >= 1 && run.code <= 255 ? run.code : null,
+  };
+}
+
+export function observedWithSetup(
+  run: Extract<CommandRun, { kind: "finished" }>,
+  allowed: readonly string[],
+): Observed {
+  const observed = observedFrom(run);
+  if (setupFailureOf(run) === undefined) {
+    return withBlockedHosts(observed, allowed);
+  }
+  return {
+    ...observed,
+    result: "unavailable",
+    reason: "setup_failed",
+    exitCode: null,
+  };
+}
+
+export function reportedOutcome(
+  { result, reason, exitCode, durationMs }: Observed,
+): Pick<
+  CheckObservation,
+  "result" | "reason" | "exitCode" | "durationMs"
+> {
+  return {
+    result,
+    reason,
+    exitCode,
+    durationMs: result === "unavailable" ? 0 : durationMs,
   };
 }
 
@@ -882,7 +946,10 @@ async function executeCheck(
         500,
       );
     }
-    throw error;
+    if (signal.aborted) return provenCanceledOutcome();
+    return setupFailureOutcome(
+      error instanceof Error ? error.message : String(error),
+    );
   }
   // Before the worktree and before any process: a step that starts with some of
   // its inputs cannot tell which ones are missing, so seeding either completes
@@ -1115,7 +1182,7 @@ async function executeCheck(
         }
         try {
           const probe = () =>
-            toolResolves(argv[0]!, {
+            preflightCommand(argv[0]!, {
               cwd: layout.worktree,
               launch: session?.launch,
               environment,
@@ -1131,19 +1198,23 @@ async function executeCheck(
                 Math.max(1, Math.floor(remainingMs())),
               ),
             });
-          let resolved = await probe();
-          if (resolved === false && !signal.aborted && remainingMs() > 0) {
+          let preflight = await probe();
+          if (
+            preflight === "tool_missing" && !signal.aborted && remainingMs() > 0
+          ) {
             await markStartRetry(
               output,
               `the ${planned.checkId} tool was not found`,
             );
-            resolved = await probe();
+            preflight = await probe();
           }
-          if (typeof resolved === "object") {
-            return harnessCanceledOutcome(resolved.teardown);
+          if (typeof preflight === "object") {
+            return harnessCanceledOutcome(preflight.teardown);
           }
-          if (!resolved) {
+          if (preflight === "tool_missing") {
             observed = notRun("tool_missing");
+          } else if (preflight === "temp_unusable") {
+            observed = notRun("setup_failed");
           } else {
             const ruleEnvironment: Record<string, string> =
               planned.ruleKey !== null && planned.ruleOptions !== null
@@ -1232,7 +1303,7 @@ async function executeCheck(
               run.teardown.status === "unconfirmed"
             ) return harnessTeardownFault("CHECK", run.teardown);
             observed = run.kind === "finished"
-              ? withBlockedHosts(observedFrom(run), hosts)
+              ? observedWithSetup(run, hosts)
               : notRun("command_not_started");
             if (
               followUpArgv !== null && run.kind === "finished" &&
@@ -1261,10 +1332,7 @@ async function executeCheck(
                 observed = notRun("command_not_started");
               }
               if (extra.kind === "finished") {
-                const extraObserved = withBlockedHosts(
-                  observedFrom(extra),
-                  hosts,
-                );
+                const extraObserved = observedWithSetup(extra, hosts);
                 observed = {
                   ...extraObserved,
                   durationMs: observed.durationMs + extraObserved.durationMs,
@@ -1492,11 +1560,20 @@ async function executeCheck(
                 }
               }
             }
-            const browserSelection = lane === undefined ||
+            const plannedBrowserSpecs = lane === undefined ||
                 browserSpecsHandled || typeof changed !== "object" ||
                 changed === null
               ? null
-              : selectChangedBrowserSpecs(changed);
+              : await planBrowserSpecs({
+                worktree: layout.worktree,
+                changed,
+                gitMs: limits.gitMs,
+                signal,
+              });
+            if (plannedBrowserSpecs === "aborted") {
+              return provenCanceledOutcome();
+            }
+            const browserSelection = plannedBrowserSpecs;
             const browserSpecs = browserSelection?.run ?? [];
             if (browserSpecs.length > 0) browserSpecsHandled = true;
             const browser = browserSpecs.length === 0 ||
@@ -1561,6 +1638,17 @@ async function executeCheck(
                   browserSelection!.skipped > 0
                     ? browserSpecsOverLimitNotice(browserSelection!.skipped)
                     : ""
+                }${
+                  browserSpecStatusReport(
+                    browserSpecVerdicts(
+                      [
+                        ...(Array.isArray(changed) ? changed : []),
+                        ...browserSpecs,
+                      ],
+                      browser,
+                      options.browserSpecs !== undefined,
+                    ),
+                  )
                 }`,
               );
               await output?.write("stdout", report);
@@ -1652,10 +1740,7 @@ async function executeCheck(
         checkId: planned.checkId,
         kind: "command",
         ruleKey: planned.ruleKey,
-        result: observed.result,
-        reason: observed.reason,
-        exitCode: observed.exitCode,
-        durationMs: observed.durationMs,
+        ...reportedOutcome(observed),
         outputDigest,
         evidence,
         ...(observed.blockedHosts === undefined

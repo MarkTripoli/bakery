@@ -75,6 +75,9 @@ test("concurrent requests for one key share a single fetch", async () => {
     };
     const first = cache.read(key, build, open);
     const second = cache.read(key, build, open);
+    while (counter.calls === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
     finish(new Uint8Array([1, 2]));
     assertEquals([...await first], [1, 2]);

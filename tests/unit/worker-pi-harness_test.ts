@@ -22,6 +22,7 @@ import {
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
 import type { ReadAttemptContext } from "../../apps/worker/src/harness-context.ts";
+import { SPEND_LIMIT_FAULT_CODE } from "../../apps/worker/src/harness-freeform.ts";
 import {
   createPiHarnessExecutor,
   type PiHarnessControl,
@@ -128,6 +129,8 @@ async function fakePi(
     | "reference"
     | "secret"
     | "no-change"
+    | "timeout"
+    | "timeout-bare"
     | "long-line" = "complete",
 ): Promise<
   { executable: string; argsPath: string; envPath: string; promptPath: string }
@@ -180,7 +183,7 @@ while IFS= read -r line; do
       printf '%s\\n' '{"id":"'"$id"'","type":"response","command":"get_state","success":true,"data":{"sessionId":"${SESSION_ID}","sessionFile":"session.jsonl","model":{"provider":"fake-provider","id":"fake-model"}}}'
       ;;
     *'"type":"prompt"'*)
-      if [ '${mode}' != 'no-change' ] && [ '${mode}' != 'parse' ] && [ '${mode}' != 'overflow' ]; then
+      if [ '${mode}' != 'no-change' ] && [ '${mode}' != 'timeout-bare' ] && [ '${mode}' != 'parse' ] && [ '${mode}' != 'overflow' ]; then
         printf 'changed\\n' >> "$PWD/notes.txt"
       fi
       if [ '${mode}' = 'control' ]; then
@@ -204,6 +207,12 @@ while IFS= read -r line; do
         printf '%s\\n' "$line" >> '${promptPath}'
         printf '%s\\n' '{"id":"'"$id"'","type":"response","command":"prompt","success":true,"data":{"disposition":"started"}}'
         printf '%s\\n' '{\"type\":\"agent_start\"}'
+        if [ '${mode}' = 'timeout' ]; then
+          printf '%s\\n' '${PI_STDOUT_SECRET}' >> "$PWD/leak.txt"
+        fi
+        if [ '${mode}' = 'timeout' ] || [ '${mode}' = 'timeout-bare' ]; then
+          continue
+        fi
         if [ '${mode}' = 'overflow' ]; then
           printf '%s\\n' '{\"type\":\"message_start\",\"message\":{\"role\":\"assistant\",\"content\":[]}}'
           chunk=$(printf '%060000d' 0 | tr '0' a)
@@ -290,6 +299,68 @@ test("Pi completes an outlined phase that makes no repository changes", async ()
   assertEquals(outcome.status, "completed");
 });
 
+async function timedOutPi(
+  mode: "timeout" | "timeout-bare",
+  redactionSecrets?: readonly string[],
+) {
+  const scratch = await prepareScratchRepository("bakery-pi-timeout-");
+  const fake = await fakePi(scratch.dir, mode);
+  const requests: {
+    artifactType: string;
+    mediaType: string;
+    subjectHeadSha?: string | null;
+  }[] = [];
+  const outcome = await executorFor(
+    scratch.dir,
+    fake.executable,
+    `${scratch.dir}/worker-state`,
+    { timeLimitMs: 1_000, redactionSecrets, requests },
+  ).execute(await assignment(scratch.dir), new AbortController().signal);
+  assertEquals(outcome.status, "failed");
+  if (outcome.status !== "failed") throw new Error("unreachable");
+  return {
+    scratch,
+    requests,
+    fault: outcome.fault as Record<string, unknown>,
+  };
+}
+
+test("Pi keeps a timed-out run's changes as the step's candidate", async () => {
+  const { scratch, requests, fault } = await timedOutPi("timeout");
+  assertEquals(fault.code, "PI_HARNESS_TIMEOUT");
+  assertEquals(fault.retryable, true);
+  assertEquals(
+    requests.map((request) => request.artifactType),
+    ["patch", "other"],
+  );
+  assertEquals(requests[1].mediaType, "application/x-git-bundle");
+  const kept = requests[0].subjectHeadSha;
+  assert(typeof kept === "string" && kept.length === 40);
+  assert(String(fault.detail).includes(kept));
+  assertStringIncludes(
+    await gitText(scratch.dir, ["show", `${kept}:notes.txt`]),
+    "changed",
+  );
+});
+
+test("Pi records no candidate when a timed-out run changed nothing", async () => {
+  const { requests, fault } = await timedOutPi("timeout-bare");
+  assertEquals(fault.code, "PI_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 0);
+  assertEquals(fault.keptWork, undefined);
+});
+
+test("Pi refuses to keep timed-out work that holds a configured secret", async () => {
+  const { scratch, requests, fault } = await timedOutPi("timeout", [
+    PI_STDOUT_SECRET,
+  ]);
+  assertEquals(fault.code, "PI_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 0);
+  assertEquals(fault.keptWork, undefined);
+  assertFalse(JSON.stringify(fault).includes(PI_STDOUT_SECRET));
+  assertEquals(await gitText(scratch.dir, ["status", "--porcelain"]), "");
+});
+
 function executorFor(
   worktree: string,
   fakeExecutable: string,
@@ -301,17 +372,28 @@ function executorFor(
     readonly registerControl?: (control: PiHarnessControl | undefined) => void;
     readonly readAttemptContext?: ReadAttemptContext;
     readonly model?: string;
+    readonly redactionSecrets?: readonly string[];
+    readonly requests?: {
+      artifactType: string;
+      mediaType: string;
+      subjectHeadSha?: string | null;
+    }[];
   } = {},
 ) {
   return createPiHarnessExecutor({
     model: options.model,
-    publishFor: () => async (request) => ({
-      artifactId: crypto.randomUUID(),
-      versionId: crypto.randomUUID(),
-      sha256: await sha256Hex(request.bytes),
-    }),
+    publishFor: () => async (request) => {
+      options.requests?.push(request);
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
     repositoryFor: () => worktree,
     piExecutable: fakeExecutable,
+    timeLimitMs: options.timeLimitMs,
+    redactionSecrets: options.redactionSecrets,
     stateDir,
     piAgentSourceDir: options.piAgentSourceDir ??
       syntheticAuthSource("auth.json"),
@@ -1312,6 +1394,13 @@ function freeformResult(
   return outcome.result as { sessionId: string; status: string };
 }
 
+function spendLimitFaultCode(
+  outcome: Awaited<ReturnType<typeof freeformRun>>["outcome"],
+): string {
+  assertEquals(outcome.status, "failed");
+  return (outcome as unknown as { fault: { code: string } }).fault.code;
+}
+
 test("Pi gives the model the pinned skills on agent.freeform", async () => {
   const run = await freeformRun(
     [turn("done"), settled].join("\n"),
@@ -1469,14 +1558,14 @@ test("Pi freeform stops a session over its cost limit, priced or by tokens", asy
     { maxCostUsd: 1 },
     20_000,
   );
-  assertEquals(freeformResult(priced.outcome).status, "failed");
+  assertEquals(spendLimitFaultCode(priced.outcome), SPEND_LIMIT_FAULT_CODE);
   assertStringIncludes(priced.published[0], "limit of 1 USD");
   const unpriced = await freeformRun(
     [turn("tokens", '{"totalTokens":1000000}'), "sleep 60"].join("\n"),
     { maxCostUsd: 1 },
     20_000,
   );
-  assertEquals(freeformResult(unpriced.outcome).status, "failed");
+  assertEquals(spendLimitFaultCode(unpriced.outcome), SPEND_LIMIT_FAULT_CODE);
   assertStringIncludes(unpriced.published[0], "limit of 1 USD");
 });
 

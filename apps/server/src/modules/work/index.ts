@@ -26,7 +26,10 @@ import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { createReferenceSearchHandler } from "./reference-search.ts";
 import type { TrackerReaders } from "./reference-reader.ts";
 import type { RunStartBase } from "../projects/base-refresh.ts";
+import type { ConnectedRepositoryDependencies } from "../projects/connected-source.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
+import { listTaskModels } from "./task-models.ts";
+import { createTaskTranscriptHandler } from "../conversation/transcript.ts";
 import {
   readTaskPreview,
   startTaskPreview,
@@ -52,6 +55,7 @@ export function createWorkTaskHandlers(
     blobStore?: OrganizationBlobStore;
     trackerReaders?: TrackerReaders;
     runStartBase?: RunStartBase;
+    connectedRepositories?: ConnectedRepositoryDependencies;
   } = {},
 ) {
   return {
@@ -82,7 +86,7 @@ export function createWorkTaskHandlers(
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
-    ...runsCreatePrepare(options.runStartBase),
+    ...runsCreatePrepare(options.runStartBase, options.connectedRepositories),
     previewGet: readTaskPreview,
     previewStart: startTaskPreview,
     previewStop: stopTaskPreview,
@@ -95,16 +99,28 @@ export function createWorkTaskHandlers(
       context: Parameters<typeof saveTaskTarget>[0],
       input: Parameters<typeof saveTaskTarget>[1],
     ) => saveTaskTarget(context, input, options.blobStore),
+    modelsList: listTaskModels,
+    transcriptList: createTaskTranscriptHandler(secret),
     sync: createSyncQueryHandler(secret),
   };
 }
 
-function runsCreatePrepare(runStartBase: RunStartBase | undefined) {
-  if (runStartBase === undefined) return {};
+function runsCreatePrepare(
+  runStartBase: RunStartBase | undefined,
+  connected: ConnectedRepositoryDependencies | undefined,
+) {
+  if (runStartBase === undefined && connected === undefined) return {};
   return {
     runsCreatePrepare: (
       context: Parameters<typeof prepareRunBaseRefresh>[0],
       input: Parameters<typeof prepareRunBaseRefresh>[1],
-    ) => prepareRunBaseRefresh(context, input, runStartBase),
+    ) =>
+      prepareRunBaseRefresh(
+        context,
+        input,
+        runStartBase,
+        undefined,
+        connected,
+      ),
   };
 }

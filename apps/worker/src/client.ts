@@ -6,6 +6,12 @@ import {
 } from "./account-folders.ts";
 import { fitFaultText } from "./fault-text.ts";
 import {
+  CONTROL_PLANE_RETRY_WINDOW_MS,
+  type ControlPlaneRetryTiming,
+  retryWhileUnavailable,
+  sleepUnlessAborted,
+} from "./control-plane-retry.ts";
+import {
   type RepositoryInspectionSourceChunk,
   RepositoryInspectionSourceChunkSchema,
 } from "../../../packages/contracts/src/repository-inspection.ts";
@@ -79,7 +85,7 @@ export type WorkerArtifactPublishRequest = {
   workerSessionId: string;
   workerSessionGeneration: string;
   idempotencyKey: string;
-  artifactType: "plan" | "patch" | "check" | "other";
+  artifactType: "plan" | "patch" | "check" | "design" | "image" | "other";
   mediaType: string;
   name: string;
   bytes: Uint8Array;
@@ -250,6 +256,7 @@ type RequestOptions = {
   requireNoStore?: boolean;
   maxResponseBytes?: number;
   timeoutMs?: number;
+  rideOutRestart?: boolean | "unreached-server-only";
 };
 /**
  * One pinned input as the attempt-context route serves it.
@@ -436,6 +443,9 @@ export class WorkerRequestError extends Error {
   readonly serverProblem: boolean;
   readonly kindRefusal: string | undefined;
   readonly reason: string | undefined;
+  readonly issues: string | undefined;
+  readonly requestId: string | undefined;
+  readonly serverUnreached: boolean;
 
   constructor(
     code: string,
@@ -446,6 +456,9 @@ export class WorkerRequestError extends Error {
       serverProblem?: boolean;
       kindRefusal?: string;
       reason?: string;
+      issues?: string;
+      requestId?: string;
+      serverUnreached?: boolean;
     },
   ) {
     super(code);
@@ -457,7 +470,59 @@ export class WorkerRequestError extends Error {
     this.serverProblem = options?.serverProblem ?? false;
     this.kindRefusal = options?.kindRefusal;
     this.reason = options?.reason;
+    this.issues = options?.issues;
+    this.requestId = options?.requestId;
+    this.serverUnreached = options?.serverUnreached ?? false;
   }
+}
+
+function isControlPlaneUnavailable(error: unknown): boolean {
+  return error instanceof WorkerRequestError &&
+    (error.status === 503 || error.code === "WORKER_NETWORK_ERROR" ||
+      error.code === "WORKER_REQUEST_DEADLINE");
+}
+
+const SERVER_UNREACHED_HEADER = "X-Bakery-Server-Unreached";
+
+function isServerUnreached(error: unknown): boolean {
+  return error instanceof WorkerRequestError && error.serverUnreached;
+}
+
+export const ASSIGNMENT_INVALID_CODE = "WORKER_RESPONSE_ASSIGNMENT_INVALID";
+
+export class WorkerAssignmentUnreadableError extends WorkerRequestError {
+  readonly attemptId: string | undefined;
+  readonly lease: { leaseToken: string; fence: string } | undefined;
+
+  constructor(
+    attemptId: string | undefined,
+    lease?: { leaseToken: string; fence: string },
+  ) {
+    super(ASSIGNMENT_INVALID_CODE, null, false);
+    this.name = "WorkerAssignmentUnreadableError";
+    this.attemptId = attemptId;
+    this.lease = lease;
+  }
+}
+
+function leaseOf(
+  value: unknown,
+): { leaseToken: string; fence: string } | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { leaseToken, fence } = value as {
+    leaseToken?: unknown;
+    fence?: unknown;
+  };
+  if (typeof leaseToken !== "string" || typeof fence !== "string") {
+    return undefined;
+  }
+  return { leaseToken, fence };
+}
+
+function attemptIdOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const attemptId = (value as { attemptId?: unknown }).attemptId;
+  return typeof attemptId === "string" ? attemptId : undefined;
 }
 
 function requireOutputBinding(
@@ -596,6 +661,8 @@ const PROBLEM_LOG_PARAMS_BYTES = 800;
 const PROBLEM_LOG_ROUTE_BYTES = 512;
 const PROBLEM_LOG_CODE_BYTES = 160;
 const PROBLEM_LOG_REQUEST_ID_BYTES = 128;
+const PROBLEM_LOG_ISSUES_BYTES = 800;
+const PROBLEM_LOG_ISSUES_ITEMS = 8;
 const PROBLEM_ENCODER = new TextEncoder();
 
 function boundedProblemText(
@@ -700,9 +767,11 @@ function problemDiagnostic(
   ) {
     params = "[TRUNCATED]";
   }
+  const issues = issueSummaryOf(problem, secrets);
   return JSON.stringify({
     component: "worker-client",
     event: "problem_response",
+    ...(issues === undefined ? {} : { issues }),
     route: boundedProblemText(route, PROBLEM_LOG_ROUTE_BYTES, secrets) ?? "",
     status,
     code: boundedProblemText(code, PROBLEM_LOG_CODE_BYTES, secrets) ?? "",
@@ -719,6 +788,37 @@ function problemDiagnostic(
       secrets,
     ),
   });
+}
+
+function issueLine(issue: unknown): string {
+  const { path, message } = (issue ?? {}) as {
+    path?: unknown;
+    message?: unknown;
+  };
+  const field = Array.isArray(path) ? path.join(".") : "";
+  const rule = PROBLEM_SECRET_FIELD.test(field)
+    ? "[REDACTED]"
+    : typeof message === "string"
+    ? message
+    : "Invalid value";
+  return field === "" ? rule : `${field}: ${rule}`;
+}
+
+function issueSummaryOf(
+  problem: Record<string, unknown>,
+  secrets: readonly string[],
+): string | undefined {
+  if (!Array.isArray(problem.issues) || problem.issues.length === 0) {
+    return undefined;
+  }
+  const lines = problem.issues.slice(0, PROBLEM_LOG_ISSUES_ITEMS).map(
+    issueLine,
+  );
+  return boundedProblemText(
+    lines.join("; "),
+    PROBLEM_LOG_ISSUES_BYTES,
+    secrets,
+  ) ?? undefined;
 }
 
 const PROBLEM_REASON = /^[a-z][a-z0-9_]{0,63}$/;
@@ -819,6 +919,12 @@ async function throwWorkerHttpError(
       serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED",
       kindRefusal: kindRefusalOf(problem, secrets),
       reason: problemReason(problem) ?? undefined,
+      issues: issueSummaryOf(problem, secrets),
+      requestId: boundedProblemText(
+        problem.requestId,
+        PROBLEM_LOG_REQUEST_ID_BYTES,
+        secrets,
+      ) ?? undefined,
     },
   );
 }
@@ -826,6 +932,7 @@ function unversionedResponseError(
   status: number,
   protocolHeader: string | null,
   diagnostic: string | undefined,
+  serverUnreached = false,
 ): WorkerRequestError {
   const serverFailure = protocolHeader === null && status >= 500;
   return new WorkerRequestError(
@@ -833,6 +940,7 @@ function unversionedResponseError(
     status,
     serverFailure,
     diagnostic,
+    { serverUnreached: serverFailure && serverUnreached },
   );
 }
 
@@ -1043,6 +1151,7 @@ export class WorkerApiClient {
   private readonly requestTimeoutMs: number;
   private readonly logProblem: (message: string) => void;
   private readonly lifecycleController = new AbortController();
+  private readonly retryTiming: ControlPlaneRetryTiming;
 
   constructor(options: {
     baseUrl: string;
@@ -1050,7 +1159,15 @@ export class WorkerApiClient {
     fetcher?: Fetcher;
     requestTimeoutMs?: number;
     logger?: (message: string) => void;
+    sleep?: ControlPlaneRetryTiming["sleep"];
+    now?: ControlPlaneRetryTiming["now"];
+    retryWindowMs?: number;
   }) {
+    this.retryTiming = {
+      sleep: options.sleep ?? sleepUnlessAborted,
+      now: options.now ?? (() => performance.now()),
+      windowMs: options.retryWindowMs ?? CONTROL_PLANE_RETRY_WINDOW_MS,
+    };
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.credential = options.credential;
     this.fetcher = options.fetcher || fetch;
@@ -1066,10 +1183,39 @@ export class WorkerApiClient {
     this.lifecycleController.abort();
   }
 
-  private async request<T>(
+  private rideOutRestart<T>(
+    signal: AbortSignal | undefined,
+    call: () => Promise<T>,
+    isUnavailable: (error: unknown) => boolean = isControlPlaneUnavailable,
+  ): Promise<T> {
+    const lifecycle = this.lifecycleController.signal;
+    return retryWhileUnavailable(call, {
+      ...this.retryTiming,
+      isUnavailable,
+      signal: signal ? AbortSignal.any([lifecycle, signal]) : lifecycle,
+    });
+  }
+
+  private request<T>(
     method: string,
     path: string,
     options: RequestOptions = {},
+  ): Promise<WorkerResponse<T | null>> {
+    const once = () => this.requestOnce<T>(method, path, options);
+    if (!options.rideOutRestart) return once();
+    return this.rideOutRestart(
+      options.signal,
+      once,
+      options.rideOutRestart === "unreached-server-only"
+        ? isServerUnreached
+        : isControlPlaneUnavailable,
+    );
+  }
+
+  private async requestOnce<T>(
+    method: string,
+    path: string,
+    options: RequestOptions,
   ): Promise<WorkerResponse<T | null>> {
     if (options.authenticated && !this.credential) {
       throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
@@ -1151,6 +1297,7 @@ export class WorkerApiClient {
           response.status,
           protocolHeader,
           diagnostic,
+          response.headers.get(SERVER_UNREACHED_HEADER) === "true",
         );
       }
       if (options.requireNoStore && !hasNoStore(response)) {
@@ -1639,14 +1786,27 @@ export class WorkerApiClient {
       signal,
       successStatuses: [200, 204],
     });
-    return {
-      value: response.value === null ? null : parseResponse(
-        contractSchemas.JobAssignment,
-        response.value,
-        "WORKER_RESPONSE_ASSIGNMENT_INVALID",
-      ),
-      replayed: response.replayed,
-    };
+    if (response.value === null) {
+      return { value: null, replayed: response.replayed };
+    }
+    try {
+      return {
+        value: parseResponse(
+          contractSchemas.JobAssignment,
+          response.value,
+          ASSIGNMENT_INVALID_CODE,
+        ),
+        replayed: response.replayed,
+      };
+    } catch (error) {
+      if (error instanceof WorkerRequestError) {
+        throw new WorkerAssignmentUnreadableError(
+          attemptIdOf(response.value),
+          leaseOf(response.value),
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1672,6 +1832,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
       },
     );
     return parseResponseEnvelope(
@@ -1699,6 +1860,7 @@ export class WorkerApiClient {
         signal,
         successStatuses: [200],
         headers: attemptProofHeaders(proof),
+        rideOutRestart: true,
       },
     );
     return parseResponseEnvelope(
@@ -1775,6 +1937,7 @@ export class WorkerApiClient {
         signal,
         successStatuses: [200],
         headers: attemptProofHeaders(proof),
+        rideOutRestart: "unreached-server-only",
       },
     );
     const wire = parseResponseEnvelope(
@@ -1935,6 +2098,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
         headers: {
           "X-Worker-Lease-Token": proof.leaseToken,
           "X-Worker-Fence": proof.fence,
@@ -1975,6 +2139,7 @@ export class WorkerApiClient {
         successStatuses: [200],
         maxResponseBytes: MAX_CONTEXT_RESPONSE_BYTES,
         timeoutMs: Math.max(this.requestTimeoutMs, CONTEXT_READ_DEADLINE_MS),
+        rideOutRestart: true,
       },
     );
     const read = parseResponse(
@@ -2016,6 +2181,7 @@ export class WorkerApiClient {
         signal,
         successStatuses: [200],
         maxResponseBytes: Math.ceil(range.length / 3) * 4 + 4_096,
+        rideOutRestart: true,
       },
     );
     return {
@@ -2056,6 +2222,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
       },
     );
     return parseResponse(
@@ -2078,6 +2245,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
       },
     );
     return parseResponse(
@@ -2085,6 +2253,71 @@ export class WorkerApiClient {
       response.value,
       "WORKER_RESPONSE_MODEL_KEY_INVALID",
     );
+  }
+
+  async askStepQuestion(
+    attemptId: string,
+    proof: AttemptProof,
+    question: {
+      readonly stepKey: string;
+      readonly prompt: string;
+      readonly options?: readonly { id: string; label: string }[];
+      readonly allowFreeText?: boolean;
+      readonly harnessSessionId?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ questionId: string }> {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/step-questions`,
+      {
+        body: question,
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+        rideOutRestart: "unreached-server-only",
+      },
+    );
+    return parseResponse(
+      contractSchemas.WorkerStepQuestionAsked,
+      response.value,
+      "WORKER_RESPONSE_STEP_QUESTION_INVALID",
+    ) as { questionId: string };
+  }
+
+  async takeStepQuestionReply(
+    attemptId: string,
+    proof: AttemptProof,
+    questionId: string,
+    signal?: AbortSignal,
+  ): Promise<{
+    state: "pending" | "answered" | "taken" | "terminal";
+    answer: { optionId?: string; text?: string } | null;
+    reason: string | null;
+  }> {
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/step-questions/${
+        encodeURIComponent(questionId)
+      }/reply-takes`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+        rideOutRestart: "unreached-server-only",
+      },
+    );
+    return parseResponse(
+      contractSchemas.WorkerStepQuestionReply,
+      response.value,
+      "WORKER_RESPONSE_STEP_QUESTION_REPLY_INVALID",
+    ) as {
+      state: "pending" | "answered" | "taken" | "terminal";
+      answer: { optionId?: string; text?: string } | null;
+      reason: string | null;
+    };
   }
 
   async renewLease(
@@ -2136,6 +2369,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
       },
     );
     return requireOutputBinding(
@@ -2323,6 +2557,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         successStatuses: [200, 201],
+        rideOutRestart: true,
       },
     );
   }
@@ -2347,6 +2582,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         successStatuses: [200],
+        rideOutRestart: true,
       },
     );
     return parseResponseEnvelope(
@@ -2422,7 +2658,17 @@ export class WorkerApiClient {
    * The returned reference is trusted only after its digest equals the digest
    * of the exact bytes sent.
    */
-  async publishArtifact(
+  publishArtifact(
+    attemptId: string,
+    request: WorkerArtifactPublishRequest,
+  ): Promise<ArtifactRef> {
+    return this.rideOutRestart(
+      request.signal,
+      () => this.publishArtifactOnce(attemptId, request),
+    );
+  }
+
+  private async publishArtifactOnce(
     attemptId: string,
     request: WorkerArtifactPublishRequest,
   ): Promise<ArtifactRef> {
@@ -2613,6 +2859,7 @@ export class WorkerApiClient {
         authenticated: true,
         signal,
         requireNoStore: true,
+        rideOutRestart: true,
         headers: {
           [WORKER_SKILL_READ_HEADERS.attemptId]: request.attemptId,
           [WORKER_SKILL_READ_HEADERS.leaseToken]: request.leaseToken,
@@ -2724,16 +2971,44 @@ export class WorkerApiClient {
     }
     const encodedPath = request.file.path.split("/").map(encodeURIComponent)
       .join("/");
-    return await this.requestSkillFile(
-      `/v1/skill-versions/${
-        encodeURIComponent(request.versionId)
-      }/files/${encodedPath}`,
-      request,
+    return await this.rideOutRestart(
       signal,
+      () =>
+        this.requestSkillFile(
+          `/v1/skill-versions/${
+            encodeURIComponent(request.versionId)
+          }/files/${encodedPath}`,
+          request,
+          signal,
+        ),
     );
   }
 
-  async getRepositoryBaseBundle(
+  getRepositoryBaseBundle(
+    attemptId: string,
+    request: {
+      leaseToken: string;
+      fence: string;
+      workerSessionId: string;
+      workerSessionGeneration: string;
+      baseSha: string;
+    },
+    destination: string,
+    signal?: AbortSignal,
+  ): Promise<{ bytes: number }> {
+    return this.rideOutRestart(
+      signal,
+      () =>
+        this.getRepositoryBaseBundleOnce(
+          attemptId,
+          request,
+          destination,
+          signal,
+        ),
+    );
+  }
+
+  private async getRepositoryBaseBundleOnce(
     attemptId: string,
     request: {
       leaseToken: string;
@@ -2862,7 +3137,24 @@ export class WorkerApiClient {
     }
   }
 
-  async getRepositoryMergeBase(
+  getRepositoryMergeBase(
+    attemptId: string,
+    request: {
+      leaseToken: string;
+      fence: string;
+      workerSessionId: string;
+      workerSessionGeneration: string;
+      headSha: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    return this.rideOutRestart(
+      signal,
+      () => this.getRepositoryMergeBaseOnce(attemptId, request, signal),
+    );
+  }
+
+  private async getRepositoryMergeBaseOnce(
     attemptId: string,
     request: {
       leaseToken: string;
@@ -2989,6 +3281,7 @@ export class WorkerApiClient {
       {
         authenticated: true,
         signal,
+        rideOutRestart: true,
         headers: {
           "X-Worker-Lease-Token": request.leaseToken,
           "X-Worker-Fence": request.fence,

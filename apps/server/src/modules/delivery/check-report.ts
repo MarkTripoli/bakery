@@ -10,8 +10,12 @@ import {
   deriveCheckVerdict,
   isCoherentCheckOutcome,
 } from "@bakery/contracts/check-evidence";
-import { StandardError } from "@bakery/contracts/http";
 import { REPOSITORY_RULE_KEYS } from "@bakery/contracts/repository-rules";
+import {
+  fieldIssue,
+  refuseFields,
+  schemaIssues,
+} from "../../platform/refusal.ts";
 import {
   CHECK_POLICY_MISSING_REASON,
   type CheckPins,
@@ -58,6 +62,7 @@ export const COMMAND_CHECK_REASONS: readonly CheckReason[] = Object.freeze([
   "command_missing",
   "unsupported_checker",
   "revision_unavailable",
+  "setup_failed",
   "blocked_host",
   "rule_binding_ambiguous",
   "skipped",
@@ -167,21 +172,24 @@ export const CheckReportSchema = z.object({
 export type CheckReport = z.output<typeof CheckReportSchema>;
 export type CheckReportObservation = CheckReport["observations"][number];
 
-function reject(reason: string): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: { reason },
-  });
+type ReportPath = readonly (string | number)[];
+
+function reject(reason: string, path: ReportPath, message: string): never {
+  return refuseFields([fieldIssue(path, message)], { reason });
 }
 
-function mismatch(): never {
-  return reject(CHECK_OUTPUT_MISMATCH_REASON);
+function mismatch(path: ReportPath, message: string): never {
+  return reject(CHECK_OUTPUT_MISMATCH_REASON, ["result", ...path], message);
 }
 
 /** Parses a result payload into a report, or refuses it as a mismatch. */
 export function parseCheckReport(payload: unknown): CheckReport {
   const parsed = CheckReportSchema.safeParse(payload);
-  if (!parsed.success) mismatch();
+  if (!parsed.success) {
+    refuseFields(schemaIssues(parsed.error, ["result"]), {
+      reason: CHECK_OUTPUT_MISMATCH_REASON,
+    });
+  }
   return parsed.data;
 }
 
@@ -202,58 +210,108 @@ export function expectedVerdict(
   decisions: CheckPins["decisions"] | null | undefined,
 ) {
   if (!decisions || decisions.length === 0) {
-    reject(CHECK_POLICY_MISSING_REASON);
+    reject(
+      CHECK_POLICY_MISSING_REASON,
+      ["job", "checkPolicy"],
+      "the job must hold a check policy with at least one decision",
+    );
   }
   return deriveCheckVerdict(observations, decisions);
 }
 
-/**
- * True when the observation is something a process that really ran, or one the
- * worker could not run, can produce. `passed` needs exit code 0 and `verified`;
- * `failed` never carries `verified`; `unavailable` carries no exit code and no
- * duration; a process reason other than `exit_nonzero` carries no exit code.
- */
-function observationIsCoherent(
+type BrokenRule = Readonly<{
+  field: keyof CheckReportObservation;
+  message: string;
+}>;
+
+function broken(
+  field: keyof CheckReportObservation,
+  message: string,
+): BrokenRule {
+  return { field, message };
+}
+
+function brokenOutcomeRule(
+  { result, reason, exitCode, durationMs }: CheckReportObservation,
+): BrokenRule | null {
+  if (result === "passed") {
+    if (exitCode !== 0) {
+      return broken("exitCode", "must be 0 when result is passed");
+    }
+    if (reason !== "verified") {
+      return broken("reason", "must be verified when result is passed");
+    }
+  } else if (result === "failed") {
+    if (reason === "verified") {
+      return broken("reason", "must not be verified when result is failed");
+    }
+    if (reason === "blocked_host" || reason === "exit_nonzero") {
+      if (exitCode === 0) {
+        return broken("exitCode", `must not be 0 when reason is ${reason}`);
+      }
+    } else if (exitCode !== null) {
+      return broken("exitCode", `must be null when reason is ${reason}`);
+    }
+  } else {
+    if (exitCode !== null) {
+      return broken("exitCode", "must be null when result is unavailable");
+    }
+    if (durationMs !== 0) {
+      return broken("durationMs", "must be 0 when result is unavailable");
+    }
+  }
+  return null;
+}
+
+function brokenObservationRule(
   observation: CheckReportObservation,
   pin: CommandPin,
-): boolean {
-  const { result, reason, exitCode, durationMs } = observation;
+): BrokenRule | null {
+  const { result, reason } = observation;
+  if (observation.kind !== "command") {
+    return broken("kind", "must be command");
+  }
+  if (!COMMAND_CHECK_REASONS.includes(reason)) {
+    return broken("reason", "must be a reason a command can report");
+  }
   if (
-    observation.kind !== "command" ||
-    !COMMAND_CHECK_REASONS.includes(reason) ||
-    !(result === "passed" || result === "failed" || result === "unavailable") ||
-    !isCoherentCheckOutcome(result, reason)
-  ) return false;
-  if (result === "passed") {
-    if (exitCode !== 0 || reason !== "verified") return false;
-  } else if (result === "failed") {
-    if (reason === "verified") return false;
-    if (reason === "blocked_host") {
-      if (exitCode === 0) return false;
-    } else if (
-      reason === "exit_nonzero" ? exitCode === 0 : exitCode !== null
-    ) {
-      return false;
-    }
-  } else if (exitCode !== null || durationMs !== 0) return false;
-  // The binding is a pin: the report names the one enabled rule the server
-  // found, or none; two rules on one command can only be unavailable. An
-  // unreachable revision wins over that per-command property (see
-  // `verifyCheckReport`), so the ambiguous pin also accepts it.
+    !(result === "passed" || result === "failed" || result === "unavailable")
+  ) {
+    return broken("result", "must be passed, failed or unavailable");
+  }
+  if (!isCoherentCheckOutcome(result, reason)) {
+    return broken("reason", `${reason} does not go with result ${result}`);
+  }
+  const outcome = brokenOutcomeRule(observation);
+  if (outcome !== null) return outcome;
   if (
     (reason === "blocked_host") !== (observation.blockedHosts !== undefined)
   ) {
-    return false;
+    return broken(
+      "blockedHosts",
+      "must be present exactly when reason is blocked_host",
+    );
   }
-  if (observation.ruleKey !== pin.ruleKey) return false;
+  if (observation.ruleKey !== pin.ruleKey) {
+    return broken("ruleKey", "must be the rule pinned for this command");
+  }
   if (pin.ambiguous) {
     return result === "unavailable" &&
-      (reason === "rule_binding_ambiguous" ||
-        reason === "revision_unavailable");
+        (reason === "rule_binding_ambiguous" ||
+          reason === "revision_unavailable")
+      ? null
+      : broken(
+        "reason",
+        "must be rule_binding_ambiguous or revision_unavailable when several rules bind the command",
+      );
   }
-  if (reason === "rule_binding_ambiguous") return false;
-  if (reason === "unsupported_checker" && pin.ruleKey === null) return false;
-  return true;
+  if (reason === "rule_binding_ambiguous") {
+    return broken("reason", "needs several rules bound to the command");
+  }
+  if (reason === "unsupported_checker" && pin.ruleKey === null) {
+    return broken("reason", "unsupported_checker needs a bound rule");
+  }
+  return null;
 }
 
 /**
@@ -269,18 +327,38 @@ export function verifyCheckReport(
 ): void {
   const { observations } = report;
   // Exact selection, in input order: no extra, missing, duplicate or foreign id.
-  if (
-    observations.length !== pins.commands.length ||
-    observations.some((observation, index) =>
-      observation.checkId !== pins.commands[index]!.checkId
-    )
-  ) mismatch();
+  if (observations.length !== pins.commands.length) {
+    mismatch(
+      ["observations"],
+      `must hold exactly ${pins.commands.length} observations`,
+    );
+  }
+  const misplaced = observations.findIndex((observation, index) =>
+    observation.checkId !== pins.commands[index]!.checkId
+  );
+  if (misplaced !== -1) {
+    mismatch(
+      ["observations", misplaced, "checkId"],
+      "must be the selected command at this position",
+    );
+  }
   const ids = observations.map(({ checkRunId }) => checkRunId);
+  const repeated = ids.findIndex((id, index) => ids.indexOf(id) !== index);
+  if (repeated !== -1) {
+    mismatch(
+      ["observations", repeated, "checkRunId"],
+      "must be unique within the report",
+    );
+  }
   if (
-    new Set(ids).size !== ids.length ||
     report.checkRunIds.length !== ids.length ||
     report.checkRunIds.some((id, index) => id !== ids[index])
-  ) mismatch();
+  ) {
+    mismatch(
+      ["checkRunIds"],
+      "must list the observation checkRunIds in observation order",
+    );
+  }
   // Precedence shared with the worker (`executeCheck` in check-runner.ts): the
   // worker tries the checkout before it plans any command, so an unreachable
   // revision is a property of the whole attempt and wins over every
@@ -290,28 +368,77 @@ export function verifyCheckReport(
   const unreachable =
     observations.filter(({ reason }) => reason === "revision_unavailable")
       .length;
-  if (unreachable !== 0 && unreachable !== observations.length) mismatch();
+  if (unreachable !== 0 && unreachable !== observations.length) {
+    mismatch(
+      [
+        "observations",
+        observations.findIndex(({ reason }) =>
+          reason !== "revision_unavailable"
+        ),
+        "reason",
+      ],
+      "revision_unavailable must apply to every command or to none",
+    );
+  }
   let total = 0;
   const versions = new Set<string>();
   observations.forEach((observation, index) => {
-    if (!observationIsCoherent(observation, pins.commands[index]!)) mismatch();
+    const rule = brokenObservationRule(observation, pins.commands[index]!);
+    if (rule !== null) {
+      mismatch(["observations", index, rule.field], rule.message);
+    }
     total += observation.durationMs;
-    const { evidence, outputDigest } = observation;
-    if (
-      evidence === null || outputDigest === null ||
-      evidence.sha256 !== outputDigest || versions.has(evidence.versionId)
-    ) reject(CHECK_EVIDENCE_INVALID_REASON);
-    versions.add(evidence.versionId);
+    versions.add(verifiedEvidenceVersion(observation, index, versions));
   });
-  if (!Number.isFinite(windowMs) || total > windowMs) mismatch();
+  if (!Number.isFinite(windowMs) || total > windowMs) {
+    mismatch(
+      ["observations"],
+      `durationMs values must add up to at most ${windowMs}, the age of the attempt in milliseconds`,
+    );
+  }
   const verdict = expectedVerdict(observations, pins.decisions);
+  if (report.allRequired !== verdict.allRequired) {
+    mismatch(["allRequired"], "must follow from the observations and policy");
+  }
   if (
-    report.allRequired !== verdict.allRequired ||
     report.failedCheckIds.length !== verdict.failedCheckIds.length ||
     report.failedCheckIds.some((id, index) =>
       id !== verdict.failedCheckIds[index]
-    ) ||
-    report.headSha !== pins.headSha || report.baseSha !== pins.baseSha ||
-    report.policyDigest !== pins.policyDigest
-  ) mismatch();
+    )
+  ) {
+    mismatch(
+      ["failedCheckIds"],
+      "must list the failed required checkRunIds in observation order",
+    );
+  }
+  for (const field of ["headSha", "baseSha", "policyDigest"] as const) {
+    if (report[field] !== pins[field]) {
+      mismatch([field], "must equal the value pinned for the job");
+    }
+  }
+}
+
+function verifiedEvidenceVersion(
+  { evidence, outputDigest }: CheckReportObservation,
+  index: number,
+  earlier: ReadonlySet<string>,
+): string {
+  const refuse = (path: ReportPath, message: string): never =>
+    reject(
+      CHECK_EVIDENCE_INVALID_REASON,
+      ["result", "observations", index, ...path],
+      message,
+    );
+  if (evidence === null) return refuse(["evidence"], "is required");
+  if (outputDigest === null) return refuse(["outputDigest"], "is required");
+  if (evidence.sha256 !== outputDigest) {
+    return refuse(["evidence", "sha256"], "must equal outputDigest");
+  }
+  if (earlier.has(evidence.versionId)) {
+    return refuse(
+      ["evidence", "versionId"],
+      "must not repeat the evidence of another observation",
+    );
+  }
+  return evidence.versionId;
 }

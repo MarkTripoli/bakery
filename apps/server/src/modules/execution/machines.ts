@@ -10,13 +10,22 @@ import {
   evaluateReadiness,
   isFreshCheck,
   loadHostAgentStates,
+  workerHostStatus,
 } from "@bakery/persistence/machine-readiness";
 import {
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
   WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
 } from "@bakery/persistence";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
-import { cancelOpenMaintenanceOnRevoke } from "./maintenance.ts";
+import {
+  loadReportedToolVersions,
+  loadRepositoryToolRequirements,
+  toolVersionBlockers,
+} from "@bakery/persistence/tool-versions";
+import {
+  ACTIVE_ATTEMPT_STATUSES,
+  cancelOpenMaintenanceOnRevoke,
+} from "./maintenance.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import { replayedJsonCommand } from "./replayed-command.ts";
 import type { AuthVariables } from "../auth/middleware.ts";
@@ -201,6 +210,40 @@ export function noStoreJsonResponse(
   });
 }
 
+export async function signedOutAgentKeysOf(
+  transaction: MachineTransactionClient,
+  hostId: string,
+): Promise<string[]> {
+  const signedOut = await transaction.query<{ agent_key: string }>(
+    `select distinct agent_key
+       from bakery.worker_components
+      where worker_host_id = $1
+        and agent_key is not null
+        and sign_in_state = 'signed_out'
+      order by agent_key`,
+    [hostId],
+  );
+  return signedOut.rows.map((row) => row.agent_key);
+}
+
+const RENEWAL_DEADLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const REPEATED_RENEWAL_DEADLINES = 3;
+
+type RenewalDeadlineRow = { count: number; lastAt: Date };
+
+export function repeatedRenewalDeadlines(
+  rows: readonly RenewalDeadlineRow[],
+  now: Date,
+): { count: number; lastAt: string } | null {
+  const recent = rows.filter((row) =>
+    now.getTime() - row.lastAt.getTime() < RENEWAL_DEADLINE_WINDOW_MS
+  );
+  const count = recent.reduce((total, row) => total + row.count, 0);
+  if (count < REPEATED_RENEWAL_DEADLINES) return null;
+  const lastAt = Math.max(...recent.map((row) => row.lastAt.getTime()));
+  return { count, lastAt: new Date(lastAt).toISOString() };
+}
+
 export async function safeWorkerProjection(
   transaction: MachineTransactionClient,
   hostId: string,
@@ -315,13 +358,28 @@ export async function safeWorkerProjection(
          on task.organization_id = run.organization_id
         and task.id = run.task_id
       where attempt.organization_id = $1 and attempt.worker_host_id = $2
-        and attempt.status in ('leased', 'running', 'canceling', 'quarantined')
+        and attempt.status = any($3::text[])
       group by task.id, task.title
       order by min(attempt.created_at), task.id
       limit 5`,
-    [host.organization_id, host.id],
+    [host.organization_id, host.id, ACTIVE_ATTEMPT_STATUSES],
   );
-  // Same database clock the heartbeat writes, so skew cannot flip stale.
+  const renewalDeadlines = await transaction.query<RenewalDeadlineRow>(
+    `select renewal_deadline_count as count, last_renewal_deadline_at as "lastAt"
+       from bakery.job_attempts
+      where organization_id = $1 and worker_host_id = $2
+        and renewal_deadline_count > 0
+        and last_renewal_deadline_at > $3`,
+    [
+      host.organization_id,
+      host.id,
+      new Date(host.now.getTime() - RENEWAL_DEADLINE_WINDOW_MS),
+    ],
+  );
+  const repeatedDeadlines = repeatedRenewalDeadlines(
+    renewalDeadlines.rows,
+    host.now,
+  );
   const now = host.now;
   const connectivity = connectivityState(host.last_heartbeat_at, now);
   const readiness = evaluateReadiness({
@@ -350,7 +408,11 @@ export async function safeWorkerProjection(
     capabilities: host.capabilities ?? [],
     toolchainVersions: host.toolchain_versions ?? {},
     slots: host.slots,
-    status: host.status,
+    status: workerHostStatus({
+      status: host.status,
+      desiredMode: host.desired_mode,
+      connectivity,
+    }),
     desiredMode: host.desired_mode,
     connectivity,
     readiness: readiness.state,
@@ -409,9 +471,13 @@ export async function safeWorkerProjection(
       }
       : null,
     waitingRunNames: waitingRuns.rows.map((row) => row.title),
+    signedOutAgentKeys: await signedOutAgentKeysOf(transaction, host.id),
     createdAt: iso(host.created_at),
     updatedAt: iso(host.updated_at),
     version: host.version,
+    ...(repeatedDeadlines === null
+      ? {}
+      : { renewalDeadlines: repeatedDeadlines }),
   }) as unknown as Record<string, unknown>;
 }
 
@@ -1040,9 +1106,14 @@ export async function dispatchBlockers(
           projection,
           await hostHoldsModelKey(transaction, organization, workerHostId),
         );
+      const toolBlockers = toolVersionBlockers(
+        await loadRepositoryToolRequirements(transaction, organization),
+        await loadReportedToolVersions(transaction, workerHostId),
+      );
       const response = contractSchemas.DispatchBlockers.parse({
         workerHostId,
         ...projection,
+        failedChecks: [...projection.failedChecks, ...toolBlockers],
         connectivity,
         credentialGeneration: host.credential_generation,
         inventoryRevision: host.inventory_revision,
@@ -1077,6 +1148,26 @@ export async function getWorker(
       return jsonResponse(response, 200, false);
     },
   );
+}
+
+export function resolveWorkerDesiredMode(
+  input: { status?: string | undefined; desiredMode?: string | undefined },
+  hostStatus: string,
+): string | undefined {
+  if (input.status !== undefined && input.desiredMode !== undefined) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  const desiredMode = input.desiredMode ??
+    (input.status === undefined
+      ? undefined
+      : WORKER_UPDATE_STATUS_DESIRED_MODE[input.status] ?? "accepting");
+  if (
+    desiredMode !== undefined && hostStatus === "revoked" &&
+    desiredMode !== "revoked"
+  ) {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
+  return desiredMode;
 }
 
 export async function updateWorker(
@@ -1123,12 +1214,8 @@ export async function updateWorker(
         if (expectedVersion !== undefined && expectedVersion !== host.version) {
           throw new StandardError({ code: "PRECONDITION_FAILED" });
         }
-        if (input.status !== undefined) {
-          const desiredMode = WORKER_UPDATE_STATUS_DESIRED_MODE[input.status] ??
-            "accepting";
-          if (host.status === "revoked" && desiredMode !== "revoked") {
-            throw new StandardError({ code: "STATE_CONFLICT" });
-          }
+        const desiredMode = resolveWorkerDesiredMode(input, host.status);
+        if (desiredMode !== undefined) {
           await transaction.query(
             `update bakery.worker_hosts
            set desired_mode = $3, updated_at = current_timestamp,

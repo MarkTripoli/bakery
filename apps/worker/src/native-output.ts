@@ -630,10 +630,12 @@ export class NativeOutputCapture implements NativeOutputSink {
 }
 
 export async function openNativeOutputCapture(
-  options: Omit<
-    NativeOutputCaptureOptions,
-    "binding"
-  >,
+  options:
+    & Omit<
+      NativeOutputCaptureOptions,
+      "binding"
+    >
+    & { signal?: AbortSignal },
 ): Promise<NativeOutputCapture> {
   const binding = (await options.client.openOutput(
     options.assignment.attemptId,
@@ -644,6 +646,7 @@ export async function openNativeOutputCapture(
       workerSessionGeneration: options.workerSessionGeneration,
     },
     crypto.randomUUID(),
+    options.signal,
   )).value;
   return new NativeOutputCapture({ ...options, binding });
 }

@@ -14,6 +14,7 @@ import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 export const CHECK_OBSERVATION_MAX_ITEMS = 32;
 
 export const FAILED_CHECK_EVIDENCE_SLOT_PREFIX = "failed-check-";
+export const REVIEWED_CHECK_EVIDENCE_SLOT_PREFIX = "reviewed-check-";
 export const CHECK_EVIDENCE_SCHEMA = "bakery.check-evidence/v1";
 
 export const CHECK_BLOCKED_HOSTS_MAX_ITEMS = 3;
@@ -67,6 +68,7 @@ export const CHECK_REASONS = Object.freeze(
     "command_missing",
     "unsupported_checker",
     "revision_unavailable",
+    "setup_failed",
     "blocked_host",
     "skipped",
     "metadata_missing",
@@ -104,6 +106,7 @@ export const CHECK_REASON_RESULTS: Readonly<Record<CheckReason, CheckResult>> =
     command_missing: "unavailable",
     unsupported_checker: "unavailable",
     revision_unavailable: "unavailable",
+    setup_failed: "unavailable",
     blocked_host: "failed",
     skipped: "unavailable",
     metadata_missing: "unavailable",

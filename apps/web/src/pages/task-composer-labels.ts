@@ -58,6 +58,11 @@ export function presetCopy(t: Translator, id: string) {
         title: t("tasks.preset.fixedCodingReviewed.title"),
         description: t("tasks.preset.fixedCodingReviewed.description"),
       };
+    case "review-pull-request":
+      return {
+        title: t("tasks.preset.reviewPullRequest.title"),
+        description: t("tasks.preset.reviewPullRequest.description"),
+      };
     case "deliver-oneshot":
       return {
         title: t("tasks.preset.deliverOneshot.title"),

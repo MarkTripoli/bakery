@@ -614,7 +614,7 @@ HarnessOutput        = {headSha: string minLength=1, baseSha: string minLength=1
 CheckInput           = {repositoryId: uuid, revision: string minLength=1, checks: string[] minItems=1}
 CheckOutput          = {allRequired: boolean, checkRunIds: uuid[] minItems=1 maxItems=32, failedCheckIds: uuid[] maxItems=32, observations: CheckObservation[] minItems=1 maxItems=32, headSha: string minLength=1, baseSha: string minLength=1, policyDigest: string minLength=1}
 CheckObservation     = {checkRunId: uuid, checkId: string minLength=1 maxLength=100, kind: enum(command|commits|title|description|merge_message), ruleKey: enum(commits.semantic|changeRequest.semanticTitle|changeRequest.description|code.magicNumbers|code.magicStrings)|null, result: enum(pending|passed|failed|unavailable|canceled), reason: enum(verified|exit_nonzero|signal|deadline|output_limit|rule_violation|description_placeholder|tool_missing|command_missing|unsupported_checker|revision_unavailable|skipped|metadata_missing|metadata_too_large|rule_unbound|rule_binding_ambiguous|policy_missing|awaiting_result|canceled), exitCode: integer 0..255|null, durationMs: integer 0..86400000, outputDigest: sha256|null, evidence: ArtifactRef|null}
-ReviewInput          = {repositoryId: uuid, revision: string length=40, evidence: uuid[] minItems=1 maxItems=32}
+ReviewInput          = {repositoryId: uuid, revision: string length=40, evidence?: uuid[] minItems=1 maxItems=32, phase?: DocumentPhase}
 ReviewOutput         = {reviewId: uuid, sessionId: uuid, headSha: string minLength=1, baseSha: string minLength=1, policyDigest: string minLength=1, findings: Finding[] maxItems=25, blockingFindings: integer 0..25}
 ToolCallInput  = {connectionId: uuid, tool: string minLength=1, toolVersion?: integer min=1, resourceId?: uuid, arguments: json}
 ToolCallOutput = ActionResult (read or confirmed write)
@@ -2089,8 +2089,8 @@ head of the last harness step that reported one. It may merge only when the
 latest decision is `proceed`, judged this head, the required checks of the
 policy that decision was taken under are a fresh pass for this head right now
 (the rows are read again), and an approved cycle exists for this head. Blocked
-reasons: `no_decision`, `decision_stop:<reason>`, `decision_repair_pending`,
-`candidate_moved`, `checks_blocked`, `review_missing`.
+reasons: `no_decision`, `run_step_failed:<step>`, `decision_stop:<reason>`,
+`decision_repair_pending`, `candidate_moved`, `checks_blocked`, `review_missing`.
 `assertDeliveryCandidateMergeable` throws `STATE_CONFLICT` with reason
 `delivery_candidate_blocked`. A review never approves by itself, and nothing in
 the loop approves a candidate that has a blocking check or finding. The gate does
@@ -2771,6 +2771,11 @@ A job has one output stream per scope, and a retried job keeps writing to it.
 raises `writer_generation`, marks the stream `interrupted` with reason
 `producer-replaced` and continues the sequence. The stream UUID stays stable
 across producer replacement and server restart.
+
+A closed stream is never reopened. When its last producer is a different
+attempt, `openOutputBinding` opens a successor stream whose scope digest is
+derived from the closed one. The attempt that produced the closed stream still
+gets `STATE_CONFLICT`.
 
 - **Decision.** Keep one stream per job and scope, and attribute every batch to
   its attempt through its writer generation. A stream per attempt would break

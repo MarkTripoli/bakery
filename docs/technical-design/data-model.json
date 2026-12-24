@@ -7539,6 +7539,74 @@
     },
     {
       "group": "Delivery",
+      "name": "pull_request_review_posts",
+      "purpose": "One review a review-only run posts on an open pull request, keyed by its effect so a retried step never posts twice",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "effect_key",
+          "type": "text",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "repository_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "provider_number",
+          "type": "int",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "head_sha",
+          "type": "text",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "provider_review_id",
+          "type": "text?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamp?",
+          "nullable": true,
+          "references": null
+        }
+      ],
+      "constraints": "PRIMARY KEY(organization_id,effect_key). A row is recorded before the provider call and settled with the provider review id after it, so a retry finds the recorded key and does not post again; a failed post deletes its key. No foreign keys: run and repository ids are checked by the step that writes the row."
+    },
+    {
+      "group": "Delivery",
       "name": "delivery_decisions",
       "purpose": "The bounded proceed, repair or stop decision taken after a review, with the facts it was taken from",
       "fields": [

@@ -153,19 +153,38 @@ export function failureKindOf(
   return fault.code === null ? null : KIND_OF_CODE.get(fault.code) ?? null;
 }
 
+export type SlotWait = Readonly<{ machine: string; place?: number }>;
+
+export function slotWaitStatusOf(
+  wait: SlotWait,
+): "waitingForSlot" | "waitingForCommitHolder" {
+  return wait.place === undefined ? "waitingForCommitHolder" : "waitingForSlot";
+}
+
 export type RunWait =
   | Readonly<{ kind: "queued" }>
   | Readonly<{ kind: "stalled"; minutes: number }>
   | Readonly<{ kind: "noMachine" }>
-  | Readonly<{ kind: "noSignIn" }>;
+  | Readonly<{ kind: "noSignIn" }>
+  | Readonly<{ kind: "slot" } & SlotWait>;
 
 export type RunWaitFacts = Readonly<{
   status: string;
   placementReason?: "no_machine_online" | "no_permitted_account" | null;
+  slotWait?: SlotWait | null;
   queuedAt: string;
   now: number;
   stepStarted: boolean;
 }>;
+
+export function slotWaitOf(
+  run: Readonly<{ slotWaitMachine?: string; slotWaitPlace?: number }>,
+): SlotWait | null {
+  if (run.slotWaitMachine === undefined) return null;
+  return run.slotWaitPlace === undefined
+    ? { machine: run.slotWaitMachine }
+    : { machine: run.slotWaitMachine, place: run.slotWaitPlace };
+}
 
 export function runWaitOf(facts: RunWaitFacts): RunWait | null {
   const live = facts.status === "queued" || facts.status === "running";
@@ -175,6 +194,9 @@ export function runWaitOf(facts: RunWaitFacts): RunWait | null {
   }
   if (facts.placementReason === "no_permitted_account") {
     return { kind: "noSignIn" };
+  }
+  if (facts.slotWait !== undefined && facts.slotWait !== null) {
+    return { kind: "slot", ...facts.slotWait };
   }
   if (facts.status === "running" && facts.stepStarted) return null;
   const waited = facts.now - Date.parse(facts.queuedAt);

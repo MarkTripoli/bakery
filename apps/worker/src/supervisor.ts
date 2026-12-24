@@ -20,6 +20,7 @@ import {
   type SupervisorAgentDetection,
   type SupervisorMaintenance,
   type SupervisorState,
+  type SupervisorToolchain,
 } from "./supervisor-state.ts";
 import { awaitAgentInstallationChange } from "./supervisor-installation.ts";
 import { refreshDetectedAgents } from "./supervisor-readiness.ts";
@@ -59,6 +60,7 @@ import {
   unwrapFlushAttemptError,
 } from "./supervisor-execution.ts";
 import type { WorkerShutdownIdentity } from "./shutdown-receipt.ts";
+import { renewalDeadlineFields } from "./renewal-deadlines.ts";
 import type { WorkerUpdater } from "./worker-update.ts";
 import type { JobAssignment } from "./types.ts";
 
@@ -99,6 +101,7 @@ export class WorkerSupervisor {
     maintenance?: SupervisorMaintenance;
     workerUpdate?: WorkerUpdater | null;
     agentDetection?: SupervisorAgentDetection;
+    toolchain?: SupervisorToolchain;
     accountFolders?: SupervisorAccountFolders;
     sleep?: Sleep;
     monotonicNow?: () => number;
@@ -136,6 +139,13 @@ export class WorkerSupervisor {
       const idle = this.isIdleForUpdate();
       if (idle) this.state.draining = true;
       return Promise.resolve(idle);
+    });
+  }
+
+  async endRestartForUpdate(): Promise<void> {
+    await this.withControlPlane(() => {
+      this.state.draining = false;
+      return Promise.resolve();
     });
   }
 
@@ -384,6 +394,7 @@ export class WorkerSupervisor {
                 workerSessionId: state.processSessionId,
                 workerSessionGeneration: state.processSessionGeneration,
                 ...commandOutcomeInputs(state),
+                ...renewalDeadlineFields(state.renewalDeadlines),
               }, signal);
             } catch {
               // Shutdown never waits for a control-plane acknowledgement.

@@ -135,6 +135,24 @@ test("the step that ended a run is found by key, then by outcome", () => {
   assertEquals(endReasonStep(null, steps), null);
 });
 
+test("the line names the branch of an unfinished run, with and without a reason (#2383)", () => {
+  assertEquals(
+    endReasonLine(
+      t,
+      "failed",
+      { code: "limit_reached" },
+      null,
+      "bakery/run-1",
+    ),
+    "Why it failed: a repeat reached its limit of tries. Its last commit is on branch bakery/run-1",
+  );
+  assertEquals(
+    endReasonLine(t, "failed", null, null, "bakery/run-1"),
+    "Its last commit is on branch bakery/run-1",
+  );
+  assertEquals(endReasonLine(t, "running", null, null, "bakery/run-1"), null);
+});
+
 test("an unknown code is never shown raw", () => {
   assertEquals(
     endReasonLine(t, "failed", { code: "odd_code" }),

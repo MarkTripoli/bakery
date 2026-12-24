@@ -1,6 +1,96 @@
+import {
+  FREEFORM_READ_ONLY_TOOLS,
+  FREEFORM_RENDER_TOOL,
+  FREEFORM_WEB_TOOLS,
+  FREEFORM_WRITE_TOOLS,
+  freeformToolsWriteFiles,
+} from "@bakery/contracts/freeform-tools";
+import type { MessageKey } from "@bakery/i18n";
+
 export const TASK_ACTION = "agent.freeform";
 export const TASK_PROMPT_MAX = 8000;
-export const TASK_TOOLS: readonly string[] = ["Read", "Glob", "Grep"];
+export const TASK_READ_TOOLS: readonly string[] = FREEFORM_READ_ONLY_TOOLS;
+export const TASK_WEB_TOOLS: readonly string[] = FREEFORM_WEB_TOOLS;
+export const TASK_FILE_TOOLS: readonly string[] = [
+  ...FREEFORM_WRITE_TOOLS,
+  FREEFORM_RENDER_TOOL,
+];
+export const TASK_TOOLS: readonly string[] = [
+  ...TASK_READ_TOOLS,
+  ...TASK_WEB_TOOLS,
+  ...TASK_FILE_TOOLS,
+];
+export const TASK_DEFAULT_TOOLS: readonly string[] = TASK_READ_TOOLS;
+
+export const TASK_TOOL_NAMES: Readonly<Record<string, MessageKey>> = {
+  Read: "library.editor.task.tool.read",
+  Glob: "library.editor.task.tool.glob",
+  Grep: "library.editor.task.tool.grep",
+  WebSearch: "library.editor.task.tool.webSearch",
+  WebFetch: "library.editor.task.tool.webFetch",
+  Write: "library.editor.task.tool.write",
+  Edit: "library.editor.task.tool.edit",
+  RenderMock: "library.editor.task.tool.renderMock",
+};
+
+export const TASK_HARNESSES = ["claude", "codex", "pi"] as const;
+export type TaskHarness = typeof TASK_HARNESSES[number];
+export const TASK_HARNESS_TOOLS: Readonly<
+  Record<TaskHarness, readonly string[]>
+> = {
+  claude: TASK_TOOLS,
+  codex: TASK_READ_TOOLS,
+  pi: TASK_READ_TOOLS,
+};
+
+export function harnessesWithout(tool: string): readonly TaskHarness[] {
+  return TASK_HARNESSES.filter((harness) =>
+    !TASK_HARNESS_TOOLS[harness].includes(tool)
+  );
+}
+
+export const CLAUDE_HARNESS = "claude_code";
+
+const AGENT_HARNESSES: ReadonlyMap<string, TaskHarness> = new Map<
+  string,
+  TaskHarness
+>([
+  [CLAUDE_HARNESS, "claude"],
+  ["codex", "codex"],
+  ["pi", "pi"],
+]);
+
+export function taskToolsFor(harness: string | null): readonly string[] {
+  const known = harness === null ? undefined : AGENT_HARNESSES.get(harness);
+  return known === undefined ? TASK_DEFAULT_TOOLS : TASK_HARNESS_TOOLS[known];
+}
+
+export function taskToolsRefused(
+  tools: readonly string[] | null,
+  harness: string | null,
+): readonly string[] {
+  if (tools === null || harness === null) return [];
+  const offered = taskToolsFor(harness);
+  return tools.filter((tool) =>
+    TASK_FILE_TOOLS.includes(tool) && !offered.includes(tool)
+  );
+}
+
+export function taskToolsShown(
+  tools: readonly string[] | null,
+  harness: string | null,
+): readonly string[] {
+  const offered = taskToolsFor(harness);
+  const chosen = tools ?? [];
+  return TASK_TOOLS.filter((tool) =>
+    !TASK_FILE_TOOLS.includes(tool) || offered.includes(tool) ||
+    chosen.includes(tool)
+  );
+}
+
+export function taskWritesFiles(tools: readonly string[]): boolean {
+  return freeformToolsWriteFiles(tools);
+}
 export const TASK_MINUTES: readonly number[] = [5, 15, 30, 60, 120];
 export const TASK_TURNS_MAX = 50;
 export const TASK_COST_MAX = 100;
@@ -18,7 +108,7 @@ export const NEW_TASK = {
   turns: "20",
   minutes: 30,
   cost: "5",
-  tools: TASK_TOOLS,
+  tools: TASK_DEFAULT_TOOLS,
 } satisfies TaskFields;
 
 const INPUT_KEYS: ReadonlySet<string> = new Set([
@@ -124,18 +214,26 @@ export function sameTask(left: TaskFields, right: TaskFields): boolean {
 }
 
 export type TaskProblem = Readonly<
-  { field: "prompt" | "minutes" | "turns" | "cost" | "tools" }
+  {
+    field: "prompt" | "minutes" | "turns" | "cost" | "tools";
+    refused?: readonly string[];
+  }
 >;
 
 export const isTaskField = (field: string): field is TaskProblem["field"] =>
   ["prompt", "minutes", "turns", "cost", "tools"].includes(field);
 
-export function taskProblems(fields: TaskFields): readonly TaskProblem[] {
+export function taskProblems(
+  fields: TaskFields,
+  harness: string | null = null,
+): readonly TaskProblem[] {
   const problems: TaskProblem[] = [];
+  const refused = taskToolsRefused(fields.tools, harness);
   if (fields.prompt.trim() === "") problems.push({ field: "prompt" });
   if (fields.minutes === null) problems.push({ field: "minutes" });
   if (costOf(fields.cost) === null) problems.push({ field: "cost" });
   if (turnsOf(fields.turns) === null) problems.push({ field: "turns" });
   if (fields.tools === null) problems.push({ field: "tools" });
+  if (refused.length > 0) problems.push({ field: "tools", refused });
   return problems;
 }

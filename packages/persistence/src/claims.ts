@@ -22,11 +22,16 @@ import {
   connectivityState,
   type DispatchGate,
   dispatchGate,
+  harnessBlocked,
   loadHostAgentStates,
   machineHeardSql,
   openMutatingMaintenance,
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
+import {
+  jobToolShortfalls,
+  loadReportedToolVersions,
+} from "./tool-versions.ts";
 import { executionActionCapabilities } from "./action-admission.ts";
 import { PREVIEW_RUN_ACTION } from "./preview-starts.ts";
 import {
@@ -109,6 +114,9 @@ export function claimableRunStepSql(jobAlias: string): string {
 }
 export const RUN_HOLDER_WAIT_SECONDS = 600;
 
+export const COMMIT_BOUND_HOLDER_WAIT_SECONDS = 6 * 60 * 60;
+export const COMMIT_BOUND_ACTION = "quality.check";
+
 export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
   [
     ...Object.entries(WORKFLOW_ACTION_METADATA)
@@ -117,6 +125,22 @@ export const COMMIT_WRITING_ACTIONS: readonly string[] = Object.freeze(
     "agent.freeform",
   ].sort(),
 );
+
+export function providerQuotaBlockedSql(jobAlias: string): string {
+  return `exists (
+           select 1
+             from bakery.provider_routes quota_route
+             join bakery.model_provider_accounts quota_account
+               on quota_account.organization_id = quota_route.organization_id
+              and quota_account.id = quota_route.provider_account_id
+            where quota_route.organization_id = ${jobAlias}.organization_id
+              and quota_route.quota_blocked_until > clock_timestamp()
+              and jsonb_typeof(${jobAlias}.agent_config) = 'object'
+              and jsonb_typeof(${jobAlias}.billing) = 'object'
+              and quota_route.harness = ${jobAlias}.agent_config->>'harness'
+              and quota_account.billing_identity = ${jobAlias}.billing->>'billingAccountId'
+         )`;
+}
 
 export function placementFaultedOnHostSql(
   jobAlias: string,
@@ -183,7 +207,10 @@ export function runHolderHostSql(
        and holder_host.desired_mode = 'accepting'
        and ${machineHeardSql("holder_host")}
        and ${jobAlias}.available_at >
-         clock_timestamp() - make_interval(secs => ${RUN_HOLDER_WAIT_SECONDS})
+         clock_timestamp() - make_interval(secs => case
+           when ${jobAlias}.action = '${COMMIT_BOUND_ACTION}'
+           then ${COMMIT_BOUND_HOLDER_WAIT_SECONDS}
+           else ${RUN_HOLDER_WAIT_SECONDS} end)
   )`;
 }
 
@@ -191,6 +218,7 @@ type HolderCandidate = {
   readonly action: string;
   readonly requirements: unknown;
   readonly agentConfig: unknown;
+  readonly input: unknown;
 };
 
 function stringsOf(value: unknown): string[] {
@@ -404,6 +432,12 @@ export async function runHolderCanTake(
   ) return false;
   if (harness !== null && holder.agent_turned_off) return false;
   if (holder.has_installed_agent && !holder.has_enabled_agent) return false;
+  if (
+    jobToolShortfalls(
+      job.input,
+      await loadReportedToolVersions(transaction, holderHostId),
+    ).length > 0
+  ) return false;
   const gate = await storedDispatchGate(transaction, {
     lateHeartbeatCounts: true,
     id: holderHostId,
@@ -414,6 +448,7 @@ export async function runHolderCanTake(
     lastHeartbeatAt: holder.last_heartbeat_at,
   });
   return !gate.allBlocked &&
+    !harnessBlocked(gate, harness) &&
     !requirements.capabilities.some((capability) =>
       gate.blockedCapabilities.includes(capability)
     );
@@ -529,6 +564,7 @@ export type ClaimsRepository = {
     workerHostId: string,
     claimKey: string,
   ): Promise<ClaimReplay | null>;
+  discardReplay(workerHostId: string, claimKey: string): Promise<void>;
   rebindLiveAttempt(attemptId: string | null | undefined): Promise<boolean>;
   rebindPreparedIdentityOperation(
     attemptId: string,
@@ -547,6 +583,8 @@ export type ClaimsRepository = {
     metadata: RequestMetadata;
     principalId: string | null;
     meteredModelOnly?: boolean;
+    blockedHarnesses?: readonly string[];
+    reservedForInspect?: boolean;
   }): Promise<ClaimableJob | null>;
   nextAttemptNumber(jobId: string): Promise<number | undefined>;
   createLeasedAttempt(options: {
@@ -674,6 +712,13 @@ export function createClaimsRepository(
         attemptId: row.attempt_id,
       };
     },
+    async discardReplay(workerHostId, claimKey) {
+      await transaction.query(
+        `delete from bakery.worker_claim_replays
+         where worker_host_id = $1 and claim_key = $2`,
+        [workerHostId, claimKey],
+      );
+    },
     async rebindLiveAttempt(attemptId) {
       return await rebindLiveClaimAttempt(transaction, identity, attemptId);
     },
@@ -715,6 +760,8 @@ export function createClaimsRepository(
       metadata,
       principalId,
       meteredModelOnly,
+      blockedHarnesses = [],
+      reservedForInspect = false,
     }) {
       const enrolled = hostAllowedCapabilities(
         Array.isArray(identity.host.capabilities)
@@ -729,6 +776,10 @@ export function createClaimsRepository(
       ) => enrolled.includes(capability));
       const advertisedHarnesses = authenticatedCapabilities.filter(
         isHarnessCapability,
+      );
+      const reportedTools = await loadReportedToolVersions(
+        transaction,
+        identity.host.id,
       );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
@@ -879,6 +930,21 @@ export function createClaimsRepository(
          )
          and ($3::text[] is null or action = any($3::text[]))
          and (
+           not $10::boolean
+           or not exists (
+             select 1
+               from bakery.job_attempts inspect_attempt
+               join bakery.jobs inspect_job
+                 on inspect_job.organization_id = inspect_attempt.organization_id
+                and inspect_job.id = inspect_attempt.job_id
+              where inspect_attempt.organization_id = jobs.organization_id
+                and inspect_attempt.worker_host_id = $6::uuid
+                and inspect_job.action = 'repository.inspect'
+                and inspect_attempt.status in ('leased', 'running', 'canceling')
+                and inspect_attempt.lease_expires_at > clock_timestamp()
+           )
+         )
+         and (
            case
              when jsonb_typeof(requirements) = 'array' then requirements
              when jsonb_typeof(requirements) = 'object' then
@@ -897,6 +963,11 @@ export function createClaimsRepository(
            or agent_config->>'harness' is null
            or ('harness:' || (agent_config->>'harness')) = any($5::text[])
          )
+         and not (
+           jsonb_typeof(agent_config) = 'object'
+           and coalesce(agent_config->>'harness' = any($9::text[]), false)
+         )
+         and not ${providerQuotaBlockedSql("jobs")}
          and not exists (
            select 1
              from bakery.worker_agent_settings turned_off_agent
@@ -944,6 +1015,8 @@ export function createClaimsRepository(
           identity.host.id,
           COMMIT_WRITING_ACTIONS,
           PLACEMENT_FAULT_CODES,
+          [...blockedHarnesses],
+          reservedForInspect,
         ],
       );
       // Bound durable writes and retained locks without starving valid work
@@ -982,6 +1055,11 @@ export function createClaimsRepository(
           await transaction.query("release savepoint claim_candidate");
           break;
         }
+        if (jobToolShortfalls(row.input, reportedTools).length > 0) {
+          await transaction.query("rollback to savepoint claim_candidate");
+          await transaction.query("release savepoint claim_candidate");
+          continue;
+        }
         if (
           row.run_holder_host_id !== null &&
           await runHolderCanTake(
@@ -992,6 +1070,7 @@ export function createClaimsRepository(
               action: row.action,
               requirements: row.requirements,
               agentConfig: row.agent_config,
+              input: row.input,
             },
           )
         ) {

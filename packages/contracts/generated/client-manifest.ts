@@ -909,6 +909,51 @@ export const clientManifest = {
     },
     {
       "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/models",
+      "action": "taskModels.list",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "IdPath",
+      "output": "TaskModelList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/transcript",
+      "action": "tasks.transcript",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "CursorQuery",
+      "output": "Page<TaskTranscriptItem>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "POST",
       "path": "/v1/tasks",
       "action": "tasks.create",
@@ -2697,6 +2742,32 @@ export const clientManifest = {
       "event": "",
       "mcp": "bakery_workflows_validate",
       "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "POST",
+      "path": "/v1/workflow-test-runs",
+      "action": "workflowTestRuns.create",
+      "access": "Developer",
+      "permission": "workflow:read",
+      "input": "WorkflowTestRunCreate",
+      "output": "WorkflowTestRun",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -9038,6 +9109,28 @@ export const clientManifest = {
         "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
         "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Delivery",
+      "method": "GET",
+      "path": "/v1/check-runs/{id}",
+      "action": "checkRuns.get",
+      "access": "Developer",
+      "permission": "check:read",
+      "input": "IdPath",
+      "output": "CheckRun",
+      "event": "",
+      "mcp": "bakery_checkRuns_get",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
@@ -23519,6 +23612,12 @@ export const clientManifest = {
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "Principal ids of the people this message @-mentions, in the order they appear. Each distinct non-self person is notified once; a person without access to the conversation is given read and reply access to it in the same transaction when the writer may share. If any one cannot be mentioned the whole send is refused with UNPROCESSABLE naming the mention by index and nothing is written. Text that merely looks like @name never mentions anyone. Each array item follows this format."
           }
+        },
+        "model": {
+          "description": "Model name, as GET /v1/tasks/{id}/models lists it, the agent turn this message starts runs on; only with intent agent_request. It becomes the task's chat model, so later agent requests without a model run on it too; omitted, the turn uses the task's chat model or else the answering agent's own model. Workflow steps keep the model their agent names. A model the organization has no Claude Code route for is refused with UNPROCESSABLE. MessageCreate.model must contain at least 1 characters. MessageCreate.model must contain at most 200 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         }
       },
       "required": [
@@ -23710,6 +23809,8 @@ export const clientManifest = {
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
+            "taskModels.list",
+            "tasks.transcript",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -23784,6 +23885,7 @@ export const clientManifest = {
             "agentPowerGrants.create",
             "agentPowerGrants.delete",
             "workflows.validate",
+            "workflowTestRuns.create",
             "workflowActions.list",
             "workflowActions.get",
             "agents.list",
@@ -24011,6 +24113,8 @@ export const clientManifest = {
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.stepQuestion",
+            "worker.stepQuestionReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -24060,6 +24164,7 @@ export const clientManifest = {
             "reviews.list",
             "reviewFindings.list",
             "checks.list",
+            "checkRuns.get",
             "runReviews.list",
             "runReviews.accept",
             "runRepairAllowances.create",
@@ -25638,6 +25743,7 @@ export const clientManifest = {
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
+            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
@@ -25774,14 +25880,14 @@ export const clientManifest = {
           "x-utf8-max-bytes": 20000
         },
         "attachmentVersionIds": {
-          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. RunCreate.attachmentVersionIds must contain at most 10 items.",
+          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments. RunCreate.attachmentVersionIds must contain at most 10 items.",
           "maxItems": 10,
           "type": "array",
           "items": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
+            "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments. Each array item follows this format."
           }
         },
         "request": {
@@ -25794,6 +25900,18 @@ export const clientManifest = {
           "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
           "type": "boolean"
         },
+        "startBranch": {
+          "description": "Existing branch of the task's repository the run starts from: its steps read and build on the branch head, the run pushes to that branch and its open pull request is updated. Refused with 422 start_branch_needs_repository outside a repository run, start_branch_conflicts_with_start_fresh with startFresh, branch_name_invalid for a name Git refuses, start_branch_is_default for the default branch and start_branch_pull_request_elsewhere when its open pull request belongs to another task; with 409 branch_not_found when the repository has no such branch; and as a dependency failure, start_branch_unverifiable, when there is no connected source to check it against. No run is created on a refusal. RunCreate.startBranch must contain at least 1 characters. RunCreate.startBranch must contain at most 250 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "startSha": {
+          "description": "Commit on startBranch the run starts from, as 40 lowercase hex characters. The branch head behaves like startBranch alone; an older commit starts there, pushes to the run's own branch and leaves the named branch and its pull request alone. Refused with 422 start_sha_needs_branch without startBranch, start_sha_invalid when not lowercase hex and start_sha_not_on_branch when the branch does not contain the commit. RunCreate.startSha must contain at least 40 characters. RunCreate.startSha must contain at most 40 characters.",
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",
@@ -25801,7 +25919,7 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "workerHostId": {
-          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work.",
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable. An offline machine is refused with 409 machine_offline and a paused one with 409 machine_paused, each with an issue on workerHostId whose message names the machine. Omitted lets any free machine take the work.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -28410,6 +28528,14 @@ export const clientManifest = {
             "draining",
             "revoked"
           ]
+        },
+        "desiredMode": {
+          "description": "Explicit pause or resume for this worker: paused stops new claims while keeping active leases, accepting resumes claiming; it cannot be combined with status and cannot resume a revoked worker.",
+          "type": "string",
+          "enum": [
+            "accepting",
+            "paused"
+          ]
         }
       },
       "additionalProperties": false,
@@ -28792,6 +28918,493 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "WorkflowTestRunCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "definition": {
+          "description": "Unsaved workflow draft to test, in the same shape a draft saves; it goes through exactly the checks workflows.validate and publication apply, and it is never stored. WorkflowTestRunCreate.definition must contain at most 100000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 100000
+        },
+        "inputs": {
+          "description": "Sample values for the draft's declared workflow inputs, as a JSON object keyed by input name. Each value must match the declared input type; a declared input left out gets a placeholder built from its type. WorkflowTestRunCreate.inputs must contain at most 100000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 100000
+        },
+        "stepOutputs": {
+          "description": "Sample outputs for chosen steps, used instead of the placeholder built from each step's declared output shape; at most one per step key, and each must match that shape. WorkflowTestRunCreate.stepOutputs must contain at most 100 items.",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stepKey": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "Step the sample belongs to: its qualified id (dot-joined step ids from the root, lane ids included) applies to every iteration, while a run key with @n after each enclosing repeat, forEach or route applies to that iteration only and wins over the qualified id. WorkflowTestRunStepOutput.stepKey must contain at most 300 characters."
+              },
+              "output": {
+                "description": "Value the step completes with in the test run; later steps and conditions read it as they would read the step's real output. WorkflowTestRunStepOutput.output must contain at most 100000 UTF-8 bytes.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "x-utf8-max-bytes": 100000
+              }
+            },
+            "required": [
+              "stepKey",
+              "output"
+            ],
+            "additionalProperties": false,
+            "description": "Sample outputs for chosen steps, used instead of the placeholder built from each step's declared output shape; at most one per step key, and each must match that shape. Each array item follows this format."
+          }
+        }
+      },
+      "required": [
+        "definition"
+      ],
+      "additionalProperties": false,
+      "description": "Starts a test run of an unsaved workflow draft: the draft is validated as a saved version would be, then the run engine walks it once with every step completing on sample output. Nothing is stored, dispatched to a worker, charged or published.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema2": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
@@ -33513,6 +34126,8 @@ export const clientManifest = {
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.open_pull_request",
+            "delivery.checkout_pull_request",
+            "delivery.post_pull_request_review",
             "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
@@ -37645,6 +38260,18 @@ export const clientManifest = {
             "ask_first"
           ],
           "description": "What happens after each issue is merged: carry_on starts the next by itself; ask_first waits for a person. No default: this is the choice that makes a batch unattended."
+        },
+        "externalTicketIds": {
+          "description": "The issues, by external ticket id, this batch may start, in number order. The start is refused, and nothing is stored, when any of them is closed, belongs to another repository or is not a numbered issue from an enabled source. Each one that is accepted is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository. BatchCreate.externalTicketIds must contain at least 1 items. BatchCreate.externalTicketIds must contain at most 20 items.",
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The issues, by external ticket id, this batch may start, in number order. The start is refused, and nothing is stored, when any of them is closed, belongs to another repository or is not a numbered issue from an enabled source. Each one that is accepted is still checked for readiness when its turn comes, and one that is not ready is passed over. Leave it out to let the batch take any open issue in the repository. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -44082,7 +44709,9 @@ export const clientManifest = {
                           "timeout",
                           "lease_expired",
                           "lease_lost",
-                          "quota_exceeded"
+                          "quota_exceeded",
+                          "renewal_deadline",
+                          "lease_fenced"
                         ],
                         "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                       },
@@ -45905,6 +46534,56 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "inactiveAgentBindings": {
+                "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. RepositoryProfile.inactiveAgentBindings must contain at most 17 items.",
+                "maxItems": 17,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Registered action name the profile binds to the pinned version."
+                    },
+                    "agentVersionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Agent version the profile revision pins for this action."
+                    },
+                    "agentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Agent that owns the pinned version."
+                    },
+                    "activeVersionId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Version the agent has active now, or null when it has none."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "InactiveAgentBinding.activeVersionId may be null in this transport value."
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "agentVersionId",
+                    "agentId",
+                    "activeVersionId"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -48474,10 +49153,11 @@ export const clientManifest = {
               "agentWaitReason": {
                 "anyOf": [
                   {
-                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off; agent_signed_out when every machine that has the step's agent turned on, or the machine the step is pinned to, is signed out of it, and agentWaitMachines then lists those machines. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
                     "type": "string",
                     "enum": [
-                      "agent_not_enabled"
+                      "agent_not_enabled",
+                      "agent_signed_out"
                     ]
                   },
                   {
@@ -48787,6 +49467,11 @@ export const clientManifest = {
                   }
                 ]
               },
+              "unfinishedBranch": {
+                "description": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "maxLength": 65536
+              },
               "parentRun": {
                 "description": "Run.parentRun may be null in this transport value.",
                 "anyOf": [
@@ -48833,6 +49518,7 @@ export const clientManifest = {
                 "enum": [
                   "fixed-coding",
                   "fixed-coding-reviewed",
+                  "review-pull-request",
                   "deliver-oneshot",
                   "deliver-lean",
                   "deliver-full",
@@ -48862,6 +49548,17 @@ export const clientManifest = {
                   "earlier_run_pushed_no_branch",
                   "earlier_branch_delivered"
                 ]
+              },
+              "slotWaitMachine": {
+                "description": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "slotWaitPlace": {
+                "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -49738,7 +50435,7 @@ export const clientManifest = {
                 ]
               },
               "waitingReason": {
-                "description": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
+                "description": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
                 "type": "string",
                 "maxLength": 120
               }
@@ -50745,6 +51442,35 @@ export const clientManifest = {
                   }
                 ],
                 "description": "Message.commentContext may be null in this transport value."
+              },
+              "reasoning": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Message.reasoning may be null in this transport value."
+              },
+              "reasoningDurationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Message.reasoningDurationMs may be null in this transport value."
               }
             },
             "required": [
@@ -50761,10 +51487,12 @@ export const clientManifest = {
               "version",
               "sequence",
               "intent",
-              "commentContext"
+              "commentContext",
+              "reasoning",
+              "reasoningDurationMs"
             ],
             "additionalProperties": false,
-            "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+            "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
           },
           "description": "Message items in this cursor page. Page<Message>.items must contain at most 100 items."
         },
@@ -58870,6 +59598,8 @@ export const clientManifest = {
                   "taskReferences.list",
                   "taskTargets.get",
                   "taskTargets.save",
+                  "taskModels.list",
+                  "tasks.transcript",
                   "tasks.create",
                   "tasks.update",
                   "taskDependencies.create",
@@ -58944,6 +59674,7 @@ export const clientManifest = {
                   "agentPowerGrants.create",
                   "agentPowerGrants.delete",
                   "workflows.validate",
+                  "workflowTestRuns.create",
                   "workflowActions.list",
                   "workflowActions.get",
                   "agents.list",
@@ -59171,6 +59902,8 @@ export const clientManifest = {
                   "worker.repositoryBaseBundle",
                   "worker.tools.secrets",
                   "worker.attemptAccountPlacement",
+                  "worker.stepQuestion",
+                  "worker.stepQuestionReply",
                   "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
@@ -59220,6 +59953,7 @@ export const clientManifest = {
                   "reviews.list",
                   "reviewFindings.list",
                   "checks.list",
+                  "checkRuns.get",
                   "runReviews.list",
                   "runReviews.accept",
                   "runRepairAllowances.create",
@@ -61109,10 +61843,11 @@ export const clientManifest = {
                 "enum": [
                   "online",
                   "offline",
+                  "paused",
                   "draining",
                   "revoked"
                 ],
-                "description": "Current lifecycle status of the record."
+                "description": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise."
               },
               "desiredMode": {
                 "description": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",
@@ -61571,7 +62306,46 @@ export const clientManifest = {
                     "description": "JSON object value."
                   }
                 ],
-                "description": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+                "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
+              },
+              "signedOutAgentKeys": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
               },
               "createdAt": {
                 "type": "string",
@@ -61590,6 +62364,29 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "renewalDeadlines": {
+                "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                  },
+                  "lastAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                  }
+                },
+                "required": [
+                  "count",
+                  "lastAt"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -62101,6 +62898,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
                     },
                     "description": "JSON object value."
                   }
@@ -65249,6 +66157,7 @@ export const clientManifest = {
                         "unsupported_checker",
                         "revision_unavailable",
                         "blocked_host",
+                        "setup_failed",
                         "skipped",
                         "metadata_missing",
                         "metadata_too_large",
@@ -66132,6 +67041,7 @@ export const clientManifest = {
                   "unsupported_checker",
                   "revision_unavailable",
                   "blocked_host",
+                  "setup_failed",
                   "skipped",
                   "metadata_missing",
                   "metadata_too_large",
@@ -66244,6 +67154,16 @@ export const clientManifest = {
                 "minimum": 1,
                 "maximum": 9007199254740991,
                 "description": "Always 1 because check run rows are immutable. CheckRun.version must be at least 1."
+              },
+              "failingCommand": {
+                "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "failingOutput": {
+                "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -69934,7 +70854,7 @@ export const clientManifest = {
           ]
         },
         "waitingReason": {
-          "description": "On a step that is not settled yet: why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
+          "description": "On a step that is not settled yet: waiting_for_machine while its job waits for a worker slot and no machine has claimed it, otherwise why its last try answered not yet, as an operation name and exit code such as push_exit_128, never tool output; absent when the step has not waited or has settled. RunStep.waitingReason must contain at most 120 characters.",
           "type": "string",
           "maxLength": 120
         }
@@ -70293,6 +71213,394 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "CheckRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID identifying the check run record, generated by the worker for a command check and by the server for a metadata check."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the workflow run whose candidate this check observed."
+        },
+        "runStepId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Run step whose quality.check job produced this row, or null for a metadata row that no step produced."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.runStepId may be null in this transport value."
+        },
+        "pullRequestId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Pull request this check judged: the tracked pull request whose run is this check's run and whose current head SHA equals this check's head SHA, joined at read time. Null when no tracked pull request of the run is at that head, including after the pull request's head moved on."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.pullRequestId may be null in this transport value."
+        },
+        "checkId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Fixed policy command id for a command check, or the repository rule key for a metadata check. CheckRun.checkId must contain at least 1 characters. CheckRun.checkId must contain at most 100 characters."
+        },
+        "checkName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the check; equals checkId because the check is identified by its fixed command id or rule key. CheckRun.checkName must contain at least 1 characters. CheckRun.checkName must contain at most 100 characters."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "command",
+            "commits",
+            "title",
+            "description",
+            "merge_message"
+          ],
+          "description": "What was checked: a fixed policy command, the commit messages, the pull request title, the pull request description, or the final merge or squash message."
+        },
+        "ruleKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "commits.semantic",
+                "changeRequest.semanticTitle",
+                "changeRequest.description",
+                "code.magicNumbers",
+                "code.magicStrings"
+              ],
+              "description": "The one enabled pinned repository rule that this check enforces, or null when no rule governs the check."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.ruleKey may be null in this transport value."
+        },
+        "headSha": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Full lowercase head commit SHA the check was observed against."
+        },
+        "baseSha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Base commit SHA pinned for the run when the check was observed, or null when the run has no inspected base."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.baseSha may be null in this transport value."
+        },
+        "profileDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the pinned repository profile the check ran under, or null for a metadata row without a profile."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.profileDigest may be null in this transport value."
+        },
+        "policyDigest": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Digest of the effective policy at observation time: the fixed policy, the trusted checker configuration and the effective rule entries, excluding the organization revision."
+        },
+        "subjectDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of what this one check is: the fixed command definition for a command row or the pinned rule entry for a metadata row."
+        },
+        "checkerDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the trusted checker configuration pinned for the run, or null when no checker configuration applies."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.checkerDigest may be null in this transport value."
+        },
+        "titleDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the pull request title that was evaluated, or null when the check does not depend on the title."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.titleDigest may be null in this transport value."
+        },
+        "bodyDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the pull request description that was evaluated, or null when the check does not depend on the description."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.bodyDigest may be null in this transport value."
+        },
+        "mergeMessageDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the final merge or squash message that was evaluated, or null when the check does not depend on it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.mergeMessageDigest may be null in this transport value."
+        },
+        "commitSelectionDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the exact commit message selection that was evaluated, or null when the check does not depend on commits."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.commitSelectionDigest may be null in this transport value."
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "passed",
+            "failed",
+            "unavailable",
+            "canceled"
+          ],
+          "description": "Outcome of the check: pending, passed, failed, unavailable or canceled."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "exit_nonzero",
+            "browser_spec_failed",
+            "signal",
+            "deadline",
+            "output_limit",
+            "rule_violation",
+            "description_placeholder",
+            "tool_missing",
+            "command_not_started",
+            "command_missing",
+            "unsupported_checker",
+            "revision_unavailable",
+            "blocked_host",
+            "setup_failed",
+            "skipped",
+            "metadata_missing",
+            "metadata_too_large",
+            "rule_unbound",
+            "rule_binding_ambiguous",
+            "policy_missing",
+            "awaiting_result",
+            "canceled"
+          ],
+          "description": "Machine-readable reason for the result, such as verified, exit_nonzero, tool_missing or metadata_missing."
+        },
+        "blockedHosts": {
+          "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. CheckRun.blockedHosts must contain at least 1 items. CheckRun.blockedHosts must contain at most 3 items.",
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. Each array item follows this format."
+          }
+        },
+        "exitCode": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255,
+              "description": "Process exit code observed for a command check, or null when no process exit was observed. CheckRun.exitCode must be at least 0. CheckRun.exitCode must be at most 255."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.exitCode may be null in this transport value."
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400000,
+              "description": "Wall-clock milliseconds the check took, or null when it did not run. CheckRun.durationMs must be at least 0. CheckRun.durationMs must be at most 86400000."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.durationMs may be null in this transport value."
+        },
+        "outputDigest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 of the captured redacted output bytes retained as evidence, or null when none was captured."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.outputDigest may be null in this transport value."
+        },
+        "evidenceVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Artifact version holding the retained output evidence for this check, or null when none was retained."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.evidenceVersionId may be null in this transport value."
+        },
+        "providerRunId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Identifier assigned by an external provider to this check, or null for checks Bakery ran itself."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "CheckRun.providerRunId may be null in this transport value."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Always 1 because check run rows are immutable. CheckRun.version must be at least 1."
+        },
+        "failingCommand": {
+          "description": "Fixed policy command id that failed; present only when a single check run is read by id and it is a failed command check.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "failingOutput": {
+          "description": "Retained output of the failing command, decoded as UTF-8 from the evidence artifact version; an empty string when no output was retained. Present only when a single check run is read by id and it is a failed command check.",
+          "type": "string",
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "id",
+        "runId",
+        "runStepId",
+        "pullRequestId",
+        "checkId",
+        "checkName",
+        "kind",
+        "ruleKey",
+        "headSha",
+        "baseSha",
+        "profileDigest",
+        "policyDigest",
+        "subjectDigest",
+        "checkerDigest",
+        "titleDigest",
+        "bodyDigest",
+        "mergeMessageDigest",
+        "commitSelectionDigest",
+        "result",
+        "reason",
+        "exitCode",
+        "durationMs",
+        "outputDigest",
+        "evidenceVersionId",
+        "providerRunId",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "One immutable deterministic check outcome for a run: a fixed policy command run against the candidate head, or a commit, title, description or merge-message rule evaluated against trusted metadata. Each row binds the head, base, profile, effective policy, subject, checker, title, body, merge-message and commit-selection identities it was observed under, so a changed identity makes the affected row stale without re-running it. `result` is `passed` only for a verified process exit or a satisfied rule; `failed` means the check ran and did not pass; `unavailable` means no trustworthy observation exists (missing tool, checker or metadata, an unsupported checker, an unbound rule, an unavailable revision or a skipped check) and blocks a required check exactly like `failed`; `pending` and `canceled` never satisfy a required check. `reason` carries the machine code. Rows are never updated, so `updatedAt` equals `createdAt` and `version` is always 1."
     },
     "PullRequest": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -71680,6 +72988,56 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "inactiveAgentBindings": {
+          "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. RepositoryProfile.inactiveAgentBindings must contain at most 17 items.",
+          "maxItems": 17,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Registered action name the profile binds to the pinned version."
+              },
+              "agentVersionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Agent version the profile revision pins for this action."
+              },
+              "agentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Agent that owns the pinned version."
+              },
+              "activeVersionId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Version the agent has active now, or null when it has none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "InactiveAgentBinding.activeVersionId may be null in this transport value."
+              }
+            },
+            "required": [
+              "action",
+              "agentVersionId",
+              "agentId",
+              "activeVersionId"
+            ],
+            "additionalProperties": false,
+            "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -73713,10 +75071,11 @@ export const clientManifest = {
         "agentWaitReason": {
           "anyOf": [
             {
-              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off; agent_signed_out when every machine that has the step's agent turned on, or the machine the step is pinned to, is signed out of it, and agentWaitMachines then lists those machines. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
               "type": "string",
               "enum": [
-                "agent_not_enabled"
+                "agent_not_enabled",
+                "agent_signed_out"
               ]
             },
             {
@@ -74026,6 +75385,11 @@ export const clientManifest = {
             }
           ]
         },
+        "unfinishedBranch": {
+          "description": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "maxLength": 65536
+        },
         "parentRun": {
           "description": "Run.parentRun may be null in this transport value.",
           "anyOf": [
@@ -74072,6 +75436,7 @@ export const clientManifest = {
           "enum": [
             "fixed-coding",
             "fixed-coding-reviewed",
+            "review-pull-request",
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
@@ -74101,6 +75466,17 @@ export const clientManifest = {
             "earlier_run_pushed_no_branch",
             "earlier_branch_delivered"
           ]
+        },
+        "slotWaitMachine": {
+          "description": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "slotWaitPlace": {
+          "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses.",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -75075,6 +76451,35 @@ export const clientManifest = {
             }
           ],
           "description": "Message.commentContext may be null in this transport value."
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Message.reasoning may be null in this transport value."
+        },
+        "reasoningDurationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Message.reasoningDurationMs may be null in this transport value."
         }
       },
       "required": [
@@ -75091,10 +76496,12 @@ export const clientManifest = {
         "version",
         "sequence",
         "intent",
-        "commentContext"
+        "commentContext",
+        "reasoning",
+        "reasoningDurationMs"
       ],
       "additionalProperties": false,
-      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback."
+      "description": "One attributed message in a shared conversation transcript, visible to every participant with access; intent selects whether sending it also enqueues an agent turn or stays a plain discussion, and commentContext carries the exact comment roots and versions snapshotted at send time when replying to review feedback; reasoning carries what the agent thought before an agent reply, when it streamed any."
     },
     "Question": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -87449,6 +88856,8 @@ export const clientManifest = {
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
+            "taskModels.list",
+            "tasks.transcript",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -87523,6 +88932,7 @@ export const clientManifest = {
             "agentPowerGrants.create",
             "agentPowerGrants.delete",
             "workflows.validate",
+            "workflowTestRuns.create",
             "workflowActions.list",
             "workflowActions.get",
             "agents.list",
@@ -87750,6 +89160,8 @@ export const clientManifest = {
             "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
+            "worker.stepQuestion",
+            "worker.stepQuestionReply",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -87799,6 +89211,7 @@ export const clientManifest = {
             "reviews.list",
             "reviewFindings.list",
             "checks.list",
+            "checkRuns.get",
             "runReviews.list",
             "runReviews.accept",
             "runRepairAllowances.create",
@@ -89388,10 +90801,11 @@ export const clientManifest = {
           "enum": [
             "online",
             "offline",
+            "paused",
             "draining",
             "revoked"
           ],
-          "description": "Current lifecycle status of the record."
+          "description": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise."
         },
         "desiredMode": {
           "description": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",
@@ -89850,7 +91264,46 @@ export const clientManifest = {
               "description": "JSON object value."
             }
           ],
-          "description": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+          "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
+        },
+        "signedOutAgentKeys": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema4"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema4"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
         },
         "createdAt": {
           "type": "string",
@@ -89869,6 +91322,29 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "renewalDeadlines": {
+          "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+            },
+            "lastAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+            }
+          },
+          "required": [
+            "count",
+            "lastAt"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -90326,6 +91802,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
                     },
                     "description": "JSON object value."
                   }
@@ -92821,6 +94408,8 @@ export const clientManifest = {
             "delivery.candidate_evidence",
             "delivery.prepare",
             "delivery.open_pull_request",
+            "delivery.checkout_pull_request",
+            "delivery.post_pull_request_review",
             "delivery.push_run_branch",
             "delivery.merge",
             "delivery.deploy",
@@ -92995,6 +94584,8 @@ export const clientManifest = {
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.open_pull_request",
+                  "delivery.checkout_pull_request",
+                  "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
@@ -93365,6 +94956,8 @@ export const clientManifest = {
                   "delivery.candidate_evidence",
                   "delivery.prepare",
                   "delivery.open_pull_request",
+                  "delivery.checkout_pull_request",
+                  "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
                   "delivery.merge",
                   "delivery.deploy",
@@ -93646,6 +95239,1098 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "WorkflowTestRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "invalid",
+            "unsupported",
+            "finished",
+            "failed",
+            "canceled",
+            "timed_out",
+            "needs_human",
+            "paused",
+            "step_limit_reached",
+            "engine_error"
+          ],
+          "description": "How the test run ended: invalid when validation or the sample values failed and nothing ran; unsupported for a valid legacy flat definition the run engine does not walk; finished when every step completed or was skipped; failed, canceled, timed_out or needs_human when a step outside any repeat ended that way; paused when a repeat reached its allowed tries; step_limit_reached when the walk hit the test-run step cap; engine_error when the run engine refused to continue."
+        },
+        "validation": {
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean",
+              "description": "Whether the validation completed without errors."
+            },
+            "errors": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "description": "Contract-defined errors associated with the validation report record. Each array item follows this format."
+              },
+              "description": "Contract-defined errors associated with the validation report record. ValidationReport.errors must contain at most 100 items."
+            },
+            "warnings": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "description": "Non-blocking validation findings. Each array item follows this format."
+              },
+              "description": "Non-blocking validation findings. ValidationReport.warnings must contain at most 100 items."
+            },
+            "normalizedDigest": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "Digest of the normalized specification."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ValidationReport.normalizedDigest may be null in this transport value."
+            },
+            "graph": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "Step dependency graph of a statically valid definition; omitted when the definition is invalid."
+            },
+            "requiresRepository": {
+              "description": "Whether a statically valid definition needs a repository checkout; omitted when the definition is invalid.",
+              "type": "boolean"
+            },
+            "registryVersion": {
+              "description": "Workflow action registry version the definition was checked against; omitted when the definition is invalid.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "registryDigest": {
+              "description": "Digest of the workflow action registry metadata the definition was checked against; omitted when the definition is invalid.",
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "stepBindings": {
+              "description": "Effective agent binding of each top-level workflow step: the level that supplied the agent version, its revision and digest, and the capabilities the step requires; omitted when the definition is invalid. ValidationReport.stepBindings must contain at most 100 items.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "stepId": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Identifier of the workflow step."
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "rpi.research",
+                      "rpi.design",
+                      "rpi.plan",
+                      "harness.implement",
+                      "harness.repair",
+                      "quality.check",
+                      "review.independent",
+                      "tool.call",
+                      "coordination.split",
+                      "delivery.candidate_evidence",
+                      "delivery.prepare",
+                      "delivery.open_pull_request",
+                      "delivery.checkout_pull_request",
+                      "delivery.post_pull_request_review",
+                      "delivery.push_run_branch",
+                      "delivery.merge",
+                      "delivery.deploy",
+                      "delivery.health",
+                      "agent.freeform",
+                      "workflow.noop",
+                      "workflow.stop",
+                      "human.approval",
+                      "workflow.child_run",
+                      "workflow.start",
+                      "human.ask",
+                      "people.tag",
+                      "artifact.publish",
+                      "memory.promote",
+                      "evaluation.sample",
+                      "evaluation.check",
+                      "evaluation.score",
+                      "task.brief",
+                      "secret.identity.read",
+                      "http.request",
+                      "message.send",
+                      "document.write",
+                      "workflow.decision"
+                    ],
+                    "description": "Registered workflow action the step runs."
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "step",
+                      "workflow",
+                      "profile",
+                      "none"
+                    ],
+                    "description": "Level that supplied the agent version: step (the step's own agentVersionId), workflow (the definition's agents map), profile, or none. Precedence is step, then workflow, then profile. workflows.validate never emits profile because it has no repository profile; none there means admission falls back to the repository profile binding, which admission alone resolves."
+                  },
+                  "agentVersionId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Immutable agent version bound at the step or workflow level, or null when the step has none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowStepBinding.agentVersionId may be null in this transport value."
+                  },
+                  "revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "Revision number of the bound agent version, or null when unbound. WorkflowStepBinding.revision must be at least 1."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowStepBinding.revision may be null in this transport value."
+                  },
+                  "digest": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$",
+                        "description": "Content digest of the bound agent version as 64 lowercase hexadecimal characters without a prefix, or null when unbound."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowStepBinding.digest may be null in this transport value."
+                  },
+                  "requiredCapabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "model",
+                        "web",
+                        "paper",
+                        "git",
+                        "shell",
+                        "browser",
+                        "reviewer",
+                        "integration",
+                        "delivery",
+                        "storage",
+                        "secret.identity"
+                      ],
+                      "description": "Capabilities the step's action requires of its agent. Each array item follows this format."
+                    },
+                    "description": "Capabilities the step's action requires of its agent."
+                  },
+                  "modelBillingRequired": {
+                    "type": "boolean",
+                    "description": "Whether the step's action needs an agent version with a billed model while the organization enforces spend limits."
+                  }
+                },
+                "required": [
+                  "stepId",
+                  "action",
+                  "source",
+                  "agentVersionId",
+                  "revision",
+                  "digest",
+                  "requiredCapabilities",
+                  "modelBillingRequired"
+                ],
+                "additionalProperties": false,
+                "description": "Effective agent binding of each top-level workflow step: the level that supplied the agent version, its revision and digest, and the capabilities the step requires; omitted when the definition is invalid. Each array item follows this format."
+              }
+            },
+            "compilerVersion": {
+              "description": "Identity of the workflow compiler whose normalization and digest rules produced semanticDigest.",
+              "type": "string",
+              "maxLength": 65536
+            },
+            "semanticDigest": {
+              "description": "ValidationReport.semanticDigest may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "Compiler semantic digest of the normalized definition, identical for equivalent JSON and YAML formatting and different for execution-affecting edits; null when the compiler rejected the definition."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "compilerDiagnostics": {
+              "description": "Compiler findings with JSON Pointer path, stable code and catalogued message, never a submitted value. Advisory: they do not change valid. ValidationReport.compilerDiagnostics must contain at most 100 items.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                  },
+                  "code": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "description": "Compiler findings with JSON Pointer path, stable code and catalogued message, never a submitted value. Advisory: they do not change valid. Each array item follows this format."
+              }
+            }
+          },
+          "required": [
+            "valid",
+            "errors",
+            "warnings",
+            "normalizedDigest"
+          ],
+          "additionalProperties": false,
+          "description": "The same report workflows.validate returns for this definition, including organization-scoped agent binding, skill, tool and chain checks; the test run walks the draft only when it is valid."
+        },
+        "declaredOutputs": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stepId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Qualified id of the step, dot-joined from the root with lane ids included; a later step references a field as $step.<stepId>.<path>."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "wait"
+                ],
+                "description": "Whether the step runs a registered workflow action or waits for a duration or an event."
+              },
+              "uses": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Registered workflow action whose output contract the shape comes from; null for a wait."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowStepOutputDeclaration.uses may be null in this transport value."
+              },
+              "fields": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Field names from the step's output root to this field; empty for the whole output. Each array item follows this format."
+                      },
+                      "description": "Field names from the step's output root to this field; empty for the whole output. WorkflowStepOutputField.path must contain at most 8 items."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "null",
+                        "string",
+                        "number",
+                        "integer",
+                        "boolean",
+                        "list",
+                        "object",
+                        "json"
+                      ],
+                      "description": "Value type, with nullability reported separately in nullable: json means any JSON value whose fields cannot be referenced, list a list whose items cannot be referenced one by one, and null a field that only ever holds null."
+                    },
+                    "itemType": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "null",
+                            "string",
+                            "number",
+                            "integer",
+                            "boolean",
+                            "list",
+                            "object",
+                            "json"
+                          ],
+                          "description": "Type of each item when type is list; null for every other type."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkflowStepOutputField.itemType may be null in this transport value."
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "Whether the step always sets the field; a reference to a field that is not required reads null when it is absent."
+                    },
+                    "nullable": {
+                      "type": "boolean",
+                      "description": "Whether the field may hold null even when present."
+                    },
+                    "allowedValues": {
+                      "anyOf": [
+                        {
+                          "maxItems": 256,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The only strings the field can hold when it is an enumerated string; null otherwise. Each array item follows this format."
+                          },
+                          "description": "The only strings the field can hold when it is an enumerated string; null otherwise. WorkflowStepOutputField.allowedValues must contain at most 256 items."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkflowStepOutputField.allowedValues may be null in this transport value."
+                    },
+                    "sensitive": {
+                      "type": "boolean",
+                      "description": "Whether the field is a secret or holds one at any depth; the compiler refuses a reference to it, so a builder should not offer it."
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "type",
+                    "itemType",
+                    "required",
+                    "nullable",
+                    "allowedValues",
+                    "sensitive"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The whole output first (empty path), then each nested field depth first, at most 200 entries and 8 levels deep; a field that is itself a secret is listed but its children are not. Each array item follows this format."
+                },
+                "description": "The whole output first (empty path), then each nested field depth first, at most 200 entries and 8 levels deep; a field that is itself a secret is listed but its children are not. WorkflowStepOutputDeclaration.fields must contain at most 200 items."
+              }
+            },
+            "required": [
+              "stepId",
+              "kind",
+              "uses",
+              "fields"
+            ],
+            "additionalProperties": false,
+            "description": "Typed output of every action and wait step in authored order, whether or not this test run reached it, so a builder can offer earlier steps' fields by name; empty when the draft is invalid or unsupported. Each array item follows this format."
+          },
+          "description": "Typed output of every action and wait step in authored order, whether or not this test run reached it, so a builder can offer earlier steps' fields by name; empty when the draft is invalid or unsupported. WorkflowTestRun.declaredOutputs must contain at most 1000 items."
+        },
+        "steps": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Run key of the step: its qualified id with @n after each enclosing repeat, forEach or route, the same key a real run records."
+              },
+              "stepId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Qualified id of the step, dot-joined from the root with lane ids included; matches stepId in declaredOutputs."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "wait"
+                ],
+                "description": "Whether the step runs a registered workflow action or waits for a duration or an event."
+              },
+              "uses": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Registered workflow action the step runs; null for a wait."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowTestRunStep.uses may be null in this transport value."
+              },
+              "input": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "JSON string value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "JSON number value."
+                      },
+                      {
+                        "type": "boolean",
+                        "description": "JSON boolean value."
+                      },
+                      {
+                        "type": "null",
+                        "description": "JSON null value."
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "description": "JSON array value."
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "description": "JSON object key."
+                        },
+                        "additionalProperties": {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        "description": "JSON object value."
+                      }
+                    ],
+                    "description": "Input the run engine resolved for an action step from its with mapping and the earlier outputs it references; null for a wait."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowTestRunStep.input may be null in this transport value."
+              },
+              "output": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "Output the step completed on in this test run, which later steps and conditions read."
+              },
+              "outputSource": {
+                "type": "string",
+                "enum": [
+                  "sample",
+                  "generated",
+                  "projected"
+                ],
+                "description": "Where the output came from: sample when the request supplied it, projected when the engine completes the action from its own input as in a real run, generated when it is a placeholder built from the step's declared output shape."
+              }
+            },
+            "required": [
+              "key",
+              "stepId",
+              "kind",
+              "uses",
+              "input",
+              "output",
+              "outputSource"
+            ],
+            "additionalProperties": false,
+            "description": "Steps the run engine dispatched, in the order it dispatched them, each with its resolved input and the output it completed on; empty when nothing ran. Each array item follows this format."
+          },
+          "description": "Steps the run engine dispatched, in the order it dispatched them, each with its resolved input and the output it completed on; empty when nothing ran. WorkflowTestRun.steps must contain at most 1000 items."
+        },
+        "stoppedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Run key of the step the run ended on when it halted or paused at one; null when it finished, never started, or stopped for another reason."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowTestRun.stoppedAt may be null in this transport value."
+        },
+        "engineError": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+                },
+                "code": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+                },
+                "message": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+                }
+              },
+              "required": [
+                "path",
+                "code",
+                "message"
+              ],
+              "additionalProperties": false,
+              "description": "Fixed-text refusal the run engine gave when outcome is engine_error, for example a condition that did not evaluate to a boolean; null otherwise. It never echoes a submitted value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowTestRun.engineError may be null in this transport value."
+        },
+        "sampleErrors": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
+              },
+              "code": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
+              }
+            },
+            "required": [
+              "path",
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "description": "Problems with the submitted sample inputs or step outputs, each at a JSON Pointer into the request; when any exist the outcome is invalid and nothing ran. Each array item follows this format."
+          },
+          "description": "Problems with the submitted sample inputs or step outputs, each at a JSON Pointer into the request; when any exist the outcome is invalid and nothing ran. WorkflowTestRun.sampleErrors must contain at most 100 items."
+        }
+      },
+      "required": [
+        "outcome",
+        "validation",
+        "declaredOutputs",
+        "steps",
+        "stoppedAt",
+        "engineError",
+        "sampleErrors"
+      ],
+      "additionalProperties": false,
+      "description": "Result of one test run of an unsaved workflow draft through workflowTestRuns.create: the validation report publication would give, the typed output each step declares, and the steps the run engine walked with the sample output each completed on. A test run stores nothing and dispatches no step to a worker.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
@@ -94961,10 +97646,11 @@ export const clientManifest = {
                   "enum": [
                     "online",
                     "offline",
+                    "paused",
                     "draining",
                     "revoked"
                   ],
-                  "description": "Current lifecycle status of the record."
+                  "description": "What the machine is doing now, in one word: revoked once retired; paused or draining when an Admin asked it to stop taking new work; offline when it has not checked in within the offline window or reported itself offline; online otherwise."
                 },
                 "desiredMode": {
                   "description": "Admin intent for new claims: accepting, paused, draining or revoked; never derived from liveness.",
@@ -95423,7 +98109,46 @@ export const clientManifest = {
                       "description": "JSON object value."
                     }
                   ],
-                  "description": "Titles of the tasks whose runs this machine has not finished (leased, running, canceling or quarantined), at most five, oldest first; empty when none. An update waits only for this machine's own runs."
+                  "description": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it."
+                },
+                "signedOutAgentKeys": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "JSON string value."
+                    },
+                    {
+                      "type": "number",
+                      "description": "JSON number value."
+                    },
+                    {
+                      "type": "boolean",
+                      "description": "JSON boolean value."
+                    },
+                    {
+                      "type": "null",
+                      "description": "JSON null value."
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/__schema4"
+                      },
+                      "description": "JSON array value."
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "description": "JSON object key."
+                      },
+                      "additionalProperties": {
+                        "$ref": "#/$defs/__schema4"
+                      },
+                      "description": "JSON object value."
+                    }
+                  ],
+                  "description": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
                 },
                 "createdAt": {
                   "type": "string",
@@ -95442,6 +98167,29 @@ export const clientManifest = {
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "renewalDeadlines": {
+                  "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                    },
+                    "lastAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "lastAt"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -95998,6 +98746,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema4"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema4"
                     },
                     "description": "JSON object value."
                   }
@@ -111806,6 +114665,7 @@ export const clientManifest = {
                 "enum": [
                   "fixed-coding",
                   "fixed-coding-reviewed",
+                  "review-pull-request",
                   "deliver-oneshot",
                   "deliver-lean",
                   "deliver-full",
@@ -149606,6 +152466,1690 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Everything a task refers to."
+    },
+    "TaskModelList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string",
+                "enum": [
+                  "pi",
+                  "claude_code",
+                  "codex",
+                  "mastra"
+                ],
+                "description": "Coding agent that runs the model; the list is grouped by it."
+              },
+              "provider": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model provider the model is reached through, such as anthropic or openai."
+              },
+              "model": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model name; send it as MessageCreate.model to run chat turns on it."
+              },
+              "availability": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "unavailable"
+                ],
+                "description": "available when at least one online machine can run a chat turn on the model now; otherwise unavailable."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "signed_out",
+                      "quota_exceeded",
+                      "no_machine_online",
+                      "not_billed",
+                      "chat_unsupported"
+                    ],
+                    "description": "Why the model is unavailable: signed_out (the coding agent or its account is signed out), quota_exceeded (the provider's quota or rate limit is used up), no_machine_online (no machine with the model is online), not_billed (it is paid per use and spend limits allow chat only on a subscription) or chat_unsupported (chat turns run only on Claude Code); null when available."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskModel.reason may be null in this transport value."
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Plain sentence saying why the model is unavailable and what to do next; null when available."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskModel.detail may be null in this transport value."
+              },
+              "nextAction": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "sign_in",
+                      "wait_for_quota",
+                      "start_machine",
+                      "set_up_billing",
+                      "choose_another_model"
+                    ],
+                    "description": "What makes the model usable: sign_in, wait_for_quota, start_machine, set_up_billing or choose_another_model; null when available."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskModel.nextAction may be null in this transport value."
+              }
+            },
+            "required": [
+              "harness",
+              "provider",
+              "model",
+              "availability",
+              "reason",
+              "detail",
+              "nextAction"
+            ],
+            "additionalProperties": false,
+            "description": "Models ordered by harness, then model, then provider, at most 200. Each array item follows this format."
+          },
+          "description": "Models ordered by harness, then model, then provider, at most 200."
+        },
+        "selectedModel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The task's chat model, set by the last agent request that named one; null when chat turns use the answering agent's own model."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskModelList.selectedModel may be null in this transport value."
+        }
+      },
+      "required": [
+        "items",
+        "selectedModel"
+      ],
+      "additionalProperties": false,
+      "description": "Every model the organization can use for a task's chat turns, from the machines' model routes, sign-ins, provider health and spend settings, with the task's chosen chat model."
+    },
+    "Page<TaskTranscriptItem>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sequence": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]*)$",
+                "description": "Position in the task conversation, shared by every kind of entry, so entries sort into the order they happened."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "message",
+                  "question",
+                  "work_record"
+                ],
+                "description": "Which entry this is: message, question or work_record."
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID identifying the message record."
+                      },
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID linking this record to the related conversation entity."
+                      },
+                      "authorId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this record to the related author entity."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.authorId may be null in this transport value."
+                      },
+                      "agentSessionId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this record to the related agent session entity."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.agentSessionId may be null in this transport value."
+                      },
+                      "messageType": {
+                        "type": "string",
+                        "enum": [
+                          "user",
+                          "assistant",
+                          "system",
+                          "tool_summary"
+                        ],
+                        "description": "Message classification used to select conversation behavior."
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "User-visible body content carried by the record."
+                      },
+                      "clientMessageId": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Stable UUID linking this record to the related client message entity."
+                      },
+                      "replyToId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this record to the related reply to entity."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.replyToId may be null in this transport value."
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was created."
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was last updated."
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "sequence": {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]*)$",
+                        "description": "Monotonic sequence number used to order events."
+                      },
+                      "intent": {
+                        "type": "string",
+                        "enum": [
+                          "discussion",
+                          "agent_request",
+                          "agent_output"
+                        ],
+                        "description": "Requested conversational intent associated with the message."
+                      },
+                      "commentContext": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "comments": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "commentId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Stable UUID linking this record to the related comment entity."
+                                    },
+                                    "version": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "Optimistic-concurrency version used when updating the record."
+                                    },
+                                    "artifactVersionId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Stable UUID linking this record to the related artifact version entity."
+                                    },
+                                    "rootId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                          "description": "Stable UUID linking this record to the related root entity."
+                                        },
+                                        {
+                                          "type": "null",
+                                          "description": "Null indicates that the value is unavailable."
+                                        }
+                                      ],
+                                      "description": "CommentSnapshot.rootId may be null in this transport value."
+                                    },
+                                    "authorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Stable UUID linking this record to the related author entity."
+                                    },
+                                    "body": {
+                                      "type": "string",
+                                      "maxLength": 65536,
+                                      "description": "User-visible body content carried by the record."
+                                    },
+                                    "anchor": {
+                                      "anyOf": [
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "markdown",
+                                                  "description": "CommentAnchor.markdown discriminator."
+                                                },
+                                                "blockIndex": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "Zero-based index of the fenced or paragraph block the comment is anchored to, from the shared block tokenizer that keeps code fences whole."
+                                                },
+                                                "selectedText": {
+                                                  "type": "string",
+                                                  "maxLength": 65536,
+                                                  "description": "Exact quoted text the comment refers to within the anchored block; the start/end offsets are validated against this text. CommentAnchor.markdown.selectedText must contain at most 8192 UTF-8 bytes.",
+                                                  "x-utf8-max-bytes": 8192
+                                                },
+                                                "start": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "UTF-16 code-unit offset where the selected text begins within the anchored block."
+                                                },
+                                                "end": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "UTF-16 code-unit offset where the selected text ends within the anchored block; must match selectedText's length measured from start."
+                                                },
+                                                "blockText": {
+                                                  "type": "string",
+                                                  "maxLength": 65536,
+                                                  "description": "Snapshot of the anchored block's text at comment time, used to re-locate the anchor by exact content match if the document changes. CommentAnchor.markdown.blockText must contain at most 16384 UTF-8 bytes.",
+                                                  "x-utf8-max-bytes": 16384
+                                                },
+                                                "previousBlock": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "maxLength": 65536,
+                                                      "description": "Snapshot of the block immediately preceding the anchored one, used as disambiguating context when relocating this anchor in a changed document. CommentAnchor.markdown.previousBlock must contain at most 4096 UTF-8 bytes.",
+                                                      "x-utf8-max-bytes": 4096
+                                                    },
+                                                    {
+                                                      "type": "null",
+                                                      "description": "Null indicates that the value is unavailable."
+                                                    }
+                                                  ],
+                                                  "description": "CommentAnchor.markdown.previousBlock may be null in this transport value."
+                                                },
+                                                "nextBlock": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "maxLength": 65536,
+                                                      "description": "Snapshot of the block immediately following the anchored one, used as disambiguating context when relocating this anchor in a changed document. CommentAnchor.markdown.nextBlock must contain at most 4096 UTF-8 bytes.",
+                                                      "x-utf8-max-bytes": 4096
+                                                    },
+                                                    {
+                                                      "type": "null",
+                                                      "description": "Null indicates that the value is unavailable."
+                                                    }
+                                                  ],
+                                                  "description": "CommentAnchor.markdown.nextBlock may be null in this transport value."
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "blockIndex",
+                                                "selectedText",
+                                                "start",
+                                                "end",
+                                                "blockText",
+                                                "previousBlock",
+                                                "nextBlock"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor markdown variant."
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "text",
+                                                  "description": "CommentAnchor.text discriminator."
+                                                },
+                                                "startLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "First line number of the anchored range in the artifact's immutable text bytes."
+                                                },
+                                                "endLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "Last line number, inclusive, of the anchored range in the artifact's immutable text bytes."
+                                                },
+                                                "quote": {
+                                                  "type": "string",
+                                                  "maxLength": 65536,
+                                                  "description": "Exact quoted text expected at the anchored line range; validated against the artifact's immutable bytes so a changed quote marks the anchor outdated. CommentAnchor.text.quote must contain at most 8192 UTF-8 bytes.",
+                                                  "x-utf8-max-bytes": 8192
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "startLine",
+                                                "endLine",
+                                                "quote"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor text variant."
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "image",
+                                                  "description": "CommentAnchor.image discriminator."
+                                                },
+                                                "x": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "Left edge of the anchor rectangle as a fraction of image width, in [0, 1]; {x:0,y:0,width:1,height:1} selects the whole image. CommentAnchor.image.x must be at least 0. CommentAnchor.image.x must be at most 1."
+                                                },
+                                                "y": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "Top edge of the anchor rectangle as a fraction of image height, in [0, 1], measured from the top of the image. CommentAnchor.image.y must be at least 0. CommentAnchor.image.y must be at most 1."
+                                                },
+                                                "width": {
+                                                  "type": "number",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "CommentAnchor.image.width must be greater than 0."
+                                                },
+                                                "height": {
+                                                  "type": "number",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 1,
+                                                  "description": "CommentAnchor.image.height must be greater than 0."
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "x",
+                                                "y",
+                                                "width",
+                                                "height"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor image variant."
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "const": "patch",
+                                                  "description": "CommentAnchor.patch discriminator."
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 65536,
+                                                  "description": "Repository-relative file path the anchor applies to; must appear in the artifact's stored patch content."
+                                                },
+                                                "side": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "left",
+                                                    "right"
+                                                  ],
+                                                  "description": "Which side of the diff the anchor is on: \"left\" for the base revision, \"right\" for the head revision."
+                                                },
+                                                "startLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "First line number of the anchored range on the selected diff side."
+                                                },
+                                                "endLine": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991,
+                                                  "description": "Last line number, inclusive, of the anchored range on the selected diff side."
+                                                },
+                                                "headSha": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                                                  "description": "Head commit SHA of the diff side this comment is anchored to; must match a revision present in the artifact's stored patch."
+                                                },
+                                                "baseSha": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                                                  "description": "Base commit SHA of the diff side this comment is anchored to; must match a revision present in the artifact's stored patch."
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "path",
+                                                "side",
+                                                "startLine",
+                                                "endLine",
+                                                "headSha",
+                                                "baseSha"
+                                              ],
+                                              "additionalProperties": false,
+                                              "description": "CommentAnchor patch variant."
+                                            }
+                                          ],
+                                          "description": "Source location anchored by the comment."
+                                        },
+                                        {
+                                          "type": "null",
+                                          "description": "Null indicates that the value is unavailable."
+                                        }
+                                      ],
+                                      "description": "CommentSnapshot.anchor may be null in this transport value."
+                                    }
+                                  },
+                                  "required": [
+                                    "commentId",
+                                    "version",
+                                    "artifactVersionId",
+                                    "rootId",
+                                    "authorId",
+                                    "body",
+                                    "anchor"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Contract-defined comments associated with the comment context record. Each array item follows this format."
+                                },
+                                "description": "Contract-defined comments associated with the comment context record."
+                              }
+                            },
+                            "required": [
+                              "comments"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Structured review-comment context associated with the message.",
+                            "x-utf8-max-bytes": 32768
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.commentContext may be null in this transport value."
+                      },
+                      "reasoning": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Reasoning the agent streamed before it wrote this reply, shown collapsed above the message; null for people and for agent replies that carried none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.reasoning may be null in this transport value."
+                      },
+                      "reasoningDurationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Milliseconds the agent spent reasoning before this reply; null when the message carries no reasoning."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Message.reasoningDurationMs may be null in this transport value."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "conversationId",
+                      "authorId",
+                      "agentSessionId",
+                      "messageType",
+                      "body",
+                      "clientMessageId",
+                      "replyToId",
+                      "createdAt",
+                      "updatedAt",
+                      "version",
+                      "sequence",
+                      "intent",
+                      "commentContext",
+                      "reasoning",
+                      "reasoningDurationMs"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The message, with any reasoning the agent streamed before it, when kind is message; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskTranscriptItem.message may be null in this transport value."
+              },
+              "question": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID identifying the question record."
+                      },
+                      "taskId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID linking this question record to the related task entity."
+                      },
+                      "runId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID linking this question record to the related run entity, when a run waits on it."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.runId may be null in this transport value."
+                      },
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID linking this question record to the conversation it was raised in."
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Question text presented to the requester."
+                      },
+                      "responseSchema": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "JSON string value."
+                              },
+                              {
+                                "type": "number",
+                                "description": "JSON number value."
+                              },
+                              {
+                                "type": "boolean",
+                                "description": "JSON boolean value."
+                              },
+                              {
+                                "type": "null",
+                                "description": "JSON null value."
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/__schema0"
+                                },
+                                "description": "JSON array value."
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "JSON object key."
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/$defs/__schema0"
+                                },
+                                "description": "JSON object value."
+                              }
+                            ],
+                            "description": "Reserved schema for structured answers; null for option and free-text questions."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.responseSchema may be null in this transport value."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "answered",
+                          "withdrawn",
+                          "expired",
+                          "superseded"
+                        ],
+                        "description": "Current lifecycle status of the question."
+                      },
+                      "answer": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "JSON string value."
+                              },
+                              {
+                                "type": "number",
+                                "description": "JSON number value."
+                              },
+                              {
+                                "type": "boolean",
+                                "description": "JSON boolean value."
+                              },
+                              {
+                                "type": "null",
+                                "description": "JSON null value."
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/__schema1"
+                                },
+                                "description": "JSON array value."
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "JSON object key."
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/$defs/__schema1"
+                                },
+                                "description": "JSON object value."
+                              }
+                            ],
+                            "description": "Requester answer recorded for the question."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.answer may be null in this transport value."
+                      },
+                      "answeredBy": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Principal who answered the question."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.answeredBy may be null in this transport value."
+                      },
+                      "answeredAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp when the question received an answer."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "Question.answeredAt may be null in this transport value."
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was created."
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was last updated."
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "kind": {
+                        "description": "Whether this record is a plain question or a typed approval request.",
+                        "type": "string",
+                        "enum": [
+                          "question",
+                          "approval"
+                        ]
+                      },
+                      "turnId": {
+                        "description": "Question.turnId may be null in this transport value.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Stable UUID of the coordinator turn that asked the question."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ]
+                      },
+                      "generation": {
+                        "description": "Turn generation the question belongs to; an answer resumes work only while this generation is still the conversation's latest.",
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "options": {
+                        "description": "Question.options may be null in this transport value.",
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "JSON string value."
+                              },
+                              {
+                                "type": "number",
+                                "description": "JSON number value."
+                              },
+                              {
+                                "type": "boolean",
+                                "description": "JSON boolean value."
+                              },
+                              {
+                                "type": "null",
+                                "description": "JSON null value."
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/__schema2"
+                                },
+                                "description": "JSON array value."
+                              },
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "JSON object key."
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/$defs/__schema2"
+                                },
+                                "description": "JSON object value."
+                              }
+                            ],
+                            "description": "Closed set of allowed answers as option id and label pairs, or null when any answer is allowed."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ]
+                      },
+                      "allowFreeText": {
+                        "description": "Whether a free-text answer is accepted in addition to the listed options.",
+                        "type": "boolean"
+                      },
+                      "audience": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "JSON string value."
+                          },
+                          {
+                            "type": "number",
+                            "description": "JSON number value."
+                          },
+                          {
+                            "type": "boolean",
+                            "description": "JSON boolean value."
+                          },
+                          {
+                            "type": "null",
+                            "description": "JSON null value."
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/__schema3"
+                            },
+                            "description": "JSON array value."
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "description": "JSON object key."
+                            },
+                            "additionalProperties": {
+                              "$ref": "#/$defs/__schema3"
+                            },
+                            "description": "JSON object value."
+                          }
+                        ],
+                        "description": "Actor scope allowed to answer: task participants or an explicit list of principal ids."
+                      },
+                      "expiresAt": {
+                        "description": "Question.expiresAt may be null in this transport value.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp after which the question can no longer be answered, or null when it never expires."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "taskId",
+                      "runId",
+                      "conversationId",
+                      "prompt",
+                      "responseSchema",
+                      "status",
+                      "answer",
+                      "answeredBy",
+                      "answeredAt",
+                      "createdAt",
+                      "updatedAt",
+                      "version"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The question when kind is question; null otherwise. Questions addressed to other people are left out."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskTranscriptItem.question may be null in this transport value."
+              },
+              "workRecord": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Stable UUID identifying the work record."
+                      },
+                      "conversationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Conversation the turn ran in."
+                      },
+                      "turnId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "The agent turn this record describes; each turn has at most one record."
+                      },
+                      "triggerMessageId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "The message that asked for the turn."
+                      },
+                      "outputMessageId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The first reply the turn posted, which carries the turn's reasoning; null when it posted none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.outputMessageId may be null in this transport value."
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "completed",
+                          "failed",
+                          "canceled"
+                        ],
+                        "description": "How the turn ended: completed, failed or canceled."
+                      },
+                      "failureCode": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Stable failure code when the turn failed; null otherwise."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.failureCode may be null in this transport value."
+                      },
+                      "summary": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "One plain sentence saying what the turn did, such as Replied, asked 1 question."
+                      },
+                      "toolsUsed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Distinct tools the agent called, in first-use order; empty when it called none or the agent did not report them. Each array item follows this format."
+                        },
+                        "description": "Distinct tools the agent called, in first-use order; empty when it called none or the agent did not report them."
+                      },
+                      "filesChanged": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Distinct repository-relative paths the turn changed, in first-change order; empty when it changed none. Each array item follows this format."
+                        },
+                        "description": "Distinct repository-relative paths the turn changed, in first-change order; empty when it changed none."
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Model the turn ran on when the task's chat picked one; null when the answering agent's own model applied."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.model may be null in this transport value."
+                      },
+                      "startedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp when the turn started running; null when it ended before it started."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.startedAt may be null in this transport value."
+                      },
+                      "finishedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the turn ended."
+                      },
+                      "durationMs": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How long the turn ran, in milliseconds; null when it never started."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "TurnWorkRecord.durationMs may be null in this transport value."
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC timestamp when the record was written."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "conversationId",
+                      "turnId",
+                      "triggerMessageId",
+                      "outputMessageId",
+                      "outcome",
+                      "failureCode",
+                      "summary",
+                      "toolsUsed",
+                      "filesChanged",
+                      "model",
+                      "startedAt",
+                      "finishedAt",
+                      "durationMs",
+                      "createdAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The turn's work record when kind is work_record; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskTranscriptItem.workRecord may be null in this transport value."
+              }
+            },
+            "required": [
+              "sequence",
+              "kind",
+              "message",
+              "question",
+              "workRecord"
+            ],
+            "additionalProperties": false,
+            "description": "One entry of a task's transcript in the order it happened: a message, a question the agent asked or the work record of an agent turn. Agent replies carry the agent's reasoning on the message. Exactly the field named by kind is set; the others are null."
+          },
+          "description": "TaskTranscriptItem items in this cursor page. Page<TaskTranscriptItem>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<TaskTranscriptItem>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<TaskTranscriptItem>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<TaskTranscriptItem>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<TaskTranscriptItem>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of TaskTranscriptItem.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema3": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema3"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
     },
     "PreviewStart": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

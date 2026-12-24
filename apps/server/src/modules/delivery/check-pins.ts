@@ -4,7 +4,7 @@ import {
   CHECK_REVISION_PATTERN,
   effectivePolicyDigest,
 } from "@bakery/contracts/check-evidence";
-import { StandardError } from "@bakery/contracts/http";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 import { RepositoryExecutionContextSchema } from "@bakery/contracts/repository-inspection";
 import {
   type EffectiveRepositoryRuleEntry,
@@ -66,10 +66,12 @@ export type CheckPins = {
 };
 
 function policyMissing(reason: string): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: { reason },
-  });
+  return refuseFields([
+    fieldIssue(
+      ["job", "checkPolicy"],
+      "the job must hold a usable check policy that matches its pinned profile",
+    ),
+  ], { reason });
 }
 
 /**

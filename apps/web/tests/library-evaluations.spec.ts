@@ -481,7 +481,8 @@ for (
     test("while the run is read the page shows a loading state", async ({ page }) => {
       const fixture = await evaluationsFixture(page, { holdGet: true });
       await page.goto(run(IDS.gaps));
-      await expect(page.getByText("Loading the run")).toBeVisible();
+      await expect(page.getByRole("status", { name: "Loading the run" }))
+        .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "evaluation-run-loading");
       fixture.release();

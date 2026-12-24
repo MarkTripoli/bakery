@@ -388,7 +388,7 @@ async function planOf(preset: WorkflowPresetDocument) {
   return result.document;
 }
 
-test("the plan guard reads a bound require rule: the reviewed preset satisfies it, fixed-coding does not", async () => {
+test("the plan guard reads a bound require rule: the reviewed preset and fixed-coding both satisfy it", async () => {
   const reviewed = await planOf(FIXED_CODING_REVIEWED_DEFINITION);
   const plain = await planOf(FIXED_CODING_DEFINITION);
   // Any bound command is covered by the reviewed plan's check after implement.
@@ -402,12 +402,11 @@ test("the plan guard reads a bound require rule: the reviewed preset satisfies i
       commandId,
     );
   }
-  // fixed-coding has no check stage, so the same rule is a missing stage.
   assertEquals(
     planRuleViolations(
       repositoryRuleStageRequirements(boundRule("unit")),
       plain.steps,
     ).map((violation) => violation.reason),
-    ["stage_missing"],
+    [],
   );
 });

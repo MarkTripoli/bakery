@@ -22,6 +22,11 @@ import {
 } from "@bakery/persistence/repository-admission";
 import { WORKFLOW_ACTION_METADATA } from "@bakery/contracts/workflow-action-registry";
 import {
+  connectivityState,
+  pinnedMachineRefusal,
+  workerHostStatus,
+} from "@bakery/persistence/machine-readiness";
+import {
   EXECUTION_JOB_INPUT_BYTES_MAX,
   type PinnedRepositoryRules,
   STEP_OUTPUT_ALLOWANCE_BYTES,
@@ -48,6 +53,7 @@ import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import { assertNoQuotaBlock } from "../execution/quota-block.ts";
 import { auditAgentSessionId } from "../auth/application/agent-power-grants.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import type {
@@ -55,9 +61,11 @@ import type {
   OrganizationActor,
 } from "../auth/application/authority.ts";
 import {
+  fitDefaultAttachments,
   pinDeclaredRunInputs,
   recordInputPaths,
   recordRunAttachments,
+  requestedAttachmentIds,
   resolveInputPaths,
   resolveRunAttachments,
 } from "./run-input-pins.ts";
@@ -77,13 +85,24 @@ import {
   toTask,
 } from "./postgres.ts";
 import { type FixedWorkflowStep } from "./run-steps.ts";
-import type { ContinuedBranch } from "@bakery/contracts/continued-pull-request";
+import type {
+  ContinuedBranch,
+  NamedStartBranch,
+} from "@bakery/contracts/continued-pull-request";
 import {
   type ContinuedPullRequest,
   pullRequestForNewRun,
+  startPointForNamedBranch,
   startPointForRerun,
   type StartFromBaseReason,
 } from "../delivery/continued-pull-request.ts";
+import type { ConnectedRepositoryDependencies } from "../projects/connected-source.ts";
+import {
+  assertStartBranchRequest,
+  prepareStartBranch,
+  type ResolvedStartBranch,
+  startBranchUnverifiable,
+} from "../projects/start-branch.ts";
 import {
   resolveScopeProfileDefaults,
   type ScopeProfileDefaults,
@@ -372,6 +391,7 @@ type RunSnapshot = {
   startFresh?: true;
   continuesPullRequest?: ContinuedPullRequest;
   continuesBranch?: ContinuedBranch;
+  startBranch?: NamedStartBranch;
   startsFromBase?: Readonly<{ reason: StartFromBaseReason }>;
   taskSkills?: readonly TaskSkillPin[];
   stepSkills?: Readonly<Record<string, readonly StepSkillPin[]>>;
@@ -1018,24 +1038,21 @@ async function currentBinding(
 }
 
 function assertRequestedProfileMatches(
-  task: { repository_profile_id: string | null },
   resolved: RepositoryExecutionPins,
   requestedProfileId: string,
 ): void {
-  if (resolved.repositoryProfileId.toLowerCase() === requestedProfileId) return;
-  const pinned = task.repository_profile_id;
+  const accepted = resolved.repositoryProfileId.toLowerCase();
+  if (accepted === requestedProfileId) return;
   throw new StandardError({
     code: "STATE_CONFLICT",
     params: {
       reason: "repository_profile_mismatch",
-      ...(pinned === null ? {} : {
-        issues: [{
-          path: ["repositoryProfileId"],
-          code: "repository_profile_mismatch",
-          message:
-            `repositoryProfileId ${requestedProfileId} is not the profile this task is pinned to. Send repositoryProfileId ${pinned}, or omit the field to use the active profile.`,
-        }],
-      }),
+      issues: [{
+        path: ["repositoryProfileId"],
+        code: "repository_profile_mismatch",
+        message:
+          `repositoryProfileId ${requestedProfileId} is not the profile the next run starts on. Send repositoryProfileId ${accepted}, or omit the field to use the active profile.`,
+      }],
     },
   });
 }
@@ -1070,7 +1087,7 @@ async function assertRunProfileRequestable(
     task.application_id,
     task.repository_id,
   );
-  assertRequestedProfileMatches(task, resolved, requested);
+  assertRequestedProfileMatches(resolved, requested);
 }
 
 export async function loadRunProfile(
@@ -1100,7 +1117,7 @@ export async function loadRunProfile(
       task.repository_id,
     );
     const current = { ...resolved, repositoryProfileId: profileId };
-    assertRequestedProfileMatches(task, resolved, profileId);
+    assertRequestedProfileMatches(resolved, profileId);
     const repinned = await repinTaskToCurrentBase(
       transaction,
       organizationId,
@@ -1293,12 +1310,13 @@ const RESTARTABLE_ENDINGS: ReadonlySet<string> = new Set([
   "canceled",
 ]);
 
-async function currentRunEnded(
+export async function currentRunEnded(
   transaction: PgTransactionClient,
   organizationId: string,
   task: { status: string; current_run_id: string | null },
 ): Promise<boolean> {
-  if (task.status === "completed" || task.current_run_id === null) return false;
+  if (task.status === "completed") return true;
+  if (task.current_run_id === null) return false;
   const current = await transaction.query<
     { status: string; stopped: boolean }
   >(
@@ -1386,16 +1404,46 @@ async function resolveRunPlacement(
   if (workerHostId === undefined) {
     return placement === undefined ? {} : RunPlacementSchema.parse(placement);
   }
-  const machine = await transaction.query<{ id: string }>(
-    `select id from bakery.worker_hosts
+  const machine = await transaction.query<{
+    name: string;
+    status: string;
+    desired_mode: string;
+    last_heartbeat_at: Date | null;
+    now: Date;
+  }>(
+    `select name, status, desired_mode, last_heartbeat_at,
+            clock_timestamp() as now
+       from bakery.worker_hosts
       where organization_id = $1 and id = $2
         and archived_at is null and status <> 'revoked'`,
     [organizationId, workerHostId],
   );
-  if (machine.rows.length === 0) {
+  const host = machine.rows[0];
+  if (host === undefined) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "machine_unavailable" },
+    });
+  }
+  const refusal = pinnedMachineRefusal(
+    host.name,
+    workerHostStatus({
+      status: host.status,
+      desiredMode: host.desired_mode,
+      connectivity: connectivityState(host.last_heartbeat_at, host.now),
+    }),
+  );
+  if (refusal !== null) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: {
+        reason: refusal.reason,
+        issues: [{
+          path: ["workerHostId"],
+          message: refusal.message,
+          code: refusal.reason,
+        }],
+      },
     });
   }
   const base = RunPlacementSchema.parse(placement ?? {});
@@ -1405,10 +1453,14 @@ async function resolveRunPlacement(
   };
 }
 
-export type RunBaseNote = "head_unreadable" | "check_pending";
+export type RunBaseNote =
+  | "head_unreadable"
+  | "head_not_ready"
+  | "check_pending";
 
 export function runBaseNote(result: RunStartBaseResult): RunBaseNote | null {
   if (result.outcome === "head_unknown") return "head_unreadable";
+  if (result.outcome === "head_not_ready") return "head_not_ready";
   if (result.check === "timed_out") return "check_pending";
   return null;
 }
@@ -1424,30 +1476,53 @@ export async function refreshBaseForRun(
       code: "DEPENDENCY_UNAVAILABLE",
       params: {
         reason: REPOSITORY_CHECK_IN_PROGRESS,
-        retryAfterSeconds: RUN_START_BASE_RETRY_SECONDS,
+        retryAfterSeconds: result.retryAfterSeconds ??
+          RUN_START_BASE_RETRY_SECONDS,
       },
     });
   }
   if (result.outcome === "check_refused" && result.check === null) {
     throw new StandardError({
       code: "DEPENDENCY_UNAVAILABLE",
-      params: { reason: "base_refresh_failed", outcome: result.outcome },
+      params: {
+        reason: result.refusal ?? "repository_check_refused",
+        outcome: result.outcome,
+      },
     });
   }
   return result;
 }
 
-export type RunPrepared = { runBase?: RunBaseNote };
+type Settled<T> =
+  | Readonly<{ value: T }>
+  | Readonly<{ refusal: StandardError }>;
+
+async function settled<T>(work: () => Promise<T>): Promise<Settled<T>> {
+  try {
+    return { value: await work() };
+  } catch (error) {
+    if (error instanceof StandardError) return { refusal: error };
+    throw error;
+  }
+}
+
+export type RunPrepared = {
+  runBase?: RunBaseNote;
+  startBranch?: Settled<ResolvedStartBranch>;
+};
 
 export type AfterCommit = () => Promise<RunPrepared | undefined>;
 
 export async function prepareRunBaseRefresh(
   context: ActionContext,
   input: RunCreateInput,
-  runStartBase: RunStartBase,
+  runStartBase: RunStartBase | undefined,
   resolveBinding: ResolveBinding = resolveExecutableBinding,
+  connected?: ConnectedRepositoryDependencies,
 ): Promise<AfterCommit | undefined> {
   if (input.executionMode !== "repository") return undefined;
+  const { startBranch } = input;
+  if (runStartBase === undefined && startBranch === undefined) return undefined;
   const { transaction, organizationId } = requireWorkTransaction(context);
   const taskId = context.params.id;
   if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -1470,16 +1545,96 @@ export async function prepareRunBaseRefresh(
   const repositoryId = taskScope.repository_id;
   if (repositoryId === null) return undefined;
   const signal = context.signal;
+  const branchResolution = startBranch === undefined
+    ? undefined
+    : await settled(async () => {
+      assertStartBranchRequest(input);
+      return await prepareStartBranch(
+        transaction,
+        connected,
+        {
+          organizationId,
+          applicationId: taskScope.application_id ?? "",
+          repositoryId,
+        },
+        { ...input, startBranch },
+        signal,
+      );
+    });
   return async () => {
-    const note = runBaseNote(
+    const note = runStartBase === undefined ? null : runBaseNote(
       await refreshBaseForRun(
         runStartBase,
         { organizationId, repositoryId },
         signal,
       ),
     );
-    return note === null ? undefined : { runBase: note };
+    const resolved = branchResolution === undefined
+      ? undefined
+      : "refusal" in branchResolution
+      ? branchResolution
+      : await settled(branchResolution.value);
+    if (note === null && resolved === undefined) return undefined;
+    return {
+      ...(note === null ? {} : { runBase: note }),
+      ...(resolved === undefined ? {} : { startBranch: resolved }),
+    };
   };
+}
+
+function preparedStartBranch(
+  context: ActionContext,
+  input: RunCreateInput,
+  repositoryId: string,
+): ResolvedStartBranch | null {
+  if (input.startBranch === undefined) return null;
+  const resolution = (context.prepared as RunPrepared | undefined)?.startBranch;
+  if (resolution === undefined) startBranchUnverifiable();
+  if ("refusal" in resolution) throw resolution.refusal;
+  const { value } = resolution;
+  if (
+    value.branch !== input.startBranch || value.repositoryId !== repositoryId ||
+    (input.startSha !== undefined && value.startSha !== input.startSha)
+  ) startBranchUnverifiable();
+  return value;
+}
+
+async function runStartPoint(
+  context: ActionContext,
+  input: RunCreateInput,
+  run: {
+    transaction: PgTransactionClient;
+    organizationId: string;
+    task: { id: string; repository_id: string | null };
+    repositoryId: string | null;
+    continuation: ContinuedPullRequest | null;
+  },
+): Promise<
+  Pick<
+    RunSnapshot,
+    | "continuesPullRequest"
+    | "continuesBranch"
+    | "startBranch"
+    | "startsFromBase"
+  >
+> {
+  const { transaction, organizationId, task, continuation } = run;
+  const named = preparedStartBranch(context, input, run.repositoryId ?? "");
+  if (named !== null) {
+    return await startPointForNamedBranch(
+      transaction,
+      organizationId,
+      task.id,
+      named,
+    );
+  }
+  if (continuation !== null) return { continuesPullRequest: continuation };
+  return await startPointForRerun(
+    transaction,
+    organizationId,
+    task,
+    input.startFresh === true,
+  ) ?? {};
 }
 
 function preparedRunBase(context: ActionContext): RunBaseNote | null {
@@ -1566,7 +1721,8 @@ export async function createRunCommand(
     task,
     endedRunRestarts,
   );
-  const restartsEndedRun = continuation !== null || endedRunRestarts;
+  const restartsEndedRun = endedRunRestarts ||
+    (continuation !== null && task.status === "completed");
   if (
     !restartsEndedRun &&
     (task.status !== "draft" || task.current_run_id !== null)
@@ -1721,12 +1877,18 @@ export async function createRunCommand(
   if (input.startFresh === true && input.executionMode !== "repository") {
     throw unprocessable(["startFresh"], "start_fresh_needs_repository");
   }
+  assertStartBranchRequest(input);
   const uploaded = await resolveRunAttachments(transaction, {
     organizationId,
     principalId,
     context,
     taskId: task.id,
-    versionIds: input.attachmentVersionIds ?? [],
+    skipUnusable: input.attachmentVersionIds === undefined,
+    versionIds: await requestedAttachmentIds(transaction, {
+      organizationId,
+      taskId: task.id,
+      named: input.attachmentVersionIds,
+    }),
   });
 
   const pinBeforeAdmission = {
@@ -1809,13 +1971,27 @@ export async function createRunCommand(
       agentId: input.agentId,
     },
   );
-  const attachments = withTargetFirst(
+  await assertNoQuotaBlock(transaction, {
+    organizationId,
+    agents: Object.values(planAdmission.agents).map((agent) => ({
+      harness: agent.config.harness,
+      billingAccountId: agent.config.billing?.billingAccountId ?? null,
+    })),
+    now: new Date(),
+  });
+  const supplied = withTargetFirst(
     await resolveRunTarget(context, {
       taskId: task.id,
       document: planAdmission.document,
       blobStore: options.blobStore,
     }),
-    withTargetFirst(references.files, uploaded),
+    references.files,
+  );
+  const attachments = withTargetFirst(
+    supplied,
+    input.attachmentVersionIds === undefined
+      ? fitDefaultAttachments(supplied, uploaded)
+      : uploaded,
   );
   const filesWorkspaces = await admitFilesWorkspaces(transaction, {
     organizationId,
@@ -2015,15 +2191,13 @@ export async function createRunCommand(
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
     ...(input.startFresh === true ? { startFresh: true as const } : {}),
-    ...(continuation === null ? {} : { continuesPullRequest: continuation }),
-    ...(continuation === null
-      ? await startPointForRerun(
-        transaction,
-        organizationId,
-        task,
-        input.startFresh === true,
-      )
-      : null),
+    ...await runStartPoint(context, input, {
+      transaction,
+      organizationId,
+      task,
+      repositoryId: profile?.repository_id ?? null,
+      continuation,
+    }),
     ...await stepSkillsSection(
       transaction,
       organizationId,

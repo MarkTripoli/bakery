@@ -7,6 +7,8 @@ const REASON_KEYS = {
   DELIVERY_DEPLOY_REFUSED: "tasks.run.stepReason.deployRefused",
   DELIVERY_DEPLOY_FAILED: "tasks.run.stepReason.deployFailed",
   RUN_BRANCH_PUSH_FAILED: "tasks.run.stepReason.branchPushFailed",
+  RUN_BRANCH_WORKFLOWS_PERMISSION_MISSING:
+    "tasks.run.stepReason.pushWorkflowsPermission",
   DELIVERY_DEPLOY_NOT_KNOWN: "tasks.run.stepReason.targetNoRecord",
   DELIVERY_DEPLOYMENT_UNKNOWN: "tasks.run.stepReason.deploymentUnknown",
   DELIVERY_DEPLOY_NOT_STARTED: "tasks.run.stepReason.deployNotStarted",
@@ -55,6 +57,14 @@ const REASON_KEYS = {
   PULL_REQUEST_DESCRIPTION_REFUSED:
     "tasks.run.stepReason.pullRequestDescriptionRefused",
   PULL_REQUEST_BODY_MISMATCH: "tasks.run.stepReason.pullRequestBodyMismatch",
+  PULL_REQUEST_REPOSITORY_MISMATCH:
+    "tasks.run.stepReason.pullRequestOtherRepository",
+  PULL_REQUEST_READ_AUTHORITY_MISSING:
+    "tasks.run.stepReason.pullRequestNoReadAccess",
+  PULL_REQUEST_NOT_FOUND: "tasks.run.stepReason.pullRequestNotFound",
+  PULL_REQUEST_NOT_OPEN: "tasks.run.stepReason.pullRequestNotOpen",
+  REVIEW_POST_UNCONFIRMED: "tasks.run.stepReason.reviewPostUnconfirmed",
+  PULL_REQUEST_REVIEW_REFUSED: "tasks.run.stepReason.reviewPostRefused",
   DELIVERY_PUSH_AUTHORITY_MISSING: "tasks.run.stepReason.pushNotAllowed",
   MEMORY_SOURCE_NOT_APPROVED_BY_PERSON:
     "tasks.run.stepReason.memoryNotApproved",
@@ -73,6 +83,7 @@ const REASON_KEYS = {
   REVIEW_INPUT_FORBIDDEN: "tasks.run.stepReason.reviewInput",
   ENGINE_STEP_REQUESTER_MISSING: "tasks.run.stepReason.requesterMissing",
   FREEFORM_HANDOFF_INVALID: "tasks.run.stepReason.notHandedOn",
+  FREEFORM_STOPPED_AT_SPEND_LIMIT: "tasks.run.stepReason.spendLimit",
   CHECK_CONTEXT_CHANGED: "tasks.run.stepReason.inputsChanged",
   TOOL_CALL_CONNECTION_NOT_FOUND: "tasks.run.stepReason.connectionMissing",
   TOOL_CALL_MCP_UNAVAILABLE: "tasks.run.stepReason.mcpUnavailable",

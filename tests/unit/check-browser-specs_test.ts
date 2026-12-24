@@ -13,7 +13,9 @@ import {
   browserSpecArgv,
   browserStackEnvFile,
   createBrowserSpecRunner,
+  browserSpecVerdicts,
   failingBrowserSpecs,
+  selectBrowserSpecs,
   selectChangedBrowserSpecs,
 } from "../../apps/worker/src/check-browser-specs.ts";
 import {
@@ -203,6 +205,62 @@ test("specs past the limit are counted as skipped", () => {
   const selection = selectChangedBrowserSpecs(many);
   assertEquals(selection.run.length, BROWSER_SPEC_FILE_LIMIT);
   assertEquals(selection.skipped, 3);
+});
+
+const TASKS_PAGE = "apps/web/src/pages/Tasks.tsx";
+const TASKS_SPEC = "apps/web/tests/tasks.spec.ts";
+
+test("a changed web file selects the spec that names it, once", () => {
+  const sources = [
+    { path: TASKS_SPEC, text: `visits ${TASKS_PAGE}` },
+    { path: "apps/web/tests/menu.spec.ts", text: "opens the menu" },
+  ];
+  const expected = { run: [TASKS_SPEC], skipped: 0 };
+  assertEquals(selectBrowserSpecs([TASKS_PAGE], sources), expected);
+  assertEquals(selectBrowserSpecs([TASKS_PAGE, TASKS_SPEC], sources), expected);
+  assertEquals(
+    browserSpecArgv(selectBrowserSpecs([TASKS_PAGE], sources).run).includes(
+      "--workers=2",
+    ),
+    true,
+  );
+});
+
+test("a change outside apps/web selects no covering spec", () => {
+  const sources = [{ path: TASKS_SPEC, text: "apps/server/src/routes.ts" }];
+  assertEquals(selectBrowserSpecs(["apps/server/src/routes.ts"], sources), {
+    run: [],
+    skipped: 0,
+  });
+});
+
+test("covering specs past the limit are counted as skipped", () => {
+  const sources = Array.from(
+    { length: BROWSER_SPEC_FILE_LIMIT + 2 },
+    (_, index) => ({
+      path: `apps/web/tests/s${String(index).padStart(3, "0")}.spec.ts`,
+      text: TASKS_PAGE,
+    }),
+  );
+  const selection = selectBrowserSpecs([TASKS_PAGE], sources);
+  assertEquals(selection.run.length, BROWSER_SPEC_FILE_LIMIT);
+  assertEquals(selection.skipped, 2);
+});
+
+test("a failing covering spec fails the run and is named", () => {
+  const verdicts = browserSpecVerdicts(
+    [TASKS_PAGE, TASKS_SPEC],
+    {
+      outcome: "failed",
+      exitCode: 1,
+      timedOut: false,
+      failing: [TASKS_SPEC],
+      report: "",
+      durationMs: 0,
+    },
+    true,
+  );
+  assertEquals(verdicts, [{ spec: TASKS_SPEC, status: "failed" }]);
 });
 
 test("the browser argv runs only the given specs with two workers", () => {
@@ -780,6 +838,11 @@ test("a worker without a browser stack says the changed specs did not run", asyn
     const evidence = evidenceOf(run.publications, "test");
     assertEquals(evidence.result, "passed");
     assert(evidence.stdout.includes("1 changed browser spec not run"));
+    assert(
+      evidence.stdout.includes(
+        "[bakery] changed browser spec operator run: apps/web/tests/tasks.spec.ts",
+      ),
+    );
   } finally {
     await disposeRun(run);
   }
@@ -808,6 +871,11 @@ test("a failed test lane says the changed specs did not run", async () => {
     assert(
       evidence.stdout.includes(
         "1 changed browser spec not run: the test lane did not pass",
+      ),
+    );
+    assert(
+      evidence.stdout.includes(
+        "[bakery] changed browser spec not run: apps/web/tests/tasks.spec.ts",
       ),
     );
   } finally {

@@ -20,12 +20,18 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { Notice } from "../task-conversation/Notice.tsx";
 import {
+  harnessesWithout,
   TASK_ACTION,
   TASK_MINUTES,
   TASK_PROMPT_MAX,
+  TASK_TOOL_NAMES,
   TASK_TOOLS,
   type TaskFields,
+  type TaskHarness,
   type TaskProblem,
+  taskToolsRefused,
+  taskToolsShown,
+  taskWritesFiles,
   typedCost,
   typedTurns,
 } from "./task-step.ts";
@@ -33,6 +39,7 @@ import {
 export type TaskPanelProps = Readonly<{
   stepId: string;
   fields: TaskFields;
+  harness: string | null;
   onChange: ((fields: TaskFields, typing?: string) => void) | undefined;
   problems: Readonly<Partial<Record<TaskProblem["field"], string>>>;
   focus:
@@ -40,11 +47,53 @@ export type TaskPanelProps = Readonly<{
     | null;
 }>;
 
-const TOOL_NAMES: Readonly<Record<string, MessageKey>> = {
-  Read: "library.editor.task.tool.read",
-  Glob: "library.editor.task.tool.glob",
-  Grep: "library.editor.task.tool.grep",
+function useToolList() {
+  const { translate, locale } = useI18n();
+  return (tools: readonly string[]) =>
+    new Intl.ListFormat(locale).format(
+      tools.map((tool) => translate(TASK_TOOL_NAMES[tool])),
+    );
+}
+
+function RefusedToolsWarning(
+  { tools, harness }: {
+    readonly tools: readonly string[] | null;
+    readonly harness: string | null;
+  },
+) {
+  const { translate } = useI18n();
+  const toolList = useToolList();
+  const refused = taskToolsRefused(tools, harness);
+  if (refused.length === 0) return null;
+  return (
+    <Notice tone="warning" data-testid="task-tools-claude-only">
+      {translate("library.editor.task.claudeOnly", {
+        tools: toolList(refused),
+      })}
+    </Notice>
+  );
+}
+
+const HARNESS_NAMES: Readonly<Record<TaskHarness, MessageKey>> = {
+  claude: "machines.agent.claude",
+  codex: "machines.agent.codex",
+  pi: "machines.agent.pi",
 };
+
+function useHarnessLimit() {
+  const { translate, locale } = useI18n();
+  return (tool: string): string | null => {
+    const missing = harnessesWithout(tool);
+    return missing.length === 0 ? null : translate(
+      "library.editor.task.toolHarnesses",
+      {
+        harnesses: new Intl.ListFormat(locale).format(
+          missing.map((harness) => translate(HARNESS_NAMES[harness])),
+        ),
+      },
+    );
+  };
+}
 
 function useTimeName() {
   const { translate } = useI18n();
@@ -72,12 +121,11 @@ function About({ stepId }: { readonly stepId: string }) {
   );
 }
 
-function ReadOnlyTask({ fields, stepId }: TaskPanelProps) {
-  const { translate, locale } = useI18n();
+function ReadOnlyTask({ fields, stepId, harness }: TaskPanelProps) {
+  const { translate } = useI18n();
   const timeName = useTimeName();
-  const tools = new Intl.ListFormat(locale).format(
-    (fields.tools ?? []).map((tool) => translate(TOOL_NAMES[tool])),
-  );
+  const toolList = useToolList();
+  const tools = toolList(fields.tools ?? []);
   const notSet = translate("library.editor.task.read.notSet");
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="task-fields">
@@ -104,6 +152,7 @@ function ReadOnlyTask({ fields, stepId }: TaskPanelProps) {
             tools: fields.tools === null ? notSet : tools,
           })}
       </p>
+      <RefusedToolsWarning tools={fields.tools} harness={harness} />
       <About stepId={stepId} />
     </div>
   );
@@ -114,9 +163,10 @@ function EditableTask(
     readonly onChange: (fields: TaskFields, typing?: string) => void;
   },
 ) {
-  const { fields, onChange, problems, focus } = props;
+  const { fields, onChange, problems, focus, harness } = props;
   const { translate } = useI18n();
   const timeName = useTimeName();
+  const harnessLimit = useHarnessLimit();
   const base = useId();
   const ids = {
     prompt: `${base}-prompt`,
@@ -146,6 +196,8 @@ function EditableTask(
     ? TASK_MINUTES
     : [...TASK_MINUTES, fields.minutes];
   const chosenTools = fields.tools ?? [];
+  const shownTools = taskToolsShown(fields.tools, harness);
+  const toolsRefused = taskToolsRefused(fields.tools, harness).length > 0;
   const advancedProblem = Object.keys(problems).some((field) =>
     field !== "prompt"
   );
@@ -288,29 +340,47 @@ function EditableTask(
             <p className="text-sm font-medium">
               {translate("library.editor.task.tools")}
             </p>
-            {problems.tools === undefined
+            {problems.tools === undefined || toolsRefused
               ? null
               : <Notice tone="error">{problems.tools}</Notice>}
-            {TASK_TOOLS.map((tool) => (
-              <div className="flex items-center gap-2" key={tool}>
-                <Checkbox
-                  checked={chosenTools.includes(tool)}
-                  id={`${ids.tools}-${tool}`}
-                  onCheckedChange={(checked) => {
-                    const on = checked === true;
-                    onChange({
-                      ...fields,
-                      tools: TASK_TOOLS.filter((one) =>
-                        one === tool ? on : chosenTools.includes(one)
-                      ),
-                    });
-                  }}
-                />
-                <Label htmlFor={`${ids.tools}-${tool}`}>
-                  {translate(TOOL_NAMES[tool])}
-                </Label>
-              </div>
-            ))}
+            <RefusedToolsWarning tools={fields.tools} harness={harness} />
+            {shownTools.map((tool) => {
+              const toolId = `${ids.tools}-${tool}`;
+              const limit = harnessLimit(tool);
+              return (
+                <div className="flex flex-col gap-1" key={tool}>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      aria-describedby={limit === null
+                        ? undefined
+                        : `${toolId}-harnesses`}
+                      checked={chosenTools.includes(tool)}
+                      id={toolId}
+                      onCheckedChange={(checked) => {
+                        const on = checked === true;
+                        onChange({
+                          ...fields,
+                          tools: TASK_TOOLS.filter((one) =>
+                            one === tool ? on : chosenTools.includes(one)
+                          ),
+                        });
+                      }}
+                    />
+                    <Label htmlFor={toolId}>
+                      {translate(TASK_TOOL_NAMES[tool])}
+                    </Label>
+                  </div>
+                  {limit === null ? null : (
+                    <p
+                      className="ps-6 text-xs text-foreground/70"
+                      id={`${toolId}-harnesses`}
+                    >
+                      {limit}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
             {fields.tools === null
               ? null
               : (
@@ -318,6 +388,8 @@ function EditableTask(
                   {translate(
                     fields.tools.length === 0
                       ? "library.editor.task.noTools"
+                      : taskWritesFiles(fields.tools)
+                      ? "library.editor.task.filesHelp"
                       : "library.editor.task.toolsHelp",
                   )}
                 </p>

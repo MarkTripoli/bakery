@@ -301,7 +301,9 @@ async function writeClaudeFake(
   await mkdir(authSource, { recursive: true, mode: 0o700 });
   await writeFile(
     join(authSource, ".credentials.json"),
-    fakeAuthBytes(sentinel),
+    JSON.stringify({
+      claudeAiOauth: { accessToken: `${sentinel}-auth` },
+    }),
   );
   const sid = FAKE_NATIVE_SESSION_ID;
   const init =

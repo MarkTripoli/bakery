@@ -97,6 +97,8 @@ const laneAllowRun = describeAllowRun(allowRunFor(lane, {
   workerLaunchers: [
     new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
     new URL("../infra/exec-boundary/launch.sh", import.meta.url).pathname,
+    new URL("../apps/worker/scripts/update-checkout.sh", import.meta.url)
+      .pathname,
   ],
   typescriptCompiler: installedTypescriptCompiler(),
   providerRealCli,

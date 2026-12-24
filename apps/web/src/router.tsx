@@ -66,6 +66,7 @@ import { MachineLinkPage } from "./pages/MachineLinkPage.tsx";
 import { MachineWizardPage } from "./pages/MachineWizardPage.tsx";
 import { TaskCoordinationPage } from "./pages/task-coordination/TaskCoordinationPage.tsx";
 import { WorkflowEditorPage } from "./pages/library/WorkflowEditorPage.tsx";
+import { WorkflowBuilderPage } from "./pages/library/WorkflowBuilderPage.tsx";
 import { AppearancePage } from "./pages/AppearancePage.tsx";
 import { HealthPage } from "./pages/HealthPage.tsx";
 import { SetupPage } from "./pages/SetupPage.tsx";
@@ -1728,20 +1729,28 @@ const taskDetailRoute = createRoute({
 const workflowEditorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library/workflows/$workflowId/edit",
-  validateSearch: (search: Record<string, unknown>): { run?: string } =>
-    typeof search.run === "string" && search.run !== ""
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { run?: string; build?: true } => ({
+    ...(typeof search.run === "string" && search.run !== ""
       ? { run: search.run }
-      : {},
+      : {}),
+    ...(search.build === true || search.build === "true"
+      ? { build: true as const }
+      : {}),
+  }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { run } = workflowEditorRoute.useSearch();
+    const { run, build } = workflowEditorRoute.useSearch();
     const navigate = workflowEditorRoute.useNavigate();
+    const workflowId = workflowEditorRoute.useParams().workflowId;
+    if (build === true) return <WorkflowBuilderPage workflowId={workflowId} />;
     return (
       <WorkflowEditorPage
         onLeaveRun={() => void navigate({ search: {} })}
         runId={run}
-        workflowId={workflowEditorRoute.useParams().workflowId}
+        workflowId={workflowId}
       />
     );
   },
@@ -1802,12 +1811,14 @@ const batchesRoute = createRoute({
 const batchNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/issues/batches/new",
-  // `?repository=<id>` preselects the repository.
   validateSearch: (search: Record<string, unknown>) => ({
     repository:
       typeof search.repository === "string" && search.repository !== ""
         ? search.repository
         : undefined,
+    issues: typeof search.issues === "string" && search.issues !== ""
+      ? search.issues
+      : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),

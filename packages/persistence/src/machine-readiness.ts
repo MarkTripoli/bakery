@@ -1,4 +1,5 @@
 import {
+  HARNESS_CAPABILITY_PREFIX,
   harnessCapability,
   hostAllowedCapabilities,
   isHarnessCapability,
@@ -741,6 +742,57 @@ export function connectivityState(
   return "offline";
 }
 
+export type WorkerHostStatus =
+  | "online"
+  | "offline"
+  | "paused"
+  | "draining"
+  | "revoked";
+
+export function workerHostStatus(host: {
+  status: string;
+  desiredMode: string;
+  connectivity: "online" | "stale" | "offline";
+}): WorkerHostStatus {
+  if (host.status === "revoked" || host.desiredMode === "revoked") {
+    return "revoked";
+  }
+  if (host.desiredMode === "paused") return "paused";
+  if (host.status === "draining" || host.desiredMode === "draining") {
+    return "draining";
+  }
+  if (host.status !== "online" || host.connectivity === "offline") {
+    return "offline";
+  }
+  return "online";
+}
+
+export type PinnedMachineRefusal = {
+  reason: "machine_offline" | "machine_paused";
+  message: string;
+};
+
+export function pinnedMachineRefusal(
+  name: string,
+  status: WorkerHostStatus,
+): PinnedMachineRefusal | null {
+  if (status === "offline") {
+    return {
+      reason: "machine_offline",
+      message:
+        `${name} is offline: it has not checked in recently, so it cannot take this run. Start it again, or pick another machine.`,
+    };
+  }
+  if (status === "paused") {
+    return {
+      reason: "machine_paused",
+      message:
+        `${name} is paused and is not taking new runs. Resume it, or pick another machine.`,
+    };
+  }
+  return null;
+}
+
 export type HostAgentState = {
   agentKey: string;
   enabled: boolean;
@@ -970,6 +1022,22 @@ export function dispatchGate(options: {
       reason: reasons.get(checkId) ?? null,
     })),
   };
+}
+
+export function blockedHarnessAgentKeys(
+  gate: Pick<DispatchGate, "blockedCapabilities">,
+): string[] {
+  return gate.blockedCapabilities
+    .filter(isHarnessCapability)
+    .map((capability) => capability.slice(HARNESS_CAPABILITY_PREFIX.length));
+}
+
+export function harnessBlocked(
+  gate: Pick<DispatchGate, "blockedCapabilities">,
+  harness: string | null,
+): boolean {
+  return harness !== null &&
+    gate.blockedCapabilities.includes(harnessCapability(harness));
 }
 
 function assertHostGeneration(identity: {

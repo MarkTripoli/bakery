@@ -793,7 +793,10 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   j.taskId = page.url().split("/").at(-1)!;
   const task = await api.get<Task>(`/v1/tasks/${j.taskId}`);
-  expect(task.approvalPolicy).toEqual({ plan: "human_approval" });
+  expect(task.approvalPolicy).toEqual({
+    plan: "human_approval",
+    presetId: "fixed-coding",
+  });
   expect(task.currentRunId).toBeNull();
   j.conversationId = task.conversationId;
   remember("taskId", j.taskId);

@@ -20,6 +20,11 @@ import {
   pickAnsweringAgent,
 } from "./coordinator-harness.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
+import {
+  assertModelNeedsAgentRequest,
+  chooseTurnModel,
+  replaysSameModel,
+} from "./chat-model.ts";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import {
   commitMessageMentions,
@@ -96,6 +101,8 @@ export type MessageRow = {
   sequence: string;
   intent: string;
   comment_context: unknown | null;
+  reasoning: string | null;
+  reasoning_duration_ms: number | null;
 };
 
 type MessageCreateInput = z.infer<typeof contractSchemas.MessageCreate>;
@@ -130,6 +137,8 @@ export function toMessage(row: MessageRow) {
     sequence: row.sequence,
     intent: row.intent,
     commentContext: row.comment_context,
+    reasoning: row.reasoning,
+    reasoningDurationMs: row.reasoning_duration_ms,
   });
 }
 
@@ -378,6 +387,7 @@ export async function admitQueuedTurn(
     triggerMessageId: string;
     contextThroughSequence: string;
     agentVersionId: string | null;
+    model: string | null;
     retryOfTurnId: string | null;
     traceId: string;
   },
@@ -387,8 +397,8 @@ export async function admitQueuedTurn(
   const turn = await transaction.query<{ id: string }>(
     `insert into bakery.conversation_turns (
        organization_id, conversation_id, trigger_message_id, status,
-       context_through_sequence, agent_version_id, retry_of_turn_id
-     ) values ($1, $2, $3, 'queued', $4, $5, $6)
+       context_through_sequence, agent_version_id, retry_of_turn_id, model
+     ) values ($1, $2, $3, 'queued', $4, $5, $6, $7)
      returning id`,
     [
       organizationId,
@@ -397,6 +407,7 @@ export async function admitQueuedTurn(
       facts.contextThroughSequence,
       facts.agentVersionId,
       facts.retryOfTurnId,
+      facts.model,
     ],
   );
   const turnId = turn.rows[0]?.id;
@@ -460,7 +471,8 @@ export async function createMessage(
   const replay = await transaction.query<MessageRow>(
     `select id, conversation_id, author_id, agent_session_id, message_type,
             body, client_message_id, reply_to_id, created_at, updated_at,
-            version, sequence::text, intent, comment_context
+            version, sequence::text, intent, comment_context, reasoning,
+            reasoning_duration_ms
        from bakery.messages
       where organization_id = $1 and conversation_id = $2
         and author_id = $3 and client_message_id = $4`,
@@ -473,6 +485,12 @@ export async function createMessage(
       !sameMentions(
         await storedMessageMentions(transaction, organizationId, existing.id),
         input.mentions,
+      ) ||
+      !await replaysSameModel(
+        transaction,
+        organizationId,
+        existing.id,
+        input.model,
       )
     ) {
       throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
@@ -496,6 +514,7 @@ export async function createMessage(
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
+  assertModelNeedsAgentRequest(input.model, input.intent);
   const commentContext = await captureCommentContext(
     context,
     input.commentRefs ?? [],
@@ -522,6 +541,14 @@ export async function createMessage(
     conversationId,
   }, input.mentions);
 
+  const turnModel = input.intent === "agent_request"
+    ? await chooseTurnModel(transaction, {
+      organizationId,
+      conversationId,
+      requested: input.model,
+    })
+    : null;
+
   const sequence = await allocateConversationFeedSequence(
     transaction,
     organizationId,
@@ -535,7 +562,7 @@ export async function createMessage(
      ) values ($1, $2, $3, 'user', $4, $5, $6, $7, $8, $9)
      returning id, conversation_id, author_id, agent_session_id, message_type,
        body, client_message_id, reply_to_id, created_at, updated_at, version,
-       sequence::text, intent, comment_context`,
+       sequence::text, intent, comment_context, reasoning, reasoning_duration_ms`,
     [
       organizationId,
       conversationId,
@@ -586,6 +613,7 @@ export async function createMessage(
       scope,
       triggerMessageId: message.id,
       contextThroughSequence: sequence,
+      model: turnModel,
       retryOfTurnId: null,
       traceId: context.traceId,
     });

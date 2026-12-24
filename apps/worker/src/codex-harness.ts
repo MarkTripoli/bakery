@@ -1,4 +1,5 @@
 import { withFailedCheckOutput } from "./repair-check-output.ts";
+import { briefInstructions, implementCommitMessage } from "./commit-message.ts";
 import {
   chmod,
   copyFile,
@@ -86,6 +87,8 @@ import {
   isHarnessEditAction,
   prepareHarnessHome,
   probeHarnessVersion,
+  keepTimedOutWork,
+  stepBoundTimeLimitMs,
   publishHarnessPatch,
   readRepairInput,
   adoptRescuedWork,
@@ -421,7 +424,7 @@ async function executeCodexHarness(
     publish: options.publishFor(assignment),
     commitMessage: repair === undefined
       ? ""
-      : repairCommitMessage(repair.revision),
+      : repairCommitMessage(repair, briefInstructions(input)),
     commitUserEmail: "bakery-harness@bakery.local",
     commitUserName: "Bakery Codex Harness",
     artifactName: `codex-patch-${assignment.jobId}-${assignment.fence}.diff`,
@@ -455,8 +458,8 @@ async function executeCodexHarness(
     baseMerge.skipped(),
   );
   const commitMessage = repair !== undefined
-    ? repairCommitMessage(repair.revision)
-    : `chore: apply bakery plan ${planArtifact}`;
+    ? repairCommitMessage(repair, briefInstructions(input))
+    : implementCommitMessage(planArtifact, briefInstructions(input));
 
   const codexExecutable = options.codexExecutable ?? "codex";
   const dirs = await codexAttemptDirectory(options, assignment);
@@ -554,7 +557,10 @@ async function executeCodexHarness(
           if (channel === "stderr") errorLines.feed(chunk);
         },
         prompt: turnPrompt,
-        timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+        timeLimitMs: stepBoundTimeLimitMs(
+          options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+          assignment.input,
+        ),
         signal,
         output,
         groupKillExecutable: options.groupKillExecutable,
@@ -598,11 +604,45 @@ async function executeCodexHarness(
         ) {
           return harnessTeardownFault("CODEX", run.teardown);
         }
-        return codexHarnessFault(
-          "CODEX_HARNESS_TIMEOUT",
-          "The pinned Codex batch run exceeded its explicit time limit and was stopped.",
-          504,
-          true,
+        const timedOutSecrets = [
+          assignment.leaseToken,
+          ...(assignment.sessionCredential === undefined
+            ? []
+            : [assignment.sessionCredential]),
+          ...(options.redactionSecrets ?? []),
+          ...credentialSecrets,
+          ...await harnessCredentialSecrets(
+            join(dirs.codexHome, CODEX_AUTH_FILE),
+          ).catch(() => []),
+        ];
+        restore.secrets = timedOutSecrets;
+        return await keepTimedOutWork(
+          {
+            assignment,
+            repository: worktree,
+            baseSha,
+            signal,
+            publish: options.publishFor(assignment),
+            commitMessage,
+            commitUserEmail: "bakery-harness@bakery.local",
+            commitUserName: "Bakery Codex Harness",
+            artifactName:
+              `codex-patch-${assignment.jobId}-${assignment.fence}.diff`,
+            source: "codex-harness",
+            commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
+            digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
+            gitFailurePrefix: "CODEX_HARNESS",
+            secrets: timedOutSecrets,
+            restoreTarget: restore,
+            restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
+            faultTitle: "The Codex harness could not complete the bounded task",
+          },
+          codexHarnessFault(
+            "CODEX_HARNESS_TIMEOUT",
+            "The pinned Codex batch run exceeded its explicit time limit and was stopped.",
+            504,
+            true,
+          ),
         );
       }
       if (run.code !== 0) {

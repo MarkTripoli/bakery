@@ -16,6 +16,8 @@ import {
 import { InlineLink } from "@/components/ui/inline-link";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DataTable } from "@/components/ui/data-table";
+import { FailedState, LoadingRows } from "@/components/ui/list-state";
 import { Notice } from "../components/page-layout.tsx";
 import { PageHero } from "@/components/ui/page-hero";
 import type { BatchIssueResponse, BatchResponse } from "../api/client.ts";
@@ -25,8 +27,8 @@ import {
   effectiveAccessQueryOptions,
   externalTicketQueryOptions,
 } from "../api/query.ts";
-import { failureStatus } from "../app/async-state.ts";
-import { useShellViewport } from "../app/responsive.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -66,7 +68,8 @@ import {
   UsageMeter,
 } from "./batches/batch-parts.tsx";
 import { ToneBadge } from "@/components/tone-badge";
-import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
+import { IssueEmpty, IssueNoAccess } from "./issues/issue-states.tsx";
 
 const BATCHES_PATH = "/tasks/issues/batches";
 const NEW_BATCH_PATH = "/tasks/issues/batches/new";
@@ -79,7 +82,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
   const { translate, locale } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const phone = useShellViewport() === "phone";
+  const refuses = useAccessRefusal();
   const lookups = useBatchLookups();
   const readerPrincipalId = useSession().identity?.principalId ?? null;
 
@@ -191,16 +194,32 @@ export function BatchPage({ batchId }: { batchId: string }) {
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
             </div>
-            {[0, 1, 2].map((index) => (
-              <Skeleton key={index} className="h-9 w-full" />
-            ))}
+            <LoadingRows
+              label={translate("batches.issues.caption" as never)}
+              rows={3}
+            />
           </div>
         </LoadingArea>
       </>
     );
   }
   if (query.isError || batch === undefined) {
-    const notFound = failureStatus(query.error) === 404;
+    const forbidden = query.isError && refuses(query.error);
+    const notFound = !forbidden && failureStatus(query.error) === 404;
+    if (forbidden) {
+      return (
+        <>
+          <ShellActiveNavigation id="work" />
+          <div className="flex flex-col gap-6">
+            <PageHero
+              lead={translate("batches.description" as never)}
+              title={translate("batches.title" as never)}
+            />
+            <IssueNoAccess page={translate("batches.title" as never)} />
+          </div>
+        </>
+      );
+    }
     return (
       <>
         <ShellActiveNavigation id="work" />
@@ -230,19 +249,18 @@ export function BatchPage({ batchId }: { batchId: string }) {
             </Empty>
           )
           : (
-            <LoadFailed
-              error={query.error}
-              headingLevel={1}
-              title={translate("batches.page.error" as never)}
-              action={
-                <TouchButton
-                  variant="outline"
-                  onClick={() => void query.refetch()}
-                >
-                  {translate("batches.retry" as never)}
-                </TouchButton>
-              }
-            />
+            <div className="flex flex-col gap-6">
+              <PageHero title={translate("batches.title" as never)} />
+              <FailedState
+                body={translate("issues.error.description" as never)}
+                kind={asyncKindForError(query.error) === "offline"
+                  ? "offline"
+                  : "server-error"}
+                onRetry={() => void query.refetch()}
+                retryLabel={translate("batches.retry" as never)}
+                title={translate("batches.page.error" as never)}
+              />
+            </div>
           )}
       </>
     );
@@ -385,7 +403,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
               onClick={() =>
                 void navigate({
                   to: NEW_BATCH_PATH,
-                  search: { repository: batch.repositoryId },
+                  search: { repository: batch.repositoryId, issues: undefined },
                 })}
             >
               {translate("batches.action.startAnother" as never)}
@@ -711,121 +729,78 @@ export function BatchPage({ batchId }: { batchId: string }) {
           </div>
           {tableRows.length === 0
             ? (
-              <p className="m-0 text-sm text-subtle">
-                {translate("batches.issues.empty" as never)}
-              </p>
-            )
-            : phone
-            ? (
-              <div
-                className="flex flex-col divide-y border-y"
-                role="list"
-                aria-label={translate("batches.issues.caption" as never)}
-              >
-                {tableRows.map(({ issue, position }) => (
-                  <div
-                    key={issue.id}
-                    role="listitem"
-                    data-selected={issue.state === "started"
-                      ? "true"
-                      : undefined}
-                    className="flex flex-col gap-2 px-2 py-3 data-selected:bg-muted"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 text-sm break-words">
-                        {issueLink(issue)}
-                      </span>
-                      {issueBadge(issue)}
-                    </div>
-                    <div className="flex flex-col items-start gap-1">
-                      {passedOverReason(issue) === null
-                        ? null
-                        : (
-                          <span className="text-xs text-subtle">
-                            {passedOverReason(issue)}
-                          </span>
-                        )}
-                      <span className="text-xs text-subtle">
-                        {[
-                          position === null ? null : `${position}`,
-                          issue.startedAt === null
-                            ? null
-                            : lookups.time(issue.startedAt),
-                          costCell(issue),
-                        ].filter(Boolean).join(" · ")}
-                      </span>
-                      {taskButton(issue)}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <IssueEmpty
+                title={translate("batches.issues.empty.title" as never)}
+                body={translate("batches.issues.empty.description" as never)}
+              />
             )
             : (
-              <table className="w-full border-collapse text-sm">
-                <caption className="sr-only">
-                  {translate("batches.issues.caption" as never)}
-                </caption>
-                <thead>
-                  <tr className="border-b text-left text-xs text-subtle">
-                    <th scope="col" className="w-14 px-2 py-2 font-medium">
-                      {translate("batches.issues.col.position" as never)}
-                    </th>
-                    <th scope="col" className="px-2 py-2 font-medium">
-                      {translate("batches.issues.col.issue" as never)}
-                    </th>
-                    <th scope="col" className="w-32 px-2 py-2 font-medium">
-                      {translate("batches.issues.col.state" as never)}
-                    </th>
-                    <th scope="col" className="w-44 px-2 py-2 font-medium">
-                      {translate("batches.issues.col.started" as never)}
-                    </th>
-                    <th
-                      scope="col"
-                      className="w-36 px-2 py-2 text-right font-medium"
-                    >
-                      {translate("batches.issues.col.cost" as never)}
-                    </th>
-                    <th scope="col" className="w-32 px-2 py-2 text-right">
+              <DataTable<TableRow>
+                caption={translate("batches.issues.caption" as never)}
+                captionHidden
+                columns={[
+                  {
+                    id: "issue",
+                    header: translate("batches.issues.col.issue" as never),
+                    cell: ({ issue, position }) => (
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        {position === null
+                          ? null
+                          : (
+                            <span className="text-subtle tabular-nums">
+                              {position}
+                            </span>
+                          )}
+                        {issueCell(issue)}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: "state",
+                    header: translate("batches.issues.col.state" as never),
+                    width: "128px",
+                    cell: ({ issue }) => issueBadge(issue),
+                  },
+                  {
+                    id: "started",
+                    header: translate("batches.issues.col.started" as never),
+                    width: "176px",
+                    cell: ({ issue }) =>
+                      issue.startedAt === null
+                        ? ""
+                        : lookups.time(issue.startedAt),
+                  },
+                  {
+                    id: "cost",
+                    header: translate("batches.issues.col.cost" as never),
+                    width: "144px",
+                    align: "end",
+                    cell: ({ issue }) => costCell(issue),
+                  },
+                  {
+                    id: "task",
+                    header: (
                       <span className="sr-only">
                         {translate("batches.action.openTask" as never)}
                       </span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tableRows.map(({ issue, position }) => (
-                    <tr
-                      key={issue.id}
-                      data-batch-issue={issue.id}
-                      data-selected={issue.state === "started"
-                        ? "true"
-                        : undefined}
-                      className="border-b data-selected:bg-muted"
-                    >
-                      <td className="px-2 py-3 align-top">
-                        {position === null ? "" : position}
-                      </td>
-                      <td className="px-2 py-3 align-top">
-                        {issueCell(issue)}
-                      </td>
-                      <td className="px-2 py-3 align-top">
-                        {issueBadge(issue)}
-                      </td>
-                      <td className="px-2 py-3 align-top">
-                        {issue.startedAt === null
-                          ? ""
-                          : lookups.time(issue.startedAt)}
-                      </td>
-                      <td className="px-2 py-3 text-right align-top">
-                        {costCell(issue)}
-                      </td>
-                      <td className="px-2 py-3 text-right align-top">
-                        {taskButton(issue)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                    ),
+                    width: "128px",
+                    align: "end",
+                    cell: ({ issue }) => taskButton(issue),
+                  },
+                ]}
+                getRowAttributes={({ issue }) => ({
+                  "data-batch-issue": issue.id,
+                  ...(issue.state === "started"
+                    ? { "data-selected": "true" }
+                    : {}),
+                })}
+                getRowKey={({ issue }) => issue.id}
+                rows={tableRows}
+                rowSize="auto"
+                state="ready"
+                variant="ruled"
+              />
             )}
         </div>
       </div>

@@ -6,6 +6,10 @@ import {
   assertThrows,
 } from "../helpers/assert.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
+import {
+  harnessesWithout,
+  TASK_TOOLS,
+} from "../../apps/web/src/pages/library/task-step.ts";
 import type { ToolGatewayFactory } from "../../apps/worker/src/tool-gateway.ts";
 import {
   LARGE_INPUT_TOKEN,
@@ -235,6 +239,137 @@ test("Codex maps a hanging version probe to a retryable timeout", async () => {
   assertEquals(fault.retryable, true);
   assertFalse(await exists(fake.execMarker));
   assertEquals(await head(scratch.dir), before);
+});
+
+async function timedOutCodex(
+  dir: string,
+  leaked: string,
+  redactionSecrets: readonly string[],
+) {
+  const executable = `${dir}/fake-codex`;
+  await writeFile(
+    executable,
+    `#!/bin/sh
+if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
+${leaked === "" ? "" : `printf '%s\\n' '${leaked}' > '${dir}/half-done.txt'`}
+sleep 60
+`,
+  );
+  await chmod(executable, 0o755);
+  const requests: {
+    artifactType: string;
+    mediaType: string;
+    subjectHeadSha?: string | null;
+  }[] = [];
+  const base = await assignment(dir);
+  const outcome = await createCodexHarnessExecutor({
+    publishFor: () => async (request) => {
+      requests.push(request);
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
+    repositoryFor: () => dir,
+    codexExecutable: executable,
+    authSourceDir: syntheticAuthSource("auth.json"),
+    timeLimitMs: 1_000,
+    redactionSecrets,
+  }).execute(base, new AbortController().signal);
+  return { outcome, requests };
+}
+
+test("Codex keeps a timed-out run's changes as the step's candidate", async () => {
+  const scratch = await prepareScratchRepository("bakery-codex-timeout-kept-");
+  const { outcome, requests } = await timedOutCodex(
+    scratch.dir,
+    "half done",
+    [],
+  );
+  const fault = faultOf(outcome);
+  assertEquals(fault.code, "CODEX_HARNESS_TIMEOUT");
+  assertEquals(fault.retryable, true);
+  assertEquals(
+    requests.map((request) => request.artifactType),
+    ["patch", "other"],
+  );
+  assertEquals(requests[1].mediaType, "application/x-git-bundle");
+  const kept = requests[0].subjectHeadSha;
+  assert(typeof kept === "string" && kept.length === 40);
+  assert(String(fault.detail).includes(kept));
+  assertEquals(
+    (await gitText(scratch.dir, ["show", `${kept}:half-done.txt`])).includes(
+      "half done",
+    ),
+    true,
+  );
+});
+
+test("Codex records no candidate when a timed-out run changed nothing", async () => {
+  const scratch = await prepareScratchRepository("bakery-codex-timeout-bare-");
+  const { outcome, requests } = await timedOutCodex(scratch.dir, "", []);
+  const fault = faultOf(outcome);
+  assertEquals(fault.code, "CODEX_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 0);
+  assertEquals(fault.keptWork, undefined);
+});
+
+test("Codex refuses to keep timed-out work that holds a configured secret", async () => {
+  const canary = "canary-secret-Zq81xPLm47vN";
+  const scratch = await prepareScratchRepository("bakery-codex-timeout-leak-");
+  const before = await head(scratch.dir);
+  const { outcome, requests } = await timedOutCodex(scratch.dir, canary, [
+    canary,
+  ]);
+  const fault = faultOf(outcome);
+  assertEquals(fault.code, "CODEX_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 0);
+  assertEquals(fault.keptWork, undefined);
+  assertFalse(JSON.stringify(fault).includes(canary));
+  assertEquals(await head(scratch.dir), before);
+  const status = await promisify(execFile)("git", ["status", "--porcelain"], {
+    cwd: scratch.dir,
+  });
+  assertEquals(status.stdout, "");
+});
+
+test("A step time limit in the job input shortens the Codex run to publish first", async () => {
+  const scratch = await prepareScratchRepository("bakery-codex-step-limit-");
+  const executable = `${scratch.dir}/fake-codex`;
+  await writeFile(
+    executable,
+    `#!/bin/sh
+if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
+printf 'half done\\n' > '${scratch.dir}/half-done.txt'
+sleep 60
+`,
+  );
+  await chmod(executable, 0o755);
+  const requests: { artifactType: string }[] = [];
+  const base = await assignment(scratch.dir);
+  const outcome = await createCodexHarnessExecutor({
+    publishFor: () => async (request) => {
+      requests.push(request);
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
+    repositoryFor: () => scratch.dir,
+    codexExecutable: executable,
+    authSourceDir: syntheticAuthSource("auth.json"),
+    timeLimitMs: 600_000,
+  }).execute(
+    {
+      ...base,
+      input: { ...(base.input as Record<string, unknown>), stepTimeLimitMs: 1 },
+    } as JobAssignment,
+    new AbortController().signal,
+  );
+  assertEquals(faultOf(outcome).code, "CODEX_HARNESS_TIMEOUT");
+  assertEquals(requests.length, 2);
 });
 
 test("Codex does not publish a patch holding a configured secret", async () => {
@@ -895,7 +1030,12 @@ test("Codex freeform stops a session whose reported tokens exceed the cost limit
     { maxCostUsd: 1 },
     20_000,
   );
-  assertEquals(freeformResult(run.outcome).status, "failed");
+  assertEquals(run.outcome.status, "failed");
+  const fault = (run.outcome as unknown as {
+    fault: { code: string; detail: string };
+  }).fault;
+  assertEquals(fault.code, "FREEFORM_STOPPED_AT_SPEND_LIMIT");
+  assert(fault.detail.includes("limit of 1 USD"));
   assert(run.published[0].includes("limit of 1 USD"));
 });
 
@@ -1007,6 +1147,25 @@ test("Codex freeform refuses a tool it does not offer, and a request for no tool
     assertEquals(faultOf(run.outcome as never).code, code);
     assertEquals(run.args, "", "no process was started");
   }
+});
+
+test("Codex freeform refuses the web and file tools the step editor says it cannot run", async () => {
+  for (const tool of TASK_TOOLS) {
+    if (!harnessesWithout(tool).includes("codex")) continue;
+    const run = await freeformRun(answer("never"), {
+      allowedTools: ["Read", tool],
+    });
+    assertEquals(
+      faultOf(run.outcome as never).code,
+      "CODEX_HARNESS_FREEFORM_TOOL_REFUSED",
+      tool,
+    );
+    assertEquals(run.args, "", "no process was started");
+  }
+  assertEquals(
+    TASK_TOOLS.filter((tool) => harnessesWithout(tool).includes("codex")),
+    ["WebSearch", "WebFetch", "Write", "Edit", "RenderMock"],
+  );
 });
 
 test("Codex freeform refuses an unbounded timeout and a run with no final message", async () => {

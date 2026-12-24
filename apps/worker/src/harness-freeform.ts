@@ -26,11 +26,34 @@ import {
 import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
+import {
+  type FreeformFile,
+  isFreeformFileFault,
+  publishFreeformFiles,
+} from "./freeform-files.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import type { PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
 export const FREEFORM_ACTION = "agent.freeform";
+export const FREEFORM_PROMPT_MAX_CHARACTERS = 65_536;
+
+function freeformInputProblem(
+  issues: readonly { path: readonly PropertyKey[]; code: string }[],
+): string {
+  const fields = [...new Set(issues.map((issue) => String(issue.path[0])))];
+  const promptTooLong = issues.some((issue) =>
+    issue.path[0] === "prompt" && issue.code === "too_big"
+  );
+  if (promptTooLong) {
+    return `The step's instructions are longer than the ${
+      FREEFORM_PROMPT_MAX_CHARACTERS.toLocaleString("en-US")
+    } characters an agent accepts.`;
+  }
+  return `The step's settings for ${
+    fields.join(", ")
+  } are not ones an agent accepts.`;
+}
 
 /** The registered `FreeformInput`, with its timeout read as milliseconds. */
 export type FreeformRequest = Readonly<{
@@ -220,7 +243,7 @@ export function readFreeformRequest(
   const parsed = registeredWorkerActionInputSchema(FREEFORM_ACTION)
     .safeParse(registered);
   if (!parsed.success) {
-    return invalid("The freeform input did not match the freeform contract.");
+    return invalid(freeformInputProblem(parsed.error.issues));
   }
   const input = parsed.data as {
     prompt: string;
@@ -375,6 +398,22 @@ function unhandedFault(
   );
 }
 
+export const SPEND_LIMIT_FAULT_CODE = "FREEFORM_STOPPED_AT_SPEND_LIMIT";
+
+function stoppedAtSpendLimitFault(
+  artifact: ArtifactRef,
+  limits: FreeformLimits,
+): ExecutionOutcome {
+  return harnessFault(
+    SPEND_LIMIT_FAULT_CODE,
+    `Bakery stopped this step at the spend limit: ${
+      stopReason("max_cost", limits)
+    }. What it wrote is kept in artifact ${artifact.artifactId} and is not the step's result. Raise the step's limit, then start a new run.`,
+    500,
+    false,
+  );
+}
+
 export function renderFreeformAnswer(options: {
   answer: string;
   stop: FreeformStop | undefined;
@@ -442,6 +481,7 @@ export async function freeformOutcome(options: {
   limits: FreeformLimits;
   source: string;
   extra?: Record<string, JsonValue>;
+  files?: readonly FreeformFile[];
 }): Promise<ExecutionOutcome> {
   const judged = judgedCommit(options.assignment);
   let artifact: ArtifactRef;
@@ -493,9 +533,21 @@ export async function freeformOutcome(options: {
   if (route !== undefined && handoff === undefined) {
     return unhandedFault(route, options.stop, read, options.limits);
   }
+  if (route === undefined && options.stop === "max_cost") {
+    return stoppedAtSpendLimitFault(artifact, options.limits);
+  }
+  const files = await publishFreeformFiles({
+    assignment: options.assignment,
+    publish: options.publish,
+    signal: options.signal,
+    files: options.files ?? [],
+    source: options.source,
+    ...(judged === undefined ? {} : { subjectHeadSha: judged }),
+  });
+  if (isFreeformFileFault(files)) return files;
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,
-    artifacts: [artifact],
+    artifacts: [artifact, ...files],
     status: statusOfStop(options.stop),
     ...(handoff === undefined ? {} : { handoff }),
     ...options.extra,

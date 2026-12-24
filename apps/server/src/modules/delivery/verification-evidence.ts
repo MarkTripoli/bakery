@@ -3,6 +3,7 @@ import {
   routineCheckPattern,
 } from "@bakery/contracts/description-policy";
 import {
+  BASE_COMMIT_CHECK_SUFFIX,
   type EvidenceCheck,
   type EvidenceInput,
   evidenceInputPrompt,
@@ -65,7 +66,7 @@ function toEvidenceChecks(check: VerificationCheck): EvidenceCheck[] {
   const run = check.baseTestRun;
   if (run === undefined) return [head];
   return [head, {
-    checkId: `${check.checkId} on the base commit`,
+    checkId: `${check.checkId}${BASE_COMMIT_CHECK_SUFFIX}`,
     command: `${head.command} <changed test files>`,
     exitCode: run.exitCode,
     result: BASE_RESULT_WORDS[run.result],

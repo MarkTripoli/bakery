@@ -61,6 +61,9 @@
       "@bakery/config/process": [
         "./packages/config/src/process.ts"
       ],
+      "@bakery/config/worker-build": [
+        "./packages/config/src/worker-build.ts"
+      ],
       "@bakery/integration-sdk": [
         "./packages/integration-sdk/mod.ts"
       ],
@@ -102,6 +105,9 @@
       ],
       "@bakery/contracts/freeform-tools": [
         "./packages/contracts/src/freeform-tools.ts"
+      ],
+      "@bakery/contracts/design-files": [
+        "./packages/contracts/src/design-files.ts"
       ],
       "@bakery/contracts/source-reasons": [
         "./packages/contracts/src/source-reasons.ts"

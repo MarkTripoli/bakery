@@ -898,6 +898,42 @@ test("a signed-in provider account reads back with its owner, kind and plan and 
     );
   }));
 
+test("PATCH desiredMode pauses and resumes a worker, rejects a conflicting status, and cannot resume a revoked worker", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue2347-pause-resume",
+    });
+    const hostId = worker.registration.workerHostId;
+    const patch = (body: Record<string, unknown>) =>
+      adminRequest(fixture, `/v1/workers/${hostId}`, body, {
+        method: "PATCH",
+        idempotencyKey: crypto.randomUUID(),
+      });
+    const paused = await patch({ desiredMode: "paused" });
+    assertEquals(paused.status, 200, await paused.clone().text());
+    assertEquals(
+      contractSchemas.WorkerHost.parse(await paused.json()).desiredMode,
+      "paused",
+    );
+    const resumed = await patch({ desiredMode: "accepting" });
+    assertEquals(resumed.status, 200, await resumed.clone().text());
+    assertEquals(
+      contractSchemas.WorkerHost.parse(await resumed.json()).desiredMode,
+      "accepting",
+    );
+    const both = await patch({ desiredMode: "paused", status: "online" });
+    assertEquals(await problemCode(both), "UNPROCESSABLE");
+    const revoked = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/revocations`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(revoked.status, 200);
+    const resumeRevoked = await patch({ desiredMode: "accepting" });
+    assertEquals(await problemCode(resumeRevoked), "STATE_CONFLICT");
+  }));
+
 test("revocation and re-pair enrollment entries round-trip through registered workers", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
