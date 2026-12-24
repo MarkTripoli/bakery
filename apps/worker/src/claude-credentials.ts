@@ -37,6 +37,12 @@ export function claudeCredentialSecrets(
   return harnessCredentialSecrets(file, claudeSecretFields);
 }
 
+function withoutRenewalToken(signIn: JsonRecord): JsonRecord {
+  return Object.fromEntries(
+    Object.entries(signIn).filter(([field]) => field !== "refreshToken"),
+  );
+}
+
 export async function writeClaudeSignInCopy(
   sourceFile: string,
   destinationFile: string,
@@ -55,7 +61,7 @@ export async function writeClaudeSignInCopy(
   try {
     await writeFile(
       staged,
-      JSON.stringify({ [CLAUDE_SIGN_IN_KEY]: signIn }),
+      JSON.stringify({ [CLAUDE_SIGN_IN_KEY]: withoutRenewalToken(signIn) }),
       { mode: 0o600, flag: "wx" },
     );
     await chmod(staged, 0o600);

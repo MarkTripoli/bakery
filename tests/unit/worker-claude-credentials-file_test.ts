@@ -87,8 +87,12 @@ test("the job copy of the Claude credentials keeps only the Claude sign-in", asy
     assertEquals(Object.keys(copied), ["claudeAiOauth"]);
     assertEquals(copied.claudeAiOauth.accessToken, ACCESS);
     assertEquals((await stat(copiedFile)).mode & 0o777, 0o600);
+    assertEquals("refreshToken" in copied.claudeAiOauth, false);
+    assertEquals(copied.claudeAiOauth.expiresAt, 1_790_000_000_000);
+    assertEquals(copied.claudeAiOauth.subscriptionType, "max");
+    assertEquals(await claudeCredentialSecrets(copiedFile), [ACCESS]);
     assertEquals(
-      [...await claudeCredentialSecrets(copiedFile)].sort(),
+      [...await claudeCredentialSecrets(sourceFile)].sort(),
       [ACCESS, REFRESH].sort(),
     );
   });

@@ -8,6 +8,7 @@ import {
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
   SYNTHETIC_CLAUDE_CREDENTIALS,
+  SYNTHETIC_CLAUDE_STEP_COPY,
 } from "../helpers/harness-auth.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
@@ -453,7 +454,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   const configDir = `${harnessRoot}/${value.attemptId}`;
   assertEquals(
     await readFile(`${scratch.dir}/observed-auth`, "utf8"),
-    SYNTHETIC_CLAUDE_CREDENTIALS,
+    SYNTHETIC_CLAUDE_STEP_COPY,
   );
   assertFalse(
     await stat(configDir).then(
@@ -1474,7 +1475,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     `${scratch.dir}/state/claude-harness/${value.attemptId}`;
   assertEquals(
     await readFile(`${scratch.dir}/observed-resume-auth`, "utf8"),
-    SYNTHETIC_CLAUDE_CREDENTIALS,
+    SYNTHETIC_CLAUDE_STEP_COPY,
   );
   assertEquals(
     await readFile(`${scratch.dir}/observed-resume-native`, "utf8"),

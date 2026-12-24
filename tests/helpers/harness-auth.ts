@@ -44,13 +44,22 @@ export function syntheticAuthSource(
 export const FAKE_CLAUDE_VERSION_PRELUDE =
   `if [ "\${1:-}" = "--version" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi`;
 
-/** Synthetic Claude OAuth credentials (valid JSON, like the real file). */
+const SYNTHETIC_CLAUDE_SIGN_IN = {
+  accessToken: "sk-ant-oat01-SYNTHETIC-access-0123456789abcdef",
+  refreshToken: "sk-ant-ort01-SYNTHETIC-refresh-0123456789abcdef",
+  expiresAt: 1,
+  scopes: ["user:inference"],
+};
+
 export const SYNTHETIC_CLAUDE_CREDENTIALS = JSON.stringify({
+  claudeAiOauth: SYNTHETIC_CLAUDE_SIGN_IN,
+});
+
+export const SYNTHETIC_CLAUDE_STEP_COPY = JSON.stringify({
   claudeAiOauth: {
-    accessToken: "sk-ant-oat01-SYNTHETIC-access-0123456789abcdef",
-    refreshToken: "sk-ant-ort01-SYNTHETIC-refresh-0123456789abcdef",
-    expiresAt: 1,
-    scopes: ["user:inference"],
+    accessToken: SYNTHETIC_CLAUDE_SIGN_IN.accessToken,
+    expiresAt: SYNTHETIC_CLAUDE_SIGN_IN.expiresAt,
+    scopes: SYNTHETIC_CLAUDE_SIGN_IN.scopes,
   },
 });
 
