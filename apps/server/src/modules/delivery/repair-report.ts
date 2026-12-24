@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { StandardError } from "@bakery/contracts/http";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 import { REVIEW_FINDING_DETAIL_MAX_LENGTH } from "@bakery/contracts/review-evidence";
 import { isReportText, ReportFindingSchema } from "../review-loop/findings.ts";
 
@@ -36,11 +36,16 @@ export type RepairReport = Readonly<{
   failedCheckIds: readonly string[];
 }>;
 
-function reject(subReason: string): never {
-  throw new StandardError({
-    code: "VALIDATION_FAILED",
-    params: { reason: REPAIR_REPORT_INVALID_REASON, subReason },
-  });
+function rejectDispute(
+  index: number,
+  field: "fingerprint" | "evidence",
+  subReason: string,
+  message: string,
+): never {
+  return refuseFields(
+    [fieldIssue(["result", "disputes", index, field], message)],
+    { reason: REPAIR_REPORT_INVALID_REASON, subReason },
+  );
 }
 
 export function readRepairReport(
@@ -51,11 +56,33 @@ export function readRepairReport(
   const claim = RepairClaimSchema.parse(resultPayload);
   const given = new Set(input.findings.map(({ fingerprint }) => fingerprint));
   const disputes = new Map<string, string>();
-  for (const { fingerprint, evidence } of claim.disputes ?? []) {
-    if (!given.has(fingerprint)) reject("dispute_unknown_finding");
-    if (disputes.has(fingerprint)) reject("dispute_duplicate");
+  for (
+    const [index, { fingerprint, evidence }] of (claim.disputes ?? [])
+      .entries()
+  ) {
+    if (!given.has(fingerprint)) {
+      rejectDispute(
+        index,
+        "fingerprint",
+        "dispute_unknown_finding",
+        "must be a finding the repair was given",
+      );
+    }
+    if (disputes.has(fingerprint)) {
+      rejectDispute(
+        index,
+        "fingerprint",
+        "dispute_duplicate",
+        "must be disputed only once",
+      );
+    }
     if (!isReportText(evidence, REVIEW_FINDING_DETAIL_MAX_LENGTH)) {
-      reject("dispute_evidence_invalid");
+      rejectDispute(
+        index,
+        "evidence",
+        "dispute_evidence_invalid",
+        `must be non-blank text of at most ${REVIEW_FINDING_DETAIL_MAX_LENGTH} characters`,
+      );
     }
     disputes.set(fingerprint, evidence);
   }

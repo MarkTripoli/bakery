@@ -804,6 +804,20 @@ export function observedWithSetup(
   };
 }
 
+export function reportedOutcome(
+  { result, reason, exitCode, durationMs }: Observed,
+): Pick<
+  CheckObservation,
+  "result" | "reason" | "exitCode" | "durationMs"
+> {
+  return {
+    result,
+    reason,
+    exitCode,
+    durationMs: result === "unavailable" ? 0 : durationMs,
+  };
+}
+
 function withBlockedHosts(
   observed: Observed,
   allowed: readonly string[],
@@ -1726,10 +1740,7 @@ async function executeCheck(
         checkId: planned.checkId,
         kind: "command",
         ruleKey: planned.ruleKey,
-        result: observed.result,
-        reason: observed.reason,
-        exitCode: observed.exitCode,
-        durationMs: observed.durationMs,
+        ...reportedOutcome(observed),
         outputDigest,
         evidence,
         ...(observed.blockedHosts === undefined

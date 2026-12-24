@@ -20,6 +20,11 @@ import {
   repositoryInspectionReadiness,
 } from "@bakery/persistence/repository-admission";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
+import {
+  fieldIssue,
+  refuseFields,
+  schemaIssues,
+} from "../../platform/refusal.ts";
 import type {
   AttemptRow,
   RequestMetadata,
@@ -90,7 +95,12 @@ export async function loadInspection(
   const row = result.rows[0];
   const parsed = RepositoryInspectionJobInputSchema.safeParse(row?.input);
   if (!row || !parsed.success) {
-    throw new StandardError({ code: "VALIDATION_FAILED" });
+    refuseFields([
+      fieldIssue(
+        ["job", "input"],
+        "the attempt must have a readable inspection input",
+      ),
+    ]);
   }
   const input = parsed.data;
   const encoded = canonicalJson(input);
@@ -105,7 +115,12 @@ export async function loadInspection(
     canonicalJson(row.job_input) !== encoded ||
     await sha256Hex(encoded) !== row.input_digest
   ) {
-    throw new StandardError({ code: "VALIDATION_FAILED" });
+    refuseFields([
+      fieldIssue(
+        ["job", "input"],
+        "must match the stored inspection and its digest",
+      ),
+    ]);
   }
   return { row, input };
 }
@@ -176,8 +191,8 @@ export async function sourceStillTrusted(
     mapping.snapshotSha === input.source.baseSha;
 }
 
-function invalidReport(): never {
-  throw new StandardError({ code: "VALIDATION_FAILED" });
+function invalidReport(path: readonly string[], message: string): never {
+  return refuseFields([fieldIssue(path, message)]);
 }
 
 // Shape validation is not authority or readiness. Match every identity and
@@ -189,14 +204,24 @@ export function verifyInspectionReport(
   value: unknown,
 ): RepositoryInspectionReport {
   const parsed = RepositoryInspectionReportSchema.safeParse(value);
-  if (!parsed.success) invalidReport();
+  if (!parsed.success) refuseFields(schemaIssues(parsed.error, ["result"]));
   const report = parsed.data;
   if (
     report.host.workerHostId !== identity.host.id ||
     report.host.os !== identity.host.os ||
-    report.host.architecture !== identity.host.architecture ||
-    !inspectionEvidenceIsCoherent(input, receipt, report)
-  ) invalidReport();
+    report.host.architecture !== identity.host.architecture
+  ) {
+    invalidReport(
+      ["result", "host"],
+      "must describe the reporting worker host",
+    );
+  }
+  if (!inspectionEvidenceIsCoherent(input, receipt, report)) {
+    invalidReport(
+      ["result", "checks"],
+      "must agree with the inspection input and receipt",
+    );
+  }
   return report;
 }
 
@@ -210,11 +235,18 @@ export async function publishInspection(
   const { row, input } = await loadInspection(transaction, attempt);
   const receipt = await inspectionReceipt(transaction, attempt, input);
   const report = verifyInspectionReport(input, receipt, identity, value);
+  if (row.published_profile_id !== null || row.observation_id !== null) {
+    invalidReport(["job", "inspection"], "must not already be published");
+  }
   if (
-    row.published_profile_id !== null || row.observation_id !== null ||
     row.source_attempt_id !== attempt.id ||
     row.source_next_offset !== input.source.envelopeBytes
-  ) invalidReport();
+  ) {
+    invalidReport(
+      ["job", "source"],
+      `this attempt must have read all ${input.source.envelopeBytes} source bytes`,
+    );
+  }
   const repository = await lockInspectionRepository(
     transaction,
     input.organizationId,

@@ -491,16 +491,16 @@ test("non-retryable result publication reports a fault and classifies retirement
     try {
       const faults: unknown[] = [];
       let fatalReason: string | undefined;
-      assertEquals(
-        await flushOnce(
+      const flush = () =>
+        flushOnce(
           fixture.state,
           undefined,
           (reason) => fatalReason = reason,
           (error) => faults.push(error),
-        ),
-        true,
-        scenario.name,
-      );
+        );
+      assertEquals(await flush(), true, scenario.name);
+      assertEquals(faults.length, 0, scenario.name);
+      assertEquals(await flush(), true, scenario.name);
       assertEquals(fatalReason, undefined, scenario.name);
       assertEquals(faults.length, 1, scenario.name);
       assertEquals(

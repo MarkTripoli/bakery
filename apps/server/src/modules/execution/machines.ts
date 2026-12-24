@@ -226,6 +226,24 @@ export async function signedOutAgentKeysOf(
   return signedOut.rows.map((row) => row.agent_key);
 }
 
+const RENEWAL_DEADLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const REPEATED_RENEWAL_DEADLINES = 3;
+
+type RenewalDeadlineRow = { count: number; lastAt: Date };
+
+export function repeatedRenewalDeadlines(
+  rows: readonly RenewalDeadlineRow[],
+  now: Date,
+): { count: number; lastAt: string } | null {
+  const recent = rows.filter((row) =>
+    now.getTime() - row.lastAt.getTime() < RENEWAL_DEADLINE_WINDOW_MS
+  );
+  const count = recent.reduce((total, row) => total + row.count, 0);
+  if (count < REPEATED_RENEWAL_DEADLINES) return null;
+  const lastAt = Math.max(...recent.map((row) => row.lastAt.getTime()));
+  return { count, lastAt: new Date(lastAt).toISOString() };
+}
+
 export async function safeWorkerProjection(
   transaction: MachineTransactionClient,
   hostId: string,
@@ -346,7 +364,22 @@ export async function safeWorkerProjection(
       limit 5`,
     [host.organization_id, host.id, ACTIVE_ATTEMPT_STATUSES],
   );
-  // Same database clock the heartbeat writes, so skew cannot flip stale.
+  const renewalDeadlines = await transaction.query<RenewalDeadlineRow>(
+    `select renewal_deadline_count as count, last_renewal_deadline_at as "lastAt"
+       from bakery.job_attempts
+      where organization_id = $1 and worker_host_id = $2
+        and renewal_deadline_count > 0
+        and last_renewal_deadline_at > $3`,
+    [
+      host.organization_id,
+      host.id,
+      new Date(host.now.getTime() - RENEWAL_DEADLINE_WINDOW_MS),
+    ],
+  );
+  const repeatedDeadlines = repeatedRenewalDeadlines(
+    renewalDeadlines.rows,
+    host.now,
+  );
   const now = host.now;
   const connectivity = connectivityState(host.last_heartbeat_at, now);
   const readiness = evaluateReadiness({
@@ -442,6 +475,9 @@ export async function safeWorkerProjection(
     createdAt: iso(host.created_at),
     updatedAt: iso(host.updated_at),
     version: host.version,
+    ...(repeatedDeadlines === null
+      ? {}
+      : { renewalDeadlines: repeatedDeadlines }),
   }) as unknown as Record<string, unknown>;
 }
 

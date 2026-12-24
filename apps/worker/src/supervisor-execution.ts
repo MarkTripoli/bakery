@@ -1,5 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
+import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import { WorkerRequestError } from "./client.ts";
+import { fitFaultText } from "./fault-text.ts";
 import {
   MAX_TERMINATION_CLEANUP_RETRIES_PER_HEARTBEAT,
   mergeTerminationEvidence,
@@ -32,6 +34,7 @@ import {
   isAlreadyTerminal,
   isLeaseLoss,
   isTransientControlPlaneFailure,
+  leaseLossReleaseCode,
   leaseValid,
   logControlPlaneRetry,
   nowIso,
@@ -199,6 +202,67 @@ async function retireFailedPublication(
     reportFault?.(releaseError);
     failFatal?.(boundedSupervisorFault(releaseError));
   }
+}
+
+function refusedResultFault(error: WorkerRequestError): JsonValue {
+  return fitFaultText({
+    type: "about:blank",
+    title: "Worker result refused",
+    status: 422,
+    detail: `The server refused the completed result (request ${
+      error.requestId ?? "unknown"
+    }): ${error.issues ?? "no field was named"}`,
+    code: "WORKER_RESULT_REFUSED",
+    requestId: crypto.randomUUID(),
+    retryable: false,
+  }) as JsonValue;
+}
+
+async function recordRefusedResult(
+  state: SupervisorState,
+  record: SpoolRecord,
+  error: unknown,
+  reportFault: ReportSupervisorFault | undefined,
+): Promise<boolean> {
+  if (
+    record.kind !== "result" || !isServerPublicationRejection(error) ||
+    error.status !== 422
+  ) return false;
+  const { status, usage } = record.payload as {
+    status?: JsonValue;
+    usage?: JsonValue;
+  };
+  if (status !== "completed") return false;
+  console.error(JSON.stringify({
+    component: "worker-supervisor",
+    event: "worker_result_refused",
+    attemptId: record.attemptId,
+    requestId: error.requestId,
+    reason: error.issues ?? error.code,
+  }));
+  const fault = refusedResultFault(error);
+  const replacement = contractSchemas.WorkerResult.safeParse({
+    leaseToken: record.leaseToken,
+    fence: record.fence,
+    localSeq: record.localSeq,
+    status: "failed",
+    fault,
+    ...(usage === undefined ? {} : { usage }),
+  });
+  if (!replacement.success) return false;
+  try {
+    await state.spool.replaceResultWithFailure({
+      attemptId: record.attemptId,
+      localSeq: record.localSeq,
+      eventId: crypto.randomUUID(),
+      fault,
+    });
+  } catch (spoolError) {
+    if (!(spoolError instanceof SpoolError)) throw spoolError;
+    reportFault?.(spoolError);
+    return false;
+  }
+  return true;
 }
 
 export type ExecutionCallbacks = {
@@ -1032,6 +1096,17 @@ export async function executeAssignment(
         callbacks.failFatal(error.message);
         return;
       }
+      if (
+        !executorInvoked && isLeaseLoss(error) &&
+        error.code === "STATE_CONFLICT"
+      ) {
+        await release(
+          assignment.attemptId,
+          leaseLossReleaseCode(error),
+          { discardJournal: true },
+        );
+        return;
+      }
       if (executorInvoked) executorTerminationConfirmed = true;
       const code = error instanceof Error
         ? errorCode(error.message)
@@ -1526,7 +1601,7 @@ async function flushOutputClose(
         await releaseAttemptForFlush(
           state,
           close.attemptId,
-          error.code,
+          leaseLossReleaseCode(error),
           { discardJournal: true },
           failFatal,
         );
@@ -1724,10 +1799,15 @@ async function flushOnceInternal(
       await releaseAttemptForFlush(
         state,
         record.attemptId,
-        releasedJournalReplay ? "RELEASED_JOURNAL_REJECTED" : error.code,
+        releasedJournalReplay
+          ? "RELEASED_JOURNAL_REJECTED"
+          : leaseLossReleaseCode(error),
         { discardJournal: true },
         failFatal,
       );
+      return true;
+    }
+    if (await recordRefusedResult(state, record, error, reportFault)) {
       return true;
     }
     if (isServerPublicationRejection(error)) {

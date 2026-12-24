@@ -2,6 +2,7 @@ import { StandardError } from "@bakery/contracts/http";
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { assertArtifactReference } from "@bakery/persistence/event-journal";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { fieldIssue, refuseFields } from "../../platform/refusal.ts";
 import type {
   AttemptRow,
   RequestMetadata,
@@ -113,13 +114,12 @@ async function assertEvidenceReferences(
   scope: { organizationId: string; taskId: string; runStepId: string },
   report: CheckReport,
 ): Promise<void> {
-  for (const { evidence } of report.observations) {
-    if (evidence === null) {
-      throw new StandardError({
-        code: "VALIDATION_FAILED",
-        params: { reason: CHECK_EVIDENCE_INVALID_REASON },
-      });
-    }
+  for (const [index, { evidence }] of report.observations.entries()) {
+    const refuse: (message: string) => never = (message) =>
+      refuseFields([
+        fieldIssue(["result", "observations", index, "evidence"], message),
+      ], { reason: CHECK_EVIDENCE_INVALID_REASON });
+    if (evidence === null) refuse("is required");
     try {
       await assertArtifactReference(
         transaction,
@@ -134,10 +134,9 @@ async function assertEvidenceReferences(
       if (
         error instanceof StandardError && error.code === "RESOURCE_NOT_FOUND"
       ) {
-        throw new StandardError({
-          code: "VALIDATION_FAILED",
-          params: { reason: CHECK_EVIDENCE_INVALID_REASON },
-        });
+        refuse(
+          "must reference a stored artifact version of this step with a matching digest",
+        );
       }
       throw error;
     }
@@ -205,10 +204,12 @@ async function insertCheckRuns(
     // A conflict is a replayed row id or a repeated (job, fence, check id):
     // refused like any other report the server cannot reconcile.
     if (inserted.rows.length !== 1) {
-      throw new StandardError({
-        code: "VALIDATION_FAILED",
-        params: { reason: CHECK_OUTPUT_MISMATCH_REASON },
-      });
+      refuseFields([
+        fieldIssue(
+          ["result", "observations", index, "checkRunId"],
+          "must be new, with one row per check for each job and fence",
+        ),
+      ], { reason: CHECK_OUTPUT_MISMATCH_REASON });
     }
   }
 }
