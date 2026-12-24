@@ -33,6 +33,20 @@ function safe<K extends keyof Outcome>(
   return parsed.success ? parsed.data[name] : null;
 }
 
+function lostLeaseReason(
+  evidence: Record<string, unknown>,
+): Outcome["reasonCode"] {
+  const lost = evidence.attemptStatus === "lost";
+  if (!lost && evidence.attemptStatus !== "quarantined") return null;
+  if (Number(evidence.renewalDeadlineCount) > 0) return "renewal_deadline";
+  if (
+    evidence.quarantineAudited === true ||
+    evidence.reclaimReason === "worker_restarted"
+  ) return "lease_fenced";
+  if (evidence.reclaimReason === "lease_expired") return "lease_expired";
+  return lost ? "lease_fenced" : null;
+}
+
 export async function readAttemptRows(
   transaction: PgTransactionClient,
   scope: Readonly<
@@ -64,10 +78,15 @@ export async function readAttemptRows(
        'updatedAt', a.updated_at) as identity,
        jsonb_build_object(
          'resultStatus', case when a.result->'result'->>'status' in ('completed','failed','canceled','timed_out') then a.result->'result'->'status' else a.result->'status' end,
-         'reasonCode', a.result->'fault'->'code', 'reason', a.result->'fault'->'reason', 'leaseReason',
-           (select to_jsonb('lease_expired'::text) from bakery.audit_events audit
+         'reasonCode', a.result->'fault'->'code', 'reason', a.result->'fault'->'reason',
+         'attemptStatus', a.status, 'renewalDeadlineCount', a.renewal_deadline_count,
+         'quarantineAudited', exists (select 1 from bakery.audit_events audit
              where audit.organization_id = a.organization_id and audit.resource_id = a.id::text
-               and audit.operation = 'workers.attempt_reclaimed' and audit.details->>'reason' = 'lease_expired' limit 1),
+               and audit.operation = 'workers.attempt_quarantined'),
+         'reclaimReason',
+           (select audit.details->>'reason' from bakery.audit_events audit
+             where audit.organization_id = a.organization_id and audit.resource_id = a.id::text
+               and audit.operation = 'workers.attempt_reclaimed' limit 1),
          'exitCode', coalesce(a.result->'result'->'exitCode', a.result->'fault'->'exitCode'),
          'processExited', a.result->'cancellation'->'processExited',
          'terminationStatus', a.result->'cancellation'->'terminationStatus',
@@ -116,14 +135,13 @@ export async function readAttemptRows(
     const exit = safe("exitCode", outcome.exitCode);
     const resultStatus = safe("resultStatus", outcome.resultStatus);
     const parsedReason = safe("reasonCode", outcome.reasonCode) ??
-      safe("reasonCode", outcome.reason) ??
-      safe("reasonCode", outcome.leaseReason);
+      safe("reasonCode", outcome.reason);
     const reasonCode = parsedReason ??
       (resultStatus === "failed" &&
           typeof outcome.reasonCode === "string" &&
           harnessTimeoutFaultCodes.has(outcome.reasonCode)
         ? "timeout"
-        : null);
+        : lostLeaseReason(outcome));
     return contractSchemas.JobAttemptRead.parse({
       ...base,
       outcome: {

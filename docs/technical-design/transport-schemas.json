@@ -5647,6 +5647,15 @@
           "type": "WorkerUpdateReport",
           "required": false,
           "description": "Where this worker stands in updating itself to the build this server hands out; omitted by workers that do not update themselves."
+        },
+        {
+          "name": "renewalDeadlines",
+          "type": "WorkerRenewalDeadline[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 100
+          },
+          "description": "Lease renewal deadlines this worker observed per attempt, kept after an attempt is released until a heartbeat delivers them."
         }
       ],
       "rules": [
@@ -5655,6 +5664,27 @@
         "pendingClaimKey is a prior claimKey whose response may have been lost; when its replay is still retained, the server atomically rebinds the live replayed attempt to the authenticated current session before reconciliation so it cannot be quarantined."
       ],
       "description": "Periodic liveness report from a worker host; the server derives connectivity state from its own receipt time rather than any value the worker reports, maps the two disjoint terminal-outcome lists to durable command state, and returns queued commands plus typed outcome records in the response."
+    },
+    "WorkerRenewalDeadline": {
+      "fields": [
+        {
+          "name": "attemptId",
+          "type": "uuid",
+          "required": true,
+          "description": "Attempt whose lease renewals exceeded the worker's request deadline."
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1,
+            "max": 2147483647
+          },
+          "description": "Total renewal requests for this attempt that exceeded the deadline; a repeated or lower total changes nothing."
+        }
+      ],
+      "description": "Cumulative renewal deadline total for one attempt, reported by the worker because the server cannot observe a request that timed out."
     },
     "WorkerPreview": {
       "fields": [
@@ -24389,7 +24419,7 @@
       ],
       "fieldTypes": {
         "resultStatus": "enum(completed|failed|canceled|timed_out)|null",
-        "reasonCode": "enum(timeout|lease_expired|lease_lost|quota_exceeded)|null",
+        "reasonCode": "enum(timeout|lease_expired|lease_lost|quota_exceeded|renewal_deadline|lease_fenced)|null",
         "exitCode": "integer|null",
         "processExited": "boolean|null",
         "terminationStatus": "enum(pending|confirmed|unknown)|null",
@@ -29871,7 +29901,8 @@
         "signedOutAgentKeys",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "renewalDeadlines"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -29903,7 +29934,8 @@
         "serverWorkerVersion": "string|null",
         "workerUpdate": "WorkerHostUpdate|null",
         "waitingRunNames": "json",
-        "signedOutAgentKeys": "json"
+        "signedOutAgentKeys": "json",
+        "renewalDeadlines": "WorkerHostRenewalDeadlines"
       },
       "nullableFields": [
         "lastHeartbeatAt",
@@ -29945,7 +29977,8 @@
         "serverWorkerVersion": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot.",
         "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one.",
         "waitingRunNames": "Titles of the tasks whose runs an update on this machine waits for (leased, running or canceling), at most five, oldest first; empty when none. An update waits only for this machine's own runs, and work of unknown outcome does not hold it.",
-        "signedOutAgentKeys": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none."
+        "signedOutAgentKeys": "Agent harnesses on this machine whose login is signed out, sorted; the scheduler routes no runs for those harnesses here until a later probe reports them signed in. Empty when none.",
+        "renewalDeadlines": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours."
       },
       "optionalFields": [
         "desiredMode",
@@ -29960,7 +29993,8 @@
         "serverWorkerVersion",
         "workerUpdate",
         "waitingRunNames",
-        "signedOutAgentKeys"
+        "signedOutAgentKeys",
+        "renewalDeadlines"
       ]
     },
     "Preview": {
@@ -46616,6 +46650,21 @@
         "detail": "Short plain reason the worker gave for a failure; null when none.",
         "reason": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states.",
         "reportedAt": "Server receipt time of the heartbeat that reported this step."
+      }
+    },
+    "WorkerHostRenewalDeadlines": {
+      "fields": [
+        "count",
+        "lastAt"
+      ],
+      "fieldTypes": {
+        "count": "integer",
+        "lastAt": "timestamp"
+      },
+      "description": "How often lease renewals from one worker machine recently exceeded their request deadline.",
+      "fieldDescriptions": {
+        "count": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours.",
+        "lastAt": "Server receipt time of the latest heartbeat that raised one of those totals."
       }
     },
     "WorkerPreviewProgressResult": {

@@ -34,6 +34,7 @@ import {
   isAlreadyTerminal,
   isLeaseLoss,
   isTransientControlPlaneFailure,
+  leaseLossReleaseCode,
   leaseValid,
   logControlPlaneRetry,
   nowIso,
@@ -1095,6 +1096,17 @@ export async function executeAssignment(
         callbacks.failFatal(error.message);
         return;
       }
+      if (
+        !executorInvoked && isLeaseLoss(error) &&
+        error.code === "STATE_CONFLICT"
+      ) {
+        await release(
+          assignment.attemptId,
+          leaseLossReleaseCode(error),
+          { discardJournal: true },
+        );
+        return;
+      }
       if (executorInvoked) executorTerminationConfirmed = true;
       const code = error instanceof Error
         ? errorCode(error.message)
@@ -1589,7 +1601,7 @@ async function flushOutputClose(
         await releaseAttemptForFlush(
           state,
           close.attemptId,
-          error.code,
+          leaseLossReleaseCode(error),
           { discardJournal: true },
           failFatal,
         );
@@ -1787,7 +1799,9 @@ async function flushOnceInternal(
       await releaseAttemptForFlush(
         state,
         record.attemptId,
-        releasedJournalReplay ? "RELEASED_JOURNAL_REJECTED" : error.code,
+        releasedJournalReplay
+          ? "RELEASED_JOURNAL_REJECTED"
+          : leaseLossReleaseCode(error),
         { discardJournal: true },
         failFatal,
       );

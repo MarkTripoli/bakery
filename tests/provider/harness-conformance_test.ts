@@ -74,6 +74,39 @@ const malformedOutput: Scenario = async (adapter) => {
 
 /** Hang fakes: unresponsive, and (Pi) honoring the RPC abort then exiting. */
 const HANG_BEHAVIORS = ["hang", "hang-cooperative"] as const;
+const HANG_ATTEMPTS = 3;
+
+async function heartbeatStarted(run: ConformanceRun): Promise<boolean> {
+  return (await readFile(run.beat, "utf8").catch(() => "")).includes("\n");
+}
+
+async function timedOutHangShape(
+  adapter: ConformanceAdapter,
+  behavior: (typeof HANG_BEHAVIORS)[number],
+  attemptsLeft: number,
+): Promise<unknown> {
+  let shape: unknown;
+  await withConformanceRun(
+    adapter,
+    behavior,
+    { timeLimitMs: HANG_LIMIT_MS },
+    async (run) => {
+      await assertFaultConformance(run, {
+        code: "HARNESS_TIMEOUT",
+        status: 504,
+        retryable: true,
+      });
+      assert(run.elapsedMs < 10_000, `slow timeout: ${run.elapsedMs} ms`);
+      const deadlineBeatTheHang = !await heartbeatStarted(run);
+      if (deadlineBeatTheHang && attemptsLeft > 1) return;
+      assert(await exists(join(run.markers, "started")));
+      await assertHeartbeatStoppedAtReturn(run);
+      shape = normalizedShape(adapter, run.outcome);
+    },
+  );
+  return shape ??
+    await timedOutHangShape(adapter, behavior, attemptsLeft - 1);
+}
 
 /**
  * Scenario 3: a hung run hits the explicit limit and the whole group is gone,
@@ -82,22 +115,7 @@ const HANG_BEHAVIORS = ["hang", "hang-cooperative"] as const;
 const hangTimeout: Scenario = async (adapter) => {
   const shapes: unknown[] = [];
   for (const behavior of HANG_BEHAVIORS) {
-    await withConformanceRun(
-      adapter,
-      behavior,
-      { timeLimitMs: HANG_LIMIT_MS },
-      async (run) => {
-        await assertFaultConformance(run, {
-          code: "HARNESS_TIMEOUT",
-          status: 504,
-          retryable: true,
-        });
-        assert(await exists(join(run.markers, "started")));
-        assert(run.elapsedMs < 10_000, `slow timeout: ${run.elapsedMs} ms`);
-        await assertHeartbeatStoppedAtReturn(run);
-        shapes.push(normalizedShape(adapter, run.outcome));
-      },
-    );
+    shapes.push(await timedOutHangShape(adapter, behavior, HANG_ATTEMPTS));
   }
   for (const shape of shapes) assertEquals(shape, shapes[0]);
   return shapes[0];

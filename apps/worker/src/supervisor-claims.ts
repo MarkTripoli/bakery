@@ -12,6 +12,7 @@ import type {
   WorkerResultRequest,
 } from "./types.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
+import { recordRenewalDeadline } from "./renewal-deadlines.ts";
 import {
   claimableCapabilities,
   claimHeldForReadiness,
@@ -21,6 +22,7 @@ import {
   canPublishActiveAssignment,
   isAlreadyTerminal,
   isLeaseLoss,
+  leaseLossReleaseCode,
   isTransientControlPlaneFailure,
   leaseDeadline,
   leaseDeadlineFromAuthoritativeServerTime,
@@ -513,6 +515,11 @@ export async function runLeaseRenewalLoop(
       active.renewalKey = undefined;
       failedRenewals = 0;
     } catch (error) {
+      recordRenewalDeadline(
+        state.renewalDeadlines,
+        active.assignment.attemptId,
+        error,
+      );
       if (active.renewalController.signal.aborted || state.stopping) return;
       if (isAlreadyTerminal(error)) {
         await callbacks.releaseAttempt(
@@ -524,7 +531,7 @@ export async function runLeaseRenewalLoop(
       if (isLeaseLoss(error)) {
         await callbacks.releaseAttempt(
           active.assignment.attemptId,
-          error.code,
+          leaseLossReleaseCode(error),
         );
         return;
       }

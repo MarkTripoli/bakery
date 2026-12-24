@@ -1241,6 +1241,23 @@ const cleanupEvidenceSchema = z.object({
   "Worker-attested confirmed cancellation cleanup evidence.",
 );
 
+export function assertAttestingSession(
+  host: {
+    worker_session_id: string | null;
+    worker_session_generation: string | number;
+  },
+  attested: { workerSessionId: string; workerSessionGeneration: string },
+): void {
+  if (
+    host.worker_session_id === attested.workerSessionId &&
+    String(host.worker_session_generation) === attested.workerSessionGeneration
+  ) return;
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "lease_lost" },
+  });
+}
+
 export function createExecutionWorkerCleanupApp(
   options: WorkerCleanupRouteOptions,
 ): Hono {
@@ -1264,13 +1281,7 @@ export function createExecutionWorkerCleanupApp(
         options.database,
         context.req.raw.headers,
         async (transaction, identity) => {
-          if (
-            identity.host.worker_session_id !== body.workerSessionId ||
-            String(identity.host.worker_session_generation) !==
-              body.workerSessionGeneration
-          ) {
-            throw new StandardError({ code: "STATE_CONFLICT" });
-          }
+          assertAttestingSession(identity.host, body);
           return await resolveCanceledAttemptCleanup(transaction, {
             organizationId: identity.host.organization_id,
             workerHostId: identity.host.id,

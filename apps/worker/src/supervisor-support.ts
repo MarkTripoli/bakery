@@ -413,10 +413,21 @@ export function withinBytes(value: unknown, maximum: number): boolean {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength <= maximum;
 }
 
+const LEASE_LOST_CONFLICT_REASON = "lease_lost";
+
+function isLeaseLostConflict(error: WorkerRequestError): boolean {
+  return error.code === "STATE_CONFLICT" &&
+    error.reason === LEASE_LOST_CONFLICT_REASON;
+}
+
 export function isLeaseLoss(error: unknown): error is WorkerRequestError {
   return error instanceof WorkerRequestError &&
     error.status === 409 &&
-    LEASE_LOSS_CODES[error.code] === true;
+    (LEASE_LOSS_CODES[error.code] === true || isLeaseLostConflict(error));
+}
+
+export function leaseLossReleaseCode(error: WorkerRequestError): string {
+  return isLeaseLostConflict(error) ? "LEASE_FENCED" : error.code;
 }
 
 export function isTransientControlPlaneFailure(
