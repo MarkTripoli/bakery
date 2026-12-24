@@ -908,10 +908,10 @@ export async function executeAssignment(
     };
     const nativePublicationActive = () =>
       state.freshHeartbeatReady && nativeAuthorityHeld();
-    // Waits out the fence; ends when authority is lost, the lease lapses (no
-    // heartbeat renews it) or the worker stops.
-    const awaitNativePublication = async () => {
-      while (!state.lifecycleController.signal.aborted) {
+    const awaitNativePublication = async (
+      abandoned: () => boolean = () => false,
+    ) => {
+      while (!state.lifecycleController.signal.aborted && !abandoned()) {
         if (nativePublicationActive()) return true;
         if (!nativeAuthorityHeld()) return false;
         await state.sleep(
@@ -966,6 +966,7 @@ export async function executeAssignment(
             return await openNativeOutputCapture({
               assignment,
               client: state.client,
+              signal,
               spool: state.spool,
               workerSessionId: state.processSessionId,
               workerSessionGeneration: state.processSessionGeneration,
@@ -992,16 +993,18 @@ export async function executeAssignment(
             workerSessionGeneration: state.processSessionGeneration,
           }, signal);
         }
-        if (
-          materializationAssignment.skillRefs.length > 0 &&
-          !canInvokeWithPreparedSkills(
-            state,
-            active,
-            materializationAssignment,
-            preparedSkills,
-            signal,
-          )
-        ) return;
+        if (materializationAssignment.skillRefs.length > 0) {
+          await awaitNativePublication(() => signal.aborted || state.draining);
+          if (
+            !canInvokeWithPreparedSkills(
+              state,
+              active,
+              materializationAssignment,
+              preparedSkills,
+              signal,
+            )
+          ) return;
+        }
         executorInvoked = true;
         const execution = meter.run(() =>
           executor.execute(
@@ -1061,6 +1064,7 @@ export async function executeAssignment(
               : `The worker executor failed: ${code}.`,
             executorFailureKind(error),
             code,
+            isLeaseLoss(error) || isTransientControlPlaneFailure(error),
           ),
         };
     } finally {

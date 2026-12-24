@@ -226,6 +226,7 @@ export function registerSecretIdentityContractTests(prefix: string): void {
     const client = new WorkerApiClient({
       baseUrl: "https://worker.example.test",
       credential: "worker-credential",
+      retryWindowMs: 0,
       fetcher: () => Promise.reject(new TypeError("controlled network loss")),
     });
     const error = await assertRejects(

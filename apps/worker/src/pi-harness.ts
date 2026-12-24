@@ -158,6 +158,7 @@ const PI_AUTH_FILE = "auth.json";
 const PI_MODELS_FILE = "models.json";
 const PI_STOP_GRACE_MS = 1_000;
 const PI_COMMAND_WAIT_MS = 750;
+const PI_START_WAIT_MS = 5_000;
 const PI_VERSION_WAIT_MS = 2_000;
 const PI_TOOLS = "read,edit,write,grep,find,ls";
 
@@ -2098,7 +2099,7 @@ async function executePiHarness(
     try {
       const stateResponse = await rpc.send(
         { type: "get_state" },
-        PI_COMMAND_WAIT_MS,
+        PI_START_WAIT_MS,
       );
       if (stateResponse.success !== true) {
         return piHarnessFault(
@@ -2111,7 +2112,7 @@ async function executePiHarness(
       const promptResponse = await rpc.send({
         type: "prompt",
         message: `${prompt}${context.promptSection}`,
-      });
+      }, PI_START_WAIT_MS);
       if (promptResponse.success !== true) {
         return piHarnessFault(
           "PI_HARNESS_INPUT_INVALID",
@@ -2636,7 +2637,7 @@ async function executePiFreeform(
     try {
       const stateResponse = await live.send(
         { type: "get_state" },
-        PI_COMMAND_WAIT_MS,
+        PI_START_WAIT_MS,
       );
       if (stateResponse.success !== true) {
         return piHarnessFault(
@@ -2649,7 +2650,7 @@ async function executePiFreeform(
       const promptResponse = await live.send({
         type: "prompt",
         message: `${request.prompt}${context.promptSection}`,
-      });
+      }, PI_START_WAIT_MS);
       if (
         promptResponse.success !== true ||
         live.parser.state.promptDisposition === "handled"

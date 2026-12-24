@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assert, assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   claimAssignment,
@@ -11,8 +11,25 @@ import {
 } from "../helpers/worker-execution/scenarios.ts";
 import { errorFault } from "../../apps/worker/src/supervisor-support.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { batch, clientFor, event } from "../helpers/output-ingestion.ts";
+import {
+  fastSleep,
+  supervisorConfig,
+  waitForCondition,
+} from "../helpers/worker-execution/recovery-support.ts";
+import {
+  WorkerApiClient,
+  WorkerRequestError,
+} from "../../apps/worker/src/client.ts";
+import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
+import { RegistrationStore } from "../../apps/worker/src/registration.ts";
+import { EventSpool } from "../../apps/worker/src/spool.ts";
+import { WorkerSupervisor } from "../../apps/worker/src/supervisor.ts";
 import {
   adminRequest,
+  expireAndSupersedeAttempt,
   readExecutionState,
   registeredWorker,
   seedFundedModelJob,
@@ -743,6 +760,173 @@ test("a retried attempt binds output to the stream the failed attempt left open"
     };
     assertEquals(secondBinding.sessionId, firstBinding.sessionId);
     assertEquals(secondBinding.writerGeneration, "2");
+  }));
+
+test("a fenced attempt cannot write late and the retry writes to a successor of its closed stream (#2296)", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "restart-closed-output-stream",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const client = clientFor(fixture, worker.credential);
+    const proofOf = (assignment: WorkerAssignment) => ({
+      leaseToken: assignment.leaseToken,
+      fence: assignment.fence,
+      workerSessionId: worker.registration.workerSessionId,
+      workerSessionGeneration: worker.registration.workerSessionGeneration,
+    });
+    const writeAndClose = async (assignment: WorkerAssignment) => {
+      const proof = proofOf(assignment);
+      const binding = (await client.openOutput(
+        assignment.attemptId,
+        proof,
+        crypto.randomUUID(),
+      )).value;
+      await client.postEvents(assignment.attemptId, {
+        ...proof,
+        events: [event(await batch(binding))],
+      });
+      await client.closeOutput(assignment.attemptId, {
+        ...proof,
+        sessionId: binding.sessionId,
+        writerGeneration: binding.writerGeneration,
+        capture: "complete",
+        reason: "clean-end",
+      }, crypto.randomUUID());
+      return binding.sessionId;
+    };
+
+    const first = await claimAssignment(fixture, worker);
+    const closedStream = await writeAndClose(first);
+    await expireAndSupersedeAttempt(fixture.pgDatabase, job.jobId);
+
+    const late = await assertRejects(
+      () =>
+        client.openOutput(
+          first.attemptId,
+          proofOf(first),
+          crypto.randomUUID(),
+        ),
+      WorkerRequestError,
+    );
+    assertEquals(late.code, "LEASE_FENCED");
+
+    await readyNow(fixture, job.jobId);
+    const second = await claimAssignment(fixture, worker);
+    assertEquals(second.jobId, job.jobId);
+    const successorStream = await writeAndClose(second);
+    assert(successorStream !== closedStream);
+
+    const completed = await postWorkerResult(
+      fixture,
+      worker,
+      second,
+      resultBody(second, {
+        localSeq: "2",
+        result: {
+          headSha: "head",
+          baseSha: "base",
+          sessionId: job.sessionId,
+          artifacts: [],
+        },
+      }),
+      crypto.randomUUID(),
+    );
+    assertEquals(completed.status, 200);
+    assertEquals((await lifecycle(fixture, job)).jobStatus, "completed");
+  }));
+
+test("a worker behind 60 s of 503 keeps its lease and completes its job (#2296)", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "restart-behind-proxy",
+    });
+    const job = await seedFundedModelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const directory = await makeTempDir({ prefix: "restart-behind-proxy-" });
+    const registrationStore = new RegistrationStore(
+      `${directory}/registration.json`,
+    );
+    await registrationStore.saveRegistered(
+      worker.credential,
+      worker.registration,
+    );
+    let recoversAt: number | undefined;
+    const executor: WorkerExecutor = {
+      capturesNativeOutput: true,
+      supportedActions: ["harness.implement"],
+      async execute(_assignment, _signal, output) {
+        await output!.write("stdout", new TextEncoder().encode("done\n"));
+        return {
+          status: "completed",
+          result: {
+            headSha: "head",
+            baseSha: "base",
+            sessionId: job.sessionId,
+            artifacts: [],
+          },
+        };
+      },
+    };
+    const supervisor = new WorkerSupervisor({
+      config: {
+        ...supervisorConfig(directory),
+        serverUrl: fixture.config.publicBaseUrl,
+      },
+      client: new WorkerApiClient({
+        baseUrl: fixture.config.publicBaseUrl,
+        credential: worker.credential,
+        logger: () => {},
+        fetcher: async (input, init) => {
+          if (new URL(String(input)).pathname.endsWith("/output-bindings")) {
+            recoversAt ??= Date.now() + 60_000;
+          }
+          if (recoversAt !== undefined && Date.now() < recoversAt) {
+            return Response.json(
+              {
+                code: "DEPENDENCY_UNAVAILABLE",
+                detail: "Bakery is restarting",
+              },
+              { status: 503 },
+            );
+          }
+          return await fixture.app.fetch(new Request(input, init));
+        },
+      }),
+      registrationStore,
+      spool: await EventSpool.open({
+        path: `${directory}/spool.json`,
+        maxRecords: 100,
+        maxBytes: 1024 * 1024,
+      }),
+      executor,
+      sleep: fastSleep,
+    });
+    const running = supervisor.run();
+    try {
+      await waitForCondition(
+        async () =>
+          ["completed", "failed"].includes(
+            (await lifecycle(fixture, job)).jobStatus,
+          ),
+        "RESTARTED_JOB_SETTLED",
+        120_000,
+      );
+      assertEquals((await lifecycle(fixture, job)).jobStatus, "completed");
+      const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+      assertEquals(state.attempts.map((attempt) => attempt.fence), ["1"]);
+    } finally {
+      supervisor.requestStop("TEST_COMPLETE");
+      await running;
+      await rm(directory, { recursive: true });
+    }
   }));
 
 test("a terminal retryable failure still closes the output stream", () =>
