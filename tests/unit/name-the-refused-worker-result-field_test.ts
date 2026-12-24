@@ -142,7 +142,12 @@ async function refusingServer(refusals: number) {
     localSeq: "1",
     eventId: crypto.randomUUID(),
     status: "completed",
-    result: { headSha: "head" },
+    result: {
+      headSha: "head",
+      baseSha: "base",
+      sessionId: crypto.randomUUID(),
+      artifacts: [],
+    },
   });
   const posts: Array<Record<string, unknown>> = [];
   const state = createSupervisorState({

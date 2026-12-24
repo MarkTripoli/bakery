@@ -211,7 +211,10 @@ export function verifyInspectionReport(
     report.host.os !== identity.host.os ||
     report.host.architecture !== identity.host.architecture
   ) {
-    invalidReport(["result", "host"], "must describe the reporting worker host");
+    invalidReport(
+      ["result", "host"],
+      "must describe the reporting worker host",
+    );
   }
   if (!inspectionEvidenceIsCoherent(input, receipt, report)) {
     invalidReport(
