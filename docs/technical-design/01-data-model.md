@@ -2134,6 +2134,13 @@ Fenced execution lease and recovery truth.
 | `started_at`                | `timestamp?`                                                                | yes      | none            |
 | `ended_at`                  | `timestamp?`                                                                | yes      | none            |
 | `traceparent`               | `text?`                                                                     | yes      | none            |
+| `renewal_deadline_count`    | `int`                                                                       | no       | none            |
+| `last_renewal_deadline_at`  | `timestamp?`                                                                | yes      | none            |
+
+renewal_deadline_count is the highest cumulative total of timed-out lease
+renewals the attempt's own worker host has reported, 0 until it reports one;
+last_renewal_deadline_at is the server receipt time of the report that last
+raised it.
 
 **Integrity:** UNIQUE(job_id,attempt_no); UNIQUE(job_id,fence); one live attempt
 per job; completion requires current fence, active lease and matching host.

@@ -1,6 +1,7 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { runState } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -230,6 +231,7 @@ test("a run pinned to a busy one-slot machine reads waiting for a slot there wit
     "Waiting for a slot on Mac mini",
   );
   await expect(taskStatus(page, "working")).toHaveCount(0);
+  await expect(runState(page)).toHaveText("Waiting for a slot");
   await still(page, "run-slot-waiting");
 });
 
@@ -240,6 +242,25 @@ test("a run further back in line reads its place", async ({ page }) => {
   await expect(slotLine(page)).toHaveText(
     "Waiting for a slot on Mac mini: 3rd in line. It starts when a slot frees up.",
   );
+});
+
+test("a check held for the machine with the run's commit reads waiting for that machine", async ({ page }) => {
+  const world = waitingWorld();
+  world.run = runOf({ slotWaitMachine: MACHINE });
+  await open(page, world);
+  await expect(slotLine(page)).toHaveText(
+    "Waiting for Mac mini, the machine that holds this run's commit. The check starts when it can take the job.",
+  );
+  await expect(taskStatus(page, "waitingForSlot").first()).toContainText(
+    "Waiting for Mac mini",
+  );
+  await expect(taskStatus(page, "waitingForSlot").first()).not.toContainText(
+    "slot",
+  );
+  await expect(runState(page)).toHaveText("Waiting for Mac mini");
+  await expect(
+    page.getByText("Waiting for a slot").filter({ visible: true }),
+  ).toHaveCount(0);
 });
 
 test("once the slot frees the waiting run reads running", async ({ page }) => {

@@ -63,6 +63,8 @@ test("explicit machine reason codes drive quota, timeout and lease-loss notices"
       ["timeout", "timeout"],
       ["lease_lost", "lost-lease"],
       ["lease_expired", "lost-lease"],
+      ["renewal_deadline", "lost-lease"],
+      ["lease_fenced", "lost-lease"],
     ] as const
   ) {
     assertEquals(

@@ -25880,14 +25880,14 @@ export const clientManifest = {
           "x-utf8-max-bytes": 20000
         },
         "attachmentVersionIds": {
-          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. RunCreate.attachmentVersionIds must contain at most 10 items.",
+          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments. RunCreate.attachmentVersionIds must contain at most 10 items.",
           "maxItems": 10,
           "type": "array",
           "items": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
+            "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments. Each array item follows this format."
           }
         },
         "request": {
@@ -44709,7 +44709,9 @@ export const clientManifest = {
                           "timeout",
                           "lease_expired",
                           "lease_lost",
-                          "quota_exceeded"
+                          "quota_exceeded",
+                          "renewal_deadline",
+                          "lease_fenced"
                         ],
                         "description": "Allowlisted explicit machine reason from persisted result or lease-loss journal."
                       },
@@ -49548,12 +49550,12 @@ export const clientManifest = {
                 ]
               },
               "slotWaitMachine": {
-                "description": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
+                "description": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "string",
                 "maxLength": 65536
               },
               "slotWaitPlace": {
-                "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+                "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
@@ -62362,6 +62364,29 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "renewalDeadlines": {
+                "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                  },
+                  "lastAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                  }
+                },
+                "required": [
+                  "count",
+                  "lastAt"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -75443,12 +75468,12 @@ export const clientManifest = {
           ]
         },
         "slotWaitMachine": {
-          "description": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
+          "description": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "string",
           "maxLength": 65536
         },
         "slotWaitPlace": {
-          "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses.",
+          "description": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
@@ -91297,6 +91322,29 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "renewalDeadlines": {
+          "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+            },
+            "lastAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+            }
+          },
+          "required": [
+            "count",
+            "lastAt"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -98119,6 +98167,29 @@ export const clientManifest = {
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "renewalDeadlines": {
+                  "description": "Repeated lease renewal deadlines on this machine; present only when 3 or more were reported for attempts whose latest one is within 24 hours.",
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Renewal deadlines totalled across this machine's attempts whose latest one is within 24 hours."
+                    },
+                    "lastAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "Server receipt time of the latest heartbeat that raised one of those totals."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "lastAt"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
