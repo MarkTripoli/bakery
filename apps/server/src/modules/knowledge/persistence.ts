@@ -213,6 +213,7 @@ export async function commitArtifactVersion(
     version.metadata,
     binding?.definition,
     version.content,
+    version.mediaType,
   );
   let blobId: string | null = null;
   if (args.blobStore) {

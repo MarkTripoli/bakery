@@ -46532,6 +46532,56 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "inactiveAgentBindings": {
+                "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. RepositoryProfile.inactiveAgentBindings must contain at most 17 items.",
+                "maxItems": 17,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Registered action name the profile binds to the pinned version."
+                    },
+                    "agentVersionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Agent version the profile revision pins for this action."
+                    },
+                    "agentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Agent that owns the pinned version."
+                    },
+                    "activeVersionId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Version the agent has active now, or null when it has none."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "InactiveAgentBinding.activeVersionId may be null in this transport value."
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "agentVersionId",
+                    "agentId",
+                    "activeVersionId"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -72913,6 +72963,56 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "inactiveAgentBindings": {
+          "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. RepositoryProfile.inactiveAgentBindings must contain at most 17 items.",
+          "maxItems": 17,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Registered action name the profile binds to the pinned version."
+              },
+              "agentVersionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Agent version the profile revision pins for this action."
+              },
+              "agentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Agent that owns the pinned version."
+              },
+              "activeVersionId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Version the agent has active now, or null when it has none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "InactiveAgentBinding.activeVersionId may be null in this transport value."
+              }
+            },
+            "required": [
+              "action",
+              "agentVersionId",
+              "agentId",
+              "activeVersionId"
+            ],
+            "additionalProperties": false,
+            "description": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it. Each array item follows this format."
+          }
         }
       },
       "required": [

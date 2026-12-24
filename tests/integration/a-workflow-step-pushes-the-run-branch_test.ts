@@ -375,6 +375,42 @@ test("a delivery.push_run_branch step whose push exits non-zero fails at once wi
     );
     assertEquals(await remoteBranch(remote, "bakery/rejected"), null);
 
+    const lackingWorkflows: GitLauncherRunner = async (args, stdin) =>
+      args[0] === "push-auth"
+        ? {
+          code: 1,
+          stdout: new Uint8Array(),
+          stderr: new TextEncoder().encode(
+            " ! [remote rejected] HEAD -> bakery/workflow (refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission)",
+          ),
+        }
+        : await brokeredGitLauncher(args, stdin);
+    const refused = await runnerWith(lackingWorkflows).run(
+      step("bakery/workflow"),
+    );
+    assertEquals(refused.kind, "failed", JSON.stringify(refused));
+    const refusal = refused as { code: string; message: string };
+    assertEquals(refusal.code, "RUN_BRANCH_WORKFLOWS_PERMISSION_MISSING");
+    for (
+      const named of [
+        "workflows permission",
+        ".github/workflows/ci.yml",
+        remote.headSha,
+        "bakery/workflow",
+      ]
+    ) {
+      assertEquals(refusal.message.includes(named), true, refusal.message);
+    }
+    assertEquals(await remoteBranch(remote, "bakery/workflow"), null);
+    const kept = await fixture.pgDatabase.query(
+      `select publication_status, purged_at from bakery.artifact_versions
+        where organization_id = $1 and run_id = $2 and media_type = $3`,
+      [seed.organizationId, runId, RUN_BUNDLE_MEDIA_TYPE],
+    );
+    assertEquals(kept.rows, [
+      { publication_status: "current", purged_at: null },
+    ]);
+
     const landedThenFailed: GitLauncherRunner = async (args, stdin) => {
       const result = await brokeredGitLauncher(args, stdin);
       return args[0] === "push-auth" ? { ...result, code: 1 } : result;

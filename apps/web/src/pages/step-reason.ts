@@ -7,6 +7,8 @@ const REASON_KEYS = {
   DELIVERY_DEPLOY_REFUSED: "tasks.run.stepReason.deployRefused",
   DELIVERY_DEPLOY_FAILED: "tasks.run.stepReason.deployFailed",
   RUN_BRANCH_PUSH_FAILED: "tasks.run.stepReason.branchPushFailed",
+  RUN_BRANCH_WORKFLOWS_PERMISSION_MISSING:
+    "tasks.run.stepReason.pushWorkflowsPermission",
   DELIVERY_DEPLOY_NOT_KNOWN: "tasks.run.stepReason.targetNoRecord",
   DELIVERY_DEPLOYMENT_UNKNOWN: "tasks.run.stepReason.deploymentUnknown",
   DELIVERY_DEPLOY_NOT_STARTED: "tasks.run.stepReason.deployNotStarted",

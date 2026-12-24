@@ -27045,7 +27045,8 @@ const transportSchemas = {
         "createdBy",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "inactiveAgentBindings"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -27056,7 +27057,8 @@ const transportSchemas = {
         "createdBy": "uuid",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "inactiveAgentBindings": "InactiveAgentBinding[]"
       },
       "nullableFields": [],
       "description": "One immutable, digest-verified revision of a repository's runtime, test and delivery policy configuration; a repository points at the currently active revision by ID, and publishing a new revision never mutates a prior one.",
@@ -27069,7 +27071,37 @@ const transportSchemas = {
         "createdBy": "Principal who created the record.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "inactiveAgentBindings": "Agent bindings of this revision whose pinned version is not that agent's active version, ordered by action. Served by the profile list; profile creation omits it."
+      },
+      "optionalFields": [
+        "inactiveAgentBindings"
+      ],
+      "bounds": {
+        "inactiveAgentBindings": {
+          "maxItems": 17
+        }
+      }
+    },
+    "InactiveAgentBinding": {
+      "fields": [
+        "action",
+        "agentVersionId",
+        "agentId",
+        "activeVersionId"
+      ],
+      "fieldTypes": {
+        "action": "string",
+        "agentVersionId": "uuid",
+        "agentId": "uuid",
+        "activeVersionId": "uuid|null"
+      },
+      "description": "One profile agent binding whose pinned version differs from the agent's active version. Runs keep using the pinned version until a new profile revision is published.",
+      "fieldDescriptions": {
+        "action": "Registered action name the profile binds to the pinned version.",
+        "agentVersionId": "Agent version the profile revision pins for this action.",
+        "agentId": "Agent that owns the pinned version.",
+        "activeVersionId": "Version the agent has active now, or null when it has none."
       }
     },
     "RepositoryOnboarding": {

@@ -131,7 +131,11 @@ export type BrowserSpecSelection = {
   readonly skipped: number;
 };
 
-export type BrowserSpecStatus = "passed" | "failed" | "not run";
+export type BrowserSpecStatus =
+  | "passed"
+  | "failed"
+  | "not run"
+  | "operator run";
 
 export type BrowserSpecVerdict = {
   readonly spec: string;
@@ -139,7 +143,7 @@ export type BrowserSpecVerdict = {
 };
 
 const SPEC_STATUS_LINE =
-  /^\[bakery\] changed browser spec (passed|failed|not run): (\S+)$/gm;
+  /^\[bakery\] changed browser spec (passed|failed|not run|operator run): (\S+)$/gm;
 
 export function isBrowserSpecPath(path: string): boolean {
   return BROWSER_SPEC.test(path) && !path.split("/").includes("..");
@@ -234,9 +238,11 @@ export function failingBrowserSpecs(output: string): readonly string[] {
 function statusOfRanSpec(
   spec: string,
   run: BrowserSpecRun | null,
+  hasStack: boolean,
 ): BrowserSpecStatus {
-  if (run === null) return "not run";
+  if (run === null) return hasStack ? "not run" : "operator run";
   if (run.outcome === "passed") return "passed";
+  if (run.outcome === "stack_unavailable") return "operator run";
   if (run.outcome !== "failed") return "not run";
   if (run.failing.includes(spec)) return "failed";
   return run.failing.length > 0 && !run.timedOut ? "passed" : "failed";
@@ -245,11 +251,14 @@ function statusOfRanSpec(
 export function browserSpecVerdicts(
   changedPaths: readonly string[],
   run: BrowserSpecRun | null,
+  hasStack: boolean,
 ): readonly BrowserSpecVerdict[] {
   const ran = new Set(selectChangedBrowserSpecs(changedPaths).run);
   return changedBrowserSpecs(changedPaths).map((spec) => ({
     spec,
-    status: ran.has(spec) ? statusOfRanSpec(spec, run) : "not run",
+    status: ran.has(spec)
+      ? statusOfRanSpec(spec, run, hasStack)
+      : "operator run",
   }));
 }
 
@@ -301,7 +310,7 @@ function plural(count: number, word: string): string {
 export function browserSpecsNotRunNotice(count: number): string {
   return `\n[bakery] ${
     plural(count, "changed browser spec")
-  } not run: this worker has no browser stack (set ${BROWSER_STACK_ENVIRONMENT_NAME}=1 on a machine with Docker, pnpm and Chromium).\n`;
+  } not run: this worker has no browser stack (set ${BROWSER_STACK_ENVIRONMENT_NAME}=1 on a machine with Docker, pnpm and Chromium). Marked operator-run.\n`;
 }
 
 export function workerBuildApiNotice(
