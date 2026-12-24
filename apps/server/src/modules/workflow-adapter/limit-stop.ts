@@ -5,6 +5,21 @@ import {
 } from "@bakery/contracts/workflow-interpreter";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { PLAN_LIMIT_REACHED_CODE } from "./bakery-postgres-store.ts";
+import { readPushedUnfinishedBranch } from "./unfinished-branch.ts";
+
+export async function readUnfinishedRunBranch(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  run: Readonly<{ id: string; status: string }>,
+): Promise<string | null> {
+  if (run.status !== "failed" && run.status !== "canceled") return null;
+  const pushed = await readPushedUnfinishedBranch(
+    transaction,
+    organizationId,
+    run.id,
+  );
+  return pushed?.branch ?? null;
+}
 
 export type RepeatLimitStop = Readonly<{
   repeatKey: string;

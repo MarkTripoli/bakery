@@ -437,6 +437,7 @@ test("Bakery migrations follow the globally unique migration sequence", async ()
       "0477_question_step_key",
       "0478_pull_request_review_posts",
       "0479_run_step_replies",
+      "0480_audit_events_unfinished_branch_index",
     ],
   );
 });

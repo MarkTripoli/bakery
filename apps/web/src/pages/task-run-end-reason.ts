@@ -8,15 +8,19 @@ export function endReasonLine(
   status: string | undefined,
   reason: RunEndReason | null | undefined,
   stepName: string | null = null,
+  branch: string | undefined = undefined,
 ): string | null {
-  if (reason === null || reason === undefined) return null;
   if (status !== "failed" && status !== "canceled") return null;
-  return t(
+  const line = reason === null || reason === undefined ? null : t(
     status === "failed"
       ? "tasks.run.endReason.failed"
       : "tasks.run.endReason.canceled",
     { reason: reasonText(t, reason, stepName) },
   );
+  if (branch === undefined) return line;
+  return line === null
+    ? t("tasks.run.endReason.unfinishedBranch", { branch })
+    : t("tasks.run.endReason.withUnfinishedBranch", { line, branch });
 }
 
 function reasonText(

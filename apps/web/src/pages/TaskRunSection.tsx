@@ -630,14 +630,13 @@ export function TaskRunSection(
     run.data?.endReason,
     steps.data?.items ?? [],
   );
-  const endReasonText = stop === null
-    ? endReasonLine(
-      t,
-      run.data?.status,
-      run.data?.endReason,
-      endedByStep === null ? null : labels.get(endedByStep.id) ?? null,
-    )
-    : null;
+  const endReasonText = endReasonLine(
+    t,
+    run.data?.status,
+    stop === null ? run.data?.endReason : null,
+    endedByStep === null ? null : labels.get(endedByStep.id) ?? null,
+    run.data?.unfinishedBranch,
+  );
   const timeStop = stop === null || stop.fromDecision
     ? null
     : timeStopParts(stop.reason);
