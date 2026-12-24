@@ -101,3 +101,25 @@ test("a worker run from a source checkout may read, and the compose worker may m
     [],
   );
 });
+
+test("the operator Bubblewrap the launcher chooses is granted to the worker run allowlist", () => {
+  const grants = readWorkerLaunchPermissions({
+    BAKERY_ENV: "production",
+    BAKERY_SERVER_URL: "https://bakery.example.test",
+    BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker/state",
+    BAKERY_WORKER_BWRAP: "/usr/lib/bakery-worker/bwrap",
+  }, "/workspace");
+  assert(grants.run.includes("/usr/lib/bakery-worker/bwrap"));
+  assert(grants.read.includes("/usr/lib/bakery-worker/bwrap"));
+});
+
+test("the launcher picks its Bubblewrap before it asks for the worker grants", () => {
+  const exported = script.indexOf(
+    'export BAKERY_WORKER_BWRAP="${worker_bwrap}"',
+  );
+  const granted = script.indexOf("scripts/worker-permissions.ts");
+  const captured = script.indexOf('environment_values+=("${name}=${!name}")');
+  assert(exported > 0 && granted > 0 && captured > 0);
+  assert(exported < captured);
+  assert(captured < granted);
+});

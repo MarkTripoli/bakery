@@ -321,6 +321,7 @@ test("Postgres admission and concurrent delivery are durable", async () => {
     assertEquals(jobs[0].action, "harness.implement");
     assertEquals(jobs[0].input, {
       ...resolvedInput,
+      bakeryRunId: runId,
       repositoryProfile,
     });
     assertEquals(jobs[0].max_attempts, 3);
