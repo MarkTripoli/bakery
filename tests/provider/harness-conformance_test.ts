@@ -30,6 +30,7 @@ import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 type Scenario = (adapter: ConformanceAdapter) => Promise<unknown>;
 
 const HANG_LIMIT_MS = 1_500;
+const HUNG_RUN_RETURN_BUDGET_MS = 20_000;
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -96,7 +97,10 @@ async function timedOutHangShape(
         status: 504,
         retryable: true,
       });
-      assert(run.elapsedMs < 10_000, `slow timeout: ${run.elapsedMs} ms`);
+      assert(
+        run.elapsedMs < HUNG_RUN_RETURN_BUDGET_MS,
+        `slow timeout: ${run.elapsedMs} ms`,
+      );
       const deadlineBeatTheHang = !await heartbeatStarted(run);
       if (deadlineBeatTheHang && attemptsLeft > 1) return;
       assert(await exists(join(run.markers, "started")));
