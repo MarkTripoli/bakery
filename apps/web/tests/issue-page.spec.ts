@@ -457,7 +457,7 @@ for (
     });
 
     for (const role of ["admin", "developer"] as const) {
-      test(`Start work with Written content and no default agents keeps the dialog open with a field error ${role === "admin" ? "linking Default agents" : "asking an administrator"}`, async ({ page }) => {
+      test(`Start work with Written content and no default models keeps the dialog open with a field error ${role === "admin" ? "linking Default models" : "asking an administrator"}`, async ({ page }) => {
         const seen = await open(page, READY, {
           role,
           contentFactoryReasons: ["default_writer_agent_unset"],
@@ -472,17 +472,17 @@ for (
         await expect(workflow).toHaveValue("content-factory");
         if (role === "admin") {
           await expect(dialog).toContainText(
-            "Written content needs default agents. Set them in Default agents.",
+            "Written content needs default models. Set them in Default models.",
           );
-          await expect(dialog.getByRole("link", { name: "Default agents" }))
+          await expect(dialog.getByRole("link", { name: "Default models" }))
             .toHaveAttribute("href", "/settings/organization/default-agents");
           await page.mouse.move(700, 700);
           await still(page, "issue-start-dialog-needs-default-agents");
         } else {
           await expect(dialog).toContainText(
-            "Ask an administrator to set default agents.",
+            "Ask an administrator to set default models.",
           );
-          await expect(dialog.getByRole("link", { name: "Default agents" }))
+          await expect(dialog.getByRole("link", { name: "Default models" }))
             .toHaveCount(0);
         }
         expect(seen.starts).toHaveLength(0);
@@ -542,8 +542,8 @@ for (
         await dialog.getByRole("button", { name: "Start work" }).click();
         await expect(dialog).toContainText(
           role === "admin"
-            ? "Written content needs default agents. Set them in Default agents."
-            : "Ask an administrator to set default agents.",
+            ? "Written content needs default models. Set them in Default models."
+            : "Ask an administrator to set default models.",
         );
         expect(seen.starts).toHaveLength(0);
       });
@@ -587,8 +587,8 @@ for (
         await dialog.getByRole("button", { name: "Start work" }).click();
         await expect(dialog).toContainText(
           role === "admin"
-            ? "Written content needs default agents. Set them in Default agents."
-            : "Ask an administrator to set default agents.",
+            ? "Written content needs default models. Set them in Default models."
+            : "Ask an administrator to set default models.",
         );
         await expect(page.getByText("See why in the card")).toHaveCount(0);
         expect(seen.starts).toHaveLength(1);
@@ -606,7 +606,7 @@ for (
                 name: "Writer",
               },
             },
-            "Written content can't start: its agent Writer is turned off.",
+            "Written content can't start: its model Writer is turned off.",
           ],
           [
             "the budget is below the reservation",
@@ -743,20 +743,20 @@ for (
         });
         const side = card(page).first();
         await expect(side).toContainText(
-          "Written content needs default agents before work can start.",
+          "Written content needs default models before work can start.",
         );
         await expect(side.getByRole("button", { name: "Open Repositories" }))
           .toHaveCount(0);
         if (role === "developer") {
           await expect(side).toContainText(
-            "Ask an administrator to set default agents.",
+            "Ask an administrator to set default models.",
           );
           await expect(
-            side.getByRole("button", { name: "Set default agents" }),
+            side.getByRole("button", { name: "Set default models" }),
           ).toHaveCount(0);
           return;
         }
-        const button = side.getByRole("button", { name: "Set default agents" });
+        const button = side.getByRole("button", { name: "Set default models" });
         await page.mouse.move(700, 700);
         await still(page, "issue-waiting-default-agents");
         await button.click();

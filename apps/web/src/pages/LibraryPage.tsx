@@ -705,7 +705,7 @@ export function LibraryPage() {
     : null;
   const libraryTabs = [
     { id: "workflows", label: translate("library.tab.workflows" as never) },
-    { id: "agents", label: translate("library.tab.agents" as never) },
+    { id: "agents", label: translate("library.tab.models" as never) },
     { id: "skills", label: translate("library.tab.skills") },
     { id: "memory", label: translate("library.tab.memory" as never) },
     { id: "evaluations", label: translate("library.tab.evaluations" as never) },

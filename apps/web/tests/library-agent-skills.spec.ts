@@ -526,7 +526,7 @@ for (
     test("a member reads the skills and gets no controls", async ({ page }) => {
       await open(page, { role: "developer" });
       await expect(section(page)).toContainText(
-        "Only administrators can change an agent's skills.",
+        "Only administrators can change a model's skills.",
       );
       await expect(
         section(page).getByRole("button", {

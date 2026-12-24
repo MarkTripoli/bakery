@@ -69,7 +69,7 @@ for (
       const tabs = await page.getByRole("tab").allTextContents();
       expect(tabs.map((tab) => tab.trim())).toEqual([
         "Workflows",
-        "Agents",
+        "Models",
         "Skills",
         "Memory",
         "Evaluations",
@@ -577,7 +577,7 @@ for (
         ),
       ).toBeVisible();
       const usedBy = page.getByTestId("skill-used-by");
-      await expect(usedBy.getByText("Agents")).toBeVisible();
+      await expect(usedBy.getByText("Models")).toBeVisible();
       // Each row says which version of this skill it pins.
       await expect(usedBy.getByText("Version 4, uses version 1"))
         .toBeVisible();
@@ -807,7 +807,7 @@ for (
       await page.goto(LIST);
       await expect(
         page.getByText(
-          "Workflows, skills and agents your tasks use.",
+          "Workflows, skills and models your tasks use.",
         ),
       ).toBeVisible();
     });
@@ -1034,7 +1034,7 @@ for (
       await skillsFixture(page);
       await page.goto(skillPage(IDS.releaseNotes));
       await expect(page.getByTestId("skill-files")).toContainText(
-        "Agents keep the version they were given until someone changes it.",
+        "Models keep the version they were given until someone changes it.",
       );
     });
 
@@ -1054,7 +1054,7 @@ for (
       await expect(
         dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
       ).toHaveText(["Weekly digest"]);
-      await expect(dialog.getByRole("list", { name: "Agents" })).toHaveCount(0);
+      await expect(dialog.getByRole("list", { name: "Models" })).toHaveCount(0);
       await expect(dialog).not.toContainText("keep working");
       await page.mouse.move(700, 700);
       await still(page, "skill-turn-off-dialog");
@@ -1100,9 +1100,9 @@ for (
       await menuItem(page, "Turn off").click();
       const dialog = page.getByRole("alertdialog");
       await expect(
-        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+        dialog.getByRole("list", { name: "Models" }).getByRole("listitem"),
       ).toHaveText(["Writer"]);
-      await expect(dialog).not.toContainText("No agent or workflow uses it.");
+      await expect(dialog).not.toContainText("No model or workflow uses it.");
     });
 
     test("turning off an organization skill names every workflow that uses it", async ({ page }) => {
@@ -1112,7 +1112,7 @@ for (
       await menuItem(page, "Turn off").click();
       const dialog = page.getByRole("alertdialog");
       await expect(
-        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+        dialog.getByRole("list", { name: "Models" }).getByRole("listitem"),
       ).toHaveText(["Reviewer"]);
       await expect(
         dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),

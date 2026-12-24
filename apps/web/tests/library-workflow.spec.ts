@@ -409,11 +409,11 @@ for (
       await expect(steps.locator("[data-card=implement]")).not
         .toContainText("Run the coding agent");
       await expect(steps.locator("[data-card=implement]")).toContainText(
-        "Agent: Code writer, version 2",
+        "Model: Code writer, version 2",
       );
       if (viewport.name === "phone") {
         await expect(steps.locator("[data-card=implement]")).toContainText(
-          /repository\. Agent: Code writer/,
+          /repository\. Model: Code writer/,
         );
       }
       await expect(steps.locator("[data-card=review]")).toContainText(
@@ -515,7 +515,7 @@ for (
       const steps = page.getByTestId("workflow-steps");
       await expect(steps).toContainText("Steps in version 2");
       await expect(steps.locator("[data-card=implement]")).toContainText(
-        "Agent: Code writer, version 1",
+        "Model: Code writer, version 1",
       );
       await expect(steps.locator("[data-card=review]")).toHaveCount(0);
       // The version being shown is the address, and says so instead of View.
@@ -877,10 +877,10 @@ for (
       const implement = page.locator("[data-card=implement]");
       await expect(implement).toContainText("Implement");
       // Nothing is said about the agent until the reads have answered.
-      await expect(implement).not.toContainText("Agent:");
+      await expect(implement).not.toContainText("Model:");
       await expect(page.getByText("version not found")).toHaveCount(0);
       seen.releaseAgents();
-      await expect(implement).toContainText("Agent: Code writer, version 2");
+      await expect(implement).toContainText("Model: Code writer, version 2");
     });
 
     test("a version with steps it cannot read keeps every step, and never says it has none", async ({ page }) => {
@@ -904,7 +904,7 @@ for (
       await libraryFixture(page, { ...WORLD, agentReads: "fail" });
       await page.goto(`/library/workflows/${WORKFLOW.id}`);
       await expect(page.locator("[data-card=implement]")).toContainText(
-        "Agent: could not be read",
+        "Model: could not be read",
       );
       await expect(page.getByText("version not found")).toHaveCount(0);
       // The rest of the page works.
@@ -917,7 +917,7 @@ for (
       await libraryFixture(page, { ...WORLD, agentVersions: [] });
       await page.goto(`/library/workflows/${WORKFLOW.id}`);
       await expect(page.locator("[data-card=implement]")).toContainText(
-        "Agent: version not found",
+        "Model: version not found",
       );
     });
 
@@ -1974,7 +1974,7 @@ test("an agent not chosen yet is advice: the editor opens ready and the panel sa
   await openStepSheet(page);
   const panel = stepPanel(page);
   await expect(panel).toContainText(
-    "Uses the agent chosen in the repository's setup.",
+    "Uses the model chosen in the repository's setup.",
   );
 });
 

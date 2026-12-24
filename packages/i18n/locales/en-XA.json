@@ -761,7 +761,6 @@
   "library.workflow.editor.skills.picker.allAttached": "⟦Ëṽëŕÿ šķïļļ ŧĥàŧ ƒïŧš ŧĥïš šŧëþ ïš àŧŧàçĥëð. Ṁôŕë àŕë ɱàðë ïñ ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.skills.editor.empty.description": "⟦Ŧĥë ïñšŧŕûçŧïôñš ƒïļë ïš ŵĥàŧ àñ àĝëñŧ ŕëàðš ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.editor.publish.notUsed": "⟦Ṽëŕšïôñ {version} ŵàš þûƀļïšĥëð ƀûŧ ïš ñôŧ ïñ ûšë ÿëŧ. Çĥôôšë Ûšë ŧĥïš ṽëŕšïôñ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ ŧĥïš ŧëàɱ ÿëŧ. Ṁàķë ëṽëŕÿ šëàŧ àñ àĝëñŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.editor.team.capacityLine": "⟦Ûþ ŧô {max, number} àŧ ôñçë ŧëšŧ çô⟧",
   "library.editor.team.capacityInline": "⟦ûþ ŧô {max, number} àŧ ôñçë ŧëšŧ çô⟧",
   "tasks.delivery.now.ended.fixing.title": "⟦Šŧôþþëð ðûŕïñĝ ƒïẋ ŧŕÿ {attempt} ôƒ {max} ŧëšŧ çôþÿ ŧë⟧",

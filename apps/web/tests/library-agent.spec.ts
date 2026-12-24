@@ -69,22 +69,22 @@ for (
     const more = (page: Page) =>
       page.getByRole("button", { name: "More actions for Code writer" });
 
-    test("an agent with a blank name is titled Unnamed agent, muted, and can be renamed", async ({ page }) => {
+    test("an agent with a blank name is titled Unnamed model, muted, and can be renamed", async ({ page }) => {
       await open(page, {
         agents: [{ ...AGENT, name: "", activeVersionId: null }],
       });
       const title = page.getByRole("heading", {
-        name: "Unnamed agent",
+        name: "Unnamed model",
         level: 1,
       });
       await expect(title).toBeVisible();
-      await expect(title.locator(".text-subtle")).toHaveText("Unnamed agent");
+      await expect(title.locator(".text-subtle")).toHaveText("Unnamed model");
       await expect(
-        page.getByText("This agent has no versions yet.", { exact: true }),
+        page.getByText("This model has no versions yet.", { exact: true }),
       )
         .toHaveCount(1);
       await shot(page, "agent-unnamed");
-      await page.getByRole("button", { name: "More actions for Unnamed agent" })
+      await page.getByRole("button", { name: "More actions for Unnamed model" })
         .click();
       await expect(page.getByRole("button", { name: "Rename", exact: true }))
         .toBeVisible();
@@ -130,13 +130,13 @@ for (
         page.locator('[data-slot="popover-content"]')
           .filter({
             has: page.getByText(
-              "What this agent is allowed to do in a repository.",
+              "What this model is allowed to do in a repository.",
             ),
           }),
       ).toBeVisible();
       const versions = page.getByTestId("agent-versions");
       await expect(versions).toContainText(
-        "Workflows keep the agent version they were published with.",
+        "Workflows keep the model version they were published with.",
       );
       await expect(versionRow(page, 2)).toHaveAttribute(
         "data-version-state",
@@ -151,7 +151,7 @@ for (
         page.locator('[data-slot="popover-content"]')
           .filter({
             has: page.getByText(
-              "What this agent is allowed to do in a repository.",
+              "What this model is allowed to do in a repository.",
             ),
           }),
       ).toBeHidden();
@@ -269,7 +269,7 @@ for (
       await page.locator('[data-slot="popover-content"]').getByRole("button", {
         name: "Rename",
       }).click();
-      const form = page.getByRole("dialog", { name: "Rename agent" });
+      const form = page.getByRole("dialog", { name: "Rename model" });
       await form.getByLabel("Name").fill("Primary writer");
       await form.getByRole("button", { name: "Rename" }).click();
       await expect(
@@ -300,7 +300,7 @@ for (
     test("a member reads it but cannot change it", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" });
       await expect(page.getByTestId("agent-page")).toContainText(
-        "Only organization administrators can change workflows and agents.",
+        "Only organization administrators can change workflows and models.",
       );
       await expect(page.getByRole("button", { name: "Use this version" }))
         .toHaveCount(0);
@@ -313,7 +313,7 @@ for (
       await libraryFixture(page, WORLD);
       await page.goto(`/library/agents/${uuid(999)}`);
       await expect(page.getByTestId("agent-page")).toContainText(
-        "This agent was not found",
+        "This model was not found",
       );
       await page.getByRole("button", { name: "Back to the library" }).click();
       await expect(page).toHaveURL(/\/library\?tab=agents$/);

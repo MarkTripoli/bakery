@@ -81,7 +81,7 @@ for (
       await expect(page.getByRole("heading", { name: "Library", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
-        "Workflows, skills and agents your tasks use.",
+        "Workflows, skills and models your tasks use.",
       )).toBeVisible();
       const builtIn = section(page, "library-built-in");
       await expect(builtIn).toContainText("Built in");
@@ -180,9 +180,9 @@ for (
       ).toHaveCount(0);
     });
 
-    test("the Agents tab lists the organization's agents, and says so when there are none", async ({ page }) => {
+    test("the Models tab lists the organization's models, and says so when there are none", async ({ page }) => {
       await open(page);
-      await page.getByRole("tab", { name: "Agents" }).click();
+      await page.getByRole("tab", { name: "Models" }).click();
       await expect(page).toHaveURL(/\/library\?tab=agents$/);
       const own = section(page, "library-organization");
       await expect(own).toContainText("Code writer");
@@ -198,27 +198,27 @@ for (
       await expect(section(page, "library-built-in")).toBeVisible();
     });
 
-    test("an agent with a blank name reads Unnamed agent and still opens", async ({ page }) => {
+    test("an agent with a blank name reads Unnamed model and still opens", async ({ page }) => {
       await open(
         page,
         { agents: [definition(22, "   ", { description: null })] },
         "/library?tab=agents",
       );
-      const name = page.getByRole("tabpanel").getByText("Unnamed agent");
+      const name = page.getByRole("tabpanel").getByText("Unnamed model");
       await expect(name).toBeVisible();
       await expect(name).toHaveClass(/text-subtle/);
       await shot(page, "library-agents-unnamed");
       await expect(
-        page.getByRole("link", { name: "Open Unnamed agent" }),
+        page.getByRole("link", { name: "Open Unnamed model" }),
       ).toBeVisible();
     });
 
-    test("a deep link to ?tab=agents opens the Agents tab, and an empty list says so", async ({ page }) => {
+    test("a deep link to ?tab=agents opens the Models tab, and an empty list says so", async ({ page }) => {
       await open(page, { agents: [] }, "/library?tab=agents");
-      await expect(page.getByRole("tab", { name: "Agents", selected: true }))
+      await expect(page.getByRole("tab", { name: "Models", selected: true }))
         .toBeVisible();
-      await expect(page.getByText("No agents yet")).toBeVisible();
-      await expect(page.getByText("Add a workflow and the agents it uses"))
+      await expect(page.getByText("No models yet")).toBeVisible();
+      await expect(page.getByText("Add a workflow and the models it uses"))
         .toBeVisible();
       await shot(page, "library-agents-empty");
       await page.getByRole("button", { name: "Go to Workflows" }).click();

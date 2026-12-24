@@ -648,7 +648,7 @@ test.describe("settings routes and navigation", () => {
       "Service accounts & tokens",
       "Custom roles",
       "Plugins",
-      "Default agents",
+      "Default models",
       "Repository rules",
       "Account switching",
       "Connections",

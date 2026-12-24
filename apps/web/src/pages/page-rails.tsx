@@ -426,10 +426,10 @@ export function LibraryRail() {
     <>
       <RailPanel
         phone={phone}
-        title={t("library.rail.agents.title")}
+        title={t("library.rail.models.title")}
         action={
           <ActionLink to="/library" search={{ tab: "agents" }}>
-            {t("library.rail.agents.all")}
+            {t("library.rail.models.all")}
           </ActionLink>
         }
       >
@@ -439,12 +439,12 @@ export function LibraryRail() {
           ? (
             <RailFailed
               error={agents.error}
-              panel={t("library.rail.agents.title")}
+              panel={t("library.rail.models.title")}
               onRetry={() => void agents.refetch()}
             />
           )
           : agentRows.length === 0
-          ? <RailNote>{t("library.rail.agents.none")}</RailNote>
+          ? <RailNote>{t("library.rail.models.none")}</RailNote>
           : (
             <RailList>
               {agentRows.map((agent) => (
