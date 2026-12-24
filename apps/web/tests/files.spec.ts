@@ -1729,9 +1729,8 @@ for (
       });
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       const panel = page.getByTestId("file-details");
-      // Never the person's own: the agent, and whose access it used.
       await expect(panel).toContainText(
-        "Reviewer, an agent working for Ana Reyes",
+        "Reviewer, a model working for Ana Reyes",
       );
       await expect(panel).toContainText(
         "Written with Ana Reyes's access to this folder.",
@@ -1746,7 +1745,7 @@ for (
         .toBeVisible();
       await expect(panel.getByText("Agent", { exact: true })).toHaveCount(1);
       await expect(panel).toContainText(
-        "Reviewer, an agent working for Ana Reyes",
+        "Reviewer, a model working for Ana Reyes",
       );
     });
 
@@ -1754,7 +1753,7 @@ for (
       await filesFixture(page, { versions: AGENT_NO_PERSON_VERSIONS });
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       const panel = page.getByTestId("file-details");
-      await expect(panel).toContainText("Reviewer, an agent");
+      await expect(panel).toContainText("Reviewer, a model");
       await expect(panel).toContainText(
         "Whose access it used was not recorded.",
       );
@@ -1790,7 +1789,7 @@ for (
       await panel.getByRole("button", { name: "About agent versions" }).click();
       await expect(
         page.getByRole("dialog").getByText(
-          "An agent wrote this version. The line below names the agent and whose access it used.",
+          "An agent wrote this version. The line below names the model and whose access it used.",
           { exact: true },
         ),
       ).toBeVisible();
