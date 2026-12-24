@@ -1195,6 +1195,7 @@
   "tasks.run.stepReason.pullRequestDescriptionRefused": "Bakery couldn't use the pull request description, so no pull request was opened.",
   "tasks.run.stepReason.pullRequestBodyMismatch": "The pull request was opened, but its description on GitHub doesn't match what Bakery wrote, so the run didn't count it as delivered.",
   "tasks.run.stepReason.pushNotAllowed": "The GitHub connection can't push to this repository, so nothing was pushed.",
+  "tasks.run.stepReason.pushWorkflowsPermission": "GitHub refused the push because the Bakery app has no workflows permission and this change edits a workflow file. The run keeps the commit for 30 days, so someone with that access can push it by hand.",
   "tasks.run.stepReason.memoryNotApproved": "Nobody approved this output, so it wasn't saved to memory.",
   "tasks.run.stepReason.memoryNotCurrent": "This output was replaced or withdrawn, so it wasn't saved to memory.",
   "tasks.run.stepReason.memoryNotText": "Only text can be saved to memory, and this output isn't text.",
