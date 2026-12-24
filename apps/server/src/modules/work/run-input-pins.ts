@@ -504,6 +504,21 @@ export function fitDefaultAttachments(
   return fitted;
 }
 
+async function attachableByCaller(
+  transaction: PgTransactionClient,
+  options: Parameters<typeof resolveRunAttachments>[1],
+  entryId: string,
+): Promise<boolean> {
+  try {
+    return await readableByCaller(transaction, options, entryId);
+  } catch (error) {
+    const forbidden = error instanceof StandardError &&
+      error.code === "AUTH_FORBIDDEN";
+    if (forbidden && options.skipUnusable) return false;
+    throw error;
+  }
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {
@@ -544,7 +559,7 @@ export async function resolveRunAttachments(
     const version = found.rows[0];
     if (
       !version ||
-      !await readableByCaller(transaction, options, version.entry_id)
+      !await attachableByCaller(transaction, options, version.entry_id)
     ) {
       if (options.skipUnusable) continue;
       throw unprocessable(path, "attachment_unavailable");
