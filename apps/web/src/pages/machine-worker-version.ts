@@ -31,12 +31,13 @@ export function workerUpdateText(
   const version = row.workerVersion;
   const server = row.serverWorkerVersion;
   const state = row.workerUpdate?.state;
-  if (!version || !server || server === version) return undefined;
   if (!state || state === "current") return undefined;
+  if (state !== "needs_update" && (!version || !server)) return undefined;
+  if (version && server === version) return undefined;
   const runs = runNames(row.waitingRunNames);
   return translate(updateTextKey(row.workerUpdate, runs) as never, {
-    target: row.workerUpdate?.targetVersion ?? server,
-    version,
+    target: row.workerUpdate?.targetVersion ?? server ?? "",
+    version: version ?? "",
     runs: runs.join(", "),
   });
 }
@@ -45,11 +46,11 @@ export function workerVersionLine(
   row: WorkerVersionFields,
   translate: Translator,
 ): string | undefined {
-  if (!row.workerVersion) return undefined;
+  const update = workerUpdateText(row, translate);
+  if (!row.workerVersion) return update;
   const version = translate("machines.worker.version" as never, {
     version: row.workerVersion,
   });
-  const update = workerUpdateText(row, translate);
   return update === undefined ? version : `${version} · ${update}`;
 }
 

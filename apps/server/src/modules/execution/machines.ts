@@ -63,6 +63,7 @@ import {
 } from "./startup-failure-fields.ts";
 import { readWorkerRelease } from "./worker-release.ts";
 import { currentWorkerBuild } from "./worker-build.ts";
+import { isWorkerBehind } from "./worker-behind.ts";
 import { hasAsciiControlCharacter } from "../../platform/control-characters.ts";
 import {
   hostHoldsModelKey,
@@ -226,6 +227,44 @@ export async function signedOutAgentKeysOf(
   return signedOut.rows.map((row) => row.agent_key);
 }
 
+type StoredWorkerUpdate = Readonly<{
+  last_heartbeat_at: Date | null;
+  worker_version: string | null;
+  worker_update_state: string | null;
+  worker_update_target: string | null;
+  worker_update_detail: string | null;
+  worker_update_reason: string | null;
+  worker_update_at: Date | null;
+}>;
+
+function machineWorkerUpdate(
+  host: StoredWorkerUpdate,
+  serverWorkerVersion: string | null,
+) {
+  const stored = host.worker_update_state && host.worker_update_at
+    ? {
+      state: host.worker_update_state,
+      targetVersion: host.worker_update_target,
+      detail: host.worker_update_detail,
+      reason: host.worker_update_reason,
+      reportedAt: iso(host.worker_update_at),
+    }
+    : null;
+  const unexplained = stored === null || stored.state === "current";
+  const reportedAt = host.worker_update_at ?? host.last_heartbeat_at;
+  if (
+    !unexplained || !host.last_heartbeat_at || !reportedAt ||
+    !isWorkerBehind(host.worker_version, serverWorkerVersion)
+  ) return stored;
+  return {
+    state: "needs_update",
+    targetVersion: serverWorkerVersion,
+    detail: null,
+    reason: null,
+    reportedAt: iso(reportedAt),
+  };
+}
+
 export async function safeWorkerProjection(
   transaction: MachineTransactionClient,
   hostId: string,
@@ -366,6 +405,7 @@ export async function safeWorkerProjection(
       expiresAt: row.expires_at,
     })),
   });
+  const serverWorkerVersion = (await currentWorkerBuild())?.version ?? null;
   return contractSchemas.WorkerHost.parse({
     id: host.id,
     principalId: host.principal_id,
@@ -427,16 +467,8 @@ export async function safeWorkerProjection(
         : null,
     },
     workerVersion: host.worker_version,
-    serverWorkerVersion: (await currentWorkerBuild())?.version ?? null,
-    workerUpdate: host.worker_update_state && host.worker_update_at
-      ? {
-        state: host.worker_update_state,
-        targetVersion: host.worker_update_target,
-        detail: host.worker_update_detail,
-        reason: host.worker_update_reason,
-        reportedAt: iso(host.worker_update_at),
-      }
-      : null,
+    serverWorkerVersion,
+    workerUpdate: machineWorkerUpdate(host, serverWorkerVersion),
     waitingRunNames: waitingRuns.rows.map((row) => row.title),
     signedOutAgentKeys: await signedOutAgentKeysOf(transaction, host.id),
     createdAt: iso(host.created_at),

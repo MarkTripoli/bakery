@@ -14,6 +14,7 @@ import { withPgTransaction } from "../../platform/database.ts";
 import { settleLapsedUpdatePause } from "../../platform/update-checkpoint.ts";
 import { emitAttemptEvent, EXECUTION_TELEMETRY_EVENTS } from "./telemetry.ts";
 import { type ClaimUnitOfWork, executeClaim } from "./claim-application.ts";
+import { currentWorkerBuild } from "./worker-build.ts";
 import {
   contractSchemas,
   type ExecutionRouteOptions,
@@ -101,6 +102,7 @@ export async function claimJob(
         }),
     },
     input,
+    serverWorkerVersion: (await currentWorkerBuild())?.version ?? null,
   });
   if (result.status === 204) return noContentResponse(result.replayed);
   // The claim has committed. A replayed claim handed out nothing new.

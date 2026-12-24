@@ -554,6 +554,7 @@ export type ClaimsRepository = {
   acquireClaimLock(workerHostId: string, claimKey: string): Promise<void>;
   readinessGate(): Promise<DispatchGate>;
   holdsModelKey(): Promise<boolean>;
+  workerVersion(): Promise<string | null>;
   loadReplay(
     workerHostId: string,
     claimKey: string,
@@ -671,6 +672,14 @@ export function createClaimsRepository(
         identity.host.organizationId,
         identity.host.id,
       );
+    },
+    async workerVersion() {
+      const host = await transaction.query<{ worker_version: string | null }>(
+        `select worker_version from bakery.worker_hosts
+         where organization_id = $1 and id = $2`,
+        [identity.host.organizationId, identity.host.id],
+      );
+      return host.rows[0]?.worker_version ?? null;
     },
     async acquireClaimLock(workerHostId, claimKey) {
       await transaction.query(

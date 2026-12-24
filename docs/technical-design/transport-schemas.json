@@ -18176,9 +18176,10 @@
             "failed",
             "rolled_back",
             "key_changed",
-            "needs_relink"
+            "needs_relink",
+            "needs_update"
           ],
-          "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+          "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, needs_relink when the new build needs an administrator setup step this machine has not had, or needs_update when the worker is behind the server's build and takes no new work."
         },
         {
           "name": "targetVersion",
@@ -46541,7 +46542,7 @@
         "reportedAt"
       ],
       "fieldTypes": {
-        "state": "enum(current|waiting_for_idle|downloading|restarting|failed|rolled_back|key_changed|needs_relink)",
+        "state": "enum(current|waiting_for_idle|downloading|restarting|failed|rolled_back|key_changed|needs_relink|needs_update)",
         "targetVersion": "string|null",
         "detail": "string|null",
         "reason": "enum(integrity|start_failed)|null",
@@ -46554,7 +46555,7 @@
       ],
       "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page.",
       "fieldDescriptions": {
-        "state": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink.",
+        "state": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update.",
         "targetVersion": "Release version the machine is updating to or tried; null when none was named.",
         "detail": "Short plain reason the worker gave for a failure; null when none.",
         "reason": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states.",

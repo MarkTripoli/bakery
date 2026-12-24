@@ -36,6 +36,8 @@ function claimWith(host: FakeHost, checks: Array<{
 }> = [], worker: {
   capabilities?: string[];
   agents?: HostAgentState[];
+  version?: string | null;
+  serverVersion?: string | null;
 } = {}) {
   const capabilities = worker.capabilities ?? ["git"];
   const calls: {
@@ -79,6 +81,7 @@ function claimWith(host: FakeHost, checks: Array<{
       return Promise.resolve(gate);
     },
     holdsModelKey: () => Promise.resolve(false),
+    workerVersion: () => Promise.resolve(worker.version ?? null),
     findClaimableJob: (lookup: JobLookup) => {
       calls.jobLookups += 1;
       calls.lookup = lookup;
@@ -87,6 +90,7 @@ function claimWith(host: FakeHost, checks: Array<{
   } as unknown as ClaimsRepository;
   const result = executeClaim({
     secret: "unit-secret",
+    serverWorkerVersion: worker.serverVersion ?? null,
     headers: new Headers({ "Idempotency-Key": CLAIM_KEY }),
     input: {
       claimKey: CLAIM_KEY,
@@ -170,6 +174,48 @@ for (const [name, host, reason] of REFUSED) {
     assertEquals(gateOf()?.reason, reason);
   });
 }
+
+const SERVER_VERSION = "0.0.0-build.bbbbbbbbbbbb";
+const FRESH: FakeHost = {
+  status: "online",
+  desiredMode: "accepting",
+  heartbeatAgeSeconds: 5,
+};
+
+for (
+  const [name, version] of [
+    ["an older", "0.0.0-build.aaaaaaaaaaaa"],
+    ["a missing", null],
+  ] as const
+) {
+  test(`a worker with ${name} version gets no assignment and no job lookup`, async () => {
+    const { result, calls } = claimWith(FRESH, [], {
+      version,
+      serverVersion: SERVER_VERSION,
+    });
+    assertEquals(await result, { status: 204, replayed: false });
+    assertEquals(calls.jobLookups, 0);
+    assertEquals(calls.noAssignmentReplays, 1);
+  });
+}
+
+test("a worker on the server's version reaches the job lookup", async () => {
+  const { result, calls } = claimWith(FRESH, [], {
+    version: SERVER_VERSION,
+    serverVersion: SERVER_VERSION,
+  });
+  await result;
+  assertEquals(calls.jobLookups, 1);
+});
+
+test("a server with no worker build refuses no version", async () => {
+  const { result, calls } = claimWith(FRESH, [], {
+    version: "0.0.0-build.aaaaaaaaaaaa",
+    serverVersion: null,
+  });
+  await result;
+  assertEquals(calls.jobLookups, 1);
+});
 
 test("claim proceeds to job lookup on a fresh accepting host", async () => {
   const { result, calls } = claimWith({

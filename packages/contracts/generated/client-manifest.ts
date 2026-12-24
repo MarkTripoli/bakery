@@ -62128,9 +62128,10 @@ export const clientManifest = {
                           "failed",
                           "rolled_back",
                           "key_changed",
-                          "needs_relink"
+                          "needs_relink",
+                          "needs_update"
                         ],
-                        "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                        "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                       },
                       "targetVersion": {
                         "anyOf": [
@@ -91008,9 +91009,10 @@ export const clientManifest = {
                     "failed",
                     "rolled_back",
                     "key_changed",
-                    "needs_relink"
+                    "needs_relink",
+                    "needs_update"
                   ],
-                  "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                  "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                 },
                 "targetVersion": {
                   "anyOf": [
@@ -97830,9 +97832,10 @@ export const clientManifest = {
                             "failed",
                             "rolled_back",
                             "key_changed",
-                            "needs_relink"
+                            "needs_relink",
+                            "needs_update"
                           ],
-                          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                         },
                         "targetVersion": {
                           "anyOf": [

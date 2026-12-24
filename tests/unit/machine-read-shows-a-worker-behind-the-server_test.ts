@@ -119,6 +119,13 @@ test("the machines read carries a checkout worker on an older commit as behind t
     assertEquals(read?.workerVersion, "0.0.0-build.1234567890ab");
     assertEquals(read?.serverWorkerVersion, "0.0.0-build.abcdef012345");
     assertNotEquals(read?.workerVersion, read?.serverWorkerVersion);
+    assertEquals(read?.workerUpdate, {
+      state: "needs_update",
+      targetVersion: "0.0.0-build.abcdef012345",
+      detail: null,
+      reason: null,
+      reportedAt: NOW.toISOString(),
+    });
   });
 });
 

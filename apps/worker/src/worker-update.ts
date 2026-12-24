@@ -64,7 +64,8 @@ export type WorkerUpdateState =
   | "failed"
   | "rolled_back"
   | "key_changed"
-  | "needs_relink";
+  | "needs_relink"
+  | "needs_update";
 
 export type WorkerUpdateReport = Readonly<{
   state: WorkerUpdateState;

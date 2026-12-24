@@ -54,6 +54,7 @@ import {
 } from "./shared.ts";
 import { meteredModelWorkOnly } from "@bakery/persistence/model-key-coverage";
 import { readRepositoryCheckHostsForJob } from "../projects/check-hosts.ts";
+import { isWorkerBehind } from "./worker-behind.ts";
 
 const REPOSITORY_INSPECT_ACTION = "repository.inspect";
 
@@ -87,6 +88,7 @@ export type ClaimApplicationOptions = {
   readonly headers: Headers;
   readonly input: ClaimInput;
   readonly unitOfWork: ClaimUnitOfWork;
+  readonly serverWorkerVersion: string | null;
 };
 
 function requestMetadata(headers: Headers): RequestMetadata {
@@ -392,6 +394,15 @@ export async function executeClaim(
         });
         return { status: 204 as const, replayed: false };
       };
+      if (
+        options.serverWorkerVersion !== null &&
+        isWorkerBehind(
+          await persistence.workerVersion(),
+          options.serverWorkerVersion,
+        )
+      ) {
+        return await saveNoAssignmentReplay();
+      }
       const slots = BigInt(identity.host.slots);
       const reservedForInspect = activeAttempts >= slots;
       if (

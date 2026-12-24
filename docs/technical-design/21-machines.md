@@ -548,12 +548,23 @@ fetches `origin`, detaches HEAD at the commit and starts the launcher again. A
 refused update is recorded in `update-refused.json` and the worker keeps
 running its old commit.
 
+**A behind worker gets no work.** When the server has a worker build and a
+host's stored worker version differs from it or is missing, a claim gets the
+ordinary no-assignment answer (204), so an old worker sees an idle queue and
+keeps running. Such a host also does not count as able to take a coordinator
+turn. A server with no build refuses nothing on version.
+
+A worker that receives an assignment it cannot read hands it back. If the
+server's build is unknown or differs from its own, it stops claiming until it
+restarts or the server's build changes, and reports `needs_update`.
+
 **Machines page.** The server keeps the reported version and update state
 (`current`, `waiting_for_idle`, `downloading`, `restarting`, `failed`,
-`rolled_back`, `key_changed`, `needs_relink`) and the rollback reason
-(`integrity` or `start_failed`) on the host row; the machine row and page show
-"Worker <version>" and, while it differs from the server, the update state in
-plain words.
+`rolled_back`, `key_changed`, `needs_relink`, `needs_update`) and the rollback
+reason (`integrity` or `start_failed`) on the host row; the machine row and page
+show "Worker <version>" and, while it differs from the server, the update state
+in plain words. A behind host that has sent a heartbeat and reports no other
+state reads as `needs_update`.
 
 **macOS.** The same file runs there once the launcher stops using GNU-only
 `find -printf`, `readlink -f` and `sha256sum`, and a macOS acceptance lane runs

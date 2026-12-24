@@ -33,8 +33,12 @@ import {
   reconcileLeaseResponse,
   requireWorkerSessionTiming,
 } from "./supervisor-support.ts";
-import type { SupervisorState } from "./supervisor-state.ts";
+import {
+  claimHeldForUpdate,
+  type SupervisorState,
+} from "./supervisor-state.ts";
 import { retireEvidenceTheServerSettled } from "./supervisor-execution.ts";
+import type { WorkerUpdateReport } from "./worker-update.ts";
 
 export type HeartbeatCallbacks = {
   withControlPlane: <T>(
@@ -194,6 +198,19 @@ export function commandOutcomeInputs(state: SupervisorState): {
   return { ackCommandIds, rejectedCommandIds };
 }
 
+export function reportedWorkerUpdate(
+  state: SupervisorState,
+): WorkerUpdateReport {
+  const report: WorkerUpdateReport = state.workerUpdate?.report() ??
+    { state: "current" };
+  if (report.state !== "current" || !claimHeldForUpdate(state)) return report;
+  const target = state.latestWorkerBuild?.version;
+  return {
+    state: "needs_update",
+    ...(target === undefined ? {} : { targetVersion: target }),
+  };
+}
+
 function createHeartbeatRequest(state: SupervisorState): PendingHeartbeat {
   const registration = state.registration;
   if (!registration?.workerHostId) throw new Error("WORKER_NOT_REGISTERED");
@@ -212,9 +229,7 @@ function createHeartbeatRequest(state: SupervisorState): PendingHeartbeat {
       : {}),
     ...commandOutcomeInputs(state),
     workerVersion: state.config.version,
-    ...(state.workerUpdate
-      ? { workerUpdate: { ...state.workerUpdate.report() } }
-      : {}),
+    workerUpdate: { ...reportedWorkerUpdate(state) },
   };
   return { idempotencyKey: crypto.randomUUID(), body };
 }

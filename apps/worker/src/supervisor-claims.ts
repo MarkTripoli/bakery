@@ -11,7 +11,10 @@ import type {
   PersistedActiveAssignment,
   WorkerResultRequest,
 } from "./types.ts";
-import type { SupervisorState } from "./supervisor-state.ts";
+import {
+  claimHeldForUpdate,
+  type SupervisorState,
+} from "./supervisor-state.ts";
 import {
   claimableCapabilities,
   claimHeldForReadiness,
@@ -96,6 +99,7 @@ export async function handUnreadableAssignment(
   state.registration = await state.registrationStore.savePendingClaimKey(
     undefined,
   );
+  holdClaimsWhileBehind(state);
   if (state.latestWorkerBuild === null) {
     state.lastFailure = "ASSIGNMENT_UNREADABLE_SERVER_BUILD_UNKNOWN";
     console.warn(JSON.stringify({
@@ -108,6 +112,12 @@ export async function handUnreadableAssignment(
   await state.workerUpdate?.accept(state.latestWorkerBuild)
     .catch(() => undefined);
   return true;
+}
+
+function holdClaimsWhileBehind(state: SupervisorState): void {
+  const serverVersion = state.latestWorkerBuild?.version ?? null;
+  if (serverVersion === state.config.version) return;
+  state.claimHold = { serverVersion };
 }
 
 async function returnUnreadableAssignment(
@@ -171,7 +181,8 @@ export async function runClaimLoop(
       state.maintenance?.claimsClosed() === true ||
       (state.workerUpdate?.claimsClosed() === true &&
         !registration.pendingClaim) ||
-      !state.processSessionAcquired || claimHeldForReadiness(state)
+      !state.processSessionAcquired || claimHeldForReadiness(state) ||
+      claimHeldForUpdate(state)
     ) {
       await state.sleep(
         state.config.claimBackoffBaseMs,

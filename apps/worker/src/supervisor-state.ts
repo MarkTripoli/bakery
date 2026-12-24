@@ -52,6 +52,13 @@ export type SupervisorAccountFolders = {
   sync(signal: AbortSignal): Promise<boolean>;
 };
 
+export type ClaimHold = Readonly<{ serverVersion: string | null }>;
+
+export function claimHeldForUpdate(state: SupervisorState): boolean {
+  return state.claimHold?.serverVersion ===
+    (state.latestWorkerBuild?.version ?? null);
+}
+
 export type SupervisorState = {
   config: WorkerConfig;
   client: WorkerApiClient;
@@ -64,6 +71,7 @@ export type SupervisorState = {
   maintenance: SupervisorMaintenance | null;
   workerUpdate: WorkerUpdater | null;
   latestWorkerBuild: ServerWorkerBuild | null;
+  claimHold: ClaimHold | null;
   agentDetection: SupervisorAgentDetection | null;
   toolchain: SupervisorToolchain | null;
   accountFolders: SupervisorAccountFolders | null;
@@ -151,6 +159,7 @@ export function createSupervisorState(options: {
     maintenance: options.maintenance ?? null,
     workerUpdate: options.workerUpdate ?? null,
     latestWorkerBuild: null,
+    claimHold: null,
     agentDetection: options.agentDetection ?? null,
     toolchain: options.toolchain ?? null,
     accountFolders: options.accountFolders ?? null,

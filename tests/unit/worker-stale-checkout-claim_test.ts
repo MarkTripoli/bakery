@@ -9,6 +9,7 @@ import {
   runClaimLoop,
 } from "../../apps/worker/src/supervisor-claims.ts";
 import type { SupervisorState } from "../../apps/worker/src/supervisor-state.ts";
+import { reportedWorkerUpdate } from "../../apps/worker/src/supervisor-heartbeat.ts";
 import {
   createWorkerUpdater,
   type ServerWorkerBuild,
@@ -78,6 +79,7 @@ function probeState(build: ServerWorkerBuild | null): Probe {
       capabilities: ["git"],
     },
     latestWorkerBuild: build,
+    claimHold: null,
     registration: null,
     processSessionId: "session",
     processSessionGeneration: "1",
@@ -237,19 +239,58 @@ test("the claim loop asks the updater for the server build before claiming again
   assertEquals(probe.handedBack.length, probe.claims);
 });
 
-test("the claim loop backs off to the maximum when the update is refused and no build is known", async () => {
+test("the claim loop holds claims after backing off when no server build is known", async () => {
   const probe = loopingState(null);
   await runClaimLoop(probe.state, loopCallbacks);
   assertEquals(probe.acceptedBuilds, []);
-  assertEquals(probe.sleeps, [100, 100, 100]);
-  assertEquals(probe.claims, 3);
+  assertEquals(probe.sleeps, [100, 10, 10]);
+  assertEquals(probe.claims, 1);
 });
 
-test("the claim loop with a refused update keeps sleeping the base backoff without exiting", async () => {
+test("the claim loop with a refused update stops claiming without exiting", async () => {
   const probe = loopingState(NEWER_BUILD);
   await runClaimLoop(probe.state, loopCallbacks);
   assertEquals(probe.sleeps, [10, 10, 10]);
-  assertEquals(probe.acceptedBuilds.length, 3);
+  assertEquals(probe.acceptedBuilds.length, 1);
+  assertEquals(probe.claims, 1);
+});
+
+test("an older worker given a newer assignment shape stops claiming and reports it needs an update", async () => {
+  const probe = loopingState(NEWER_BUILD);
+  probe.state.workerUpdate = null;
+  await runClaimLoop(probe.state, loopCallbacks);
+  assertEquals(probe.claims, 1);
+  assertEquals(probe.handedBack.length, 1);
+  assertEquals(reportedWorkerUpdate(probe.state), {
+    state: "needs_update",
+    targetVersion: NEWER_BUILD.version,
+  });
+});
+
+test("a new server build clears the claim hold", async () => {
+  const probe = loopingState(NEWER_BUILD);
+  probe.state.workerUpdate = null;
+  await runClaimLoop(probe.state, loopCallbacks);
+  probe.state.latestWorkerBuild = {
+    ...NEWER_BUILD,
+    version: "0.0.0-build.cccccccccccc",
+  };
+  assertEquals(reportedWorkerUpdate(probe.state), { state: "current" });
+  Object.assign(probe.state, { stopping: false });
+  probe.sleeps.length = 0;
+  await runClaimLoop(probe.state, loopCallbacks);
+  assertEquals(probe.claims, 2);
+});
+
+test("a worker on the server's build keeps claiming after an unreadable assignment", async () => {
+  const probe = loopingState({
+    ...NEWER_BUILD,
+    version: "0.0.0-build.aaaaaaaaaaaa",
+  });
+  probe.state.workerUpdate = null;
+  await runClaimLoop(probe.state, loopCallbacks);
+  assertEquals(probe.claims, 3);
+  assertEquals(reportedWorkerUpdate(probe.state), { state: "current" });
 });
 
 const STALE_VERSION = "0.0.0-build.aaaaaaaaaaaa";

@@ -126,6 +126,7 @@ async function replayClaim(leaseExpiresAt: Date) {
   } as unknown as PgTransactionClient;
   const result = await executeClaim({
     secret: SECRET,
+    serverWorkerVersion: null,
     headers: new Headers({ "Idempotency-Key": CLAIM_KEY }),
     input,
     unitOfWork: {

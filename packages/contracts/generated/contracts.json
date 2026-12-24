@@ -81199,9 +81199,10 @@
                     "failed",
                     "rolled_back",
                     "key_changed",
-                    "needs_relink"
+                    "needs_relink",
+                    "needs_update"
                   ],
-                  "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+                  "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, needs_relink when the new build needs an administrator setup step this machine has not had, or needs_update when the worker is behind the server's build and takes no new work."
                 },
                 "targetVersion": {
                   "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
@@ -107756,9 +107757,10 @@
                 "failed",
                 "rolled_back",
                 "key_changed",
-                "needs_relink"
+                "needs_relink",
+                "needs_update"
               ],
-              "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+              "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, needs_relink when the new build needs an administrator setup step this machine has not had, or needs_update when the worker is behind the server's build and takes no new work."
             },
             "targetVersion": {
               "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
@@ -145035,9 +145037,10 @@
                         "failed",
                         "rolled_back",
                         "key_changed",
-                        "needs_relink"
+                        "needs_relink",
+                        "needs_update"
                       ],
-                      "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                      "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                     },
                     "targetVersion": {
                       "anyOf": [
@@ -190864,9 +190867,10 @@
                               "failed",
                               "rolled_back",
                               "key_changed",
-                              "needs_relink"
+                              "needs_relink",
+                              "needs_update"
                             ],
-                            "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                            "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                           },
                           "targetVersion": {
                             "anyOf": [
@@ -223492,9 +223496,10 @@
                                 "failed",
                                 "rolled_back",
                                 "key_changed",
-                                "needs_relink"
+                                "needs_relink",
+                                "needs_update"
                               ],
-                              "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                              "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                             },
                             "targetVersion": {
                               "anyOf": [
@@ -350808,9 +350813,10 @@
                 "failed",
                 "rolled_back",
                 "key_changed",
-                "needs_relink"
+                "needs_relink",
+                "needs_update"
               ],
-              "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+              "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
             },
             "targetVersion": {
               "anyOf": [
@@ -368789,9 +368795,10 @@
                 "failed",
                 "rolled_back",
                 "key_changed",
-                "needs_relink"
+                "needs_relink",
+                "needs_update"
               ],
-              "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+              "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, needs_relink when the new build needs an administrator setup step this machine has not had, or needs_update when the worker is behind the server's build and takes no new work."
             },
             "targetVersion": {
               "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
@@ -395432,9 +395439,10 @@
             "failed",
             "rolled_back",
             "key_changed",
-            "needs_relink"
+            "needs_relink",
+            "needs_update"
           ],
-          "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+          "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, needs_relink when the new build needs an administrator setup step this machine has not had, or needs_update when the worker is behind the server's build and takes no new work."
         },
         "targetVersion": {
           "description": "Release version the worker is updating to, or tried to update to. WorkerUpdateReport.targetVersion must contain at most 64 characters.",
@@ -432839,9 +432847,10 @@
                     "failed",
                     "rolled_back",
                     "key_changed",
-                    "needs_relink"
+                    "needs_relink",
+                    "needs_update"
                   ],
-                  "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                  "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                 },
                 "targetVersion": {
                   "anyOf": [
@@ -478796,9 +478805,10 @@
                           "failed",
                           "rolled_back",
                           "key_changed",
-                          "needs_relink"
+                          "needs_relink",
+                          "needs_update"
                         ],
-                        "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                        "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                       },
                       "targetVersion": {
                         "anyOf": [
@@ -511486,9 +511496,10 @@
                             "failed",
                             "rolled_back",
                             "key_changed",
-                            "needs_relink"
+                            "needs_relink",
+                            "needs_update"
                           ],
-                          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+                          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
                         },
                         "targetVersion": {
                           "anyOf": [
@@ -638938,9 +638949,10 @@
             "failed",
             "rolled_back",
             "key_changed",
-            "needs_relink"
+            "needs_relink",
+            "needs_update"
           ],
-          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink."
+          "description": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed, needs_relink or needs_update."
         },
         "targetVersion": {
           "anyOf": [

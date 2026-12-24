@@ -24,6 +24,8 @@ import {
 import { loadHostAgentStates } from "@bakery/persistence/machine-readiness";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { enqueueWorkerControlCommand } from "../execution/coordination.ts";
+import { isWorkerBehind } from "../execution/worker-behind.ts";
+import { currentWorkerBuild } from "../execution/worker-build.ts";
 import { reserveCoordinatorTurn } from "../work/budget.ts";
 import {
   canAnswerLiveTurn,
@@ -198,6 +200,7 @@ type HostRow = {
   credential_generation: number;
   inventory_revision: number;
   capabilities: unknown;
+  worker_version: string | null;
 };
 
 type CheckRow = {
@@ -234,7 +237,7 @@ export async function readCoordinatorHostState(
   const now = clock.rows[0]?.now ?? new Date();
   const hosts = await database.query<HostRow>(
     `select id, status, desired_mode, last_heartbeat_at, credential_generation,
-            inventory_revision, capabilities
+            inventory_revision, capabilities, worker_version
        from bakery.worker_hosts
       where organization_id = $1 and archived_at is null
         and status <> 'revoked'`,
@@ -253,11 +256,15 @@ export async function readCoordinatorHostState(
       where worker_host_id = any($1::uuid[])`,
     [modelHosts.map((host) => host.id)],
   );
+  const serverWorkerVersion = (await currentWorkerBuild())?.version ?? null;
   let onlineHosts = 0;
   let credentialBlockedHosts = 0;
   for (const host of modelHosts) {
     const connectivity = connectivityState(host.last_heartbeat_at, now);
-    if (connectivity !== "online") continue;
+    if (
+      connectivity !== "online" ||
+      isWorkerBehind(host.worker_version, serverWorkerVersion)
+    ) continue;
     onlineHosts++;
     const stored: StoredCheck[] = checks.rows
       .filter((row) => row.worker_host_id === host.id)
