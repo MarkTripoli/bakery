@@ -11,7 +11,7 @@ import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { withRunAttachmentSlots } from "../../apps/server/src/modules/workflow-adapter/step-context-inputs.ts";
 import { readRunInputPins } from "../../apps/server/src/modules/work/run-input-pins.ts";
-import { readRunReferences }from "../../apps/server/src/modules/work/task-references.ts";
+import { readRunReferences } from "../../apps/server/src/modules/work/task-references.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   apiCall,
