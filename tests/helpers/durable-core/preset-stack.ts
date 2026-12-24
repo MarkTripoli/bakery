@@ -344,8 +344,20 @@ export async function implementJobId(
         where run.organization_id = $1 and run.id = $2`,
       [world.organizationId, run.runId],
     );
+    const jobs = await stack.psql(
+      `select to_jsonb(job) as job,
+              (select json_agg(to_jsonb(attempt) order by attempt.attempt_no)
+                 from bakery.job_attempts attempt
+                where attempt.job_id = job.id) as attempts
+         from bakery.jobs job
+         join bakery.run_steps step
+           on step.organization_id = job.organization_id
+          and step.id = job.run_step_id
+        where job.organization_id = $1 and step.run_id = $2`,
+      [world.organizationId, run.runId],
+    );
     throw new Error(
-      `${(error as Error).message}:${JSON.stringify(state)}`,
+      `${(error as Error).message}:${JSON.stringify({ state, jobs })}`,
       { cause: error },
     );
   }
