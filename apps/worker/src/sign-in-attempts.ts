@@ -223,7 +223,7 @@ export async function backUpCredential(
       throw error;
     },
   );
-  if (content === null) return async () => undefined;
+  if (content === null) return () => Promise.resolve();
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const record: BackupRecord = {
     path: credential,

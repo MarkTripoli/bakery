@@ -23,11 +23,11 @@ import {
 } from "../../apps/worker/src/sign-in-attempts.ts";
 import {
   plainTerminalText,
-  SCRIPT_EXECUTABLE,
   SIGN_IN_MARKER_VARIABLE,
   signInEnvironment,
   SignInSupport,
 } from "../../apps/worker/src/sign-in-login.ts";
+import { SCRIPT_EXECUTABLE } from "../../apps/worker/src/script-executable.ts";
 import {
   FAKE_CLAUDE_LINK,
   FAKE_CODEX_LINK,
@@ -94,8 +94,7 @@ async function world(
     stateDir: fake.stateDir,
     server: {
       openSignInAttempts: () => Promise.resolve({ attempts: listed }),
-      claimSignInCode: () =>
-        Promise.resolve({ codeEnvelope: envelope! }),
+      claimSignInCode: () => Promise.resolve({ codeEnvelope: envelope! }),
       reportSignIn: (_id, report) => {
         reports.push(report);
         return Promise.resolve();
@@ -183,8 +182,7 @@ test("a link that carries the device code is replaced by the fixed device page",
 
 test("terminal escapes are removed and only finished lines are read", () => {
   const escape = "\u001b";
-  const raw =
-    `${escape}[1mOpen${escape}[0m${escape}[1C${FAKE_CLAUDE_LINK}\r\n`;
+  const raw = `${escape}[1mOpen${escape}[0m${escape}[1C${FAKE_CLAUDE_LINK}\r\n`;
   assertEquals(printedLinks(plainTerminalText(raw), false), [
     FAKE_CLAUDE_LINK,
   ]);

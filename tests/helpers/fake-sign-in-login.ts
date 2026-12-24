@@ -27,7 +27,7 @@ const folder = claude ? process.env.CLAUDE_CONFIG_DIR : process.env.CODEX_HOME;
 const credential = path.join(folder ?? ".", claude ? ".credentials.json" : "auth.json");
 if (args[0] === "status") process.exit(fs.existsSync(credential) ? 0 : 1);
 if (args[0] === "--help") {
-  console.log("Usage: codex login [OPTIONS]\\n      --device-auth");
+  console.log("Usage: login [OPTIONS]\\n      --device-auth");
   process.exit(0);
 }
 const behaviour = JSON.parse(fs.readFileSync("behaviour.json", "utf8"));
