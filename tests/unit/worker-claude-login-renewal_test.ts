@@ -1,12 +1,6 @@
 import { assertEquals } from "../helpers/assert.ts";
 import { execFile, spawn } from "node:child_process";
-import {
-  chmod,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { prepareClaudeAuth } from "../../apps/worker/src/claude-harness.ts";
@@ -88,15 +82,15 @@ function startRenewingProcess(
     stdio: ["ignore", "pipe", "inherit"],
   });
   let output = "";
+  child.stdout.on("data", (chunk) => {
+    output += String(chunk);
+  });
   const said = (line: string) =>
     new Promise<void>((resolve, reject) => {
       const check = () => {
         if (output.includes(`${line}\n`)) resolve();
       };
-      child.stdout.on("data", (chunk) => {
-        output += String(chunk);
-        check();
-      });
+      child.stdout.on("data", check);
       child.once("close", () => reject(new Error(`ended without ${line}`)));
       check();
     });

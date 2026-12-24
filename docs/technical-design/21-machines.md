@@ -1033,6 +1033,13 @@ own page with the credential written straight into the folder; the attempt
 record never holds a subscription credential. Only the person who will own the
 account can create its auth attempt.
 
+The worker does not yet renew a Claude login, and the private sign-in copy a
+step gets has no refresh token, so a step cannot renew it either. A person has
+to sign in to Claude again on the machine when the login expires. Automatic
+renewal stays off until the installed Claude CLI is shown to renew an expired
+login, save it in its configuration folder and report a refused renewal
+distinctly. That check has not been run.
+
 A Claude or Codex subscription may use only flows where no code or token passes
 through the Bakery server: terminal sign-in on the machine, or a browser flow
 that completes on the provider's page and writes straight to the machine. A flow

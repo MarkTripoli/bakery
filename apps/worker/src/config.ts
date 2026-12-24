@@ -992,6 +992,7 @@ export function readWorkerLaunchPermissions(
         ? SELF_UPDATE_WRITABLE.map((name) => `${updateRoot}/${name}`)
         : []),
       ...harnessRepositories,
+      ...(claudeAuthSource ? [claudeAuthSource] : []),
       ...(nativeCgroupRoot ? [nativeCgroupRoot] : []),
       ...(scriptedHarnessDir
         ? [launchPath(scriptedHarnessDir, "BAKERY_WORKER_SCRIPTED_HARNESS_DIR")]
