@@ -68,7 +68,10 @@ test("a lost or quarantined attempt names the first cause its evidence shows", a
       "renewal_deadline",
     ],
     [{ attemptStatus: "quarantined", quarantineAudited: true }, "lease_fenced"],
-    [{ quarantineAudited: true, reclaimReason: "lease_expired" }, "lease_fenced"],
+    [
+      { quarantineAudited: true, reclaimReason: "lease_expired" },
+      "lease_fenced",
+    ],
     [{ reclaimReason: "worker_restarted" }, "lease_fenced"],
     [{ reclaimReason: "lease_expired" }, "lease_expired"],
     [{}, "lease_fenced"],

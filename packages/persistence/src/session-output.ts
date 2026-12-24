@@ -71,27 +71,30 @@ async function loadProducer(
     [organizationId, stream.id, stream.writer_generation],
   )).rows[0];
 }
-async function writerLostItsLease(
+async function callerLostItsLease(
   transaction: PgTransactionClient,
-  organizationId: string,
+  producer: OutputProducer,
   stream: Stream,
 ): Promise<boolean> {
-  if (stream.reason === "lease-lost") return true;
-  const writer = (await transaction.query<{ status: string }>(
-    `select attempt.status from bakery.session_output_producers producer
+  const writer = (await transaction.query<
+    { attempt_id: string; status: string }
+  >(
+    `select producer.attempt_id, attempt.status from bakery.session_output_producers producer
        join bakery.job_attempts attempt
          on attempt.organization_id=producer.organization_id and attempt.id=producer.attempt_id
       where producer.organization_id=$1 and producer.session_id=$2 and producer.writer_generation=$3`,
-    [organizationId, stream.id, stream.writer_generation],
+    [producer.organizationId, stream.id, stream.writer_generation],
   )).rows[0];
-  return writer?.status === "lost" || writer?.status === "quarantined";
+  if (writer?.attempt_id !== producer.attemptId) return false;
+  return stream.reason === "lease-lost" || writer.status === "lost" ||
+    writer.status === "quarantined";
 }
 async function closedStreamConflict(
   transaction: PgTransactionClient,
-  organizationId: string,
+  producer: OutputProducer,
   stream: Stream,
 ): Promise<StandardError> {
-  return await writerLostItsLease(transaction, organizationId, stream)
+  return await callerLostItsLease(transaction, producer, stream)
     ? new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "lease_lost" },
@@ -247,13 +250,9 @@ export async function openOutputBinding(
   )).rows[0];
   if (!stream) throw new StandardError({ code: "STATE_CONFLICT" });
   if (stream.closed) {
-    throw await closedStreamConflict(
-      transaction,
-      producer.organizationId,
-      stream,
-    );
+    throw await closedStreamConflict(transaction, producer, stream);
   }
-  const old = await loadProducer(transaction, producer.organizationId, stream);
+  const old =await loadProducer(transaction, producer.organizationId, stream);
   if (!old || !matches(old, producer)) {
     const next = BigInt(stream.writer_generation) + 1n;
     if (next >= 9223372036854775807n) {
@@ -308,13 +307,9 @@ async function currentStream(
   )).rows[0];
   if (!stream) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   if (stream.closed) {
-    throw await closedStreamConflict(
-      transaction,
-      producer.organizationId,
-      stream,
-    );
+    throw await closedStreamConflict(transaction, producer, stream);
   }
-  const scope = await executionScope(transaction, producer);
+  const scope =await executionScope(transaction, producer);
   const { input: frozenInput, ...metadata } = scope;
   const digest = await outputDigest({ ...metadata, input: frozenInput });
   const stored = (await transaction.query<{ scope_digest: string }>(

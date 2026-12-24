@@ -30,6 +30,7 @@ type StreamState = {
   closed: boolean;
   reason: string | null;
   writerStatus: string;
+  writerAttemptId?: string;
 };
 
 function outputTransaction(state: StreamState) {
@@ -42,7 +43,10 @@ function outputTransaction(state: StreamState) {
   const applicationId = crypto.randomUUID();
   const answer = (sql: string): unknown[] => {
     if (sql.includes("join bakery.job_attempts attempt")) {
-      return [{ status: state.writerStatus }];
+      return [{
+        attempt_id: state.writerAttemptId ?? producer.attemptId,
+        status: state.writerStatus,
+      }];
     }
     if (sql.includes("from bakery.jobs job")) {
       return [{
@@ -99,6 +103,24 @@ test("a closed stream lost to its lease says so at both sites", async () => {
       const error = await assertRejects(site, StandardError);
       assertEquals(error.code, "STATE_CONFLICT");
       assertEquals(error.params?.reason, "lease_lost");
+    }
+  }
+});
+
+test("a new attempt is not blamed for its predecessor's lost lease", async () => {
+  const writerAttemptId = crypto.randomUUID();
+  for (
+    const state of [
+      { closed: true, reason: "lease-lost", writerStatus: "lost" },
+      { closed: true, reason: null, writerStatus: "lost" },
+      { closed: true, reason: null, writerStatus: "quarantined" },
+    ]
+  ) {
+    const retried = { ...state, writerAttemptId };
+    for (const site of [openSite(retried), currentStreamSite(retried)]) {
+      const error = await assertRejects(site, StandardError);
+      assertEquals(error.code, "STATE_CONFLICT");
+      assertEquals(error.params?.reason, undefined);
     }
   }
 });
