@@ -134,6 +134,7 @@ const pairKeys = [
   "tasks.delivery.now.stopped.review.signInExpired",
   "tasks.delivery.review.approved",
   "tasks.delivery.review.running",
+  "tasks.run.handover.reason.native_evidence_mismatch",
   "tasks.run.handover.same",
   "tasks.run.outcome.quota.description",
   "tasks.run.outcome.quota.descriptionResets",

@@ -1382,7 +1382,7 @@
   "tasks.run.handover.reason.effects_unresolved": "Bakery does not know yet whether {count, plural, one {# outside action} other {# outside actions}} happened. The new session starts once it does.",
   "tasks.run.handover.reason.session_changed": "The saved session is no longer the one this step was using.",
   "tasks.run.handover.reason.no_native_evidence": "The machine kept no record that lets the session be reopened.",
-  "tasks.run.handover.reason.native_evidence_mismatch": "The saved session does not match the code, the agent version or the machine it stopped on.",
+  "tasks.run.handover.reason.native_evidence_mismatch": "The saved session does not match the code, the model version or the machine it stopped on.",
   "tasks.run.handover.reason.history_revoked": "Something the old conversation relied on is no longer allowed: a member left or a document was removed.",
   "tasks.run.handover.reason.unknown": "The saved session cannot be reopened.",
   "tasks.run.handover.next": "Asked to do next",
