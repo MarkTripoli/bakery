@@ -44,6 +44,7 @@ import {
   readLimitStop,
   readRunEndReason,
   readSeatStops,
+  readUnfinishedRunBranch,
 } from "../workflow-adapter/limit-stop.ts";
 import { readWorkflowStop } from "./human-approval-store.ts";
 import { readSeatWait } from "../workflow-adapter/seat-capacity.ts";
@@ -752,6 +753,11 @@ export function createRunQueryHandlers(secret: string) {
       const workflowStop = run.status === "canceled"
         ? await readWorkflowStop(transaction, organizationId, run.id)
         : null;
+      const unfinishedBranch = await readUnfinishedRunBranch(
+        transaction,
+        organizationId,
+        run,
+      );
       return {
         ...toRun(
           run,
@@ -761,6 +767,7 @@ export function createRunQueryHandlers(secret: string) {
             limitUsd: String(run.budget_limit_usd),
           }),
         ),
+        ...(unfinishedBranch ? { unfinishedBranch } : {}),
         ...(placementReason ? { placementReason } : {}),
         ...(presetId ? { presetId } : {}),
         ...await readRunBlocking(transaction, organizationId, run),

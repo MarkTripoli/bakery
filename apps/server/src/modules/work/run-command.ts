@@ -83,13 +83,24 @@ import {
   toTask,
 } from "./postgres.ts";
 import { type FixedWorkflowStep } from "./run-steps.ts";
-import type { ContinuedBranch } from "@bakery/contracts/continued-pull-request";
+import type {
+  ContinuedBranch,
+  NamedStartBranch,
+} from "@bakery/contracts/continued-pull-request";
 import {
   type ContinuedPullRequest,
   pullRequestForNewRun,
+  startPointForNamedBranch,
   startPointForRerun,
   type StartFromBaseReason,
 } from "../delivery/continued-pull-request.ts";
+import type { ConnectedRepositoryDependencies } from "../projects/connected-source.ts";
+import {
+  assertStartBranchRequest,
+  prepareStartBranch,
+  type ResolvedStartBranch,
+  startBranchUnverifiable,
+} from "../projects/start-branch.ts";
 import {
   resolveScopeProfileDefaults,
   type ScopeProfileDefaults,
@@ -378,6 +389,7 @@ type RunSnapshot = {
   startFresh?: true;
   continuesPullRequest?: ContinuedPullRequest;
   continuesBranch?: ContinuedBranch;
+  startBranch?: NamedStartBranch;
   startsFromBase?: Readonly<{ reason: StartFromBaseReason }>;
   taskSkills?: readonly TaskSkillPin[];
   stepSkills?: Readonly<Record<string, readonly StepSkillPin[]>>;
@@ -1479,17 +1491,36 @@ export async function refreshBaseForRun(
   return result;
 }
 
-export type RunPrepared = { runBase?: RunBaseNote };
+type Settled<T> =
+  | Readonly<{ value: T }>
+  | Readonly<{ refusal: StandardError }>;
+
+async function settled<T>(work: () => Promise<T>): Promise<Settled<T>> {
+  try {
+    return { value: await work() };
+  } catch (error) {
+    if (error instanceof StandardError) return { refusal: error };
+    throw error;
+  }
+}
+
+export type RunPrepared = {
+  runBase?: RunBaseNote;
+  startBranch?: Settled<ResolvedStartBranch>;
+};
 
 export type AfterCommit = () => Promise<RunPrepared | undefined>;
 
 export async function prepareRunBaseRefresh(
   context: ActionContext,
   input: RunCreateInput,
-  runStartBase: RunStartBase,
+  runStartBase: RunStartBase | undefined,
   resolveBinding: ResolveBinding = resolveExecutableBinding,
+  connected?: ConnectedRepositoryDependencies,
 ): Promise<AfterCommit | undefined> {
   if (input.executionMode !== "repository") return undefined;
+  const { startBranch } = input;
+  if (runStartBase === undefined && startBranch === undefined) return undefined;
   const { transaction, organizationId } = requireWorkTransaction(context);
   const taskId = context.params.id;
   if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -1512,16 +1543,96 @@ export async function prepareRunBaseRefresh(
   const repositoryId = taskScope.repository_id;
   if (repositoryId === null) return undefined;
   const signal = context.signal;
+  const branchResolution = startBranch === undefined
+    ? undefined
+    : await settled(async () => {
+      assertStartBranchRequest(input);
+      return await prepareStartBranch(
+        transaction,
+        connected,
+        {
+          organizationId,
+          applicationId: taskScope.application_id ?? "",
+          repositoryId,
+        },
+        { ...input, startBranch },
+        signal,
+      );
+    });
   return async () => {
-    const note = runBaseNote(
+    const note = runStartBase === undefined ? null : runBaseNote(
       await refreshBaseForRun(
         runStartBase,
         { organizationId, repositoryId },
         signal,
       ),
     );
-    return note === null ? undefined : { runBase: note };
+    const resolved = branchResolution === undefined
+      ? undefined
+      : "refusal" in branchResolution
+      ? branchResolution
+      : await settled(branchResolution.value);
+    if (note === null && resolved === undefined) return undefined;
+    return {
+      ...(note === null ? {} : { runBase: note }),
+      ...(resolved === undefined ? {} : { startBranch: resolved }),
+    };
   };
+}
+
+function preparedStartBranch(
+  context: ActionContext,
+  input: RunCreateInput,
+  repositoryId: string,
+): ResolvedStartBranch | null {
+  if (input.startBranch === undefined) return null;
+  const resolution = (context.prepared as RunPrepared | undefined)?.startBranch;
+  if (resolution === undefined) startBranchUnverifiable();
+  if ("refusal" in resolution) throw resolution.refusal;
+  const { value } = resolution;
+  if (
+    value.branch !== input.startBranch || value.repositoryId !== repositoryId ||
+    (input.startSha !== undefined && value.startSha !== input.startSha)
+  ) startBranchUnverifiable();
+  return value;
+}
+
+async function runStartPoint(
+  context: ActionContext,
+  input: RunCreateInput,
+  run: {
+    transaction: PgTransactionClient;
+    organizationId: string;
+    task: { id: string; repository_id: string | null };
+    repositoryId: string | null;
+    continuation: ContinuedPullRequest | null;
+  },
+): Promise<
+  Pick<
+    RunSnapshot,
+    | "continuesPullRequest"
+    | "continuesBranch"
+    | "startBranch"
+    | "startsFromBase"
+  >
+> {
+  const { transaction, organizationId, task, continuation } = run;
+  const named = preparedStartBranch(context, input, run.repositoryId ?? "");
+  if (named !== null) {
+    return await startPointForNamedBranch(
+      transaction,
+      organizationId,
+      task.id,
+      named,
+    );
+  }
+  if (continuation !== null) return { continuesPullRequest: continuation };
+  return await startPointForRerun(
+    transaction,
+    organizationId,
+    task,
+    input.startFresh === true,
+  ) ?? {};
 }
 
 function preparedRunBase(context: ActionContext): RunBaseNote | null {
@@ -1764,6 +1875,7 @@ export async function createRunCommand(
   if (input.startFresh === true && input.executionMode !== "repository") {
     throw unprocessable(["startFresh"], "start_fresh_needs_repository");
   }
+  assertStartBranchRequest(input);
   const uploaded = await resolveRunAttachments(transaction, {
     organizationId,
     principalId,
@@ -2066,15 +2178,13 @@ export async function createRunCommand(
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
     ...(input.startFresh === true ? { startFresh: true as const } : {}),
-    ...(continuation === null ? {} : { continuesPullRequest: continuation }),
-    ...(continuation === null
-      ? await startPointForRerun(
-        transaction,
-        organizationId,
-        task,
-        input.startFresh === true,
-      )
-      : null),
+    ...await runStartPoint(context, input, {
+      transaction,
+      organizationId,
+      task,
+      repositoryId: profile?.repository_id ?? null,
+      continuation,
+    }),
     ...await stepSkillsSection(
       transaction,
       organizationId,

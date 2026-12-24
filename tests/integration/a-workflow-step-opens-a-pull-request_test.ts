@@ -1069,6 +1069,77 @@ test("the real open step completes for a run that continues an earlier run's pul
   }
 });
 
+test("a run on a named branch rewrites the description of the pull request opened there by hand", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Seed | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    const runId = await seedRun(fixture, seed);
+    const repositoryExternalId = Number(connection.selected[0]!.external_id);
+    const branch = "feature/opened-by-hand";
+    const byHand = fixture.github.seedPullRequest(repositoryExternalId);
+    byHand.headRef = branch;
+    byHand.baseRef = "main";
+    fixture.github.seedIssueDetail(repositoryExternalId, byHand.number, {
+      body: "Written by hand.",
+    });
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set snapshot = snapshot || jsonb_build_object(
+            'continuesBranch', jsonb_build_object('repositoryId', $3::text,
+              'branch', $4::text, 'headSha', $5::text),
+            'startBranch', jsonb_build_object('branch', $4::text,
+              'pushes', true))
+        where organization_id = $1 and id = $2`,
+      [
+        seed.organizationId,
+        runId,
+        seed.repositoryId,
+        branch,
+        byHand.headSha,
+      ],
+    );
+    const opened = await openPullRequestForRun(
+      fixture.runtimePgDatabase!,
+      {
+        database: fixture.runtimePgDatabase!,
+        github: fixture.github.client,
+        secretsKey: fixture.secretsKey,
+        broker: fixture.broker,
+      },
+      {
+        organizationId: seed.organizationId,
+        taskId: seed.taskId,
+        runId,
+        principalId: fixture.adminId,
+        repositoryId: seed.repositoryId,
+        headBranch: branch,
+        baseBranch: "main",
+        title: "Continued",
+        body: "What the run changed.",
+        readBack: true,
+      },
+      AbortSignal.timeout(30_000),
+    );
+    assertEquals(opened.providerNumber, byHand.number);
+    assertEquals(opened.runId, runId);
+    assertEquals(fixture.github.openedPullRequests().length, 0);
+    assertEquals(fixture.github.updatedPullRequests(), [{
+      repositoryId: repositoryExternalId,
+      number: byHand.number,
+      title: "Continued",
+      body: "What the run changed.",
+    }]);
+  } finally {
+    if (seed) {
+      await removeRunSeed(fixture, seed.organizationId);
+      await removeSeed(fixture, seed);
+    }
+    await fixture.finish();
+  }
+});
+
 test("a publish that fails once is retried alone and then succeeds, while build and review stay untouched", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;

@@ -23,6 +23,7 @@ export type RunBranchPushRequest = Readonly<{
   earlierBundles?: readonly RunBundle[];
   branch: string;
   replaces?: string;
+  advancesFrom?: readonly string[];
   remoteUrl: string;
   token: string;
 }>;
@@ -177,10 +178,10 @@ async function remoteBranchSha(
 function settledBy(
   existing: string | null | RunBranchPushResult,
   headSha: string,
-  replaces?: string,
+  replaceable: readonly (string | undefined)[] = [],
 ): RunBranchPushResult | null {
   if (typeof existing === "object" && existing !== null) return existing;
-  if (existing === null || existing === replaces) return null;
+  if (existing === null || replaceable.includes(existing)) return null;
   return existing === headSha
     ? { kind: "already_pushed" }
     : { kind: "refused", code: "RUN_BRANCH_EXISTS" };
@@ -298,7 +299,7 @@ export async function pushRunBranch(
     const before = settledBy(
       await remoteBranchSha(git, remote, request.branch),
       request.headSha,
-      request.replaces,
+      [request.replaces, ...request.advancesFrom ?? []],
     );
     if (before !== null) return before;
 

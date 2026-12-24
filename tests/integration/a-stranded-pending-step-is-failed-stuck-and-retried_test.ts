@@ -108,7 +108,7 @@ test("a pending step past its limit is left alone while its engine still holds t
     const { seeded, repository } = await strandedAtThePush(fixture, runner);
     const runId = seeded.job.runId;
     await strandPastItsLimit(fixture, runId);
-    assertEquals(await repository.failStuckEngineSteps(50), 0);
+    assertEquals(await repository.failStuckEngineSteps(50), []);
     assertEquals((await pushStep(fixture, runId)).status, "pending");
     assertEquals(await runStatus(fixture, runId), "running");
   }));
@@ -128,7 +128,7 @@ test("a pending step within its limit is picked up again after a restart and run
         where id = $1`,
       [runId],
     );
-    assertEquals(await repository.failStuckEngineSteps(50), 0);
+    assertEquals(await repository.failStuckEngineSteps(50), []);
     const rearmed = await repository.rearmExpiredEngineOwners(50);
     assertEquals(rearmed.map((candidate) => candidate.runId), [runId]);
     const owner = await repository.acquireEngineOwner(
@@ -153,17 +153,17 @@ test("a pending step nobody looks at again reads as stuck once past its wait lim
     assertEquals(waiting.status, "pending");
     assertEquals(waiting.limitMs, "60000");
 
-    assertEquals(await repository.failStuckEngineSteps(50), 0);
+    assertEquals(await repository.failStuckEngineSteps(50), []);
     assertEquals((await pushStep(fixture, runId)).status, "pending");
 
     await strandPastItsLimit(fixture, runId);
     await loseTheEngineOwner(fixture, runId);
-    assertEquals(await repository.failStuckEngineSteps(50), 1);
+    assertEquals(await repository.failStuckEngineSteps(50), [runId]);
     const stuck = await pushStep(fixture, runId);
     assertEquals(stuck.status, "failed");
     assertEquals(stuck.code, "ENGINE_STEP_TIMED_OUT");
     assertEquals(await runStatus(fixture, runId), "failed");
-    assertEquals(await repository.failStuckEngineSteps(50), 0);
+    assertEquals(await repository.failStuckEngineSteps(50), []);
   }));
 
 test("a retry of a stuck pending step is accepted and the step runs again (#2218)", () =>

@@ -30,11 +30,15 @@ import {
   runActor,
   tokenAuthorityOf,
 } from "./pull-request-registration.ts";
-import { runContinuedPullRequest } from "./continued-pull-request.ts";
+import { runPushTarget } from "./continued-pull-request.ts";
 import {
   pushRunBranch,
   type RunBranchPushDependencies,
 } from "./run-branch-push.ts";
+import {
+  createUnfinishedRunBranchFollowUp,
+  postgresUnfinishedRunStore,
+} from "./push-unfinished-run-branch.ts";
 
 export const PUSH_RUN_BRANCH_STEP = "delivery.push_run_branch";
 
@@ -141,6 +145,7 @@ async function readRunBundleChain(
 async function runPush(
   deps: PushRunBranchStepDependencies,
   request: EngineStepRequest,
+  options: Readonly<{ advancesOwnBranch?: boolean }> = {},
 ): Promise<EngineStepResult> {
   const parsed = contractSchemas.PushRunBranchInput.safeParse(request.input);
   if (!parsed.success) {
@@ -153,7 +158,7 @@ async function runPush(
     : await withPgTransaction(
       deps.database,
       async (transaction) =>
-        await runContinuedPullRequest(
+        await runPushTarget(
           transaction,
           request.organizationId,
           request.runId,
@@ -256,6 +261,9 @@ async function runPush(
       earlierBundles,
       branch,
       ...(updates === null ? {} : { replaces: updates.headSha }),
+      ...(options.advancesOwnBranch === true
+        ? { advancesFrom: earlierBundles.map((bundle) => bundle.headSha) }
+        : {}),
       remoteUrl: (deps.remoteUrl ?? githubRunBranchRemote)(
         read.authority.displayName,
       ),
@@ -304,6 +312,11 @@ export function createPushRunBranchStepRunner(
   deps: PushRunBranchStepDependencies,
 ): EngineStepRunner {
   return {
+    ...createUnfinishedRunBranchFollowUp({
+      store: postgresUnfinishedRunStore(deps.database),
+      push: (request) => runPush(deps, request, { advancesOwnBranch: true }),
+      branchName: runBranchName,
+    }),
     handles: (action) => action === PUSH_RUN_BRANCH_STEP,
     pacing: (action) =>
       action === PUSH_RUN_BRANCH_STEP ? PUSH_STEP_PACING : undefined,

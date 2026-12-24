@@ -4248,6 +4248,26 @@
           "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository."
         },
         {
+          "name": "startBranch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "description": "Existing branch of the task's repository the run starts from: its steps read and build on the branch head, the run pushes to that branch and its open pull request is updated. Refused with 422 start_branch_needs_repository outside a repository run, start_branch_conflicts_with_start_fresh with startFresh, branch_name_invalid for a name Git refuses, start_branch_is_default for the default branch and start_branch_pull_request_elsewhere when its open pull request belongs to another task; with 409 branch_not_found when the repository has no such branch; and as a dependency failure, start_branch_unverifiable, when there is no connected source to check it against. No run is created on a refusal."
+        },
+        {
+          "name": "startSha",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40
+          },
+          "description": "Commit on startBranch the run starts from, as 40 lowercase hex characters. The branch head behaves like startBranch alone; an older commit starts there, pushes to the run's own branch and leaves the named branch and its pull request alone. Refused with 422 start_sha_needs_branch without startBranch, start_sha_invalid when not lowercase hex and start_sha_not_on_branch when the branch does not contain the commit."
+        },
+        {
           "name": "approvalId",
           "type": "uuid",
           "required": false,
@@ -27424,6 +27444,7 @@
         "planSignoff",
         "workflowStop",
         "endReason",
+        "unfinishedBranch",
         "parentRun",
         "placementReason",
         "presetId",
@@ -27439,6 +27460,7 @@
         "currentPhase": "DocumentPhase",
         "workflowStop": "RunWorkflowStop|null",
         "endReason": "RunEndReason|null",
+        "unfinishedBranch": "string",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -27526,6 +27548,7 @@
         "planSignoff",
         "workflowStop",
         "endReason",
+        "unfinishedBranch",
         "parentRun",
         "placementReason",
         "presetId",
@@ -27536,6 +27559,7 @@
         "slotWaitPlace"
       ],
       "computedFields": {
+        "unfinishedBranch": "The branch of the newest unfinished_branch_pushed audit of a failed or canceled run, unless a later push failure or runs.reopen follows it. Served on the run read.",
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
         "planSignoff": "For a run whose frozen plan builds code: approved once every sign-off before the first build step that applies to the run was approved, and needed while one is still ahead, open or sent back. A run started without waiting for approval has none. Served on the run read.",
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
@@ -27565,6 +27589,7 @@
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "endReason": "Why a failed run ended, or why a canceled run ended when no workflow step stopped it: a reason code and the step that ended it; null when none was recorded. Served by runs.get; omitted by other run responses.",
+        "unfinishedBranch": "The branch holding the last commit of a run that ended unfinished, so the work can be carried on. Absent when no branch was pushed. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "planSignoff": "Whether the run still needs a sign-off before it builds, or has it; absent when no such sign-off applies. Served by runs.get; omitted by other run responses.",
