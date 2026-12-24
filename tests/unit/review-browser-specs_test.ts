@@ -20,6 +20,8 @@ import {
   BROWSER_SPEC_FAILED_TITLE,
   BROWSER_SPEC_FINDINGS_MAX,
   BROWSER_SPEC_NOT_RUN_TITLE,
+  BROWSER_SPEC_OPERATOR_RUN_REST_TITLE,
+  BROWSER_SPEC_OPERATOR_RUN_TITLE,
   BROWSER_SPEC_REST_TITLE,
   browserSpecCheckPrompt,
   browserSpecFindings,
@@ -70,11 +72,15 @@ function fixedRunner(run: BrowserSpecRun): BrowserSpecRunner {
 
 test("each changed spec gets the status its browser run gave it", () => {
   const changed = [MENU, TASKS, "apps/web/src/pages/Tasks.tsx"];
-  assertEquals(browserSpecVerdicts(changed, null), [
+  assertEquals(browserSpecVerdicts(changed, null, true), [
     { spec: MENU, status: "not run" },
     { spec: TASKS, status: "not run" },
   ]);
-  assertEquals(browserSpecVerdicts(changed, browserRun({})), [
+  assertEquals(browserSpecVerdicts(changed, null, false), [
+    { spec: MENU, status: "operator run" },
+    { spec: TASKS, status: "operator run" },
+  ]);
+  assertEquals(browserSpecVerdicts(changed, browserRun({}), true), [
     { spec: MENU, status: "passed" },
     { spec: TASKS, status: "passed" },
   ]);
@@ -82,6 +88,7 @@ test("each changed spec gets the status its browser run gave it", () => {
     browserSpecVerdicts(
       changed,
       browserRun({ outcome: "failed", exitCode: 1, failing: [TASKS] }),
+      true,
     ),
     [{ spec: MENU, status: "passed" }, { spec: TASKS, status: "failed" }],
   );
@@ -89,23 +96,31 @@ test("each changed spec gets the status its browser run gave it", () => {
     browserSpecVerdicts(
       changed,
       browserRun({ outcome: "failed", exitCode: 7, failing: [] }),
+      true,
     ),
     [{ spec: MENU, status: "failed" }, { spec: TASKS, status: "failed" }],
   );
   assertEquals(
-    browserSpecVerdicts(changed, browserRun({ outcome: "stack_unavailable" })),
-    [{ spec: MENU, status: "not run" }, { spec: TASKS, status: "not run" }],
+    browserSpecVerdicts(
+      changed,
+      browserRun({ outcome: "stack_unavailable" }),
+      true,
+    ),
+    [
+      { spec: MENU, status: "operator run" },
+      { spec: TASKS, status: "operator run" },
+    ],
   );
 });
 
-test("specs past the run limit are reported as not run", () => {
+test("specs past the run limit are reported as operator-run", () => {
   const many = Array.from(
     { length: BROWSER_SPEC_FILE_LIMIT + 1 },
     (_, index) => `apps/web/tests/s${String(index).padStart(3, "0")}.spec.ts`,
   );
-  const verdicts = browserSpecVerdicts(many, browserRun({}));
+  const verdicts = browserSpecVerdicts(many, browserRun({}), true);
   assertEquals(verdicts.length, BROWSER_SPEC_FILE_LIMIT + 1);
-  assertEquals(verdicts.at(-1)!.status, "not run");
+  assertEquals(verdicts.at(-1)!.status, "operator run");
   assert(verdicts.slice(0, -1).every(({ status }) => status === "passed"));
 });
 
@@ -126,7 +141,38 @@ test("the status lines read back as the verdicts, the last line for a spec winni
   );
 });
 
-test("the review counts a changed spec no check reported as not run and the worst report wins", () => {
+test("a pass from any check overrides an operator-run mark", () => {
+  const marked = browserSpecStatusReport([
+    { spec: TASKS, status: "operator run" },
+  ]);
+  const passed = browserSpecStatusReport([{ spec: TASKS, status: "passed" }]);
+  for (const outputs of [[marked, passed], [passed, marked]]) {
+    assertEquals(reviewedBrowserSpecVerdicts([TASKS], outputs), [
+      { spec: TASKS, status: "passed" },
+    ]);
+  }
+});
+
+test("operator-run specs fold apart from blocking specs and stay minor", () => {
+  const verdicts = Array.from(
+    { length: BROWSER_SPEC_FINDINGS_MAX + 2 },
+    (_, index) => ({
+      spec: `apps/web/tests/s${String(index).padStart(3, "0")}.spec.ts`,
+      status: "operator run" as const,
+    }),
+  );
+  const findings = browserSpecFindings([
+    ...verdicts,
+    { spec: TASKS, status: "failed" },
+  ]);
+  assertEquals(findings.length, BROWSER_SPEC_FINDINGS_MAX + 2);
+  assertEquals(findings[0]!.severity, "major");
+  assert(findings.slice(1).every(({ severity }) => severity === "minor"));
+  assertEquals(findings.at(-1)!.title, BROWSER_SPEC_OPERATOR_RUN_REST_TITLE);
+  assertStringIncludes(findings.at(-1)!.detail, "2 more Playwright specs");
+});
+
+test("the review counts a changed spec no check reported as operator-run and the worst report wins", () => {
   const verdicts = reviewedBrowserSpecVerdicts(
     [TASKS, MENU, "apps/web/tests/new.spec.ts", "src/code.ts"],
     [
@@ -139,7 +185,7 @@ test("the review counts a changed spec no check reported as not run and the wors
   );
   assertEquals(verdicts, [
     { spec: MENU, status: "failed" },
-    { spec: "apps/web/tests/new.spec.ts", status: "not run" },
+    { spec: "apps/web/tests/new.spec.ts", status: "operator run" },
     { spec: TASKS, status: "passed" },
   ]);
 });
@@ -330,21 +376,73 @@ test("a review step pins the evidence of the checks it reviews", async () => {
   assertEquals(calls.length, 1);
 });
 
-test("a check without a browser stack says the changed spec did not run, and the review fails it", async () => {
+async function assertMarkedOperatorRun(stdout: string): Promise<void> {
+  assertStringIncludes(
+    stdout,
+    `[bakery] changed browser spec operator run: ${TASKS}`,
+  );
+  for (let round = 0; round < 2; round += 1) {
+    const verdicts = reviewedBrowserSpecVerdicts([TASKS], [stdout]);
+    assertEquals(verdicts, [{ spec: TASKS, status: "operator run" }]);
+    const findings = browserSpecFindings(verdicts);
+    assertEquals(
+      findings.map(({ title, severity }) => ({ title, severity })),
+      [{ title: BROWSER_SPEC_OPERATOR_RUN_TITLE, severity: "minor" }],
+    );
+    const assembled = await assembleReviewReport(IDENTITY, findings);
+    assert(assembled.status === "ok");
+    assertEquals(assembled.report.blockingFindings, 0);
+    const prompt = browserSpecCheckPrompt(verdicts)!;
+    assertStringIncludes(prompt, `operator run: ${TASKS}`);
+    assertStringIncludes(prompt, "Do not raise any finding");
+    assert(!prompt.includes("check failed"));
+  }
+}
+
+test("a web spec change checked without a browser stack is marked operator-run and never blocks", async () => {
   const scratchRepo = await committedScratch({ [TASKS]: "spec\n" });
   const run = await runCheckExecutor({
     scratch: scratchRepo,
     commands: [{ id: "test", argv: SUITE }],
   });
   try {
+    await assertMarkedOperatorRun(evidenceOf(run.publications, "test").stdout);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a check whose browser stack was unavailable marks the spec operator-run", async () => {
+  const scratchRepo = await committedScratch({ [TASKS]: "spec\n" });
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: SUITE }],
+    browserSpecs: fixedRunner(
+      browserRun({ outcome: "stack_unavailable", exitCode: null }),
+    ),
+  });
+  try {
+    await assertMarkedOperatorRun(evidenceOf(run.publications, "test").stdout);
+  } finally {
+    await disposeRun(run);
+  }
+});
+
+test("a spec skipped because the test lane failed still blocks the review", async () => {
+  const scratchRepo = await committedScratch({ [TASKS]: "spec\n" });
+  const run = await runCheckExecutor({
+    scratch: scratchRepo,
+    commands: [{ id: "test", argv: [...sh("exit 1"), "tests/unit/"] }],
+    browserSpecs: fixedRunner(browserRun({})),
+  });
+  try {
     const stdout = evidenceOf(run.publications, "test").stdout;
-    assertStringIncludes(
-      stdout,
-      `[bakery] changed browser spec not run: ${TASKS}`,
-    );
     const verdicts = reviewedBrowserSpecVerdicts([TASKS], [stdout]);
     assertEquals(verdicts, [{ spec: TASKS, status: "not run" }]);
-    assertEquals(browserSpecFindings(verdicts).length, 1);
+    assertEquals(
+      browserSpecFindings(verdicts).map(({ severity }) => severity),
+      ["major"],
+    );
   } finally {
     await disposeRun(run);
   }

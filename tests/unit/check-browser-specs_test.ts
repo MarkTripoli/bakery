@@ -258,6 +258,7 @@ test("a failing covering spec fails the run and is named", () => {
       report: "",
       durationMs: 0,
     },
+    true,
   );
   assertEquals(verdicts, [{ spec: TASKS_SPEC, status: "failed" }]);
 });
@@ -837,6 +838,11 @@ test("a worker without a browser stack says the changed specs did not run", asyn
     const evidence = evidenceOf(run.publications, "test");
     assertEquals(evidence.result, "passed");
     assert(evidence.stdout.includes("1 changed browser spec not run"));
+    assert(
+      evidence.stdout.includes(
+        "[bakery] changed browser spec operator run: apps/web/tests/tasks.spec.ts",
+      ),
+    );
   } finally {
     await disposeRun(run);
   }
@@ -865,6 +871,11 @@ test("a failed test lane says the changed specs did not run", async () => {
     assert(
       evidence.stdout.includes(
         "1 changed browser spec not run: the test lane did not pass",
+      ),
+    );
+    assert(
+      evidence.stdout.includes(
+        "[bakery] changed browser spec not run: apps/web/tests/tasks.spec.ts",
       ),
     );
   } finally {
