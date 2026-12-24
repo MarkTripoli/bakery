@@ -103,7 +103,10 @@ const stoppedStep = {
 
 const pageOf = <T>(items: T[]) => ({ items, nextCursor: null });
 
-async function open(page: Page): Promise<unknown[]> {
+async function open(
+  page: Page,
+  refusal?: { reason: string },
+): Promise<unknown[]> {
   const started: unknown[] = [];
   await mockAuthenticatedSession(page);
   const empty = (route: Route) => route.fulfill({ json: pageOf([]) });
@@ -154,6 +157,19 @@ async function open(page: Page): Promise<unknown[]> {
   await page.route(`**/v1/tasks/${TASK_ID}/runs`, (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     started.push(route.request().postDataJSON());
+    if (refusal !== undefined) {
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "State conflict",
+          status: 409,
+          code: "STATE_CONFLICT",
+          reason: refusal.reason,
+        },
+      });
+    }
     return route.fulfill({
       status: 201,
       json: { ...failedRun, id: uuid(99), status: "queued", finishedAt: null },
@@ -252,9 +268,25 @@ test("a run a usage limit stopped restarts on another model in one click", async
   await expect.poll(() => started.length).toBe(1);
   expect(started[0]).toEqual({
     workflowId: WORKFLOW_ID,
+    restartOfRunId: RUN_ID,
     repositoryProfileId: PROFILE_ID,
     executionMode: "repository",
     budgetLimitUsd: "10.00",
     agentId: RESTART_AGENT_ID,
   });
+});
+
+test("a refused restart keeps the saved workflow in the form and says why", async ({ page }) => {
+  const started = await open(page, { reason: "restart_inputs_missing" });
+  await page.getByRole("button", { name: "Restart on claude-opus-4" }).click();
+  await expect(
+    page.getByText("Bakery couldn't read the stopped run's inputs"),
+  ).toBeVisible();
+  await expect(page.locator("#start-run-preset")).toHaveValue(WORKFLOW_ID);
+  await expect(
+    page.getByText("The new run uses the same inputs as the stopped run."),
+  ).toBeVisible();
+  await page.locator('[data-start-run="submit"]').click();
+  await expect.poll(() => started.length).toBe(2);
+  expect(started[1]).toEqual(started[0]);
 });

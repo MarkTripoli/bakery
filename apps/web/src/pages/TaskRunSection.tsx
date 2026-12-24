@@ -52,7 +52,7 @@ import {
 } from "./task-run-wait/run-wait.ts";
 import { useNow } from "./task-run-wait/use-now.ts";
 import { WaitLine } from "./task-run-wait/WaitLine.tsx";
-import type { RestartSettings } from "./TaskStartRun.tsx";
+import type { RestartSettings } from "./saved-restart.ts";
 import { SessionRunNow, SessionStepThread } from "./SessionStepThread.tsx";
 import { useSessionThread } from "./useSessionThread.ts";
 import { useStepTranscripts } from "./useStepTranscripts.ts";
@@ -991,6 +991,8 @@ export function TaskRunSection(
             budgetLimitUsd: run.data.budgetLimitUsd,
             agentId: quotaRestart.agentId,
             workflowId: run.data.workflowId,
+            workflowName: run.data.workflowName,
+            runId: run.data.id,
           })
           : null}
         {opened === "fresh" && startFresh !== undefined
