@@ -139,7 +139,12 @@ function fundedWorld() {
   const fake = fakeTransaction([
     [
       /as switched/,
-      () => [jobRow({ installation_reservation_id: reservationId })],
+      () => [
+        jobRow({
+          installation_reservation_id: reservationId,
+          attempted: true,
+        }),
+      ],
     ],
     blocks("claude-fable-5"),
     [/enforce_limits/, () => [{ enforceLimits: true }]],
@@ -238,23 +243,49 @@ function fundedWorld() {
       receipt: spent as never,
     });
   };
-  return { ...fake, settle, reservationId: () => reservationId };
+  return {
+    ...fake,
+    settle,
+    reservationId: () => reservationId,
+    intentFor: (id: string) => intents.get(id),
+  };
 }
+
+const FUNDED_REQUEST = () => ({
+  ...REQUEST,
+  budgetPolicy: {
+    installationMonthlyLimitUsd: "100",
+    reservationTtlSeconds: 60,
+    maxRunDurationSeconds: 3600,
+  } as never,
+});
+
+test("with spend limits on, a stop that reported nothing keeps its hold under the first model", async () => {
+  const world = fundedWorld();
+  assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
+  const fallbackReservation = world.reservationId();
+  assert(fallbackReservation !== FIRST_RESERVATION);
+  assertEquals(world.find(/set provider = \$3/), undefined);
+  assertEquals(
+    [FIRST_RESERVATION, fallbackReservation].map((id) =>
+      world.intentFor(id)?.model
+    ),
+    ["claude-fable-5", "claude-opus-4"],
+  );
+  await world.settle(receiptOf("second", OTHER), FALLBACK_ATTEMPT);
+  assertEquals(
+    world.findAll(/insert into bakery\.usage_records/).map(({ values }) => [
+      values[14],
+      values[24],
+    ]),
+    [["claude-opus-4", fallbackReservation]],
+  );
+});
 
 test("with spend limits on, a settled stop reserves for the fallback and both models show usage", async () => {
   const world = fundedWorld();
   await world.settle(receiptOf("first", PRIMARY), ATTEMPT);
-  assert(
-    await switchToFallbackModel(world.transaction, {
-      ...REQUEST,
-      usageSettled: true,
-      budgetPolicy: {
-        installationMonthlyLimitUsd: "100",
-        reservationTtlSeconds: 60,
-        maxRunDurationSeconds: 3600,
-      } as never,
-    }),
-  );
+  assert(await switchToFallbackModel(world.transaction, FUNDED_REQUEST()));
   assert(world.reservationId() !== FIRST_RESERVATION);
   await world.settle(receiptOf("second", OTHER), FALLBACK_ATTEMPT);
   assertEquals(
@@ -282,6 +313,7 @@ function jobRow(overrides: Record<string, unknown> = {}) {
     installation_reservation_id: null,
     fallback_pin: PIN,
     switched: false,
+    attempted: false,
     ...overrides,
   };
 }
@@ -303,7 +335,6 @@ const REQUEST = {
   jobId: JOB,
   attemptId: ATTEMPT,
   principalId: null,
-  usageSettled: false,
   onlyIfBlocked: false,
   announceRun: true,
   budgetPolicy: undefined,
@@ -387,7 +418,10 @@ test("a second quota stop, a blocked fallback or no fallback ends the run", asyn
 
 test("a refused budget leaves the job on its own model", async () => {
   const { transaction, find } = fakeTransaction([
-    jobAnswer({ installation_reservation_id: "reservation-1" }),
+    jobAnswer({
+      installation_reservation_id: "reservation-1",
+      attempted: true,
+    }),
     blocks("claude-fable-5"),
     [/provider_pricing_snapshots/, () => [{ id: "snapshot-1" }]],
     [/from bakery\.budget_action_intents/, () => [{
@@ -397,13 +431,7 @@ test("a refused budget leaves the job on its own model", async () => {
     }]],
     [/enforce_limits/, () => [{ enforceLimits: true }]],
   ]);
-  assertEquals(
-    await switchToFallbackModel(transaction, {
-      ...REQUEST,
-      usageSettled: true,
-    }),
-    false,
-  );
+  assertEquals(await switchToFallbackModel(transaction, REQUEST), false);
   assert(find(/rollback to savepoint model_fallback/) !== undefined);
   assertEquals(find(/insert into bakery\.model_fallbacks/), undefined);
 });

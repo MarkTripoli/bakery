@@ -650,7 +650,6 @@ export async function resultRoute(
             jobId: attempt.job_id,
             attemptId: attempt.id,
             principalId: identity.host.principal_id,
-            usageSettled,
             budgetPolicy: options.budget,
             requestId: metadata.requestId,
             traceId: metadata.traceId,

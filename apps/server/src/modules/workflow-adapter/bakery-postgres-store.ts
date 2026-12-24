@@ -4148,7 +4148,6 @@ export function createBakeryPostgresWorkflowRepository(options: {
             jobId: newJobId,
             attemptId: null,
             principalId: null,
-            usageSettled: false,
             onlyIfBlocked: true,
             announceRun: false,
             budgetPolicy: options.budgetPolicy,

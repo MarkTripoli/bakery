@@ -23,7 +23,6 @@ export type ModelFallbackRequest = Readonly<{
   jobId: string;
   attemptId: string | null;
   principalId: string | null;
-  usageSettled: boolean;
   onlyIfBlocked: boolean;
   announceRun: boolean;
   budgetPolicy: BudgetPolicy | undefined;
@@ -43,6 +42,7 @@ type JobRow = {
   installation_reservation_id: string | null;
   fallback_pin: unknown;
   switched: boolean;
+  attempted: boolean;
 };
 
 async function readJob(
@@ -57,7 +57,11 @@ async function readJob(
             exists (
               select 1 from bakery.model_fallbacks f
                where f.organization_id = j.organization_id and f.job_id = j.id
-            ) as switched
+            ) as switched,
+            exists (
+              select 1 from bakery.job_attempts a
+               where a.organization_id = j.organization_id and a.job_id = j.id
+            ) as attempted
        from bakery.jobs j
        join bakery.run_steps s
          on s.organization_id = j.organization_id and s.id = j.run_step_id
@@ -158,7 +162,7 @@ async function moveFunding(
     [request.organizationId, reservationId],
   )).rows[0];
   if (!intent) return false;
-  if (!request.usageSettled) {
+  if (!plan.job.attempted) {
     return await writeIntentRepin(transaction, {
       organizationId: request.organizationId,
       intentId: intent.id,
@@ -318,7 +322,7 @@ export async function switchBlockedQueuedJobs(
   transaction: PgTransactionClient,
   request: Omit<
     ModelFallbackRequest,
-    "jobId" | "attemptId" | "usageSettled" | "onlyIfBlocked" | "announceRun"
+    "jobId" | "attemptId" | "onlyIfBlocked" | "announceRun"
   >,
 ): Promise<void> {
   const blocked = (await transaction.query<{ id: string }>(
@@ -348,7 +352,6 @@ export async function switchBlockedQueuedJobs(
       ...request,
       jobId: id,
       attemptId: null,
-      usageSettled: false,
       onlyIfBlocked: true,
       announceRun: true,
     });
