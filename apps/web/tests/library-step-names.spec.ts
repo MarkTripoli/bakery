@@ -139,7 +139,7 @@ test("the old name is gone, and the sentence sits above the agent line", async (
     "A coding agent makes the change in the repository.",
   );
   await expect(implement.locator('[data-step-extra="true"]')).toHaveText(
-    "Agent: Code writer, version 1",
+    "Model: Code writer, version 1",
   );
   const sentence = (await implement.locator(SUMMARY).boundingBox())!;
   const agent = (await implement.locator('[data-step-extra="true"]')

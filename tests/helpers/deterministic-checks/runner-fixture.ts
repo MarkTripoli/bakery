@@ -385,6 +385,7 @@ export type RunOptions = {
   readonly limits?: CheckExecutorOptions["limits"];
   readonly groupKillExecutable?: string;
   readonly readAttemptContext?: ReadAttemptContext;
+  readonly readBaseBundle?: CheckExecutorOptions["readBaseBundle"];
   readonly killGroup?: CheckExecutorOptions["killGroup"];
   readonly redactionSecrets?: readonly string[];
   readonly checkHosts?: unknown;
@@ -430,6 +431,7 @@ export async function runCheckExecutor(options: RunOptions): Promise<
       limits: options.limits,
       groupKillExecutable: options.groupKillExecutable,
       readAttemptContext: options.readAttemptContext,
+      readBaseBundle: options.readBaseBundle,
       killGroup: options.killGroup,
       checkNetwork: options.checkNetwork,
       installRetry: options.installRetry,

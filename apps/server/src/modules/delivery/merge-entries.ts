@@ -11,6 +11,10 @@ import {
   decodeCursor,
   encodeCursor,
 } from "../../platform/cursor.ts";
+import {
+  readRecordedTargetMerge,
+  type RecordedTargetMerge,
+} from "./recorded-target-merge.ts";
 
 /**
  * The declared merge queue (#40, B10.04): one active entry per repository and
@@ -180,6 +184,7 @@ export type CandidateEvidence = {
     policyDigest: string;
     result: string;
   }[];
+  targetMerge?: RecordedTargetMerge | null;
 };
 
 /** Why a candidate cannot be queued, or null when every piece of it agrees. */
@@ -209,13 +214,6 @@ export function sameQueuedCandidate(
     entry.expectedBaseSha === create.expectedBaseSha;
 }
 
-/**
- * The admission rule, as a pure function over the rows: the pull request must
- * still be the head and base the caller named and still be open, its review
- * cycle must have judged that same candidate under the same policy with no
- * blocking finding, and every named check run must be this run's, this exact
- * candidate's, and passed. Nothing here reads or writes.
- */
 export function evidenceRefusal(
   input: MergeEntryCreateInput,
   evidence: CandidateEvidence,
@@ -238,10 +236,15 @@ export function evidenceRefusal(
   if (review === null) {
     return { code: "RESOURCE_NOT_FOUND", reason: "review_cycle_missing" };
   }
+  const merge = evidence.targetMerge?.headSha === input.expectedHeadSha
+    ? evidence.targetMerge
+    : null;
+  const judgedHead = review.headSha === input.expectedHeadSha ||
+    review.headSha === merge?.verifiedHeadSha;
+  const judgedBase = review.baseSha === input.expectedBaseSha ||
+    input.expectedBaseSha === merge?.targetSha;
   if (
-    review.headSha !== input.expectedHeadSha ||
-    review.baseSha !== input.expectedBaseSha ||
-    review.policyDigest !== input.policyDigest
+    !judgedHead || !judgedBase || review.policyDigest !== input.policyDigest
   ) {
     return { code: "PRECONDITION_FAILED", reason: "review_evidence_stale" };
   }
@@ -261,7 +264,7 @@ export function evidenceRefusal(
   for (const check of checks) {
     if (
       check.headSha !== input.expectedHeadSha ||
-      check.baseSha !== input.expectedBaseSha ||
+      check.baseSha !== review.baseSha ||
       check.policyDigest !== input.policyDigest
     ) {
       return { code: "PRECONDITION_FAILED", reason: "check_evidence_stale" };
@@ -322,7 +325,17 @@ export async function assertCandidateEvidence(
       where organization_id = $1 and run_id = $2 and id = any($3::uuid[])`,
     [organizationId, input.runId, input.checkRunIds],
   )).rows;
-  const refusal = evidenceRefusal(input, { pullRequest: pull, review, checks });
+  const targetMerge = await readRecordedTargetMerge(transaction, {
+    organizationId,
+    runId: input.runId,
+    headSha: input.expectedHeadSha,
+  });
+  const refusal = evidenceRefusal(input, {
+    pullRequest: pull,
+    review,
+    checks,
+    targetMerge,
+  });
   if (refusal !== null) {
     throw new StandardError({
       code: refusal.code,

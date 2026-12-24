@@ -19,6 +19,7 @@ import {
   runDeliveryQueryOptions,
   runDeploymentsQueryOptions,
   runOutputStepIdsQueryOptions,
+  runTargetMergesQueryOptions,
   runPullRequestsQueryOptions,
   runQueryOptions,
   runReviewsQueryOptions,
@@ -170,6 +171,11 @@ export function DeliverySection(
     enabled,
     refetchInterval: 5000,
   });
+  const targetMerges = useQuery({
+    ...runTargetMergesQueryOptions(api, scope, runId),
+    enabled,
+    refetchInterval: 5000,
+  });
   const reviews = useQuery({
     ...runReviewsQueryOptions(api, scope, runId),
     enabled,
@@ -274,6 +280,7 @@ export function DeliverySection(
   const state: DeliveryViewState = failed !== undefined
     ? forbidden(failed.error) ? "forbidden" : "error"
     : reads.some((read) => read.isPending) || approvals.isPending ||
+        targetMerges.isPending ||
         (latestReviewId !== null && findings.isPending)
     ? "loading"
     : "ready";
@@ -312,6 +319,7 @@ export function DeliverySection(
         : [],
       mayDeploy: mayDo(trace, "rollback", mayDeploy),
       revisionHeadSha,
+      targetMerges: targetMerges.data ?? [],
       baseSha,
       limitStop,
       phase,

@@ -144,7 +144,7 @@ test("each seat card says what fills it and where it hands to", () => {
   const [writer, reviewer, lead, spare] = route.seats;
   assertEquals(
     filledBy(writer, say, (id) => id === "av-1" ? "Ada" : undefined),
-    "Agent: Ada",
+    "Model: Ada",
   );
   assertEquals(filledBy(lead, say), "Person: Editor");
   assertEquals(filledBy(spare, say), "Step: Write the task brief");
@@ -194,7 +194,7 @@ test("the side panel lists seats, exits and limits", () => {
         call: null,
       },
       seat: "Writer",
-      filledBy: "Agent: Ada",
+      filledBy: "Model: Ada",
       handsTo: "Reviewer",
       onlyAfter: "—",
       capacity: undefined,
@@ -205,7 +205,7 @@ test("the side panel lists seats, exits and limits", () => {
       id: "reviewer",
       seed: { kind: "agent", agentVersionId: null, role: "", call: null },
       seat: "Reviewer",
-      filledBy: "Agent: Reviewer",
+      filledBy: "Model: Reviewer",
       handsTo: "Writer, done",
       onlyAfter: "—",
       capacity: undefined,
@@ -265,8 +265,8 @@ test("outline rows name each seat with what fills it", () => {
       })
     ),
     [
-      "Writer, Agent: Writer",
-      "Reviewer, Agent: Reviewer",
+      "Writer, Model: Writer",
+      "Reviewer, Model: Reviewer",
       "Lead, Person: Editor",
       "Spare, Step: Write the task brief",
     ],
@@ -284,7 +284,7 @@ test("a seat with no name is named by its id, never by its action", () => {
     ],
   });
   const [writer, reviewer] = route.seats;
-  assertEquals(filledBy(writer, say), "Agent: writer");
+  assertEquals(filledBy(writer, say), "Model: writer");
   assertEquals(handsToLine(route, reviewer, say), "Hands to writer, done");
   assertEquals(
     teamSubtitle(route, say),

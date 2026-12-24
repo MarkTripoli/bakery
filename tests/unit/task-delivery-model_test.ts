@@ -1196,6 +1196,45 @@ test("a queued merge names the candidate: head, base, run, rules, review and the
   assertEquals(model.merge?.startable, true);
 });
 
+const MERGED_HEAD = "6c0de11eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+const TARGET = "7a19e77fffffffffffffffffffffffffffffffff";
+const targetMerges = [{ headSha: MERGED_HEAD, verifiedHeadSha: NEW }];
+const checksOfBothHeads = [
+  check({ id: "c1", checkId: "tests", createdAt: "2026-11-13T09:00:00.000Z" }),
+  check({ id: "c2", checkId: "tests", headSha: MERGED_HEAD }),
+];
+
+test("a pull request at the recorded merge of the reviewed commit sends the merged head's checks", () => {
+  for (const revisionHeadSha of [NEW, null]) {
+    const model = deliveryModel(approvedWithPullRequest(
+      { targetMerges, revisionHeadSha, checks: checksOfBothHeads },
+      { headSha: MERGED_HEAD, baseSha: TARGET },
+    ));
+    assertEquals(model.merge?.state, "ready");
+    assertEquals(model.merge?.request?.checkRunIds, ["c2"]);
+    assertEquals(model.merge?.request?.expectedBaseSha, TARGET);
+    assertEquals(model.outOfDate, false);
+    assertEquals(model.pullRequestMoved, false);
+    assertEquals(model.checks.total, 1);
+  }
+});
+
+test("a commit pushed after the recorded merge is not offered to merge", () => {
+  const model = deliveryModel(approvedWithPullRequest(
+    { targetMerges, revisionHeadSha: NEW, checks: checksOfBothHeads },
+    { headSha: OLD },
+  ));
+  assertEquals(model.merge?.state, "moved");
+});
+
+test("the merged head with checks of the reviewed commit alone names no checks", () => {
+  const model = deliveryModel(approvedWithPullRequest(
+    { targetMerges, revisionHeadSha: NEW },
+    { headSha: MERGED_HEAD, baseSha: TARGET },
+  ));
+  assertEquals(model.merge?.state, "noChecks");
+});
+
 test("without a check result on the reviewed commit there is nothing a queued merge could name: the card says so, offers no Merge, and the badge stays Approved", () => {
   const model = deliveryModel(approvedWithPullRequest({ checks: [] }));
   assertEquals(model.merge?.state, "noChecks");

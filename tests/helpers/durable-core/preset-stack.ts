@@ -23,6 +23,7 @@ import {
   sha256Hex,
 } from "../../../apps/server/src/platform/canonical-json.ts";
 import { agentVersionDigest } from "../../../apps/server/src/modules/agents/postgres.ts";
+import { presetAgentBindings } from "../fixed-coding-preset.ts";
 import { seedProviderPricingSnapshot } from "../funded-model-job.ts";
 import { enforceSpendLimits } from "../spend-limits.ts";
 import {
@@ -155,7 +156,7 @@ async function createPinnedRepository(
     workflow: { kind: "fixed" },
     branches: { base: "main", allowedPatterns: ["main", "durable/*"] },
     worktree: { root: "worktree" },
-    agentBindings: { "harness.implement": agentVersionId },
+    agentBindings: presetAgentBindings(agentVersionId),
   };
   const profile = await responseJson(
     await postJson(
@@ -343,8 +344,20 @@ export async function implementJobId(
         where run.organization_id = $1 and run.id = $2`,
       [world.organizationId, run.runId],
     );
+    const jobs = await stack.psql(
+      `select to_jsonb(job) as job,
+              (select json_agg(to_jsonb(attempt) order by attempt.attempt_no)
+                 from bakery.job_attempts attempt
+                where attempt.job_id = job.id) as attempts
+         from bakery.jobs job
+         join bakery.run_steps step
+           on step.organization_id = job.organization_id
+          and step.id = job.run_step_id
+        where job.organization_id = $1 and step.run_id = $2`,
+      [world.organizationId, run.runId],
+    );
     throw new Error(
-      `${(error as Error).message}:${JSON.stringify(state)}`,
+      `${(error as Error).message}:${JSON.stringify({ state, jobs })}`,
       { cause: error },
     );
   }

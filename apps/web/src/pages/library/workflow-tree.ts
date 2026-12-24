@@ -225,6 +225,7 @@ const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
   /^\$step\.verification_fix\.currentCandidate\.status == "changes"$/,
+  /^\$step\.(?:flow\.)?check_the_merge\.allRequired != true$/,
 ];
 
 const PHASE_COUNT_OFFER =

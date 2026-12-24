@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createLink } from "@tanstack/react-router";
 import {
-  BotIcon,
   CheckIcon,
   CircleCheckIcon,
   ClockIcon,
@@ -25,7 +24,6 @@ import {
 import { TaskStateIcon } from "@/components/task-list/task-list";
 import { useBakeryApi } from "../api/context.tsx";
 import {
-  libraryAgentsQueryOptions,
   metricSeriesQueryOptions,
   notificationsInfiniteQueryOptions,
   skillsQueryOptions,
@@ -41,12 +39,6 @@ import {
 } from "../screens/delivery/delivery-display.ts";
 import { relativeTime } from "./session-thread-model.ts";
 import { STAGE_ROWS, stageOf } from "./task-list/rows.ts";
-import {
-  byName,
-  definitionBadge,
-  type DefinitionBadge,
-} from "./library/library-state.ts";
-import { displayAgentName } from "./library/agent-state.ts";
 
 const INBOX_PAGE_SIZE = 30;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -393,78 +385,22 @@ export function NewTaskRail(
 
 const LIBRARY_RAIL_ROWS = 5;
 
-const AGENT_BADGE_KEYS = {
-  inUse: "library.badge.inUse",
-  turnedOff: "library.badge.turnedOff",
-  noVersionInUse: "library.badge.noVersionInUse",
-} as const satisfies Record<DefinitionBadge, string>;
-
 export function LibraryRail() {
   const { translate: t } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const enabled = useEnabled();
   const phone = usePhone();
-  const agents = useQuery({
-    ...libraryAgentsQueryOptions(api, scope),
-    enabled,
-  });
   const skills = useInfiniteQuery({
     ...skillsQueryOptions(api, scope, {}, LIBRARY_RAIL_ROWS),
     enabled,
   });
-  const unnamed = t("library.agent.unnamed");
-  const agentRows = byName(agents.data?.items ?? []).slice(
-    0,
-    LIBRARY_RAIL_ROWS,
-  );
   const skillRows = (skills.data?.pages[0]?.items ?? []).slice(
     0,
     LIBRARY_RAIL_ROWS,
   );
   return (
     <>
-      <RailPanel
-        phone={phone}
-        title={t("library.rail.agents.title")}
-        action={
-          <ActionLink to="/library" search={{ tab: "agents" }}>
-            {t("library.rail.agents.all")}
-          </ActionLink>
-        }
-      >
-        {agents.isPending
-          ? <RailLoading label={t("tasks.rails.loading")} />
-          : agents.isError
-          ? (
-            <RailFailed
-              error={agents.error}
-              panel={t("library.rail.agents.title")}
-              onRetry={() => void agents.refetch()}
-            />
-          )
-          : agentRows.length === 0
-          ? <RailNote>{t("library.rail.agents.none")}</RailNote>
-          : (
-            <RailList>
-              {agentRows.map((agent) => (
-                <RailRow
-                  key={agent.id}
-                  icon={<BotIcon aria-hidden="true" />}
-                  label={
-                    <RowLink
-                      to="/library/agents/$agentId"
-                      params={{ agentId: agent.id }}
-                    >
-                      {displayAgentName(agent.name, unnamed)}
-                    </RowLink>
-                  }
-                  meta={t(AGENT_BADGE_KEYS[definitionBadge(agent)])}
-                />
-              ))}
-            </RailList>
-          )}
-      </RailPanel>
       <RailPanel
         phone={phone}
         title={t("library.rail.skills.title")}

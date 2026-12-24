@@ -17,7 +17,10 @@ import {
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
-import { RUN_HOLDER_WAIT_SECONDS } from "../../packages/persistence/src/claims.ts";
+import {
+  COMMIT_BOUND_HOLDER_WAIT_SECONDS,
+  RUN_HOLDER_WAIT_SECONDS,
+} from "../../packages/persistence/src/claims.ts";
 
 const freeform = (id: string, role: "writer" | "reviewer", needs: string) => ({
   id,
@@ -52,7 +55,21 @@ async function otherMachine(fixture: WorkerFixture) {
   return { claim, hostId: worker.registration.workerHostId };
 }
 
-async function buildThenReviewWaiting(fixture: WorkerFixture) {
+const check = {
+  id: "check",
+  needs: ["build"],
+  uses: "quality.check",
+  with: {
+    repositoryId: "$input.repositoryId",
+    revision: "1".repeat(40),
+    checks: ["magic.numbers"],
+  },
+};
+
+async function buildThenWaiting(
+  fixture: WorkerFixture,
+  next: Readonly<{ id: string }>,
+) {
   const agent = await seedFundedCodingAgent(fixture, fixture, "build");
   const repository = await onboardObserved(
     fixture,
@@ -82,7 +99,7 @@ async function buildThenReviewWaiting(fixture: WorkerFixture) {
         with: { brief: "$input.brief", repositoryId: "$input.repositoryId" },
       },
       freeform("build", "writer", "brief"),
-      freeform("look", "reviewer", "build"),
+      next,
     ],
   });
   const run = await expectJson<{ id: string }>(
@@ -108,7 +125,7 @@ async function buildThenReviewWaiting(fixture: WorkerFixture) {
   const holder = build.assignment;
   await build.complete(await answer(build, "Built it."));
   const key = await build.engine.findNext(run.id, build.owner);
-  assertEquals(key?.stepKey, "look");
+  assertEquals(key?.stepKey, next.id);
   const admitted = await build.engine.admit(key!, build.owner);
   assert(admitted.jobId !== undefined, JSON.stringify(admitted));
   const hostOf = await fixture.pgDatabase.query<{ worker_host_id: string }>(
@@ -119,9 +136,18 @@ async function buildThenReviewWaiting(fixture: WorkerFixture) {
   assertEquals(hostOf.rows.length, 1, "the build attempt completed");
   return {
     holderHostId: hostOf.rows[0].worker_host_id,
-    lookJobId: admitted.jobId,
+    nextJobId: admitted.jobId,
+    runId: run.id,
     claimOnHolder: build.claim,
   };
+}
+
+async function buildThenReviewWaiting(fixture: WorkerFixture) {
+  const { nextJobId, ...waiting } = await buildThenWaiting(
+    fixture,
+    freeform("look", "reviewer", "build"),
+  );
+  return { ...waiting, lookJobId: nextJobId };
 }
 
 const heardAt = (fixture: WorkerFixture, hostId: string, sql: string) =>
@@ -220,6 +246,112 @@ test("a later step goes to another machine while the holder is draining (#2005)"
     assertEquals((await other.claim())?.jobId, waiting.lookJobId);
   }, { env: presetBudgetEnv }));
 
+async function checkHeldPastTheOrdinaryWindow(fixture: WorkerFixture) {
+  const waiting = await buildThenWaiting(fixture, check);
+  const other = await otherMachine(fixture);
+  await heardAt(fixture, waiting.holderHostId, "clock_timestamp()");
+  await waitedFor(fixture, waiting.nextJobId, RUN_HOLDER_WAIT_SECONDS + 60);
+  return { ...waiting, other };
+}
+
+const waitedFor = (fixture: WorkerFixture, jobId: string, seconds: number) =>
+  fixture.pgDatabase.query(
+    `update bakery.jobs
+        set available_at = clock_timestamp() - make_interval(secs => $3)
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId, seconds],
+  );
+
+async function readSlotWait(fixture: WorkerFixture, runId: string) {
+  const run = await expectJson<
+    { slotWaitMachine?: string; slotWaitPlace?: number }
+  >(await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`), 200);
+  return { machine: run.slotWaitMachine, place: run.slotWaitPlace };
+}
+
+const NO_WAIT = { machine: undefined, place: undefined };
+
+test("a check stays with the machine holding the run's commit past the ordinary window (#2389)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await checkHeldPastTheOrdinaryWindow(fixture);
+    assertEquals(await waiting.other.claim(), null);
+    const claimed = await waiting.claimOnHolder("quality.check");
+    assertEquals(claimed.assignment.jobId, waiting.nextJobId);
+    const unavailable = await fixture.pgDatabase.query(
+      `select id from bakery.job_attempts
+        where organization_id = $1 and job_id = $2
+          and result->'fault'->>'code' = 'CHECK_REVISION_UNAVAILABLE'`,
+      [fixture.organizationId, waiting.nextJobId],
+    );
+    assertEquals(unavailable.rows.length, 0);
+  }, { env: presetBudgetEnv }));
+
+test("a run whose check is held reads the holder's name and no place in line (#2389)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await checkHeldPastTheOrdinaryWindow(fixture);
+    const holder = await fixture.pgDatabase.query<{ name: string }>(
+      `select name from bakery.worker_hosts
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, waiting.holderHostId],
+    );
+    assertEquals(await readSlotWait(fixture, waiting.runId), {
+      machine: holder.rows[0]?.name,
+      place: undefined,
+    });
+  }, { env: presetBudgetEnv }));
+
+test("a check goes to another machine once it has waited past the commit-bound window (#2389)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await checkHeldPastTheOrdinaryWindow(fixture);
+    await waitedFor(
+      fixture,
+      waiting.nextJobId,
+      COMMIT_BOUND_HOLDER_WAIT_SECONDS + 60,
+    );
+    assertEquals(await readSlotWait(fixture, waiting.runId), NO_WAIT);
+    assertEquals((await waiting.other.claim())?.jobId, waiting.nextJobId);
+  }, { env: presetBudgetEnv }));
+
+test("an offline holder releases its held check and the run reads no wait (#2389)", () =>
+  withWorkerFixture(async (fixture) => {
+    const waiting = await checkHeldPastTheOrdinaryWindow(fixture);
+    await heardAt(
+      fixture,
+      waiting.holderHostId,
+      "clock_timestamp() - interval '1 hour'",
+    );
+    assertEquals(await readSlotWait(fixture, waiting.runId), NO_WAIT);
+    assertEquals((await waiting.other.claim())?.jobId, waiting.nextJobId);
+  }, { env: presetBudgetEnv }));
+
+async function seedJobRoute(fixture: WorkerFixture, jobId: string) {
+  const accountId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.model_provider_accounts (
+       id, organization_id, provider, billing_identity, identity_hash,
+       billing_route, display_identity
+     )
+     select $3::uuid, organization_id, billing->>'provider',
+            billing->>'billingAccountId', $4::text, 'api', 'quota-block'
+       from bakery.jobs
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId, accountId, `quota-${accountId}`],
+  );
+  await fixture.pgDatabase.query(
+    `insert into bakery.provider_routes (
+       id, organization_id, provider, endpoint, model, harness, billing_route,
+       credential_location, status, health, provider_account_id
+     )
+     select $3::uuid, organization_id, billing->>'provider',
+            'https://api.provider.example/v1', billing->>'model',
+            agent_config->>'harness', 'api_metered', 'harness_host', 'active',
+            'healthy', $4::uuid
+       from bakery.jobs
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId, crypto.randomUUID(), accountId],
+  );
+}
+
 const blockJobRouteUntil = (
   fixture: WorkerFixture,
   jobId: string,
@@ -247,6 +379,7 @@ test("a queued job whose harness and account are quota blocked is not claimed un
       waiting.holderHostId,
       "clock_timestamp() - interval '1 hour'",
     );
+    await seedJobRoute(fixture, waiting.lookJobId);
     const blocked = await blockJobRouteUntil(
       fixture,
       waiting.lookJobId,

@@ -7,8 +7,8 @@ registerPageHealth(test);
 
 const WORKFLOW = definition(10, "Draft and review", { activeVersionId: null });
 const NOTICE =
-  "Runs can't start this team yet. Make each seat an agent or a person.";
-const CANNOT_RUN = "Can't run in a team yet. Make it an agent or a person.";
+  "Runs can't start this team yet. Make each seat a model or a person.";
+const CANNOT_RUN = "Can't run in a team yet. Make it a model or a person.";
 const onCanvas = (page: Page) => page.viewportSize()!.width > 700;
 const WRITER = {
   id: "writer",

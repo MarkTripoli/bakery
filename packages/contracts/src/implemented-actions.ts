@@ -1252,6 +1252,7 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     DeliveryPrepare: "delivery.prepare",
     DeliveryDeploy: "delivery.deploy",
     DeliveryHealth: "delivery.health",
+    DeliveryMergeTarget: "delivery.merge_target",
     DeliveryPushRunBranch: "delivery.push_run_branch",
     DeliveryOpenPullRequest: "delivery.open_pull_request",
     DeliveryCheckoutPullRequest: "delivery.checkout_pull_request",

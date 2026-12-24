@@ -1223,6 +1223,7 @@ export type ContractInputName =
   | "MergeEntryCreate"
   | "MergeEntryQuery"
   | "MergeInput"
+  | "MergeTargetInput"
   | "MessageCreate"
   | "MessageQuery"
   | "MessageSendInput"

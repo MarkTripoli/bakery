@@ -41,7 +41,12 @@ import {
   type MediaGroup,
   type SearchState,
 } from "./FileSearch.tsx";
-import { filesHref, kindText } from "./files-state.ts";
+import {
+  filesHref,
+  isLibraryModel,
+  isLibraryModelPath,
+  kindText,
+} from "./files-state.ts";
 
 export function isLibraryPath(path: string): boolean {
   return path === "/library" || path.startsWith("/library/");
@@ -49,7 +54,6 @@ export function isLibraryPath(path: string): boolean {
 
 const SECTIONS = [
   "workflows",
-  "agents",
   "skills",
   "kinds",
   "packages",
@@ -110,18 +114,14 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
       replace: true,
     });
   };
-  const rows: LibraryEntry[] = list.data?.pages.flatMap((page) => page.items) ??
-    [];
-  const section = path.split("/")[2];
+  const listed = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows: LibraryEntry[] = listed.filter((entry) => !isLibraryModel(entry));
+  const removed = isLibraryModelPath(path);
+  const section = removed ? undefined : path.split("/")[2];
   const sectionName = (value: string) =>
     isSection(value)
       ? translate(`files.library.section.${value}` as never)
       : value;
-  const what = section === "agents"
-    ? translate("files.library.what.agent")
-    : section === "workflows"
-    ? translate("files.library.what.workflow")
-    : translate("files.library.what.item");
   const crumbs = [
     { label: translate("files.breadcrumb.root"), href: "/files" },
     section === undefined
@@ -188,23 +188,6 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           {entry.name}
         </InlineLink>
       )
-      : entry.id !== null && entry.kind === "agent"
-      ? (
-        <InlineLink
-          className="text-foreground no-underline hover:underline"
-          href={`/library/agents/${entry.id}`}
-          data-name="true"
-          onClick={(event) => {
-            event.preventDefault();
-            void navigate({
-              to: "/library/agents/$agentId",
-              params: { agentId: entry.id! },
-            });
-          }}
-        >
-          {entry.name}
-        </InlineLink>
-      )
       : <span className="text-sm">{entry.name}</span>;
   const columns: DataTableColumn<LibraryEntry>[] = [
     {
@@ -234,8 +217,9 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
     },
   ];
   const refused = list.isError && refuses(list.error);
-  const missing = list.isError && list.error.kind === "problem" &&
-    list.error.problem.status === 404;
+  const missing = removed ||
+    (list.isError && list.error.kind === "problem" &&
+      list.error.problem.status === 404);
 
   if (refused) {
     return (
@@ -339,8 +323,10 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
         >
           <p className="m-0 text-sm">
             <strong>{translate("files.library.notice.title")}</strong>{" "}
-            {section === "workflows" || section === "agents"
-              ? translate("files.library.notice.open", { what })
+            {section === "workflows"
+              ? translate("files.library.notice.open", {
+                what: translate("files.library.what.workflow"),
+              })
               : translate("files.library.notice.other")}
           </p>
         </Notice>

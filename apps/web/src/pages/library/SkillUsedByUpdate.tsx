@@ -26,7 +26,6 @@ import {
   rebindSkill,
   versionInputFor,
 } from "./agent-skills-state.ts";
-import { SkillChangeNotes } from "./AgentSkillDialogs.tsx";
 
 type AgentOutcome = "updated" | "changed" | "offline" | "failed";
 
@@ -248,11 +247,11 @@ export function UpdateAgentsDialog(
                   version,
                 })}
               </p>
-              <SkillChangeNotes
-                agentName={single.definitionName}
-                currentRevision={single.revision}
-                noneInUse={false}
-              />
+              <p className="text-sm text-foreground/70">
+                {translate("library.agent.skills.dialog.runs", {
+                  current: single.revision,
+                })}
+              </p>
             </>
           )}
         {notice}
@@ -263,24 +262,16 @@ export function UpdateAgentsDialog(
 
 export function UsedByName({ row }: { readonly row: SkillUsage }) {
   const navigate = useNavigate();
-  const agent = row.kind === "agent";
-  const href = agent
-    ? `/library/agents/${row.definitionId}`
-    : `/library/workflows/${row.definitionId}`;
+  if (row.kind === "agent") return <span>{row.definitionName}</span>;
   return (
     <InlineLink
-      href={href}
+      href={`/library/workflows/${row.definitionId}`}
       onClick={(event) => {
         event.preventDefault();
-        void (agent
-          ? navigate({
-            to: "/library/agents/$agentId",
-            params: { agentId: row.definitionId },
-          })
-          : navigate({
-            to: "/library/workflows/$workflowId",
-            params: { workflowId: row.definitionId },
-          }));
+        void navigate({
+          to: "/library/workflows/$workflowId",
+          params: { workflowId: row.definitionId },
+        });
       }}
     >
       {row.definitionName}

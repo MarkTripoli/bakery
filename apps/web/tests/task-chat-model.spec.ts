@@ -263,7 +263,7 @@ test.beforeEach(async ({ page }) => {
 
 test("a picked model is sent with every agent turn and kept for the task", async ({ page }) => {
   const state = await open(page, world());
-  await expect(picker(page)).toHaveAccessibleName("Chat model: Agent's model");
+  await expect(picker(page)).toHaveAccessibleName("Chat model: Default model");
   await expect(picker(page)).toBeEnabled();
   await expect(emptyLine(page)).toBeVisible();
   await messageField(page).fill("Shorten the welcome line.");
@@ -282,7 +282,7 @@ test("a picked model is sent with every agent turn and kept for the task", async
   await expect(menu(page)).not.toContainText("claude-");
   await expect(
     menu(page).getByText(
-      "Until you choose, chat uses the answering agent's own model.",
+      "Until you choose, chat uses the default answering model.",
     ),
   ).toBeVisible();
   await expectNoAxeViolations(page);
@@ -380,7 +380,7 @@ test("when the models cannot be read the picker offers a retry", async ({ page }
   state.modelsReply = undefined;
   await menu(page).getByRole("menuitem", { name: "Try again" }).click();
   await expect(picker(page)).toHaveAttribute("data-picker", "ready");
-  await expect(picker(page)).toHaveAccessibleName("Chat model: Agent's model");
+  await expect(picker(page)).toHaveAccessibleName("Chat model: Default model");
 });
 
 test("with no machine offering a model the picker points to Machines", async ({ page }) => {

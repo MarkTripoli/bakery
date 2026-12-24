@@ -990,8 +990,15 @@ export function readWorkerLaunchPermissions(
     ]),
   ];
   const updateRoot = selfUpdateRoot(env);
+  const chosenBwrap = env.BAKERY_WORKER_BWRAP?.trim()
+    ? launchPath(env.BAKERY_WORKER_BWRAP.trim(), "BAKERY_WORKER_BWRAP")
+    : undefined;
   return {
-    read: [...readPaths, ...selfUpdateReadPaths(env, updateRoot)],
+    read: [
+      ...readPaths,
+      ...selfUpdateReadPaths(env, updateRoot),
+      ...(chosenBwrap ? [chosenBwrap] : []),
+    ],
     write: [
       stateDir,
       ...(updateRoot
@@ -1017,6 +1024,7 @@ export function readWorkerLaunchPermissions(
         ...codingHarnesses.map((harness) => harness.executable),
       ),
       ...signInPrograms,
+      ...(chosenBwrap ? [chosenBwrap] : []),
       ...android.run,
       ...stdio.allowlist.map((digest) =>
         stdioInstalledCopy(stdio.workDir, digest)

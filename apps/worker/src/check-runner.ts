@@ -145,6 +145,9 @@ import {
   pumpHarnessOutput,
   sha256Hex,
   spawnHarnessProcess,
+  type BaseBundleReader,
+  baseSupplierFor,
+  supplyMissingCommit,
 } from "./harness-common.ts";
 import type { GroupSignal } from "./process-group.ts";
 import type { NativeOutputChannel, NativeOutputSink } from "./native-output.ts";
@@ -253,6 +256,7 @@ export type CheckExecutorOptions = {
   readonly stateDir: string;
   /** Publishes artifacts for one assignment through the worker byte boundary. */
   readonly publishFor: (assignment: JobAssignment) => PublishArtifact;
+  readonly readBaseBundle?: BaseBundleReader;
   /** Wall-clock deadline of each command, in milliseconds. */
   readonly commandTimeLimitMs: number;
   /** Values that must never reach the captured evidence (configured secrets). */
@@ -1020,6 +1024,11 @@ async function executeCheck(
   }
   let worktreeAdded = false;
   try {
+    await supplyMissingCommit(
+      options.repository,
+      revision,
+      baseSupplierFor(options.readBaseBundle, assignment),
+    );
     const worktree = await addStandaloneCheckout(
       options,
       layout,

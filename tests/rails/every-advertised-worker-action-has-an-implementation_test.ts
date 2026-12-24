@@ -11,6 +11,7 @@ import {
   RPI_FREEFORM_ACTIONS,
   RPI_RESEARCH_ACTION,
 } from "../../apps/worker/src/harness-rpi.ts";
+import { MERGE_TARGET_ACTION } from "../../apps/worker/src/merge-target.ts";
 import { PREVIEW_RUN_ACTION } from "../../apps/worker/src/preview-job.ts";
 import { REVIEW_ACTION } from "../../apps/worker/src/reviewer.ts";
 import {
@@ -68,6 +69,7 @@ test("every worker action in the table is implemented or pinned as not yet", asy
     ...RPI_FREEFORM_ACTIONS,
     RPI_RESEARCH_ACTION,
     REVIEW_ACTION,
+    MERGE_TARGET_ACTION,
     PREVIEW_RUN_ACTION,
     EVALUATION_CHECK_ACTION,
     EVALUATION_SCORE_ACTION,

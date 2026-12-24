@@ -4240,7 +4240,7 @@ const transportSchemas = {
           "bounds": {
             "maxItems": 10
           },
-          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
+          "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Omitted, the run is given the current versions of the task's attachments, oldest first, leaving out without an error any that the caller cannot read, that are not published as current or are over the file size limit, and any past 10 files or 32 MiB. An empty list gives the run no uploaded attachments."
         },
         {
           "name": "request",
@@ -10287,6 +10287,28 @@ const transportSchemas = {
         }
       ]
     },
+    "MergeTargetInput": {
+      "description": "Input to the delivery.merge_target workflow action: the run's published head, into which the worker merges the current head of the target branch before the branch is pushed.",
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": true,
+          "description": "Repository whose target branch is merged into the run's head."
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40,
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "description": "Full 40-character commit SHA the run published as its head."
+        }
+      ]
+    },
     "PrepareInput": {
       "description": "Input to the delivery.prepare workflow action: the exact merged commit to turn into a release candidate and the repository profile revision that governs how it is built.",
       "fields": [
@@ -10566,7 +10588,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge_target|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -27753,8 +27775,8 @@ const transportSchemas = {
         "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read.",
         "workflowId": "workflow_versions.workflow_id of the run's version, read in the same join as workflowName. Served on the run read.",
         "startPoint": "Read from the run snapshot frozen at creation: continues_branch when snapshot.continuesPullRequest or snapshot.continuesBranch is set, else snapshot.startsFromBase.reason. Absent when the snapshot records neither. Served by runs.get.",
-        "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed. Absent otherwise. Served on the run read.",
-        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent. Served on the run read."
+        "slotWaitMachine": "worker_hosts.name of the machine a queued job of a running step is pinned to (requirements.workerHostId) while that machine's live job_attempts fill its slots and no job of the step is claimed. Failing that, worker_hosts.name of the machine holding the run's commit while a queued quality.check of a running step waits for it and no job of the step is claimed. Absent otherwise. Served on the run read.",
+        "slotWaitPlace": "One plus the queued jobs pinned to the same machine ahead of that job in claim order (priority desc, available_at, id). Absent when slotWaitMachine is absent or names the machine holding the run's commit. Served on the run read."
       },
       "fieldDescriptions": {
         "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
@@ -27803,8 +27825,8 @@ const transportSchemas = {
         "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
         "workflowId": "The library workflow the run's version belongs to, so a person can open the run on that workflow's canvas. Served by runs.get; omitted by other run responses.",
         "startPoint": "Where the run's work started: continues_branch when it continues the branch an earlier run of the task pushed, otherwise why it started fresh from the base branch (start_fresh, no_earlier_run, earlier_run_pushed_no_branch or earlier_branch_delivered). Absent for runs that recorded no start point. Served by runs.get; omitted by other run responses.",
-        "slotWaitMachine": "The machine this run is pinned to and waits on while every slot of that machine is busy, so its queued step has not started yet. Absent when the run does not wait for a slot. Served by runs.get and runs.list; omitted by other run responses.",
-        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent. Served by runs.get and runs.list; omitted by other run responses."
+        "slotWaitMachine": "The machine this run waits on before its queued step can start: the machine it is pinned to while every slot of that machine is busy, or the machine that holds the run's commit while a queued check waits for it. Absent when the run waits for neither. Served by runs.get and runs.list; omitted by other run responses.",
+        "slotWaitPlace": "The run's place in line for a slot on slotWaitMachine, counted from 1. Absent when slotWaitMachine is absent or the run waits for the machine that holds its commit. Served by runs.get and runs.list; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
@@ -30915,7 +30937,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge_target|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -30960,7 +30982,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.checkout_pull_request|delivery.post_pull_request_review|delivery.push_run_branch|delivery.merge_target|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read|http.request|message.send|document.write|workflow.decision)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",
@@ -48702,6 +48724,15 @@ const transportSchemas = {
         "model",
         "reviewer"
       ]
+    },
+    "delivery.merge_target": {
+      "inputSchema": "MergeTargetInput",
+      "outputSchema": "MergeTargetOutput",
+      "schemaSource": "packages/contracts/src/contracts.ts",
+      "capabilities": [
+        "git"
+      ],
+      "description": "Deterministic, model-free merge of the target branch head into the run's head on the worker. A clean merge that changes the tree publishes a merge commit; on a conflict the job completes with the run's head unmerged, listing the files in conflictingFiles and counting the ones left out in omittedConflictingFiles."
     },
     "agent.freeform": {
       "inputSchema": "FreeformInput",

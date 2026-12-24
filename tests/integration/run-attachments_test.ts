@@ -10,6 +10,7 @@ import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { withRunAttachmentSlots } from "../../apps/server/src/modules/workflow-adapter/step-context-inputs.ts";
+import { readRunInputPins } from "../../apps/server/src/modules/work/run-input-pins.ts";
 import { readRunReferences } from "../../apps/server/src/modules/work/task-references.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
@@ -109,7 +110,7 @@ async function desk(fixture: WorkerFixture) {
       }),
       201,
     )).id;
-  const startRun = (taskId: string, attachmentVersionIds: string[]) =>
+  const startRun = (taskId: string, attachmentVersionIds?: string[]) =>
     apiCall(fixture, fixture, "POST", `/v1/tasks/${taskId}/runs`, {
       body: {
         workflowVersionId: versionId,
@@ -284,6 +285,170 @@ test("a run's first step is given the attached file versions it started with (#4
         }),
     );
     assertEquals(nearlyFull.length, 32);
+  }));
+
+async function pinnedVersionIds(fixture: WorkerFixture, response: Response) {
+  const run = await expectJson<{ id: string }>(response, 201);
+  const pins = await withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      readRunInputPins(transaction, fixture.organizationId, run.id),
+  );
+  return pins.map((pin) => pin.artifactVersionId);
+}
+
+test("a run started without attachment ids gives its first step the task's current attachment (#2352)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const notes = new TextEncoder().encode("Ship the retry on Friday.");
+    const artifact = await createArtifact(fixture, taskId, "meeting notes.txt");
+    await publish(
+      fixture,
+      artifact.id,
+      await uploadBlob(fixture, new TextEncoder().encode("First draft.")),
+    );
+    const versionId = await publish(
+      fixture,
+      artifact.id,
+      await uploadBlob(fixture, notes),
+      2,
+    );
+    const other = await createArtifact(fixture, taskId, "plan.md", "other");
+    await publish(
+      fixture,
+      other.id,
+      await uploadBlob(fixture, new TextEncoder().encode("Not an attachment.")),
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId),
+      201,
+    );
+
+    const { assignment } = await admitAndClaim(fixture, run.id);
+    assertEquals(
+      assignment.contextInputs?.map((pin) => [pin.slot, pin.path, pin.digest]),
+      [[
+        "attachment-1",
+        "attachment-1/meeting notes.txt",
+        await sha256Bytes(notes),
+      ]],
+    );
+    const pins = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        readRunInputPins(transaction, fixture.organizationId, run.id),
+    );
+    assertEquals(
+      pins.map((pin) => [pin.artifactId, pin.artifactVersionId]),
+      [[artifact.id, versionId]],
+    );
+  }));
+
+test("a run started with an empty attachment list pins no task attachment (#2352)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const artifact = await createArtifact(fixture, taskId, "notes.txt");
+    await publish(
+      fixture,
+      artifact.id,
+      await uploadBlob(fixture, new TextEncoder().encode("note")),
+    );
+
+    assertEquals(
+      await pinnedVersionIds(fixture, await startRun(taskId, [])),
+      [],
+    );
+  }));
+
+test("a run started without attachment ids skips a task attachment over the file size limit (#2352)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const large = await uploadBlob(
+      fixture,
+      new Uint8Array(2 * 1_048_576).fill(99),
+    );
+    const big = await createArtifact(fixture, taskId, "big.txt");
+    await publish(fixture, big.id, large);
+    const small = await createArtifact(fixture, taskId, "small.txt");
+    const smallVersion = await publish(
+      fixture,
+      small.id,
+      await uploadBlob(fixture, new TextEncoder().encode("note")),
+    );
+    await expectJson(
+      await apiCall(fixture, fixture, "PUT", "/v1/storage/settings", {
+        body: {
+          workingVersionsKept: 20,
+          trashRetentionDays: 30,
+          scratchRetentionDays: 30,
+          maxFileBytes: 1_048_576,
+          organizationQuotaBytes: 1_073_741_824,
+          projectQuotaBytes: 1_073_741_824,
+          personalQuotaBytes: 1_073_741_824,
+        },
+      }),
+      200,
+    );
+
+    assertEquals(
+      await pinnedVersionIds(fixture, await startRun(taskId)),
+      [smallVersion],
+    );
+  }));
+
+test("a run started without attachment ids leaves out what would pass the run's input limit (#2352)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const sevenMegabytes = await uploadBlob(
+      fixture,
+      new Uint8Array(7 * 1_048_576).fill(98),
+    );
+    const heavy: string[] = [];
+    for (let index = 0; index < 5; index++) {
+      const part = await createArtifact(fixture, taskId, `part-${index}.txt`);
+      heavy.push(await publish(fixture, part.id, sevenMegabytes));
+    }
+
+    assertEquals(
+      (await pinnedVersionIds(fixture, await startRun(taskId))).toSorted(),
+      heavy.slice(0, 4).toSorted(),
+    );
+  }));
+
+test("a run started without attachment ids lists a stored reference once (#2352)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const { applicationId } = (await fixture.pgDatabase.query<
+      { applicationId: string }
+    >(
+      `select application_id as "applicationId" from bakery.tasks where id = $1`,
+      [await newTask()],
+    )).rows[0];
+    const task = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          applicationId,
+          taskType: brief.taskType,
+          title: brief.title,
+          description: "Read [ref:1].",
+          references: referred,
+        },
+      }),
+      201,
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(task.id),
+      201,
+    );
+    const { assignment } = await admitAndClaim(fixture, run.id);
+
+    assertEquals(assignment.contextInputs?.map((pin) => pin.path), [
+      "attachment-1/ref-1 issue acme-storefront 88 (not read).md",
+    ]);
   }));
 
 test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>

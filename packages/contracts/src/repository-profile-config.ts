@@ -10,6 +10,7 @@ export const REPOSITORY_FIXED_POLICY_ACTION_EFFECTS = Object.freeze(
     "harness.implement": "workspace_revision",
     "harness.repair": "workspace_revision",
     "quality.check": "evidence_only",
+    "delivery.merge_target": "workspace_revision",
     "review.independent": "review_evidence",
     "agent.freeform": "artifact_only",
     "mcp.discover": "projection_only",

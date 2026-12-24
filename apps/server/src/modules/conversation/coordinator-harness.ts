@@ -6,7 +6,7 @@ export const LiveCoordinatorHarnessSchema = z.enum(LIVE_COORDINATOR_HARNESSES)
   .describe("A harness that can answer a live coordinator turn.");
 
 export const COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE =
-  "None of your agents can answer chat. Add a Claude Code agent to answer";
+  "None of your models can answer chat. Add a Claude Code model to answer";
 
 export const ANSWERER_FALLBACK_INTENT = "agent_output";
 
