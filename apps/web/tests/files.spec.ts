@@ -933,7 +933,9 @@ for (
       await filesFixture(page);
       await page.goto("/files/library");
       const listing = page.getByTestId("files-page");
-      await expect(listing.getByRole("link", { name: "Workflows", exact: true }))
+      await expect(
+        listing.getByRole("link", { name: "Workflows", exact: true }),
+      )
         .toBeVisible();
       await expect(listing.getByRole("link", { name: /^(Models|agents)$/ }))
         .toHaveCount(0);

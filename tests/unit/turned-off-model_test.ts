@@ -38,8 +38,7 @@ for (
 
   test(`a member is told to ask about Default models for ${reason}`, () => {
     assertEquals(shown([reason], "Writer", false), {
-      text:
-        `${OFF} Ask an administrator to choose another in Default models.`,
+      text: `${OFF} Ask an administrator to choose another in Default models.`,
       links: [],
     });
   });

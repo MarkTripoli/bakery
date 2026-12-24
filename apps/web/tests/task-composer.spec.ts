@@ -153,7 +153,7 @@ const REASON_COPY: Record<string, string> = {
   coding_agent_disabled:
     "The coding model chosen for this repository is turned off or no longer available. An organization administrator can choose another.",
   coding_agent_unbilled:
-    "The coding model has no way to pay for its use. Add a billing source on the machine it runs on, or publish a new version of the model with an API key and choose it for this repository.",
+    "The coding model has no way to pay for its use. Add a billing source on the machine it runs on, or choose another coding model for this repository.",
   coding_agent_capability_denied:
     "The coding model chosen for this repository is not allowed to change code. An organization administrator can choose a different model.",
   coding_agent_unpriced:
