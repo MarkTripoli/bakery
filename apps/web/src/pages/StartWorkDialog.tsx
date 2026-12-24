@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { issueNumber, type IssueRow, issueSnapshot } from "./issue-state.ts";
 import { SOURCE_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
+import { turnedOffModelSentences } from "./turned-off-model.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { usd } from "../screens/usage/usage-money.ts";
@@ -46,7 +47,11 @@ function agentsMissing(
 type TurnedOffAgent = { readonly id: string; readonly name: string };
 
 type PresetRefusal =
-  | { readonly kind: "agentOff"; readonly agent: TurnedOffAgent }
+  | {
+    readonly kind: "modelOff";
+    readonly reasons: readonly string[];
+    readonly modelName: string | null;
+  }
   | {
     readonly kind: "budget";
     readonly amount: string | null;
@@ -81,8 +86,9 @@ function presetRefusalFrom(
     item.id === "content-factory"
   )?.availability;
   const reasons = availability?.reasons ?? [];
-  if (availability?.turnedOffAgent !== undefined) {
-    return { kind: "agentOff", agent: availability.turnedOffAgent };
+  const modelName = availability?.turnedOffAgent?.name ?? null;
+  if (turnedOffModelSentences(reasons, modelName, false).length > 0) {
+    return { kind: "modelOff", reasons, modelName };
   }
   if (reasons.includes("budget_below_reservation")) {
     return {
@@ -99,7 +105,6 @@ const REFUSAL_REASON_KEYS: Readonly<Record<string, string>> = {
   repository_archived: "issues.start.refused.reason.repository_archived",
   application_archived: "issues.start.refused.reason.application_archived",
   coding_agent_unbound: "issues.start.refused.reason.coding_agent_unbound",
-  coding_agent_disabled: "issues.start.refused.reason.coding_agent_disabled",
   coding_agent_unbilled: "issues.start.refused.reason.coding_agent_unbilled",
   coding_agent_capability_denied:
     "issues.start.refused.reason.coding_agent_capability_denied",
@@ -262,23 +267,22 @@ export function StartWorkDialog(
   });
   const plan = intent === "plan";
   const refusalError = (refusal: PresetRefusal) => {
-    if (refusal.kind === "agentOff") {
-      const { agent } = refusal;
-      return (
-        <>
-          {translate("issues.start.refused.agentOff" as never, {
-            agent: agent.name,
-          })} {isAdmin
-            ? (
-              <InlineLink href={`/library/agents/${agent.id}`}>
-                {translate("issues.start.refused.openAgent" as never, {
-                  agent: agent.name,
-                })}
-              </InlineLink>
-            )
-            : translate("issues.start.refused.agentOffAsk" as never)}
-        </>
-      );
+    if (refusal.kind === "modelOff") {
+      return turnedOffModelSentences(
+        refusal.reasons,
+        refusal.modelName,
+        isAdmin,
+      ).map(({ key, agent, href }, position) => {
+        const sentence = translate(key as never, { agent: agent ?? "" });
+        return (
+          <Fragment key={key}>
+            {position === 0 ? null : " "}
+            {href === undefined
+              ? sentence
+              : <InlineLink href={href}>{sentence}</InlineLink>}
+          </Fragment>
+        );
+      });
     }
     if (refusal.kind === "budget") {
       return `${

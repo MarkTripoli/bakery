@@ -471,7 +471,7 @@ export function createWorkerCoordinatorExecutor(
     if (!config.success) {
       return failure(
         "coordinator_unconfigured",
-        "The pinned coordinator agent version has an invalid config",
+        "The pinned coordinator model version has an invalid config",
       );
     }
     if (!canAnswerLiveTurn(config.data.harness)) {

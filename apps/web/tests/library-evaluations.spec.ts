@@ -124,7 +124,7 @@ for (
       await expect(page.getByText("No runs yet")).toBeVisible();
       await expect(
         page.getByText(
-          "A run measures a workflow or agent on a set of test cases.",
+          "A run measures a workflow or model on a set of test cases.",
         ),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: /Start|New run/ }))
@@ -190,7 +190,7 @@ for (
         .toBeVisible();
     });
 
-    test("what the run measured is a link to its workflow or agent", async ({ page }) => {
+    test("what the run measured is a link to its workflow or model", async ({ page }) => {
       await evaluationsFixture(page);
       await page.goto(run(IDS.met));
       await expect(
@@ -364,14 +364,14 @@ for (
     test("a run no list names says its kind and version, in the list and on its page", async ({ page }) => {
       await evaluationsFixture(page);
       await page.goto(LIST);
-      await expect(page.getByText("An agent, version 4")).toBeVisible();
+      await expect(page.getByText("A model, version 4")).toBeVisible();
       await expect(page.getByText("A version that is not named")).toHaveCount(
         0,
       );
       await expect(page.getByText("Version 1", { exact: true })).toBeVisible();
       await page.goto(run(IDS.noName));
       await expect(
-        page.getByRole("heading", { name: "An agent, version 4", level: 1 }),
+        page.getByRole("heading", { name: "A model, version 4", level: 1 }),
       ).toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "evaluation-run-no-name");

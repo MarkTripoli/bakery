@@ -1129,7 +1129,7 @@ const BUDGET_ADMISSION_REFUSALS: Readonly<Record<string, FailureProjection>> = {
   },
   billing_configuration_missing: {
     code: "BILLING_CONFIGURATION_MISSING",
-    message: "The coding agent has no valid billing configuration.",
+    message: "The coding model has no valid billing configuration.",
   },
 };
 

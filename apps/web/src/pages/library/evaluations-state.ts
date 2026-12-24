@@ -497,33 +497,18 @@ export function sampledScorers(
   return batch.scorers.filter((scorer) => !scorer.required);
 }
 
-export type CandidateLink =
-  | {
-    readonly to: "/library/workflows/$workflowId";
-    readonly params: { readonly workflowId: string };
-    readonly href: string;
-  }
-  | {
-    readonly to: "/library/agents/$agentId";
-    readonly params: { readonly agentId: string };
-    readonly href: string;
-  };
+export type CandidateLink = {
+  readonly to: "/library/workflows/$workflowId";
+  readonly params: { readonly workflowId: string };
+  readonly href: string;
+};
 
 export function candidateLink(value: unknown): CandidateLink | null {
   const pin = candidatePin(value);
-  if (pin.id === null) return null;
-  if (pin.kind === "workflow") {
-    return {
-      to: "/library/workflows/$workflowId",
-      params: { workflowId: pin.id },
-      href: `/library/workflows/${pin.id}`,
-    };
-  }
-  return pin.kind === "agent"
-    ? {
-      to: "/library/agents/$agentId",
-      params: { agentId: pin.id },
-      href: `/library/agents/${pin.id}`,
-    }
-    : null;
+  if (pin.id === null || pin.kind !== "workflow") return null;
+  return {
+    to: "/library/workflows/$workflowId",
+    params: { workflowId: pin.id },
+    href: `/library/workflows/${pin.id}`,
+  };
 }
