@@ -2141,7 +2141,7 @@
   "tasks.composer.agent": "Model",
   "tasks.composer.agent.default": "Default model",
   "tasks.composer.agent.turnedOff": "{name} (turned off)",
-  "tasks.composer.agent.cannotRun": "{name} (cannot run a model)",
+  "tasks.composer.agent.cannotRun": "{name} (can't run)",
   "tasks.composer.machine": "Machine",
   "tasks.composer.machine.any": "Any free machine",
   "tasks.composer.machine.offline": "{name} (offline)",

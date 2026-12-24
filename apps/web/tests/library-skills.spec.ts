@@ -807,7 +807,7 @@ for (
       await page.goto(LIST);
       await expect(
         page.getByText(
-          "Workflows, skills and agents your tasks use.",
+          "Workflows, skills and models your tasks use.",
         ),
       ).toBeVisible();
     });
