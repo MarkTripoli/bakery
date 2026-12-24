@@ -1234,7 +1234,8 @@ function primitive(
   // `Page<Job>` items and `JobAssignment.action` all lost their enum and became
   // unconstrained 64 KiB strings. The exemption is one path, not the rule.
   const workerActionField = path.endsWith(".action") &&
-    !path.endsWith("IntegrationAction.action");
+    !path.endsWith("IntegrationAction.action") &&
+    path !== "InactiveAgentBinding.action";
   if (path === "JobAssignment.action" && record(source.workerActions)) {
     schema = z.enum(Object.keys(source.workerActions) as [string, ...string[]]);
   } else if (
