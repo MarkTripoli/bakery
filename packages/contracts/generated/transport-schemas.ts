@@ -48545,7 +48545,7 @@ const transportSchemas = {
       "capabilities": [
         "git"
       ],
-      "description": "Deterministic, model-free merge of the target branch head into the run's head on the worker. A clean merge that changes the tree publishes a merge commit; a conflict fails the job naming the conflicting files."
+      "description": "Deterministic, model-free merge of the target branch head into the run's head on the worker. A clean merge that changes the tree publishes a merge commit; on a conflict the job completes with the run's head unmerged, listing the files in conflictingFiles and counting the ones left out in omittedConflictingFiles."
     },
     "agent.freeform": {
       "inputSchema": "FreeformInput",
