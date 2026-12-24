@@ -2230,7 +2230,7 @@ test("a failed turn shows its failure", async ({ page }) => {
           type: "about:blank",
           title: "Failed",
           status: 500,
-          detail: "No coordinator agent harness is configured",
+          detail: "No coordinator model is configured",
           code: "coordinator_unavailable",
           requestId: "00000000-0000-4000-8000-000000000110",
           traceId: "00000000-0000-4000-8000-000000000111",
@@ -2239,7 +2239,7 @@ test("a failed turn shows its failure", async ({ page }) => {
       })],
     }),
   );
-  await expect(page.getByText("No coordinator agent harness is configured"))
+  await expect(page.getByText("No coordinator model is configured"))
     .toBeVisible();
 });
 
@@ -2252,7 +2252,7 @@ const staleFailure = () =>
       title: "Failed",
       status: 500,
       detail:
-        "None of your agents can answer chat. Add a Claude Code agent to answer",
+        "None of your models can answer chat. Add a Claude Code model to answer",
       code: "coordinator_harness_unsupported",
       requestId: "00000000-0000-4000-8000-000000000110",
       traceId: "00000000-0000-4000-8000-000000000111",
@@ -2276,7 +2276,7 @@ test("a failed turn newer than the run still shows its failure", async ({ page }
   await expect(page.getByText("The last agent turn failed")).toBeVisible();
   await expect(
     page.getByText(
-      "None of your agents can answer chat. Add a Claude Code agent to answer",
+      "None of your models can answer chat. Add a Claude Code model to answer",
     ),
   ).toBeVisible();
   await expect(page.getByText("claude_code harness")).toHaveCount(0);
@@ -2286,7 +2286,7 @@ test("a refused turn shows the no-agent guidance in the chat too", async ({ page
   await open(page, world({ turns: [staleFailure()] }));
   await expect(
     page.getByText(
-      "None of your agents can answer chat. Add a Claude Code agent to answer",
+      "None of your models can answer chat. Add a Claude Code model to answer",
     ).first(),
   ).toBeVisible();
   await expect(page.getByText("claude_code harness")).toHaveCount(0);
@@ -2424,17 +2424,17 @@ test("a turn that no agent could answer lets an administrator choose one in the 
   }
   const puts = await mockAnsweringDefaults(page);
   await open(page, world({ turns: [noAnsweringAgentTurn()], role: "admin" }));
-  await expect(page.getByText("No agent answers questions here yet"))
+  await expect(page.getByText("No model answers questions here yet"))
     .toBeVisible();
   await expect(
     page.getByText(
-      "Choose the agent that answers chat questions. It reads the task and doesn't change code.",
+      "Choose the model that answers chat questions. It reads the task and doesn't change code.",
     ),
   ).toBeVisible();
   await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
   await still(page, "task-conversation-no-answerer-admin");
-  await page.getByRole("button", { name: "Choose an agent" }).click();
-  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  await page.getByRole("button", { name: "Choose a model" }).click();
+  const choice = page.getByRole("combobox", { name: "Answering model" });
   await expect(
     choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
   )
@@ -2443,9 +2443,9 @@ test("a turn that no agent could answer lets an administrator choose one in the 
     .toHaveCount(0);
   await choice.selectOption(BAR_AGENTS[0].agentId);
   if ((page.viewportSize()?.width ?? 0) > 743) {
-    await expect(page.getByRole("dialog", { name: "Answering agent" }))
+    await expect(page.getByRole("dialog", { name: "Answering model" }))
       .toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("link", { name: "More in Default agents" }))
+    await expect(page.getByRole("link", { name: "More in Default models" }))
       .toBeInViewport({ ratio: 1 });
     await windowStill(page, "task-conversation-no-answerer-popover");
   }
@@ -2464,14 +2464,14 @@ test("a turn that no agent could answer tells a member to ask an administrator",
     page,
     world({ turns: [noAnsweringAgentTurn()], role: "developer" }),
   );
-  await expect(page.getByText("No agent answers questions here yet"))
+  await expect(page.getByText("No model answers questions here yet"))
     .toBeVisible();
   await expect(
     page.getByText(
-      "Ask an organization administrator to choose one in Settings, Default agents.",
+      "Ask an organization administrator to choose one in Settings, Default models.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Choose an agent" }))
+  await expect(page.getByRole("button", { name: "Choose a model" }))
     .toHaveCount(0);
   await still(page, "task-conversation-no-answerer-member");
 });
@@ -8813,7 +8813,7 @@ test.describe("a written content task", () => {
 
   test("a quota failure says so once, also with Raw output open (#1020)", async ({ page }) => {
     const quota =
-      "The account's usage limit is reached. Wait, or choose another agent for this repository, then start a new run.";
+      "The account's usage limit is reached. Wait, or choose another model for this repository, then start a new run.";
     await openContentRun(
       page,
       [
@@ -8848,7 +8848,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(
-      /^The account's usage limit is reached\. It resets .*2026.*\. Wait, or choose another agent for this repository, then start a new run\.$/,
+      /^The account's usage limit is reached\. It resets .*2026.*\. Wait, or choose another model for this repository, then start a new run\.$/,
     );
     await expect(page.getByText("resets_at")).toHaveCount(0);
     await still(page, "content-task-quota-reset");

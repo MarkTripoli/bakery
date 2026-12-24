@@ -41,7 +41,7 @@ test("only harnesses that can answer a live turn are listed", () => {
 test("a refused turn says what to do, never asks to switch and names no harness code", () => {
   assertEquals(
     COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE,
-    "None of your agents can answer chat. Add a Claude Code agent to answer",
+    "None of your models can answer chat. Add a Claude Code model to answer",
   );
   assert(!COORDINATOR_HARNESS_UNSUPPORTED_MESSAGE.includes("Change below"));
   assert(

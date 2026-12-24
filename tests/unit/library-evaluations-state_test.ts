@@ -470,7 +470,7 @@ test("a measured result of a scorer read by a model keeps its own words", () => 
   );
 });
 
-test("what a run measured links to its workflow or agent, and nothing else does", () => {
+test("what a run measured links to its workflow, and nothing else does", () => {
   assertEquals(
     candidateLink({ kind: "workflowVersion", id: "w1", version: 5 }),
     {
@@ -481,11 +481,7 @@ test("what a run measured links to its workflow or agent, and nothing else does"
   );
   assertEquals(
     candidateLink({ kind: "agentVersion", id: "a1", version: 2 }),
-    {
-      to: "/library/agents/$agentId",
-      params: { agentId: "a1" },
-      href: "/library/agents/a1",
-    },
+    null,
   );
   assertEquals(candidateLink({ kind: "workflowVersion", version: 5 }), null);
   assertEquals(candidateLink({ kind: "skillVersion", id: "s1" }), null);

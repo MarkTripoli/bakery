@@ -755,7 +755,7 @@ for (
     });
 
     for (const role of ["admin", "developer"] as const) {
-      test(`a Written content batch paused for default agents names them and offers Resume${role === "admin" ? " and Set default agents" : ""}`, async ({ page }) => {
+      test(`a Written content batch paused for default models names them and offers Resume${role === "admin" ? " and Set default models" : ""}`, async ({ page }) => {
         await batchesFixture(page, {
           role,
           batches: [
@@ -770,32 +770,32 @@ for (
         });
         await page.goto(`/tasks/issues/batches/${batchId(1)}`);
         await expect(banner(page)).toContainText(
-          "Paused: Written content needs default agents.",
+          "Paused: Written content needs default models.",
         );
         await expect(banner(page)).not.toContainText("can no longer start");
         await expect(banner(page).getByRole("button", { name: "Resume" }))
           .toBeVisible();
         if (role === "admin") {
           await expect(banner(page)).toContainText(
-            "Set default agents, then resume this batch.",
+            "Set default models, then resume this batch.",
           );
           await expect(
-            banner(page).getByRole("link", { name: "Set default agents" }),
+            banner(page).getByRole("link", { name: "Set default models" }),
           ).toHaveAttribute("href", "/settings/organization/default-agents");
           await still(page, "batch-paused-default-agents");
         } else {
           await expect(banner(page)).toContainText(
-            "Ask an administrator to set default agents, then resume this batch.",
+            "Ask an administrator to set default models, then resume this batch.",
           );
           await expect(
-            banner(page).getByRole("link", { name: "Set default agents" }),
+            banner(page).getByRole("link", { name: "Set default models" }),
           ).toHaveCount(0);
         }
       });
     }
 
     for (const answer of ["500", "409", "offline"] as const) {
-      test(`a refused Resume (${answer}) of a batch paused for default agents does not say they are still unset`, async ({ page }) => {
+      test(`a refused Resume (${answer}) of a batch paused for default models does not say they are still unset`, async ({ page }) => {
         await batchesFixture(page, {
           role: "admin",
           batches: [
@@ -837,7 +837,7 @@ for (
         await expect.poll(() => hits).toBe(1);
         await expect(banner(page).getByRole("button", { name: "Resume" }))
           .toBeEnabled();
-        await expect(page.getByText("Default agents still aren't set."))
+        await expect(page.getByText("Default models still aren't set."))
           .toHaveCount(0);
       });
     }

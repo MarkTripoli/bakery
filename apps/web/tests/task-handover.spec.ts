@@ -840,12 +840,12 @@ test.describe("hand over a running step to a new session", () => {
     await expect(way).toHaveAttribute("data-way", "fresh");
     await expect(way).toContainText("It will start fresh from a summary");
     await expect(page.getByTestId("handover-reason")).toHaveText(
-      "The saved session does not match the code, the agent version or the machine it stopped on.",
+      "The saved session does not match the code, the model version or the machine it stopped on.",
     );
     await still(page, "handover-fresh");
     await page.getByTestId("handover-confirm").click();
     await expect(page.getByText(
-      "Ana Silva handed this step to a new session. It started fresh from a summary: The saved session does not match the code, the agent version or the machine it stopped on.",
+      "Ana Silva handed this step to a new session. It started fresh from a summary: The saved session does not match the code, the model version or the machine it stopped on.",
     )).toBeVisible();
     await still(page, "timeline-fresh", false);
   });

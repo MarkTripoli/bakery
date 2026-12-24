@@ -378,7 +378,7 @@ test("a check with changes leads to a review, file by file, and takes the update
     "Version 3 is added and becomes the one in use.",
   );
   await expect(review).toContainText(
-    "1 agent and 2 workflows keep version 2 until someone updates them.",
+    "1 model and 2 workflows keep version 2 until someone updates them.",
   );
   await expect(review.getByText("This file is not text.")).toBeHidden();
   await review.getByText("images/example-of-a-very-long").click();

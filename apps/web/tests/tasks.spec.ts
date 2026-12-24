@@ -5386,7 +5386,7 @@ test("the side chat names the agent that answers and lets an administrator chang
   );
   await windowStill(page, "task-chat-answerer-hint-admin");
   await footnote.getByRole("button", { name: "Change" }).click();
-  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  const choice = page.getByRole("combobox", { name: "Answering model" });
   await expect(
     choice.getByRole("option", { name: "Editing agent · gpt-6.2-sol" }),
   )
@@ -5419,7 +5419,7 @@ test(
     }).click();
     const picker = page.locator('[data-ui-region="answering-agent-picker"]');
     await expect(picker).toBeVisible();
-    await expect(picker.getByRole("combobox", { name: "Answering agent" }))
+    await expect(picker.getByRole("combobox", { name: "Answering model" }))
       .toBeVisible();
     if (testInfo.project.name !== "mobile") {
       await expect(picker).toHaveAttribute("data-slot", "popover-content");
@@ -5427,7 +5427,7 @@ test(
     }
     await expect(picker).toHaveAttribute("data-slot", "sheet-content");
     await expect(picker).toHaveAttribute("data-side", "bottom");
-    await expect(page.getByRole("dialog", { name: "Answering agent" }))
+    await expect(page.getByRole("dialog", { name: "Answering model" }))
       .toBeVisible();
   },
 );
@@ -5474,7 +5474,7 @@ test("a side chat whose answerer cannot answer says so and does not offer it", a
   await expect(footnote).not.toContainText("claude_code harness");
   await windowStill(page, "task-chat-answerer-cannot-answer");
   await footnote.getByRole("button", { name: "Change" }).click();
-  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  const choice = page.getByRole("combobox", { name: "Answering model" });
   await expect(
     choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
   ).toBeAttached();
@@ -5501,16 +5501,16 @@ test("an administrator chooses the answering agent in the card and the question 
   await field.press("Enter");
   await expect(panel.getByText("Reading the task")).toBeVisible();
   world.failWithoutAnsweringAgent();
-  await expect(panel.getByText("No agent answers questions here yet"))
+  await expect(panel.getByText("No model answers questions here yet"))
     .toBeVisible({ timeout: 20_000 });
   await expect(panel).toContainText(
-    "Choose the agent that answers chat questions. It reads the task and doesn't change code.",
+    "Choose the model that answers chat questions. It reads the task and doesn't change code.",
   );
   await expect(panel.getByRole("button", { name: "Ask again", exact: true }))
     .toHaveCount(0);
-  await expect(panel.getByRole("link", { name: "More in Default agents" }))
+  await expect(panel.getByRole("link", { name: "More in Default models" }))
     .toHaveAttribute("href", "/settings/organization/default-agents");
-  const choice = panel.getByRole("combobox", { name: "Answering agent" });
+  const choice = panel.getByRole("combobox", { name: "Answering model" });
   await expect(panel.getByRole("button", { name: "Save and ask again" }))
     .toBeEnabled();
   await expect(choice).toHaveValue(DRAFTING.agentId);
@@ -5532,7 +5532,7 @@ test("an administrator chooses the answering agent in the card and the question 
   await expect(panel.getByText("found an unused import")).toBeVisible({
     timeout: 20_000,
   });
-  await expect(panel.getByText("No agent answers questions here yet"))
+  await expect(panel.getByText("No model answers questions here yet"))
     .toHaveCount(0);
   await windowStill(page, "task-chat-answered-after-choosing");
 });
@@ -5555,14 +5555,14 @@ test("the card shows saving, a failed save and a change made by someone else", a
   world.putMode = "clash";
   await save.click();
   await expect(panel).toContainText(
-    "Default agents were changed by someone else.",
+    "Default models were changed by someone else.",
   );
-  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+  await expect(panel.getByRole("combobox", { name: "Answering model" }))
     .toHaveValue(DRAFTING.agentId);
   await windowStill(page, "task-chat-answerer-version-clash");
   world.putMode = "hold";
   await save.click();
-  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+  await expect(panel.getByRole("combobox", { name: "Answering model" }))
     .toBeDisabled();
   await expect(save).toHaveAttribute("aria-busy", "true");
   await windowStill(page, "task-chat-answerer-saving");
@@ -5582,13 +5582,13 @@ test("the card says when none of the agents can answer", async ({ page }) => {
   await expect(panel.getByText("Reading the task")).toBeVisible();
   world.failWithoutAnsweringAgent();
   await expect(panel).toContainText(
-    "None of your agents can answer now. Each is turned off or can't pay for its model.",
+    "None of your models can answer now. Each is turned off or can't pay for its use.",
     { timeout: 20_000 },
   );
-  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+  await expect(panel.getByRole("combobox", { name: "Answering model" }))
     .toHaveCount(0);
-  await expect(panel).not.toContainText("Choose the agent that answers");
-  await expect(panel.getByRole("link", { name: "More in Default agents" }))
+  await expect(panel).not.toContainText("Choose the model that answers");
+  await expect(panel.getByRole("link", { name: "More in Default models" }))
     .toBeVisible();
   await windowStill(page, "task-chat-no-answerer-none-usable");
 });
@@ -5602,10 +5602,10 @@ test("the side chat tells a member no agent answers and to ask an administrator"
   await field.press("Enter");
   await expect(panel.getByText("Reading the task")).toBeVisible();
   world.failWithoutAnsweringAgent();
-  await expect(panel.getByText("No agent answers questions here yet"))
+  await expect(panel.getByText("No model answers questions here yet"))
     .toBeVisible({ timeout: 20_000 });
   await expect(panel).toContainText(
-    "Ask an organization administrator to choose one in Settings, Default agents.",
+    "Ask an organization administrator to choose one in Settings, Default models.",
   );
   await expect(panel.getByRole("button", { name: "Ask again", exact: true }))
     .toHaveCount(0);

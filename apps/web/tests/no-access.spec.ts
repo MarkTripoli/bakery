@@ -69,7 +69,6 @@ async function refuseEverything(
 const PAGES = [
   { path: "/tasks", name: "Tasks" },
   { path: "/library", name: "Library" },
-  { path: "/library?tab=agents", name: "Library" },
   { path: "/library?tab=skills", name: "Library" },
   { path: "/library?tab=memory", name: "Library" },
   { path: "/library?tab=evaluations", name: "Library" },
@@ -86,7 +85,6 @@ const ID = "00000000-0000-4000-8000-000000000042";
 const LINKED = [
   { path: `/tasks/issues/batches/${ID}`, name: "Batches" },
   { path: `/library/workflows/${ID}`, name: "Library" },
-  { path: `/library/agents/${ID}`, name: "Library" },
   { path: "/library/built-in/standard", name: "Library" },
   { path: `/machines/${ID}`, name: "Machines" },
   { path: `/projects/repositories/${ID}`, name: "Repositories" },
@@ -112,7 +110,6 @@ const LOCK_STATE_PAGES: ReadonlySet<string> = new Set([
   "/delivery",
   "/tasks/issues/batches",
   "/library",
-  "/library?tab=agents",
   "/library?tab=skills",
   "/library?tab=memory",
   "/library?tab=evaluations",
@@ -167,7 +164,7 @@ for (const { path, name } of PAGES) {
 
 test("a member whose read is not found is not told their role is the reason", async ({ page }) => {
   await refuseEverything(page, "developer", 404);
-  await page.goto("/library?tab=agents");
+  await page.goto("/library?tab=memory");
   await expect(loadFailed(page))
     .toContainText("The library could not be loaded.");
   await expect(page.getByTestId("no-access")).toHaveCount(0);

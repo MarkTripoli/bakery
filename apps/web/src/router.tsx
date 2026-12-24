@@ -47,7 +47,6 @@ import { LibraryPage } from "./pages/LibraryPage.tsx";
 import { FilesPage } from "./pages/FilesPage.tsx";
 import { FileVersionPage } from "./pages/FileVersionPage.tsx";
 import { folderPathOf } from "./pages/files/files-state.ts";
-import { AgentPage } from "./pages/AgentPage.tsx";
 import { EvaluationComparePage } from "./pages/EvaluationComparePage.tsx";
 import { EvaluationRunPage } from "./pages/EvaluationRunPage.tsx";
 import { AddSkillPage } from "./pages/AddSkillPage.tsx";
@@ -399,17 +398,9 @@ export const routeCoverage = [
   },
   {
     id: "library-agent",
-    path: "/library/agents/$agentId",
+    path: "/library/agents/$",
     classification: "production",
-    states: [
-      "loading",
-      "ready",
-      "empty",
-      "error",
-      "forbidden",
-      "offline",
-      "long-copy",
-    ],
+    states: ["redirect"],
   },
   {
     id: "library-skill-add",
@@ -1979,10 +1970,13 @@ const filesPathRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+function redirectToLibrary(): never {
+  throw redirect({ href: "/library", replace: true });
+}
+
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library",
-  // `?tab=agents` opens the Agents list; Workflows is the page itself.
   validateSearch: (
     search: Record<string, unknown>,
   ): {
@@ -2009,8 +2003,10 @@ const libraryRoute = createRoute({
       ? { tab: "memory", fact: search.fact }
       : { tab: "memory" };
   },
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
+  beforeLoad: ({ context, location, search }) => {
+    requireSession(context.session, location);
+    if (search.tab === "agents") redirectToLibrary();
+  },
   component: LibraryPage,
   errorComponent: ProtectedRouteError,
 });
@@ -2058,15 +2054,11 @@ const builtInWorkflowRoute = createRoute({
 
 const agentRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/library/agents/$agentId",
-  // `?version=` is the version being viewed.
-  validateSearch: (search: Record<string, unknown>): { version?: string } =>
-    typeof search.version === "string" && isUuid(search.version)
-      ? { version: search.version }
-      : {},
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => <AgentPage agentId={agentRoute.useParams().agentId} />,
+  path: "/library/agents/$",
+  beforeLoad: ({ context, location }) => {
+    requireSession(context.session, location);
+    redirectToLibrary();
+  },
   errorComponent: ProtectedRouteError,
 });
 
