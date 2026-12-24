@@ -597,7 +597,8 @@ export async function main(
       console.warn(JSON.stringify({
         component: "worker-claude-login",
         event: "claude_login_renewal_not_wired",
-        action: "a person has to sign in to Claude again when the login expires",
+        action:
+          "a person has to sign in to Claude again when the login expires",
       }));
     }
     const claudeExecutor = claudeHarness
