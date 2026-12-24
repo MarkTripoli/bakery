@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "c05b428f0a9f970baccb5a36686e03760dbb10a0"
+    "89473869b7e0d166ed7b09066954392f428f54ab"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:67da81c9276502286f3101ee986bec5a00317eb70cd8ff8a1561a798d52878dc",
-  "reason": "Runs merge the target branch before they push, so WorkerResult gains the delivery.merge_target result (#2422). It lands inside the result union and moves the later alternatives by one place, which the position-based check reads as a removed field; no field is removed. Onto main c05b428f. The earlier approval for 9677b716 is displaced.",
+  "reason": "Runs merge the target branch before they push, so WorkerResult gains the delivery.merge_target result (#2422). It lands inside the result union and moves the later alternatives by one place, which the position-based check reads as a removed field; no field is removed. Onto main 89473869. The earlier approval for 9677b716 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
