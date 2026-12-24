@@ -252,7 +252,7 @@ export async function openOutputBinding(
   if (stream.closed) {
     throw await closedStreamConflict(transaction, producer, stream);
   }
-  const old =await loadProducer(transaction, producer.organizationId, stream);
+  const old = await loadProducer(transaction, producer.organizationId, stream);
   if (!old || !matches(old, producer)) {
     const next = BigInt(stream.writer_generation) + 1n;
     if (next >= 9223372036854775807n) {
@@ -309,7 +309,7 @@ async function currentStream(
   if (stream.closed) {
     throw await closedStreamConflict(transaction, producer, stream);
   }
-  const scope =await executionScope(transaction, producer);
+  const scope = await executionScope(transaction, producer);
   const { input: frozenInput, ...metadata } = scope;
   const digest = await outputDigest({ ...metadata, input: frozenInput });
   const stored = (await transaction.query<{ scope_digest: string }>(
