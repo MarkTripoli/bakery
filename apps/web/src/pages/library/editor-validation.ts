@@ -119,11 +119,11 @@ const SENTENCES: Readonly<Record<string, string>> = {
   definition_too_large:
     "This workflow is too large to publish. Delete some steps.",
   agent_binding_action_unknown:
-    "This workflow's agent settings point at something Bakery cannot find. Ask an administrator to check the workflow's agents.",
+    "This workflow's model settings point at something Bakery cannot find. Ask an administrator to check the workflow's models.",
   agent_binding_id_invalid:
-    "This workflow's agent settings point at something Bakery cannot find. Ask an administrator to check the workflow's agents.",
+    "This workflow's model settings point at something Bakery cannot find. Ask an administrator to check the workflow's models.",
   agents_not_object:
-    "This workflow's agent settings point at something Bakery cannot find. Ask an administrator to check the workflow's agents.",
+    "This workflow's model settings point at something Bakery cannot find. Ask an administrator to check the workflow's models.",
   definition_not_object:
     "Bakery cannot read this workflow. Open View as code to see what it holds.",
   workflow_structure_invalid:
@@ -149,7 +149,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
   node_id_invalid:
     "This step's ID cannot be published. Delete this step and add it again.",
   step_binding_override_forbidden:
-    "This step chooses an agent it is not allowed to choose. Delete the step and add it again.",
+    "This step chooses a model it is not allowed to choose. Delete the step and add it again.",
   step_not_object: "Bakery cannot read this step. Delete it and add it again.",
   step_requires_invalid:
     "Bakery cannot read this step. Delete it and add it again.",

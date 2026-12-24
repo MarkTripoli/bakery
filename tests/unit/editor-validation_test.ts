@@ -219,6 +219,24 @@ test("a late answer to an older draft check is ignored, the newest one is kept",
   assertEquals(order.isLatest(newer), true);
 });
 
+test("sentences about a harness and model pair call it a model", () => {
+  const settings =
+    "This workflow's model settings point at something Bakery cannot find. Ask an administrator to check the workflow's models.";
+  for (
+    const code of [
+      "agent_binding_action_unknown",
+      "agent_binding_id_invalid",
+      "agents_not_object",
+    ]
+  ) {
+    assertEquals(problemSentence(code), settings);
+  }
+  assertEquals(
+    problemSentence("step_binding_override_forbidden"),
+    "This step chooses a model it is not allowed to choose. Delete the step and add it again.",
+  );
+});
+
 test("seat workflow codes read as sentences, not the generic fallback", () => {
   const generic = problemSentence("no_such_code");
   for (
