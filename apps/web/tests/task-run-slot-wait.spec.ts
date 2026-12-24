@@ -257,7 +257,7 @@ test("a check held for the machine with the run's commit reads waiting for that 
   );
 });
 
-test("once the slot frees the waiting run reads running",async ({ page }) => {
+test("once the slot frees the waiting run reads running", async ({ page }) => {
   const world = waitingWorld();
   await open(page, world);
   await expect(slotLine(page)).toHaveCount(1);
