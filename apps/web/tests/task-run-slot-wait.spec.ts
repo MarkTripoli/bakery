@@ -242,7 +242,22 @@ test("a run further back in line reads its place", async ({ page }) => {
   );
 });
 
-test("once the slot frees the waiting run reads running", async ({ page }) => {
+test("a check held for the machine with the run's commit reads waiting for that machine", async ({ page }) => {
+  const world = waitingWorld();
+  world.run = runOf({ slotWaitMachine: MACHINE });
+  await open(page, world);
+  await expect(slotLine(page)).toHaveText(
+    "Waiting for Mac mini, the machine that holds this run's commit. The check starts when it can take the job.",
+  );
+  await expect(taskStatus(page, "waitingForSlot").first()).toContainText(
+    "Waiting for Mac mini",
+  );
+  await expect(taskStatus(page, "waitingForSlot").first()).not.toContainText(
+    "slot",
+  );
+});
+
+test("once the slot frees the waiting run reads running",async ({ page }) => {
   const world = waitingWorld();
   await open(page, world);
   await expect(slotLine(page)).toHaveCount(1);
