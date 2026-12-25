@@ -4284,6 +4284,12 @@
           "type": "uuid",
           "required": false,
           "description": "Agent that does the writing work of this run, in place of the repository's or the organization's default for every model step that is not a reviewer. It must be an organization agent that is turned on, has an active version, can run a model with a priced billing route and meets the capabilities every such step requires, otherwise 409 agent_unavailable for the whole run. Omitted keeps the defaults."
+        },
+        {
+          "name": "restartOfRunId",
+          "type": "uuid",
+          "required": false,
+          "description": "Ended run of this task whose stored workflow inputs the new run takes, so that it repeats the same work. The inputs pass the same checks as inputs a caller sends. That run must have used the workflow named by workflowId, and presetId, inputs and inputPaths must be omitted, otherwise 422 not_allowed_with_restart. An unknown run or a run of another task is not found. A run that has not ended (409 restart_run_not_ended), used another workflow (409 restart_run_other_workflow), has no stored inputs (409 restart_inputs_missing) or took inputs from storage paths (409 restart_inputs_from_paths) is refused and nothing starts."
         }
       ],
       "rules": [

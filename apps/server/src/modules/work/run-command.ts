@@ -73,6 +73,7 @@ import {
   resolveInputPaths,
   resolveRunAttachments,
 } from "./run-input-pins.ts";
+import { restartedRunInputs } from "./run-restart-inputs.ts";
 import { requestRunStart } from "./run-start.ts";
 import { resolveRunTarget, withTargetFirst } from "./task-targets.ts";
 import { readRunReferences } from "./task-references.ts";
@@ -1798,6 +1799,13 @@ export async function createRunCommand(
   ) {
     throw unprocessable(["mediaConnectionId"], "media_connection_not_accepted");
   }
+  const restartedInputs = input.restartOfRunId === undefined
+    ? undefined
+    : await restartedRunInputs(transaction, {
+      organizationId,
+      taskId: task.id,
+      request: { ...input, restartOfRunId: input.restartOfRunId },
+    });
   const workflowVersionId = preset
     ? await ensurePresetWorkflowVersion(
       transaction,
@@ -1874,9 +1882,7 @@ export async function createRunCommand(
       ...presetRunInputs(preset, briefed, approvedPlan, gates),
       ...(presetMedia === undefined ? {} : { media: presetMedia }),
     }
-    : input.inputs === undefined
-    ? null
-    : input.inputs;
+    : restartedInputs ?? (input.inputs === undefined ? null : input.inputs);
   validateRunInputs(suppliedInputs);
   // A storage path an input names is resolved now, to the version it points at,
   // and the run keeps that pin; the path stays only as a label.

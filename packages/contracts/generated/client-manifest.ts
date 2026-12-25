@@ -25929,6 +25929,12 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "restartOfRunId": {
+          "description": "Ended run of this task whose stored workflow inputs the new run takes, so that it repeats the same work. The inputs pass the same checks as inputs a caller sends. That run must have used the workflow named by workflowId, and presetId, inputs and inputPaths must be omitted, otherwise 422 not_allowed_with_restart. An unknown run or a run of another task is not found. A run that has not ended (409 restart_run_not_ended), used another workflow (409 restart_run_other_workflow), has no stored inputs (409 restart_inputs_missing) or took inputs from storage paths (409 restart_inputs_from_paths) is refused and nothing starts.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [

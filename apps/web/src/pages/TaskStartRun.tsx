@@ -71,6 +71,12 @@ import {
   repositoryCheckReasonOf,
 } from "./repository-check-reason.tsx";
 import { runOnCurrentProfile } from "./stale-profile-start.ts";
+import {
+  type RestartSettings,
+  type SavedRestart,
+  savedRestartOf,
+  savedRestartRun,
+} from "./saved-restart.ts";
 
 const DEFAULT_PRESET_ID = "fixed-coding";
 const CHECK_RETRY_SECONDS = 15;
@@ -88,14 +94,13 @@ type Phase =
   | "unlisted";
 type RunSubmission = Readonly<{ run: RunCreate; priorRunId?: string | null }>;
 type Sending = Readonly<{ intent: string; submission: RunSubmission }>;
-export type RestartSettings = Readonly<{
-  presetId: string | undefined;
-  budgetLimitUsd: string;
-  agentId?: string;
-  workflowId?: string;
-}>;
 
 const EXPLAINED_REFUSALS = {
+  restart_run_not_ended: "tasks.startRun.refused.restartNotEnded",
+  restart_run_other_workflow: "tasks.startRun.refused.restartOtherWorkflow",
+  restart_inputs_missing: "tasks.startRun.refused.restartInputsMissing",
+  restart_inputs_from_paths: "tasks.startRun.refused.restartInputsFromPaths",
+  input_refused: "tasks.startRun.refused.inputRefused",
   source_policy_changed: "tasks.startRun.refused.sourcePolicyChanged",
   requirements_changed: "tasks.startRun.refused.requirementsChanged",
   preset_digest_mismatch: "tasks.startRun.refused.workflowChanged",
@@ -210,6 +215,9 @@ export function TaskStartRun(
   const [restartHadPreset, setRestartHadPreset] = useState(false);
   const restartTried = useRef(false);
   const preset = offered?.find((item) => item.id === presetId);
+  const saved = savedRestartOf(restart);
+  const savedChosen = saved !== null && presetId === "";
+  const runSelected = savedChosen || preset !== undefined;
   const [budgetAsked, setBudgetAsked] = useState(false);
   const [request, setRequest] = useState("");
   const setupRef = useRef<HTMLDivElement>(null);
@@ -269,7 +277,7 @@ export function TaskStartRun(
   const profileId = task.repositoryProfileId;
   const profileMissing = !repositoryFree && profileId === null;
   const noMachine = useNoMachine();
-  const startable = !spendPending && preset !== undefined && !profileMissing &&
+  const startable = !spendPending && runSelected && !profileMissing &&
     !noMachine;
   const revealed = useRef(false);
   useEffect(() => {
@@ -278,7 +286,7 @@ export function TaskStartRun(
     requestAnimationFrame(revealStartRunSubmit);
   }, [startable, onCancel]);
   const budgetMissing = spendLimited && !validBudget(budget);
-  const blocked = reasons.length > 0 || profileMissing || !preset ||
+  const blocked = reasons.length > 0 || profileMissing || !runSelected ||
     budgetMissing || spendPending || noMachine;
 
   const send = async (current: Sending, replayed = false) => {
@@ -376,9 +384,21 @@ export function TaskStartRun(
     );
   };
 
+  const savedRun = (stopped: SavedRestart) =>
+    savedRestartRun(stopped, {
+      profileId,
+      budgetLimitUsd: budget.trim(),
+      approval: approvalId === undefined ? undefined : {
+        approvalId,
+        ...(planned.workerHostId === undefined
+          ? {}
+          : { workerHostId: planned.workerHostId }),
+      },
+    });
+
   const start = () => {
     if (spendPending) return;
-    if (preset === undefined) return;
+    if (!runSelected) return;
     if (
       phase !== "idle" && phase !== "conflict" && phase !== "error" &&
       phase !== "forbidden" && phase !== "unlisted"
@@ -397,6 +417,8 @@ export function TaskStartRun(
       return;
     }
     if (key === null || blocked) return;
+    if (savedChosen) return void startWith(key, savedRun(saved));
+    if (preset === undefined) return;
     void startWith(key, {
       presetId: preset.id,
       ...(profileId === null
@@ -464,7 +486,7 @@ export function TaskStartRun(
   useEffect(() => {
     if (!restartReady || restartTried.current) return;
     restartTried.current = true;
-    setRestartHadPreset(preset !== undefined);
+    setRestartHadPreset(runSelected);
     const sameSettings = preset !== undefined && !blocked && key !== null &&
       phase === "idle" && (!gated || approvalId !== undefined);
     if (sameSettings) start();
@@ -472,18 +494,10 @@ export function TaskStartRun(
   }, [restartReady]);
   const restartSavedWorkflow = () => {
     if (
-      restart?.workflowId === undefined || restart.presetId !== undefined ||
-      restart.agentId === undefined || key === null || phase !== "idle" ||
-      gated || profileMissing || noMachine
+      saved === null || key === null || phase !== "idle" || gated ||
+      profileMissing || noMachine
     ) return false;
-    void startWith(key, {
-      workflowId: restart.workflowId,
-      ...(profileId === null
-        ? { executionMode: "cloud_only" }
-        : { repositoryProfileId: profileId, executionMode: "repository" }),
-      budgetLimitUsd: restart.budgetLimitUsd,
-      agentId: restart.agentId,
-    });
+    void startWith(key, savedRun(saved));
     return true;
   };
   const restartRefused = restart !== undefined && (restartPrefilled ||
@@ -493,7 +507,9 @@ export function TaskStartRun(
     phase === "unknown" || phase === "notStarted";
   const offer = workflowOffer({
     failed: presets.isError,
-    count: offered?.length,
+    count: offered === undefined
+      ? undefined
+      : offered.length + (saved === null ? 0 : 1),
   });
   const opensOnRun = formShown && composerOpensOn({
         askedToStart: onCancel !== undefined || restart !== undefined,
@@ -622,6 +638,7 @@ export function TaskStartRun(
     return { id: item.id, title: words.title, description: words.description };
   });
   const chosen = items.find((item) => item.id === presetId);
+  const selectedValue = savedChosen ? saved.workflowId : chosen?.id ?? "";
   const budgetError = budgetAsked && budgetMissing
     ? t("tasks.startRun.budgetInvalid")
     : undefined;
@@ -656,14 +673,14 @@ export function TaskStartRun(
           className="rounded-full px-4 pointer-coarse:h-11"
           aria-describedby={reasons.length > 0
             ? setupId
-            : preset === undefined
+            : !runSelected
             ? pickHintId
             : undefined}
           data-start-run="submit"
           aria-busy={phase === "submitting" || phase === "checking" ||
             undefined}
           disabled={phase === "submitting" || phase === "checking" ||
-            spendPending || preset === undefined || profileMissing ||
+            spendPending || !runSelected || profileMissing ||
             noMachine}
           onClick={start}
         >
@@ -726,17 +743,28 @@ export function TaskStartRun(
             aria-describedby={workflowError === undefined
               ? undefined
               : `${fieldId}-workflow`}
-            value={chosen === undefined ? "" : chosen.id}
+            value={selectedValue}
             onChange={(event) =>
-              choose(event.target.value)}
+              choose(
+                event.target.value === saved?.workflowId
+                  ? ""
+                  : event.target.value,
+              )}
           >
-            {chosen === undefined
+            {selectedValue === ""
               ? (
                 <NativeSelectOption disabled value="">
                   {t("tasks.startRun.choose")}
                 </NativeSelectOption>
               )
               : null}
+            {saved === null
+              ? null
+              : (
+                <NativeSelectOption value={saved.workflowId}>
+                  {saved.workflowName ?? t("tasks.startRun.savedWorkflow")}
+                </NativeSelectOption>
+              )}
             {items.map((item) => (
               <NativeSelectOption key={item.id} value={item.id}>
                 {item.title}
@@ -744,7 +772,7 @@ export function TaskStartRun(
             ))}
           </NativeSelect>
         </div>
-        {preset && spendLimited && (
+        {runSelected && spendLimited && (
           <div className="flex min-w-0 flex-col gap-1">
             <label
               htmlFor="start-run-budget"
@@ -776,14 +804,14 @@ export function TaskStartRun(
         className="text-xs text-muted-foreground empty:hidden"
       >
         {workflowError === undefined
-          ? chosen?.description
+          ? savedChosen ? t("tasks.startRun.savedInputs") : chosen?.description
           : (
             <span role="alert" className="text-destructive">
               {workflowError}
             </span>
           )}
       </p>
-      {preset && spendLimited && (
+      {runSelected && spendLimited && (
         <p
           id={`${fieldId}-budget`}
           className="text-xs text-muted-foreground"
@@ -890,33 +918,34 @@ export function TaskStartRun(
           </Notice>
         </div>
       )}
-      {phase !== "unknown" && preset === undefined && (
+      {phase !== "unknown" && !runSelected && (
         <p id={pickHintId} className="text-xs text-muted-foreground">
           {t("tasks.startRun.pickFirst")}
         </p>
       )}
-      <div className="flex flex-col gap-1">
-        <label
-          htmlFor="start-run-request"
-          className="text-xs font-medium text-muted-foreground"
-        >
-          {t("tasks.startRun.request")}
-        </label>
-        <Textarea
-          id="start-run-request"
-          name="request"
-          maxLength={4000}
-          rows={3}
-          aria-describedby={requestHintId}
-          readOnly={phase === "submitting"}
-          value={request}
-          onChange={(event) =>
-            setRequest(event.target.value)}
-        />
-        <p id={requestHintId} className="text-xs text-muted-foreground">
-          {t("tasks.startRun.requestHint")}
-        </p>
-      </div>
+      {savedChosen ? null : (
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="start-run-request"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {t("tasks.startRun.request")}
+          </label>
+          <Textarea
+            id="start-run-request"
+            name="request"
+            maxLength={4000}
+            rows={3}
+            aria-describedby={requestHintId}
+            readOnly={phase === "submitting"}
+            value={request}
+            onChange={(event) => setRequest(event.target.value)}
+          />
+          <p id={requestHintId} className="text-xs text-muted-foreground">
+            {t("tasks.startRun.requestHint")}
+          </p>
+        </div>
+      )}
       <div
         data-slot="start-run-actions"
         className="sticky bottom-0 flex items-center justify-end gap-2 pt-2 [background:linear-gradient(var(--card),var(--card)),var(--background)] sm:absolute sm:right-2.5 sm:bottom-2.5 sm:pt-0 sm:[background:none]"

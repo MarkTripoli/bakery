@@ -19,11 +19,25 @@ const EXPLAINED_ISSUES = new Set([
   "target_needs_approved_publish",
 ]);
 
+const REFUSED_INPUT_ISSUES = new Set([
+  "input_required",
+  "input_unknown",
+  "input_invalid",
+  "inputs_not_object",
+  "inputs_too_large",
+  "input_artifact_version_invalid",
+  "input_artifact_unavailable",
+  "input_artifact_version_not_current",
+  "repository_not_bound_to_task",
+]);
+
 export function admissionRefusal(failure: ApiFailure): RunAdmissionRefusal {
   if (failure.kind !== "problem") return { code: "", title: "" };
   const { code, title, issueCodes } = failure.problem;
   const reason = issueCodes?.find((issue) => EXPLAINED_ISSUES.has(issue)) ??
-    (code === "ARTIFACT_CONTENT_MISMATCH"
+    (issueCodes?.some((issue) => REFUSED_INPUT_ISSUES.has(issue))
+      ? "input_refused"
+      : code === "ARTIFACT_CONTENT_MISMATCH"
       ? "target_damaged"
       : failure.problem.reason);
   return { code, title, ...(reason ? { reason } : {}) };
