@@ -149,7 +149,7 @@ services:
             --host=0.0.0.0 \
             --port=8288 \
             --postgres-uri="postgres://inngest:$$BAKERY_LOCAL_INNGEST_PASSWORD@postgres:5432/inngest" \
-            --redis-uri="redis://:$$BAKERY_LOCAL_REDIS_PASSWORD@redis:6379/0" \
+            --redis-uri="redis://:$$BAKERY_LOCAL_REDIS_PASSWORD@redis:6379/0?write_timeout=70s" \
             --event-key="$$BAKERY_INNGEST_EVENT_KEY" \
             --signing-key="$$BAKERY_INNGEST_SIGNING_KEY" \
             --sdk-url="http://server:8000/api/inngest"

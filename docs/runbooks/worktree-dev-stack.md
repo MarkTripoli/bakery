@@ -196,6 +196,30 @@ If the default Docker socket is denied, look for a rootless engine in the user
 session (`systemctl --user cat <engine>.service`) and set `DOCKER_HOST`; see
 `learnings/ephemeral-worktree-stack.xml`.
 
+### When Redis stalls on a slow disk
+
+A slow disk can stop Redis from answering for several seconds. Inngest then
+exited with `error leasing partition: i/o timeout`, and no workflow step could
+start until it was back (#2442). `infra/compose.yaml` therefore adds
+`write_timeout=70s` to the address Inngest gets in `--redis-uri`, so Inngest
+waits for Redis instead of exiting. 70 seconds is above the longest freeze seen,
+56 seconds. A longer silence can still stop Inngest, and a Redis that has hung
+for good is noticed later than before.
+
+Raising the timeout is the smallest change and keeps what Redis writes to disk
+as it was. The alternatives were not chosen:
+
+- A faster restart: Inngest would still stop.
+- Snapshots only (`--appendonly no`): a Redis crash could lose queued work.
+- No persistence, or `/data` in memory: a normal restart would lose queued runs.
+
+Redis durability is unchanged. A power cut can lose about 1 second of queued
+work, or about 2 seconds or more when the disk is slow, both today and with this
+change. A normal restart loses nothing. The figures are estimates from general
+Redis behaviour with `--appendfsync everysec`, not measurements of this stack.
+
+The production stack does not change.
+
 ### Hosts that restrict user namespaces (Ubuntu 24.04 and later)
 
 When `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` reads `1`, the
