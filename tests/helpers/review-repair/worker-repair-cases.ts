@@ -214,6 +214,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
 ${FAKE_CLAUDE_VERSION_PRELUDE}
 touch '${ranPath}'
 cat > '${promptPath}'
+cat "$CLAUDE_CONFIG_DIR/.credentials.json" > '${aux}/observed-credentials.json'
 ${editScript(behavior, aux)}
 printf '%s\\n' '${CLAUDE_INIT}'
 printf '%s\\n' '${claudeResult(behavior)}'
@@ -227,6 +228,7 @@ exit ${behavior === "edit-then-fail" ? 3 : 0}
         JSON.stringify({
           claudeAiOauth: {
             accessToken: "sk-ant-oat01-REPAIR-0123456789abcdef",
+            refreshToken: "sk-ant-ort01-REPAIR-0123456789abcdef",
           },
         }),
       );
@@ -483,6 +485,28 @@ function inputFor(
 }
 
 export function registerWorkerRepairCases(): void {
+  repairTest("the copy for a claude repair has no refresh token", async () => {
+    const claude = adapters.find((adapter) => adapter.name === "claude")!;
+    await withRepair(
+      claude,
+      "edit",
+      async ({ repository, profile, driver }) => {
+        completed(
+          await driver.executor.execute(
+            repairAssignment(profile, inputFor(repository)),
+            new AbortController().signal,
+          ),
+        );
+        const copied = JSON.parse(
+          await readFile(
+            join(repository.aux, "observed-credentials.json"),
+            "utf8",
+          ),
+        );
+        assertEquals(Object.keys(copied.claudeAiOauth), ["accessToken"]);
+      },
+    );
+  });
   for (const adapter of adapters) {
     repairTest(
       `${adapter.name} repairs an input carrying plan notes and shows them in the prompt`,

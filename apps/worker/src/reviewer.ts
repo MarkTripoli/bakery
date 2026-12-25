@@ -102,6 +102,12 @@ import {
 } from "./model-key.ts";
 import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 import { claudeCredentialSecrets } from "./claude-credentials.ts";
+import {
+  type ClaudeLoginRenewer,
+  ensureClaudeLoginFresh,
+  waitForClaudeLogin,
+} from "./claude-login-renewal.ts";
+import { claudeLoginHold } from "./claude-login-hold.ts";
 import { CREDENTIAL_FAILURE_PATTERN } from "./claude-credential-failure.ts";
 import { recordClaudeRun } from "./measured-usage.ts";
 import {
@@ -216,6 +222,7 @@ export type ReviewerClaudeOptions = {
   readonly authSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
   readonly accountHomes?: AccountHomes;
+  readonly loginRenewer?: ClaudeLoginRenewer;
   /** Pinned `claude` executable; defaults to the operator's PATH. */
   readonly claudeExecutable?: string;
   /** Model selector passed as `--model`. */
@@ -704,6 +711,18 @@ async function executeReview(
       return unavailable(CLI_CREDENTIAL_REASON);
     }
   }
+  if (metered === null) {
+    try {
+      await waitForClaudeLogin(authDir, {
+        timeLimitMs: claude.timeLimitMs ?? limits.timeLimitMs,
+        signal,
+        renewer: claude.loginRenewer,
+        onRefused: claude.onSignInExpired,
+      });
+    } catch {
+      return provenCanceledOutcome();
+    }
+  }
   let credentialSecrets: readonly string[];
   try {
     credentialSecrets = metered?.secrets ?? await claudeCredentialSecrets(
@@ -1161,6 +1180,13 @@ export function createReviewerExecutor(
   // a process, so its answer is kept for a while (shorter after a failure).
   let probe: { readonly runnable: boolean; readonly at: number } | undefined;
   let probeFailures = 0;
+  const loginHold = claudeLoginHold({
+    accountHomes: options.claude.accountHomes,
+    authSourceDir: options.claude.authSourceDir,
+    timeLimitMs: options.claude.timeLimitMs ?? limits.timeLimitMs,
+    renewer: options.claude.loginRenewer,
+    onRefused: options.claude.onSignInExpired,
+  });
   const readinessCheck = async (): Promise<WorkerInventoryCheck> => {
     let result: Readiness = { status: "pass" };
     if (
@@ -1193,6 +1219,8 @@ export function createReviewerExecutor(
       if (!probe.runnable && probeFailures >= limits.probeFailuresToReport) {
         result = { status: "fail", reason: CLI_MISSING_REASON };
       }
+      const held = result.status === "pass" ? await loginHold() : undefined;
+      if (held !== undefined) result = { status: "fail", reason: held };
     }
     return {
       checkId: REVIEWER_CHECK_ID,
@@ -1227,6 +1255,11 @@ export function createReviewerExecutor(
         assignment,
         options.claude.authSourceDir,
       );
+      await ensureClaudeLoginFresh(source, {
+        timeLimitMs: options.claude.timeLimitMs ?? limits.timeLimitMs,
+        signal: new AbortController().signal,
+        renewer: options.claude.loginRenewer,
+      });
       return await claudeCredentialSecrets(
         join(source, CLAUDE_CREDENTIALS_FILE),
       );

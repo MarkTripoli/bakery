@@ -31,7 +31,10 @@ import {
   type ReviewerLimits,
 } from "../../../apps/worker/src/reviewer.ts";
 import { gitText } from "../harness.ts";
-import { SYNTHETIC_CLAUDE_CREDENTIALS } from "../harness-auth.ts";
+import {
+  SYNTHETIC_CLAUDE_CREDENTIALS,
+  SYNTHETIC_CLAUDE_STEP_COPY,
+} from "../harness-auth.ts";
 import {
   extraWorktrees,
   survives,
@@ -638,6 +641,30 @@ export function registerWorkerReviewerCases(): void {
       }
     },
   );
+
+  reviewerTest("the copy for a review has no refresh token", () =>
+    withReview(
+      answer([]),
+      async ({ rig, review }) => {
+        completed(
+          await review.execute(
+            reviewAssignment(rig.repository, rig.profile),
+            new AbortController().signal,
+          ),
+        );
+        assertEquals(
+          await readFile(
+            join(rig.repository.aux, "observed-credentials.json"),
+            "utf8",
+          ),
+          SYNTHETIC_CLAUDE_STEP_COPY,
+        );
+      },
+      {
+        middle:
+          `cat "$CLAUDE_CONFIG_DIR/.credentials.json" > "$AUX/observed-credentials.json"`,
+      },
+    ));
 
   reviewerTest(
     "a finding that carries a credential is never reported",

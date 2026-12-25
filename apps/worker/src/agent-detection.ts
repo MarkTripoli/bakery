@@ -153,7 +153,23 @@ export function emptyAcpProbeDirectory(stateDir: string): string {
   return directory;
 }
 
+export type ClaudeLoginProbe = (
+  folder: string,
+) => Promise<"fresh" | "stale" | "refused">;
+
+type SignInPlan =
+  | Readonly<{ signIn: AgentSignInState }>
+  | Readonly<{ targets: readonly AgentProbeTarget[] | null }>;
+
+function claudeFolderOf(target: AgentProbeTarget): string {
+  const environment: Readonly<Record<string, string | undefined>> =
+    target.environment;
+  return environment.CLAUDE_CONFIG_DIR ??
+    join(environment.HOME ?? target.cwd, ".claude");
+}
+
 export type AgentDetectorOptions = {
+  claudeLogin?: ClaudeLoginProbe;
   targets: readonly AgentProbeTarget[];
   placementTargets?: PlacementSignInTargets;
   credentialFingerprint?: CredentialFingerprint;
@@ -308,6 +324,7 @@ export class AgentDetector {
   readonly #run: AgentProgramRunner;
   readonly #placementTargets: PlacementSignInTargets;
   readonly #credentialFingerprint: CredentialFingerprint;
+  readonly #claudeLogin: ClaudeLoginProbe | undefined;
   readonly #realSignInRun: AgentProgramRunner;
   readonly #rejected = new Map<CodingAgentKey, RejectedCredential>();
   readonly #probes = new Map<CodingAgentKey, HarnessProbe>();
@@ -332,6 +349,7 @@ export class AgentDetector {
     this.#run = options.run ?? runAgentProgram;
     this.#placementTargets = options.placementTargets ?? (() => null);
     this.#credentialFingerprint = options.credentialFingerprint ?? (() => null);
+    this.#claudeLogin = options.claudeLogin;
     this.#realSignInRun = options.realSignInRun ?? runRealSignInCheck;
     this.#isBusy = options.isBusy ?? (() => false);
     this.#now = options.now ?? (() => new Date());
@@ -397,6 +415,7 @@ export class AgentDetector {
   async #credentialStillRejected(
     target: AgentProbeTarget,
     agentKey: CodingAgentKey,
+    placements: readonly AgentProbeTarget[] | null,
   ): Promise<boolean> {
     const rejected = this.#rejected.get(agentKey);
     if (rejected === undefined) return false;
@@ -408,7 +427,7 @@ export class AgentDetector {
     if (now - rejected.checkedAt < REAL_SIGN_IN_CHECK_INTERVAL_MS) return true;
     if (this.#isBusy()) return true;
     rejected.checkedAt = now;
-    if (await this.#realSignInPasses(target, agentKey)) {
+    if (await this.#realSignInPasses(target, placements)) {
       this.#rejected.delete(agentKey);
       this.#probes.set(agentKey, { state: "signed_in", checkedAt: now });
       return false;
@@ -418,11 +437,10 @@ export class AgentDetector {
 
   async #realSignInResults(
     target: AgentProbeTarget,
-    agentKey: CodingAgentKey,
+    placements: readonly AgentProbeTarget[] | null,
   ): Promise<AgentProgramResult[]> {
-    const targets = this.#placementTargets(agentKey) ?? [target];
     return await Promise.all(
-      targets.map((candidate) =>
+      (placements ?? [target]).map((candidate) =>
         this.#realSignInRun(
           candidate,
           REAL_SIGN_IN_CHECK_ARGS,
@@ -435,9 +453,9 @@ export class AgentDetector {
 
   async #realSignInPasses(
     target: AgentProbeTarget,
-    agentKey: CodingAgentKey,
+    placements: readonly AgentProbeTarget[] | null,
   ): Promise<boolean> {
-    return (await this.#realSignInResults(target, agentKey)).some(
+    return (await this.#realSignInResults(target, placements)).some(
       realSignInPassed,
     );
   }
@@ -445,6 +463,7 @@ export class AgentDetector {
   async #probeSignedIn(
     target: AgentProbeTarget,
     agentKey: CodingAgentKey,
+    placements: readonly AgentProbeTarget[] | null,
   ): Promise<AgentSignInState> {
     const last = this.#probes.get(agentKey);
     if (this.#isBusy()) return last?.state ?? "signed_in";
@@ -454,7 +473,7 @@ export class AgentDetector {
     ) {
       return last.state;
     }
-    const results = await this.#realSignInResults(target, agentKey);
+    const results = await this.#realSignInResults(target, placements);
     if (results.every((result) => result.kind === "missing")) {
       return "signed_in";
     }
@@ -471,9 +490,8 @@ export class AgentDetector {
   async #statusSignIn(
     target: AgentProbeTarget,
     args: readonly string[],
-    agentKey: CodingAgentKey,
+    placements: readonly AgentProbeTarget[] | null,
   ): Promise<AgentSignInState> {
-    const placements = this.#placementTargets(agentKey);
     if (placements === null) {
       return signInFrom(
         await this.#run(target, args, false, this.#stopped.signal),
@@ -622,13 +640,41 @@ export class AgentDetector {
     if (!isCodingAgentKey(target.agentKey)) return "unknown";
     const args = SIGN_IN_STATUS_ARGS[target.agentKey];
     if (args === null) return "unknown";
-    if (await this.#credentialStillRejected(target, target.agentKey)) {
-      return "signed_out";
-    }
-    const status = await this.#statusSignIn(target, args, target.agentKey);
+    const plan = await this.#signInPlan(target, target.agentKey);
+    if ("signIn" in plan) return plan.signIn;
+    const { targets } = plan;
+    if (
+      await this.#credentialStillRejected(target, target.agentKey, targets)
+    ) return "signed_out";
+    const status = await this.#statusSignIn(target, args, targets);
     if (status !== "signed_in" || !PROBED_AGENT_KEYS.has(target.agentKey)) {
       return status;
     }
-    return await this.#probeSignedIn(target, target.agentKey);
+    return await this.#probeSignedIn(target, target.agentKey, targets);
+  }
+
+  async #signInPlan(
+    target: AgentProbeTarget,
+    agentKey: CodingAgentKey,
+  ): Promise<SignInPlan> {
+    const placements = this.#placementTargets(agentKey);
+    const probe = this.#claudeLogin;
+    const candidates = placements ?? [target];
+    if (
+      agentKey !== "claude_code" || probe === undefined ||
+      candidates.length === 0
+    ) return { targets: placements };
+    const states = await Promise.all(
+      candidates.map((candidate) => probe(claudeFolderOf(candidate))),
+    );
+    const usable = candidates.filter((_, index) => states[index] === "fresh");
+    if (usable.length > 0) {
+      return { targets: placements === null ? null : usable };
+    }
+    if (states.every((state) => state === "refused")) {
+      return { signIn: "signed_out" };
+    }
+    const last = this.#detected.find((agent) => agent.agentKey === agentKey);
+    return { signIn: last?.signIn ?? "unknown" };
   }
 }

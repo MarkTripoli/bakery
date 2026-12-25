@@ -34,6 +34,7 @@ export type ClaudeStructuredCallOptions = Pick<
   ClaudeHarnessOptions,
   | "authSourceDir"
   | "accountHomeFor"
+  | "loginRenewer"
   | "claudeExecutable"
   | "model"
   | "stateDir"
@@ -143,10 +144,17 @@ export async function runClaudeStructuredCall(
         if (!source) {
           throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
         }
-        await prepareClaudeAuth(source, config.path);
+        await prepareClaudeAuth(source, config.path, {
+          timeLimitMs: request.timeLimitMs,
+          signal: request.signal,
+          renewer: options.loginRenewer,
+          onRefused: options.onSignInExpired,
+        });
       }
     } catch {
-      return { kind: "credential_unavailable" };
+      return {
+        kind: request.signal.aborted ? "canceled" : "credential_unavailable",
+      };
     }
     const model = request.model ?? claudeModelFor(assignment, options.model);
     const parser = new ClaudeStreamParser(options.eventRecorder);

@@ -2,6 +2,7 @@ import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   readWorkerConfig,
   readWorkerEnvironment,
+  readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
 import process from "node:process";
@@ -74,6 +75,28 @@ for (const prefix of HARNESS_PREFIXES) {
     });
   });
 }
+
+test("the worker may write the Claude login folder so a renewal can be saved", () => {
+  const claude = {
+    ...workerBase,
+    HOME: "/home/bakery",
+    BAKERY_CLAUDE_HARNESS: "1",
+    BAKERY_CLAUDE_HARNESS_REPOSITORY: "/tmp/bakery-harness-repo",
+  };
+  const writable = (env: Record<string, string>) =>
+    readWorkerLaunchPermissions(env, "/srv/bakery").write;
+  assertEquals(writable(claude).includes("/home/bakery/.claude"), true);
+  assertEquals(
+    writable({ ...claude, BAKERY_CLAUDE_AUTH_SOURCE_DIR: "/srv/claude" })
+      .includes("/srv/claude"),
+    true,
+  );
+  assertEquals(
+    writable({ ...workerBase, HOME: "/home/bakery" })
+      .includes("/home/bakery/.claude"),
+    false,
+  );
+});
 
 test("an invalid claude model pin set in the process environment faults instead of being dropped", () => {
   withProcessEnvironment({

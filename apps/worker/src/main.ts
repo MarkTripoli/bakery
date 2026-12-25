@@ -16,6 +16,7 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
+import { claudeLoginForProbe } from "./claude-login-renewal.ts";
 import { SignInAttempts } from "./sign-in-attempts.ts";
 import { SignInSupport } from "./sign-in-login.ts";
 import { integrationDatabaseProviderFrom } from "./integration-database.ts";
@@ -631,6 +632,14 @@ export async function main(
       stdioWorkDir: config.mcpStdioWorkDir,
       sessionServerUrl: config.serverUrl,
     });
+    if (claudeHarness) {
+      console.warn(JSON.stringify({
+        component: "worker-claude-login",
+        event: "claude_login_renewal_not_wired",
+        action:
+          "a person has to sign in to Claude again when the login expires",
+      }));
+    }
     const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
@@ -795,6 +804,7 @@ export async function main(
     const signInSupport = new SignInSupport();
     const agentDetection = new AgentDetector({
       targets: probeTargets,
+      claudeLogin: (folder) => claudeLoginForProbe(folder),
       remoteLogin: (target) => signInSupport.of(target),
       isBusy: () =>
         codingHarnesses.some((harness) =>
