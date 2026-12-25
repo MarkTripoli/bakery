@@ -373,7 +373,7 @@ test("a replayed link report is answered once and a changed one is refused", () 
       signIn.authAttemptId,
       { ...body, link: "https://claude.ai/oauth/authorize?state=second" },
     );
-    assertEquals(changed.status, 409);
+    assertEquals(changed.status, 422);
   }));
 
 function inventoryBody(
