@@ -158,7 +158,7 @@ const PI_AUTH_FILE = "auth.json";
 const PI_MODELS_FILE = "models.json";
 const PI_STOP_GRACE_MS = 1_000;
 const PI_COMMAND_WAIT_MS = 750;
-const PI_START_WAIT_MS = 5_000;
+const PI_START_WAIT_MS = 30_000;
 const PI_VERSION_WAIT_MS = 2_000;
 const PI_TOOLS = "read,edit,write,grep,find,ls";
 

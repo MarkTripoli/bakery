@@ -811,7 +811,7 @@ export async function assertCompletedConformance(
   run: ConformanceRun,
 ): Promise<void> {
   const { outcome, adapter } = run;
-  assertEquals(outcome.status, "completed");
+  assertEquals(outcome.status, "completed", JSON.stringify(outcome));
   if (outcome.status !== "completed") throw new Error("unreachable");
   assertFalse("usage" in outcome, "no usage receipt may be invented");
   const result = workerActionOutputSchema("harness.implement").parse(
