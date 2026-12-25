@@ -4,6 +4,7 @@ import {
   type ClaudeLoginState,
   ensureClaudeLoginFresh,
 } from "./claude-login-renewal.ts";
+import { claudeCliRenewer } from "./claude-login-renewer.ts";
 import { FREEFORM_MAX_TIMEOUT_MS } from "./harness-freeform.ts";
 
 const EXIT_FRESH = 0;
@@ -25,11 +26,6 @@ const OUTCOMES: Readonly<Record<ClaudeLoginState, Outcome>> = {
   short: { exitCode: EXIT_TRY_LATER, event: "claude_login_too_short" },
 };
 
-const NOT_WIRED: Outcome = {
-  exitCode: EXIT_TRY_LATER,
-  event: "claude_login_renewal_not_wired",
-};
-
 const USAGE: Outcome = {
   exitCode: EXIT_USAGE,
   event: "usage: renew-claude-login <folder> [--step-minutes <minutes>]",
@@ -47,7 +43,7 @@ function stepTimeLimitMs(options: readonly string[]): number | undefined {
 
 export async function renewClaudeLogin(
   argv: readonly string[],
-  renewer?: ClaudeLoginRenewer,
+  renewer: ClaudeLoginRenewer,
 ): Promise<Outcome> {
   const [folder, ...options] = argv;
   const timeLimitMs = stepTimeLimitMs(options);
@@ -59,13 +55,16 @@ export async function renewClaudeLogin(
     signal: new AbortController().signal,
     renewer,
   });
-  return state === "stale" && renewer === undefined
-    ? NOT_WIRED
-    : OUTCOMES[state];
+  return OUTCOMES[state];
 }
 
 if (import.meta.main) {
-  const { exitCode, event } = await renewClaudeLogin(process.argv.slice(2));
+  const executable =
+    process.env.BAKERY_CLAUDE_HARNESS_EXECUTABLE?.trim() || "claude";
+  const { exitCode, event } = await renewClaudeLogin(
+    process.argv.slice(2),
+    claudeCliRenewer(executable),
+  );
   process.stdout.write(
     `${JSON.stringify({ component: "renew-claude-login", event })}\n`,
   );

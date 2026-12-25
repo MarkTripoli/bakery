@@ -16,10 +16,11 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   CLAUDE_CREDENTIALS_FILE,
+  CLAUDE_SIGN_IN_KEY,
   claudeSignInPart,
 } from "./claude-credentials.ts";
 import { readHarnessCredentialFile } from "./harness-common.ts";
-import { lockExclusiveWithin } from "./os-file-lock.ts";
+import { lockExclusiveWithin, tryLockExclusive } from "./os-file-lock.ts";
 
 const EXPIRY_MARGIN_MS = 10 * 60_000;
 const RENEWAL_TIME_LIMIT_MS = 90_000;
@@ -29,7 +30,7 @@ const FIRST_BACKOFF_MS = 30_000;
 const LONGEST_BACKOFF_MS = 5 * 60_000;
 const REFUSAL_RECHECK_MS = 30 * 60_000;
 const LOCK_FILE = ".bakery-renew.lock";
-const STAGING_FOLDER = ".bakery-renew-staging";
+export const CLAUDE_LOGIN_STAGING_FOLDER = ".bakery-renew-staging";
 const STARTED_FROM_FILE = "started-from";
 const REFUSED_FILE = ".bakery-renew-refused";
 const SHORT_FILE = ".bakery-renew-short";
@@ -43,15 +44,13 @@ export type ClaudeLoginState =
   | "short"
   | "absent";
 
-export type ClaudeLoginRenewalResult = "completed" | "refused" | "unreachable";
-
 export type ClaudeLoginRenewer = (
   renewal: Readonly<{
     folder: string;
     lockDescriptor: number;
     signal: AbortSignal;
   }>,
-) => Promise<ClaudeLoginRenewalResult>;
+) => Promise<void>;
 
 export type ClaudeLoginNeed = Readonly<{
   timeLimitMs: number;
@@ -67,14 +66,19 @@ type JsonRecord = Record<string, unknown>;
 
 type Login = Readonly<{ document: JsonRecord; signIn: JsonRecord }>;
 
-type Renewal = Readonly<{
+type Save = Readonly<{
   folder: string;
-  neededMs: number;
-  signal: AbortSignal;
-  renewer: ClaudeLoginRenewer;
   beforeRename: (() => void | Promise<void>) | undefined;
   now: () => number;
 }>;
+
+type Renewal =
+  & Save
+  & Readonly<{
+    neededMs: number;
+    signal: AbortSignal;
+    renewer: ClaudeLoginRenewer;
+  }>;
 
 const queues = new Map<string, Promise<unknown>>();
 const backoffs = new Map<string, { until: number; delayMs: number }>();
@@ -85,9 +89,11 @@ export async function ensureClaudeLoginFresh(
 ): Promise<ClaudeLoginState> {
   const now = need.now ?? Date.now;
   const neededMs = need.timeLimitMs + EXPIRY_MARGIN_MS;
+  await recoverClaudeLogin(sourceFolder, need);
   const login = await readLogin(sourceFolder);
   if (login === undefined) return "absent";
   if (lastsFor(login, neededMs, now())) return "fresh";
+  if (!canBeRenewed(login)) return "refused";
   const blocked = await blockedState(sourceFolder, login, now());
   if (blocked !== undefined) return blocked;
   const { renewer, signal, beforeRename } = need;
@@ -107,6 +113,32 @@ export async function ensureClaudeLoginFresh(
     return await oneAtATime(folder, () => renewUnderLock(renewal));
   } catch {
     return "stale";
+  }
+}
+
+export async function recoverClaudeLogin(
+  sourceFolder: string,
+  need: Pick<ClaudeLoginNeed, "now" | "beforeRename"> = {},
+): Promise<void> {
+  if (process.platform !== "linux") return;
+  try {
+    const folder = await realpath(sourceFolder);
+    await lstat(join(folder, CLAUDE_LOGIN_STAGING_FOLDER));
+    if (!await canSaveInto(folder)) return;
+    const lock = await openLock(folder);
+    try {
+      if (await tryLockExclusive(lock)) {
+        await recoverStagedLogin({
+          folder,
+          beforeRename: need.beforeRename,
+          now: need.now ?? Date.now,
+        });
+      }
+    } finally {
+      await lock.close();
+    }
+  } catch {
+    return;
   }
 }
 
@@ -164,18 +196,14 @@ function oneAtATime<T>(key: string, work: () => Promise<T>): Promise<T> {
 async function renewUnderLock(renewal: Renewal): Promise<ClaudeLoginState> {
   const { folder, neededMs, now } = renewal;
   if (!await canSaveInto(folder)) return "stale";
-  const lock = await open(
-    join(folder, LOCK_FILE),
-    constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW,
-    0o600,
-  );
+  const lock = await openLock(folder);
   try {
     if (!await lockUnlessAborted(lock, renewal.signal)) return "stale";
     await recoverStagedLogin(renewal);
     const login = await readLogin(folder);
     if (login === undefined) return "stale";
     if (lastsFor(login, neededMs, now())) return "fresh";
-    if (typeof login.signIn.refreshToken !== "string") return "stale";
+    if (!canBeRenewed(login)) return "refused";
     const blocked = await blockedState(folder, login, now());
     if (blocked !== undefined) return blocked;
     if (now() < (backoffs.get(folder)?.until ?? 0)) return "unreachable";
@@ -183,6 +211,14 @@ async function renewUnderLock(renewal: Renewal): Promise<ClaudeLoginState> {
   } finally {
     await lock.close();
   }
+}
+
+function openLock(folder: string): Promise<FileHandle> {
+  return open(
+    join(folder, LOCK_FILE),
+    constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW,
+    0o600,
+  );
 }
 
 async function canSaveInto(folder: string): Promise<boolean> {
@@ -212,14 +248,21 @@ async function lockUnlessAborted(
   return false;
 }
 
-async function recoverStagedLogin(renewal: Renewal): Promise<void> {
-  const staging = join(renewal.folder, STAGING_FOLDER);
-  const startedFrom = await readFile(join(staging, STARTED_FROM_FILE), "utf8")
-    .catch(() => undefined);
-  if (startedFrom !== undefined) {
-    await saveStagedLogin(renewal, startedFrom);
-  }
-  await rm(staging, { recursive: true, force: true });
+async function recoverStagedLogin(save: Save): Promise<void> {
+  const startedFrom = await readFile(
+    join(save.folder, CLAUDE_LOGIN_STAGING_FOLDER, STARTED_FROM_FILE),
+    "utf8",
+  ).catch(() => undefined);
+  if (startedFrom !== undefined) await saveStagedLogin(save, startedFrom);
+  await removeStagedLogin(save.folder);
+}
+
+async function removeStagedLogin(folder: string): Promise<void> {
+  const staging = join(folder, CLAUDE_LOGIN_STAGING_FOLDER);
+  const staged = await readLogin(staging);
+  const onlyCopy = staged !== undefined && isRenewedLogin(staged.signIn) &&
+    await readLogin(folder) === undefined;
+  if (!onlyCopy) await rm(staging, { recursive: true, force: true });
 }
 
 async function renewInStaging(
@@ -228,7 +271,7 @@ async function renewInStaging(
   lockDescriptor: number,
 ): Promise<ClaudeLoginState> {
   const { folder, neededMs, now } = renewal;
-  const staging = join(folder, STAGING_FOLDER);
+  const staging = join(folder, CLAUDE_LOGIN_STAGING_FOLDER);
   const startedFrom = tokenDigest(login.signIn.refreshToken);
   await mkdir(staging, { mode: 0o700 });
   await writeFile(join(staging, STARTED_FROM_FILE), startedFrom, {
@@ -236,25 +279,29 @@ async function renewInStaging(
   });
   await writeFile(
     join(staging, CLAUDE_CREDENTIALS_FILE),
-    JSON.stringify({ claudeAiOauth: { ...login.signIn, expiresAt: 0 } }),
+    JSON.stringify({
+      [CLAUDE_SIGN_IN_KEY]: { ...login.signIn, expiresAt: 0 },
+    }),
     { mode: 0o600 },
   );
-  const result = await renewal.renewer({
+  await renewal.renewer({
     folder: staging,
     lockDescriptor,
     signal: AbortSignal.timeout(RENEWAL_TIME_LIMIT_MS),
-  }).catch(() => "unreachable" as const);
-  await saveStagedLogin(renewal, startedFrom);
-  await rm(staging, { recursive: true, force: true });
+  }).catch(() => undefined);
+  const refused = hasEmptiedTokens(await readLogin(staging));
+  const saved = await saveStagedLogin(renewal, startedFrom);
+  await removeStagedLogin(folder);
   const current = await readLogin(folder);
   if (current === undefined) return "stale";
-  if (tokenDigest(current.signIn.refreshToken) !== startedFrom) {
+  if (saved || tokenDigest(current.signIn.refreshToken) !== startedFrom) {
     backoffs.delete(folder);
     if (lastsFor(current, neededMs, now())) return "fresh";
+    if (!saved) return "stale";
     await recordMarker(folder, SHORT_FILE, now());
     return "short";
   }
-  if (result === "refused") {
+  if (refused) {
     await recordMarker(folder, REFUSED_FILE, now());
     return "refused";
   }
@@ -263,36 +310,59 @@ async function renewInStaging(
 }
 
 async function saveStagedLogin(
-  renewal: Renewal,
+  save: Save,
   startedFrom: string,
-): Promise<void> {
-  const staged = await readLogin(join(renewal.folder, STAGING_FOLDER));
-  const current = await readLogin(renewal.folder);
+): Promise<boolean> {
+  const staged = await readLogin(
+    join(save.folder, CLAUDE_LOGIN_STAGING_FOLDER),
+  );
+  const current = await readLogin(save.folder);
   if (
     staged === undefined || current === undefined ||
     tokenDigest(current.signIn.refreshToken) !== startedFrom ||
-    !isRenewalOf(staged.signIn, current.signIn)
-  ) return;
-  await replaceCredentials(renewal, {
+    !isNewerLogin(staged.signIn, current.signIn, save.now())
+  ) return false;
+  await replaceCredentials(save, {
     ...current.document,
-    claudeAiOauth: { ...current.signIn, ...staged.signIn },
+    [CLAUDE_SIGN_IN_KEY]: { ...current.signIn, ...staged.signIn },
   });
-  await rm(join(renewal.folder, REFUSED_FILE), { force: true });
+  await rm(join(save.folder, REFUSED_FILE), { force: true });
+  return true;
 }
 
-function isRenewalOf(staged: JsonRecord, current: JsonRecord): boolean {
-  return typeof staged.accessToken === "string" && staged.accessToken !== "" &&
-    typeof staged.refreshToken === "string" && staged.refreshToken !== "" &&
-    staged.accessToken !== current.accessToken &&
-    typeof staged.expiresAt === "number" &&
-    staged.expiresAt > Number(current.expiresAt);
+function isToken(value: unknown): boolean {
+  return typeof value === "string" && value !== "";
+}
+
+function canBeRenewed(login: Login): boolean {
+  return isToken(login.signIn.refreshToken);
+}
+
+function hasEmptiedTokens(login: Login | undefined): boolean {
+  return login?.signIn.accessToken === "" && login.signIn.refreshToken === "";
+}
+
+function isRenewedLogin(signIn: JsonRecord): boolean {
+  return isToken(signIn.accessToken) && isToken(signIn.refreshToken) &&
+    Number(signIn.expiresAt) > 0;
+}
+
+function isNewerLogin(
+  staged: JsonRecord,
+  current: JsonRecord,
+  now: number,
+): boolean {
+  if (!isRenewedLogin(staged)) return false;
+  if (staged.refreshToken !== current.refreshToken) return true;
+  return staged.accessToken !== current.accessToken &&
+    Number(staged.expiresAt) > now;
 }
 
 async function replaceCredentials(
-  renewal: Renewal,
+  save: Save,
   document: JsonRecord,
 ): Promise<void> {
-  const { folder, beforeRename } = renewal;
+  const { folder, beforeRename } = save;
   const beside = join(folder, `${CLAUDE_CREDENTIALS_FILE}.${randomUUID()}.tmp`);
   try {
     const file = await open(beside, "wx", 0o600);

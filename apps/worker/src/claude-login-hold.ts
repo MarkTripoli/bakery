@@ -8,7 +8,7 @@ import type { AccountHomes } from "./model-key.ts";
 export const CLAUDE_LOGIN_STALE_REASON =
   "The Claude login on this machine expires too soon to start a step. Renew it or sign Claude in again.";
 export const CLAUDE_LOGIN_REFUSED_REASON =
-  "Claude refused to renew this machine's login. Sign Claude in on this machine.";
+  "This machine's Claude login cannot be renewed. Sign Claude in on this machine.";
 export const CLAUDE_LOGIN_SHORT_REASON =
   "The renewed Claude login lasts less than the longest step on this machine.";
 

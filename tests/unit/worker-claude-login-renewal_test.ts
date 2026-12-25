@@ -1,13 +1,25 @@
-import { assertEquals } from "../helpers/assert.ts";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { execFile, spawn } from "node:child_process";
-import { chmod, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
+import process from "node:process";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { prepareClaudeAuth } from "../../apps/worker/src/claude-harness.ts";
 import {
   type ClaudeLoginNeed,
   ensureClaudeLoginFresh,
+  recoverClaudeLogin,
 } from "../../apps/worker/src/claude-login-renewal.ts";
+import { CLAUDE_RENEWAL_NETWORK_SETTINGS } from "../../apps/worker/src/claude-login-renewer.ts";
 import { runClaudeStructuredCall } from "../../apps/worker/src/claude-structured-call.ts";
 import {
   type FakeClaudeLogin,
@@ -27,15 +39,21 @@ async function withDirectory(
   }
 }
 
-function runCli(executable: string, configDirectory: string): Promise<boolean> {
-  return new Promise((resolve) => {
+function runCli(executable: string, configDirectory: string): Promise<string> {
+  return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
-      [executable],
+      [executable, "auth", "status"],
       { env: { CLAUDE_CONFIG_DIR: configDirectory } },
-      (error) => resolve(error === null),
+      (error, stdout) => error === null ? resolve(stdout) : reject(error),
     );
   });
+}
+
+function separateFolderLeft(source: string): Promise<boolean> {
+  return readdir(source).then((names) =>
+    names.includes(".bakery-renew-staging")
+  );
 }
 
 async function withExpiredLogin(
@@ -296,12 +314,157 @@ test("the fake login service retires a refresh token once it is used", async () 
     const source = join(directory, "source");
     await login.signIn(source, Date.now() - 1_000);
     const stale = await readFile(join(source, ".credentials.json"), "utf8");
-    assertEquals(await runCli(login.executable, source), true);
+    await runCli(login.executable, source);
     assertEquals(await login.accepts(source), true);
     await writeFile(join(source, ".credentials.json"), stale);
     assertEquals(await login.accepts(source), false);
-    assertEquals(await runCli(login.executable, source), false);
+    assertEquals(
+      JSON.parse(await runCli(login.executable, source)).loggedIn,
+      true,
+    );
+    const emptied = JSON.parse(await credentials(source)).claudeAiOauth;
+    assertEquals([emptied.accessToken, emptied.refreshToken], ["", ""]);
     assertEquals(await login.renewals(), 1);
+  });
+});
+
+test("a renewed login is saved for its owner only and nothing is left over", async () => {
+  await withExpiredLogin(async (login, source) => {
+    assertEquals(await ensureClaudeLoginFresh(source, need(login)), "fresh");
+    const info = await stat(join(source, ".credentials.json"));
+    assertEquals(info.mode & 0o777, 0o600);
+    assertEquals(await login.accepts(source), true);
+    assertEquals(await separateFolderLeft(source), false);
+  });
+});
+
+test("a new access token with the same refresh token counts as renewed", async () => {
+  await withExpiredLogin(async (login, source) => {
+    await login.keepRefreshToken();
+    const before = JSON.parse(await credentials(source)).claudeAiOauth;
+    assertEquals(await ensureClaudeLoginFresh(source, need(login)), "fresh");
+    const after = JSON.parse(await credentials(source)).claudeAiOauth;
+    assertEquals(after.refreshToken, before.refreshToken);
+    assertEquals(after.accessToken === before.accessToken, false);
+  });
+});
+
+test("the next start saves a renewal the last worker did not save", async () => {
+  await withExpiredLogin(async (login, source) => {
+    await killWhileHoldingTheLock(
+      source,
+      login.executable,
+      "hang-after-renewal",
+    );
+    await recoverClaudeLogin(source);
+    assertEquals(await login.accepts(source), true);
+    assertEquals(await separateFolderLeft(source), false);
+    assertEquals(await login.renewals(), 1);
+  });
+});
+
+test("an unsaved renewal is kept while the login file cannot be read", async () => {
+  await withExpiredLogin(async (login, source) => {
+    await killWhileHoldingTheLock(
+      source,
+      login.executable,
+      "hang-after-renewal",
+    );
+    const before = await credentials(source);
+    await writeFile(join(source, ".credentials.json"), "not json");
+    await recoverClaudeLogin(source);
+    assertEquals(await separateFolderLeft(source), true);
+    await writeFile(join(source, ".credentials.json"), before);
+    await recoverClaudeLogin(source);
+    assertEquals(await login.accepts(source), true);
+    assertEquals(await separateFolderLeft(source), false);
+  });
+});
+
+test("the CLI runs only on the separate folder, without keys or tokens", async () => {
+  await withExpiredLogin(async (login, source) => {
+    const planted = {
+      ANTHROPIC_API_KEY: "sk-ant-api03-SYNTHETIC",
+      ANTHROPIC_AUTH_TOKEN: "SYNTHETIC-AUTH-TOKEN",
+      CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-SYNTHETIC",
+      HTTPS_PROXY: "http://127.0.0.1:9",
+    };
+    const previous = Object.keys(planted).map((name) =>
+      [name, process.env[name]] as const
+    );
+    Object.assign(process.env, planted);
+    try {
+      assertEquals(await ensureClaudeLoginFresh(source, need(login)), "fresh");
+    } finally {
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+    const [call] = await login.calls();
+    const separate = join(await realpath(source), ".bakery-renew-staging");
+    assertEquals(call!.args, ["auth", "status"]);
+    assertEquals(call!.environment.CLAUDE_CONFIG_DIR, separate);
+    assertEquals(call!.environment.HOME, join(separate, "home"));
+    assertEquals(call!.environment.DISABLE_AUTOUPDATER, "1");
+    assertEquals(call!.environment.HTTPS_PROXY, planted.HTTPS_PROXY);
+    const allowed = new Set<string>([
+      ...CLAUDE_RENEWAL_NETWORK_SETTINGS,
+      "PATH",
+      "HOME",
+      "CLAUDE_CONFIG_DIR",
+      "DISABLE_AUTOUPDATER",
+    ]);
+    assertEquals(
+      Object.keys(call!.environment).filter((name) => !allowed.has(name)),
+      [],
+    );
+  });
+});
+
+test("the CLI never runs on the login folder or without the separate folder", async () => {
+  await withExpiredLogin(async (login, source) => {
+    for (const folder of [source, join(source, ".bakery-renew-staging")]) {
+      await assertRejects(() =>
+        login.renew({
+          folder,
+          lockDescriptor: 0,
+          signal: new AbortController().signal,
+        })
+      );
+    }
+    assertEquals(await login.calls(), []);
+  });
+});
+
+async function stillRunning(pid: number): Promise<boolean> {
+  const status = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "");
+  return status !== "" && !/\) [ZX] /.test(status);
+}
+
+test("a CLI that hangs is stopped with its child processes", async () => {
+  await withExpiredLogin(async (login, source) => {
+    await login.hang();
+    const stop = new AbortController();
+    const running = ensureClaudeLoginFresh(
+      source,
+      need(login, {
+        renewer: (renewal) =>
+          login.renew({ ...renewal, signal: stop.signal }),
+      }),
+    );
+    let child = await login.hungChild();
+    for (let tries = 0; !child && tries < 500; tries += 1) {
+      await delay(10);
+      child = await login.hungChild();
+    }
+    assertEquals(await stillRunning(child!), true);
+    stop.abort();
+    assertEquals(await running, "unreachable");
+    for (let tries = 0; await stillRunning(child!) && tries < 500; tries += 1) {
+      await delay(10);
+    }
+    assertEquals(await stillRunning(child!), false);
   });
 });
 

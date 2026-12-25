@@ -19,6 +19,7 @@ export type CommandOptions = Readonly<{
   uid?: number;
   gid?: number;
   detached?: boolean;
+  inheritDescriptor?: number;
 }>;
 
 export type CommandStatus = Readonly<{
@@ -220,7 +221,14 @@ function started(
     {
       cwd,
       env,
-      stdio: [stdioOf(stdin), stdioOf(stdout), stdioOf(stderr)],
+      stdio: [
+        stdioOf(stdin),
+        stdioOf(stdout),
+        stdioOf(stderr),
+        ...(options.inheritDescriptor === undefined
+          ? []
+          : [options.inheritDescriptor]),
+      ],
       uid: options.uid,
       gid: options.gid,
       detached: options.detached ?? false,

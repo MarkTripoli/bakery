@@ -7,7 +7,7 @@ import {
 } from "./harness-common.ts";
 
 export const CLAUDE_CREDENTIALS_FILE = ".credentials.json";
-const CLAUDE_SIGN_IN_KEY = "claudeAiOauth";
+export const CLAUDE_SIGN_IN_KEY = "claudeAiOauth";
 
 type JsonRecord = Record<string, unknown>;
 

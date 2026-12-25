@@ -1039,20 +1039,30 @@ own page with the credential written straight into the folder; the attempt
 record never holds a subscription credential. Only the person who will own the
 account can create its auth attempt.
 
-The worker does not yet renew a Claude login, and the private sign-in copy a
-step gets has no refresh token, so a step cannot renew it either. A person has
-to sign in to Claude again on the machine when the login expires. Automatic
-renewal stays off until the installed Claude CLI is shown to renew an expired
-login, save it in its configuration folder and report a refused renewal
-distinctly. That check has not been run.
+A machine keeps its own Claude login. The private sign-in copy a step gets has
+no refresh token, so only the worker renews. Under a lock, it copies the login
+into a separate folder inside the login folder and runs `claude auth status`
+there with a clean environment and a time limit. The CLI never runs on the login
+folder itself to renew it. The exit code and output of that command do not show
+what happened, so the worker decides by the file in the separate folder:
+
+| File after the command | Result                                                        |
+| ---------------------- | ------------------------------------------------------------- |
+| New tokens             | The login is saved in one rename                              |
+| Emptied tokens         | Refused; the login is kept and the machine asks for a sign-in |
+| Unchanged tokens       | Unreachable; the worker tries again with a longer wait        |
+
+A renewed login that was not saved, for example because the worker stopped, is
+saved from the separate folder at the next start or the next use of the login.
+A login with no refresh token needs a person to sign in.
 
 A worker does not claim model or review work while a Claude login expires within
 the longest configured step limit plus ten minutes. A step already claimed waits
 before the model starts, until the login lasts long enough or the attempt is
 cancelled. `renew-claude-login.ts <folder>` runs on the host against a login
-folder the worker sees read-only. It exits 0 when the login is fresh, 3 when a
-person has to sign in and 75 when it should be run again later. While automatic
-renewal is off, it reports the login state and renews nothing.
+folder the worker sees read-only, with the program named by
+`BAKERY_CLAUDE_HARNESS_EXECUTABLE` or `claude`. It exits 0 when the login is
+fresh, 3 when a person has to sign in and 75 when it should be run again later.
 
 A Claude or Codex subscription may use terminal sign-in on the machine, a
 browser flow that completes on the provider's page, or a flow that relays an

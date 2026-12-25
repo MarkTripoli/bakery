@@ -1,9 +1,14 @@
 import { assertEquals } from "../helpers/assert.ts";
-import { chmod, readFile, rm } from "node:fs/promises";
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { AgentDetector } from "../../apps/worker/src/agent-detection.ts";
-import { prepareClaudeAuth } from "../../apps/worker/src/claude-harness.ts";
+import {
+  createClaudeHarnessExecutor,
+  prepareClaudeAuth,
+} from "../../apps/worker/src/claude-harness.ts";
+import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
+import { createReviewerExecutor } from "../../apps/worker/src/reviewer.ts";
 import {
   CLAUDE_LOGIN_REFUSED_REASON,
   CLAUDE_LOGIN_STALE_REASON,
@@ -192,16 +197,73 @@ test("a changed credentials file clears a refusal", async () => {
   });
 });
 
-test("the host command says a person must act when nothing can renew", async () => {
-  await withExpiredLogin(async (_login, source, directory) => {
-    assertEquals(await renewClaudeLogin([source]), {
-      exitCode: 75,
-      event: "claude_login_renewal_not_wired",
-    });
-    assertEquals(
-      (await renewClaudeLogin([join(directory, "none")])).exitCode,
-      3,
+test("the host command asks for a sign-in only when a person must act", async () => {
+  await withExpiredLogin(async (login, source, directory) => {
+    const exitCode = async (argv: readonly string[]) =>
+      (await renewClaudeLogin(argv, login.renew)).exitCode;
+    await login.setOffline(true);
+    assertEquals(await exitCode([source]), 75);
+    assertEquals(await exitCode([join(directory, "none")]), 3);
+    assertEquals(await exitCode([]), 64);
+    await writeFile(
+      join(source, ".credentials.json"),
+      JSON.stringify({
+        claudeAiOauth: {
+          accessToken: "sk-ant-oat01-SYNTHETIC",
+          expiresAt: Date.now() - 1_000,
+        },
+      }),
     );
-    assertEquals((await renewClaudeLogin([])).exitCode, 64);
+    assertEquals(await exitCode([source]), 3);
+  });
+});
+
+test("the host command asks for a sign-in after a refused renewal", async () => {
+  await withExpiredLogin(async (login, source) => {
+    await login.revoke(source);
+    assertEquals((await renewClaudeLogin([source], login.renew)).exitCode, 3);
+  });
+});
+
+test("an expired login fails readiness for model and reviewer work", async () => {
+  await withExpiredLogin(async (_login, source, directory) => {
+    const claude = join(directory, "starting-claude");
+    await writeFile(claude, "#!/bin/sh\necho '2.1.0 (Claude Code)'\n");
+    await chmod(claude, 0o700);
+    const harness = createClaudeHarnessExecutor(
+      {
+        publishFor: () => {
+          throw new Error("UNUSED");
+        },
+        repositoryFor: () => directory,
+        authSourceDir: source,
+        claudeExecutable: claude,
+      } as Parameters<typeof createClaudeHarnessExecutor>[0],
+    );
+    const reviewer = createReviewerExecutor(
+      {
+        inner: {
+          supportedActions: [],
+          execute: () => Promise.reject(new Error("not delegated")),
+        } as unknown as WorkerExecutor,
+        repository: directory,
+        stateDir: join(directory, "state"),
+        claude: { authSourceDir: source, claudeExecutable: claude },
+      } as Parameters<typeof createReviewerExecutor>[0],
+    );
+    for (
+      const [executor, checkId] of [
+        [harness, "capability:model"],
+        [reviewer, "capability:reviewer"],
+      ] as const
+    ) {
+      const check = (await executor.readinessChecks!()).find((found) =>
+        found.checkId === checkId
+      );
+      assertEquals(
+        [check?.status, check?.reason],
+        ["fail", CLAUDE_LOGIN_STALE_REASON],
+      );
+    }
   });
 });

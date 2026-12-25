@@ -16,7 +16,11 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
-import { claudeLoginForProbe } from "./claude-login-renewal.ts";
+import {
+  claudeLoginForProbe,
+  recoverClaudeLogin,
+} from "./claude-login-renewal.ts";
+import { claudeCliRenewer } from "./claude-login-renewer.ts";
 import { SignInAttempts } from "./sign-in-attempts.ts";
 import { SignInSupport } from "./sign-in-login.ts";
 import { integrationDatabaseProviderFrom } from "./integration-database.ts";
@@ -432,6 +436,14 @@ export async function main(
     if (codexHarness && !config.codexAuthSourceDir && !home) {
       throw new Error("HOME_REQUIRED_FOR_CODEX_HARNESS");
     }
+    const loginRenewer = claudeHarness
+      ? claudeCliRenewer(claudeHarness.executable)
+      : undefined;
+    if (claudeHarness) {
+      await recoverClaudeLogin(
+        config.claudeAuthSourceDir ?? join(home!, ".claude"),
+      );
+    }
     // `evaluation.check` and `evaluation.score` run in-process on the pinned
     // output bytes, so every production worker advertises them; an injected
     // test executor keeps exactly the actions it declares. The score judge
@@ -484,6 +496,7 @@ export async function main(
                     accountHomeFor: (assignment) =>
                       accountFolders.accountHomeFor("claude_code", assignment),
                     claudeExecutable: claudeHarness.executable,
+                    loginRenewer,
                     model: claudeHarness.model,
                     stateDir: config.stateDir,
                     onSignInExpired: claudeSignInRejected,
@@ -632,14 +645,6 @@ export async function main(
       stdioWorkDir: config.mcpStdioWorkDir,
       sessionServerUrl: config.serverUrl,
     });
-    if (claudeHarness) {
-      console.warn(JSON.stringify({
-        component: "worker-claude-login",
-        event: "claude_login_renewal_not_wired",
-        action:
-          "a person has to sign in to Claude again when the login expires",
-      }));
-    }
     const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
@@ -649,6 +654,7 @@ export async function main(
         repository: claudeHarness.repository,
         timeLimitMs: claudeHarness.timeLimitMs,
         claudeExecutable: claudeHarness.executable,
+        loginRenewer,
         model: claudeHarness.model,
         effort: claudeHarness.effort,
         coordinatorTimeLimitMs: config.claudeCoordinatorTimeLimitMs,
@@ -742,6 +748,7 @@ export async function main(
             accountFolders.accountHomeFor("claude_code", assignment),
           accountHomes: () => accountFolders.readinessHomes("claude_code"),
           claudeExecutable: claudeHarness.executable,
+          loginRenewer,
           model: claudeHarness.model,
           effort: claudeHarness.effort,
           timeLimitMs: claudeHarness.timeLimitMs,
