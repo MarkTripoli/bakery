@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "9677b7161ea65824fe216117934263746b47858b"
+    "89473869b7e0d166ed7b09066954392f428f54ab"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:a12b61a02d2609de3ffa030352d1c209d99e1078880fde31cad376a03caa533a",
-  "reason": "An agent reply now carries the reasoning the agent streamed before it, so Message and the messages projection gain the nullable reasoning and reasoningDurationMs fields (#2250), onto main 9677b716. The earlier approval for 03a085d2 is displaced.",
+  "targetCompatibilityDigest": "sha256:67da81c9276502286f3101ee986bec5a00317eb70cd8ff8a1561a798d52878dc",
+  "reason": "Runs merge the target branch before they push, so WorkerResult gains the delivery.merge_target result (#2422). It lands inside the result union and moves the later alternatives by one place, which the position-based check reads as a removed field; no field is removed. Onto main 89473869. The earlier approval for 9677b716 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "9677b7161ea65824fe216117934263746b47858b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:a12b61a02d2609de3ffa030352d1c209d99e1078880fde31cad376a03caa533a",
+      "reason": "An agent reply now carries the reasoning the agent streamed before it, so Message and the messages projection gain the nullable reasoning and reasoningDurationMs fields (#2250), onto main 9677b716. The earlier approval for 03a085d2 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

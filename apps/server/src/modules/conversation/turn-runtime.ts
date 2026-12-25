@@ -511,7 +511,7 @@ export async function claimNextTurn(
       const failure = requester
         ? problem(
           "coordinator_unconfigured",
-          "No coordinator agent is configured",
+          "No coordinator model is configured",
         )
         : problem(
           "authority_revoked",

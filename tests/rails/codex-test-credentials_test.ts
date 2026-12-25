@@ -595,6 +595,10 @@ const MAY_NAME_VARIABLES: Record<string, string> = {
     "feeds literal environment maps to readWorkerConfig; touches no real environment",
   "tests/unit/worker-codex-harness_test.ts":
     "asserts what CODEX_HOME the fake Codex child received",
+  "tests/helpers/fake-sign-in-login.ts":
+    "sets CODEX_HOME to a temporary folder it creates for a stand-in login program that node runs; it never reads the operator's environment or login",
+  "tests/unit/worker-remote-sign-in_test.ts":
+    "passes a made-up CODEX_HOME to the sign-in environment builder and asserts which names the child gets; it never reads a login",
 };
 
 // Files that start the harness from configuration and read HOME. Each says what for.

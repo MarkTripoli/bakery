@@ -15,6 +15,7 @@ import {
   apiCall,
   createPresetTask,
   expectJson,
+  presetAgentBindings,
   presetBudgetPolicy,
   presetRunBody,
   seedFundedCodingAgent,
@@ -160,14 +161,7 @@ export async function deliverResearchStep(fixture: WorkerFixture) {
   const agent = await seedFundedCodingAgent(fixture, fixture, "deliver");
   const repository = await onboardObserved(
     fixture,
-    Object.fromEntries(
-      [
-        "agent.freeform",
-        "harness.implement",
-        "harness.repair",
-        "review.independent",
-      ].map((action) => [action, agent]),
-    ),
+    presetAgentBindings(agent),
   );
   const task = await createPresetTask(fixture, fixture, repository, {
     title: "Retry uploads for operators",
@@ -186,15 +180,7 @@ export async function contentDraftStep(fixture: WorkerFixture) {
     fixture.pgDatabase,
     fixture,
     {
-      profileExtra: {
-        agentBindings: {
-          "agent.freeform": await seedFundedCodingAgent(
-            fixture,
-            fixture,
-            "content",
-          ),
-        },
-      },
+      agentVersionId: await seedFundedCodingAgent(fixture, fixture, "content"),
     },
   );
   const task = await createPresetTask(

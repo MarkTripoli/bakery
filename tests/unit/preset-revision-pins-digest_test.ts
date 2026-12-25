@@ -5,12 +5,22 @@ import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.
 const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
   "review-pull-request@1":
     "ad1717733cf89a65f5f1ebc663116b3ab97d3e4aacaf59cef9ba16a46127b450",
+  "fixed-coding@5":
+    "5bc9b7b167808f3b8c4e23302e72b35c337bc92db35597589fd0ac2c72ce9ae2",
   "fixed-coding@4":
     "88f436e6a6fb34e0038cc33591016d1464242fd5b3608af184d9f4783f269748",
   "fixed-coding@3":
     "4a63e08a69d0d7f2aefaea23a85646302f886d65c21f0fb8601d8275c9e6e1be",
   "fixed-coding-reviewed@2":
     "4d58f2ae7bf98aa4fa7a51b2e087266e0e4c6985baa785eb2bdb985e4908b4b2",
+  "deliver-oneshot@28":
+    "e938770622c9ad9436b804b5666d42aba140eb110e568cdb7dc6a3fa14026d91",
+  "deliver-lean@28":
+    "f8a06a21ea086dd709c20da699c1a4bd91d9aa764f01d1eeeaf63f32fee9997a",
+  "deliver-full@28":
+    "4b633596e26378c921cfce1431d496b74d5a53411b0a81d35179990ee3f8e80e",
+  "deliver-prd@28":
+    "db3794de4e4411b7eabc21260b229ed6e3e58e53c15e7399f3fd81b51c7d4d52",
   "deliver-oneshot@27":
     "11a0e04f30116e01327f506e1ba929a4acb05b21adcb1d0af97a4802358afcf7",
   "deliver-lean@27":

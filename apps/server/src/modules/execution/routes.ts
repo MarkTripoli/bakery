@@ -52,8 +52,13 @@ import {
   listProviderBindings,
   reportProviderAuth,
   signOutProviderBinding,
+  submitProviderSignInCode,
   updateProviderBinding,
 } from "./provider-bindings.ts";
+import {
+  claimWorkerProviderAuthCode,
+  listWorkerProviderAuthAttempts,
+} from "./provider-sign-in-relay.ts";
 import {
   outputBindingRoute,
   outputFinalizationRevokeRoute,
@@ -535,6 +540,27 @@ export function createExecutionRoutes(
     routeHandler(
       options,
       (context) => cancelProviderAuthAttempt(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/auth-attempts/:authAttemptId/codes",
+    routeHandler(
+      options,
+      (context) => submitProviderSignInCode(context, options),
+    ),
+  );
+  app.get(
+    "/v1/worker/provider-auth-attempts",
+    workerRouteHandler(
+      options,
+      (context) => listWorkerProviderAuthAttempts(context, options),
+    ),
+  );
+  app.post(
+    "/v1/worker/provider-auth-attempts/:id/code-claims",
+    workerRouteHandler(
+      options,
+      (context) => claimWorkerProviderAuthCode(context, options),
     ),
   );
   app.post(

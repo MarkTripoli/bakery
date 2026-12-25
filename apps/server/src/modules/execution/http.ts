@@ -170,10 +170,31 @@ async function parseContract<T extends z.ZodType>(
   return parsed.data as z.output<T>;
 }
 
+function parsedJsonOrNothing(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new StandardError({ code: "MALFORMED_JSON" });
+  }
+}
+
+async function parseSecretContract<T extends z.ZodType>(
+  context: Context,
+  schema: T,
+  limit = MAX_BODY_BYTES,
+): Promise<z.output<T>> {
+  requireJsonContent(context);
+  const body = parsedJsonOrNothing(await readBoundedText(context, limit));
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new StandardError({ code: "UNPROCESSABLE" });
+  return parsed.data as z.output<T>;
+}
+
 export {
   jsonBodyResponse,
   jsonResponse,
   noContentResponse,
   parseContract,
+  parseSecretContract,
   readBoundedText,
 };

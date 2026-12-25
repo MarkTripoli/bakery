@@ -63,6 +63,7 @@
     "./scope-profiles": "./src/scope-profiles.ts",
     "./secret-identity": "./src/secret-identity.ts",
     "./shutdown": "./src/shutdown.ts",
+    "./sign-in-code": "./src/sign-in-code.ts",
     "./ticket-admission": "./src/ticket-admission.ts",
     "./workflow-action-registry": "./src/workflow-action-registry.ts",
     "./workflow-compiler": "./src/workflow-compiler/mod.ts",

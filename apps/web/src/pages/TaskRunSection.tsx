@@ -46,6 +46,7 @@ import {
   type RunWait,
   runWaitOf,
   slotWaitOf,
+  slotWaitStatusOf,
   type StepFault,
   stepFaultOf,
 } from "./task-run-wait/run-wait.ts";
@@ -1570,7 +1571,11 @@ export function TaskRunSection(
     : wait?.kind === "noSignIn"
     ? t("tasks.run.status.waitingSignIn")
     : wait?.kind === "slot"
-    ? t("tasks.run.status.waitingSlot")
+    ? slotWaitStatusOf(wait) === "waitingForCommitHolder"
+      ? t("tasks.conversation.status.waitingForCommitHolder", {
+        machine: wait.machine,
+      })
+      : t("tasks.run.status.waitingSlot")
     : wait !== null
     ? t("tasks.run.status.queued")
     : t(`tasks.run.status.${run.data.status}`);

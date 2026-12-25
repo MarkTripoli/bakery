@@ -116,11 +116,11 @@ const mockRole = (page: Page, role: "developer" | "guest") =>
 
 const open = (page: Page) => page.goto("/settings/organization/default-agents");
 const writing = (page: Page) =>
-  page.getByRole("combobox", { name: "Writing agent" });
+  page.getByRole("combobox", { name: "Writing model" });
 const reviewing = (page: Page) =>
-  page.getByRole("combobox", { name: "Reviewing agent" });
+  page.getByRole("combobox", { name: "Reviewing model" });
 const answering = (page: Page) =>
-  page.getByRole("combobox", { name: "Answering agent" });
+  page.getByRole("combobox", { name: "Answering model" });
 const save = (page: Page) =>
   page.getByRole("button", { name: "Save", exact: true });
 
@@ -128,10 +128,10 @@ test.beforeEach(async ({ page }) => {
   await mockAuthenticatedSession(page);
 });
 
-test("an administrator chooses the writing and reviewing agents (#442)", async ({ page }) => {
+test("an administrator chooses the writing and reviewing models (#442)", async ({ page }) => {
   const puts = await mockDefaults(page);
   await open(page);
-  await expect(page.getByRole("heading", { name: "Default agents" }))
+  await expect(page.getByRole("heading", { name: "Default models" }))
     .toBeVisible();
   for (
     const name of [
@@ -146,7 +146,7 @@ test("an administrator chooses the writing and reviewing agents (#442)", async (
   await reviewing(page).selectOption(reviewer.agentId);
   await answering(page).selectOption(reviewer.agentId);
   await save(page).click();
-  await expect(page.getByText("Default agents saved.")).toBeVisible();
+  await expect(page.getByText("Default models saved.")).toBeVisible();
   await expect(save(page)).toBeDisabled();
   expect(puts).toEqual([{
     ifMatch: undefined,
@@ -192,7 +192,7 @@ test("a change made by someone else shows their values and says so (#442)", asyn
   await save(page).click();
   await expect(
     page.getByText(
-      "Default agents were changed by someone else. Their values are shown; make your change again.",
+      "Default models were changed by someone else. Their values are shown; make your change again.",
     ),
   ).toBeVisible();
   await expect(writing(page)).toHaveValue(writer.agentId);
@@ -233,7 +233,7 @@ test("a Codex agent can write but is not offered to answer chat", async ({ page 
     .toHaveCount(0);
 });
 
-test("a saved Codex answering agent says to choose a Claude Code agent", async ({ page }) => {
+test("a saved Codex answering agent says to choose a Claude Code model", async ({ page }) => {
   const codex = agent("05", "Codex agent", "ready", false);
   await mockDefaults(page, {
     agents: [...AGENTS, codex],
@@ -242,7 +242,7 @@ test("a saved Codex answering agent says to choose a Claude Code agent", async (
   await open(page);
   await expect(answering(page)).toHaveValue(codex.agentId);
   await expect(answering(page)).toHaveAccessibleDescription(
-    /Codex agent can't answer chat questions\. Choose a Claude Code agent\./,
+    /Codex agent can't answer chat questions\. Choose a Claude Code model\./,
   );
 });
 
@@ -313,7 +313,7 @@ test("a guest is told who can see the defaults, with nothing to retry (#442)", a
   await open(page);
   const refused = page.getByTestId("default-agents-forbidden");
   await expect(refused).toContainText(
-    "You don’t have access to Default agents",
+    "You don’t have access to Default models",
   );
   await expect(refused).toContainText(
     "Your role in this organization doesn’t include it. Ask an organization administrator if you need it.",
@@ -330,7 +330,7 @@ test("with no agent turned on the page leads to Machines (#442)", async ({ page 
   await mockDefaults(page, { agents: [turnedOff] });
   await open(page);
   await expect(
-    page.getByText("No agent is turned on in this organization yet."),
+    page.getByText("No model is turned on in this organization yet."),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Machines" }))
     .toHaveAttribute("href", "/machines");
@@ -354,7 +354,7 @@ test("Settings shows the default agent beside the model it runs on", async ({ pa
       }),
   );
   await page.goto("/settings");
-  const row = page.getByRole("link", { name: /^Agents/ });
+  const row = page.getByRole("link", { name: /^Models/ });
   await expect(row).toContainText("Drafting agent · gpt-6.2-sol");
   await page.mouse.move(5, 5);
   await still(page, "settings-default-agent-model");

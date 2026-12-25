@@ -256,6 +256,7 @@ test("Claude harness permissions include its repository, state, executable, and 
     "/usr/bin/setsid",
     "/usr/bin/git",
     "claude",
+    ...(process.platform === "linux" ? ["/usr/bin/script"] : []),
   ]);
   assert(permissions.read.includes("/usr/bin/setsid"));
   const disabled = readWorkerLaunchPermissions(base, "/tmp/bakery-root");

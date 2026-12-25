@@ -936,7 +936,13 @@ These are hard limits. A change that breaks one is wrong, whatever it enables.
 1. **Bakery never collects, stores, passes along or syncs a Claude subscription
    credential or session token.** A Claude subscription signs in on each machine
    through Anthropic's own flow, on that machine. The server never receives that
-   credential, not even encrypted or in transit through a Bakery relay.
+   credential, not even encrypted or in transit through a Bakery relay. By an
+   owner decision of 2026-12-24, relaying an encrypted one-time code is allowed,
+   from the browser to the machine and from the machine to the browser. The code
+   is not the credential; the exchange for a token happens on the machine. The
+   browser and the machine get each other's public key through the server, so
+   this protects against stored or logged codes, not against a server that is
+   itself taken over.
 2. **One Codex `auth.json` is never shared across machines.** Each machine uses
    OpenAI's own sign-in, or an API key.
 3. **API keys may be stored once in Bakery**, in the existing secrets store,
@@ -1048,11 +1054,13 @@ folder the worker sees read-only. It exits 0 when the login is fresh, 3 when a
 person has to sign in and 75 when it should be run again later. While automatic
 renewal is off, it reports the login state and renews nothing.
 
-A Claude or Codex subscription may use only flows where no code or token passes
-through the Bakery server: terminal sign-in on the machine, or a browser flow
-that completes on the provider's page and writes straight to the machine. A flow
-that relays a pasted code through the server would break rule 1, so where an
-adapter offers only that, the subscription is terminal-only.
+A Claude or Codex subscription may use terminal sign-in on the machine, a
+browser flow that completes on the provider's page, or a flow that relays an
+encrypted one-time code, from the browser to the machine or from the machine to
+the browser. The server never receives a readable code, a token or a credential.
+The browser and the machine get each other's public key through the server, so
+this protects against stored or logged codes, not against a server that is
+itself taken over.
 
 ### Who may sign in
 
@@ -1513,6 +1521,22 @@ ordinary enrollment creation returns `201`.
 | `worker.heartbeat` (extend)                 | Existing heartbeat route                                                                                           | Current worker; add maintenance assignments/acks and supported provider-auth commands in distinct typed fields. Existing task commands unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `worker.reportMaintenance`                  | `POST /v1/worker/maintenance/{operationId}/reports`                                                                | Current worker + maintenance fence; monotonically sequenced phase/check/receipt reports. Duplicate exact report returns the same result.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `worker.reportProviderAuth`                 | `POST /v1/worker/provider-auth-attempts/{id}/reports`                                                              | Current worker + matching binding/auth/host generation; `challenge_requested` -> server-generated bounded challenge stored encrypted (never returned raw); completion -> binds the verified account inside the same organization transaction, deduplicating identity by org+provider+`identity_hash`, bumps the binding `auth_generation` and records a safe redacted result. An identical replayed report returns the same acknowledgment; a changed or duplicate completion is `STATE_CONFLICT`. Cross-binding or stale-generation completion is rejected (`AUTH_FORBIDDEN`/`STATE_CONFLICT`). Credentials never persist.                                 |
+
+A remote sign-in adds three routes to the table above:
+
+- `workerProviderAuth.submitCode`,
+  `POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts/{authAttemptId}/codes`:
+  `providerAccount:manageOwn`, the starter only. Takes the encrypted code once,
+  while the attempt waits for one.
+- `worker.listProviderAuthAttempts`, `GET /v1/worker/provider-auth-attempts`:
+  current worker. Lists its open remote sign-ins.
+- `worker.claimProviderAuthCode`,
+  `POST /v1/worker/provider-auth-attempts/{id}/code-claims`: current worker.
+  Returns the encrypted code and removes it in the same transaction.
+
+`worker.reportProviderAuth` also takes `link_ready`, `signed_in` and
+`failed_with_reason`. The link, both encrypted codes and both public keys are
+removed when the attempt ends.
 
 Remote maintenance/auth dispatch uses host-generation-bound assignments through
 authenticated heartbeat responses; each kind has its own schema, deadline and

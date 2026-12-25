@@ -5386,7 +5386,7 @@
       "routeId": "library",
       "path": "/library",
       "status": "no-mock",
-      "rationale": "The Library (workflows and agents, built in and the organization's own) is designed by design-ux on #66; Paper has no frame for it.",
+      "rationale": "The Library (workflows, built in and the organization's own, and skills) is designed by design-ux on #66; Paper has no frame for it.",
       "frames": []
     },
     {
@@ -5412,9 +5412,9 @@
     },
     {
       "routeId": "library-agent",
-      "path": "/library/agents/$agentId",
+      "path": "/library/agents/$",
       "status": "no-mock",
-      "rationale": "One agent of the organization (its version in use, its versions) is designed by design-ux on #66; Paper has no frame for it.",
+      "rationale": "Redirect to the Library, kept so an old link or bookmark to a model page does not dead-end (#2415). It renders no UI of its own, so there is no artboard to match.",
       "frames": []
     },
     {

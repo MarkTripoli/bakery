@@ -16,6 +16,7 @@ import type {
   DurableArtifactIdentity,
 } from "../../e2e/helpers/durable-core/artifact-client.ts";
 import type { DurableCoreStack } from "./stack.ts";
+import { presetAgentBindings } from "../fixed-coding-preset.ts";
 import { seedProviderPricingSnapshot } from "../funded-model-job.ts";
 
 const UUID =
@@ -253,7 +254,7 @@ export async function createRepositoryProfile(
     worktree: { root: "worktree" },
     ...(agentVersionId === undefined
       ? {}
-      : { agentBindings: { "harness.implement": agentVersionId } }),
+      : { agentBindings: presetAgentBindings(agentVersionId) }),
   };
   const digest = await sha256Hex(canonicalJson(config));
   await stack.psql(

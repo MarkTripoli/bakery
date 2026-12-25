@@ -8,6 +8,7 @@ import {
   canonicalJson,
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
+import { presetAgentBindings } from "./fixed-coding-preset.ts";
 import { enforceSpendLimits } from "./spend-limits.ts";
 
 /**
@@ -142,7 +143,7 @@ try {
     workflow: { kind: "fixed" },
     branches: { base: "main", allowedPatterns: ["feature/*"] },
     worktree: { root: ".bakery/worktrees" },
-    agentBindings: { "harness.implement": agentVersionId },
+    agentBindings: presetAgentBindings(agentVersionId),
   };
   await database.query(
     `insert into bakery.applications (id, organization_id, slug, name)

@@ -35,7 +35,7 @@ const PROGRAM_NOT_RUNNABLE_EXIT_CODES: ReadonlySet<number> = new Set([
   127,
 ]);
 
-const SIGN_IN_STATUS_ARGS: Readonly<
+export const SIGN_IN_STATUS_ARGS: Readonly<
   Record<CodingAgentKey, readonly string[] | null>
 > = Object.freeze({
   claude_code: Object.freeze(["auth", "status"]),
@@ -179,13 +179,19 @@ export type AgentDetectorOptions = {
   acpLocations?: AcpAgentLocations;
   handshake?: AcpHandshake;
   run?: AgentProgramRunner;
+  remoteLogin?: RemoteLoginProbe;
   now?: () => Date;
   monotonicNow?: () => number;
   random?: () => number;
 };
 
+export type RemoteLoginProbe = (
+  target: AgentProbeTarget,
+) => Promise<"browser" | "device" | "none">;
+
 type DetectedAgent = Readonly<{
   agentKey: MachineAgentKey;
+  remoteLogin: "browser" | "device" | "none";
   source: AgentSource;
   features: AgentFeatures | null;
   version: string;
@@ -329,6 +335,7 @@ export class AgentDetector {
   readonly #acpAgents: readonly AcpKnownAgent[];
   readonly #acpLocations: AcpAgentLocations | undefined;
   readonly #handshake: AcpHandshake;
+  readonly #remoteLogin: RemoteLoginProbe;
   #registryAgents: readonly AcpKnownAgent[] = [];
   #detected: readonly DetectedAgent[] = [];
   #tail: Promise<void> = Promise.resolve();
@@ -351,6 +358,12 @@ export class AgentDetector {
     this.#acpAgents = options.acpAgents ?? ACP_KNOWN_AGENTS;
     this.#acpLocations = options.acpLocations;
     this.#handshake = options.handshake ?? runAcpHandshake;
+    this.#remoteLogin = options.remoteLogin ?? (() => Promise.resolve("none"));
+  }
+
+  markCredentialReplaced(agentKey: CodingAgentKey): void {
+    this.#rejected.delete(agentKey);
+    this.#probes.delete(agentKey);
   }
 
   detect(trigger: AgentDetectionTrigger): Promise<void> {
@@ -510,7 +523,7 @@ export class AgentDetector {
       observedAt: agent.observedAt,
       capabilities: [],
       maintenanceSupport: {
-        remoteLogin: "none",
+        remoteLogin: agent.remoteLogin,
         verbs: isCodingAgentKey(agent.agentKey) ? ["update_component"] : [],
       },
       agentKey: agent.agentKey,
@@ -568,6 +581,7 @@ export class AgentDetector {
       features: null,
       version: readVersion(version),
       signIn: await this.#signIn(target),
+      remoteLogin: await this.#remoteLogin(target).catch(() => "none" as const),
       trigger,
       observedAt,
     };
@@ -616,6 +630,7 @@ export class AgentDetector {
       features: agent.features,
       version: readVersion(version),
       signIn: "unknown",
+      remoteLogin: "none",
       trigger,
       observedAt,
     };
