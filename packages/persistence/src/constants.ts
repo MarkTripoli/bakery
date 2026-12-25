@@ -15,5 +15,9 @@ export const WORKER_STALE_AFTER_SECONDS = 30;
 export const WORKER_OFFLINE_AFTER_SECONDS = 60;
 /** Provider auth attempts are bounded and expire quickly. */
 export const WORKER_PROVIDER_AUTH_TTL_SECONDS = 300;
+export const WORKER_PROVIDER_AUTH_ASSIGNMENTS_MAX = 20;
+export const SIGN_IN_RELAY_CLEARED_SQL =
+  `link = null, browser_public_key = null, worker_public_key = null,
+   device_code_envelope = null, code_envelope = null`;
 /** Bounded safe safe reason/problem text for machine records and events. */
 export const WORKER_SAFE_TEXT_MAX_BYTES = 8_192;

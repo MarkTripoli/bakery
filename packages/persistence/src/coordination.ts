@@ -2,6 +2,7 @@ import type { PgTransactionClient } from "./postgres.ts";
 import {
   ARTIFACT_PREVIEW_RETENTION_GRACE_SECONDS,
   RETENTION_SWEEP_BATCH_SIZE,
+  SIGN_IN_RELAY_CLEARED_SQL,
   WORKER_COMMAND_TERMINAL_RETENTION_SECONDS,
   WORKER_ENROLLMENT_ENDED_RETENTION_SECONDS,
 } from "./constants.ts";
@@ -13,6 +14,20 @@ export {
 export async function sweepExecutionRetention(
   transaction: PgTransactionClient,
 ): Promise<void> {
+  await transaction.query(
+    `with ended as materialized (
+       select id from bakery.worker_provider_auth_attempts
+       where state in ('pending', 'challenge_issued')
+         and expires_at <= clock_timestamp()
+       order by expires_at, id
+       limit ${RETENTION_SWEEP_BATCH_SIZE}
+       for update skip locked
+     )
+     update bakery.worker_provider_auth_attempts attempt
+     set state = 'expired', ${SIGN_IN_RELAY_CLEARED_SQL},
+         updated_at = current_timestamp, version = version + 1
+     from ended where attempt.id = ended.id`,
+  );
   await transaction.query(
     `with doomed as materialized (
        select id from bakery.worker_claim_replays

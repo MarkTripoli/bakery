@@ -27,8 +27,450 @@ import {
 } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { workerFixtureCapabilities } from "../helpers/worker-execution.ts";
+import {
+  generateSignInKeyPair,
+  openSignInCode,
+  sealSignInCode,
+  type SignInCodeEnvelope,
+} from "../../packages/contracts/src/sign-in-code.ts";
+import { readPage } from "../helpers/provider-sign-ins.ts";
+import {
+  claimCode,
+  CLEARED_RELAY,
+  CODEX_AGENT,
+  listSignIns,
+  readSignIn,
+  relayColumns,
+  reportClaudeLink,
+  reportSignIn,
+  sealedCode,
+  sendCode,
+  signInMachine,
+  startRemoteSignIn,
+  startSignIn,
+} from "../helpers/remote-sign-in.ts";
+import {
+  FAKE_CLAUDE_LINK,
+  FAKE_CODEX_LINK,
+  fakeSignInLogin,
+} from "../helpers/fake-sign-in-login.ts";
+import {
+  endedSignIn,
+  machineWorker,
+  NO_SCRIPT,
+  NOT_LINUX,
+  processGone,
+  recordTraffic,
+  shownLink,
+  until,
+} from "../helpers/sign-in-acceptance.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
+
+test("an encrypted code reaches the machine once and the placement reads signed in", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-int-claude");
+    const signIn = await startRemoteSignIn(fixture, machine);
+    assertEquals(signIn.flow, "remote_browser");
+    const listed = await (await listSignIns(fixture, machine)).json() as {
+      attempts: Record<string, unknown>[];
+    };
+    assertEquals(
+      listed.attempts.map((attempt) => ({
+        authAttemptId: attempt.authAttemptId,
+        agentKey: attempt.agentKey,
+        personId: attempt.personId,
+        browserPublicKey: attempt.browserPublicKey,
+        codeWaiting: attempt.codeWaiting,
+      })),
+      [{
+        authAttemptId: signIn.authAttemptId,
+        agentKey: "claude_code",
+        personId: fixture.principalId,
+        browserPublicKey: signIn.browser.publicKey,
+        codeWaiting: false,
+      }],
+    );
+    const worker = await reportClaudeLink(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+    );
+    const shown = await (await readSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+    )).json() as { link: string; codeNeeded: boolean; workerPublicKey: string };
+    assertEquals(shown.link, "https://claude.ai/oauth/authorize?state=fake");
+    assertEquals(shown.codeNeeded, true);
+    assertEquals(shown.workerPublicKey, worker.publicKey);
+
+    const body = await sealedCode(
+      signIn.binding,
+      shown.workerPublicKey,
+      "made-up-claude-code-7731",
+    );
+    const sent = await sendCode(fixture, machine, signIn.authAttemptId, body);
+    assertEquals(sent.status, 200, await sent.clone().text());
+    assert(!(await sent.text()).includes(body.codeEnvelope.sealed));
+    const claimed = await claimCode(fixture, machine, signIn.authAttemptId);
+    assertEquals(claimed.status, 200, await claimed.clone().text());
+    const { codeEnvelope } = await claimed.json() as {
+      codeEnvelope: SignInCodeEnvelope;
+    };
+    assertEquals(
+      await openSignInCode(
+        "to_machine",
+        signIn.binding,
+        worker.privateKey,
+        codeEnvelope,
+      ),
+      "made-up-claude-code-7731",
+    );
+    assertEquals(
+      (await claimCode(fixture, machine, signIn.authAttemptId)).status,
+      409,
+    );
+
+    const completed = await reportSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+      { phase: "signed_in" },
+    );
+    assertEquals(completed.status, 200, await completed.clone().text());
+    const page = await readPage(
+      fixture,
+      `/v1/workers/${machine.hostId}/sign-ins`,
+    );
+    assertEquals(page.items.map((row) => row.status), ["signed_in"]);
+    assertEquals(
+      await relayColumns(fixture, signIn.authAttemptId),
+      CLEARED_RELAY,
+    );
+
+    const again = await startRemoteSignIn(fixture, machine);
+    await reportClaudeLink(fixture, machine, again.authAttemptId);
+    const reused = await reportSignIn(fixture, machine, again.authAttemptId, {
+      phase: "signed_in",
+    });
+    assertEquals(reused.status, 200, await reused.clone().text());
+    const accounts = await fixture.pgDatabase.query<{ count: number }>(
+      `select count(*)::int as count from bakery.model_provider_accounts
+        where organization_id = $1`,
+      [fixture.organizationId],
+    );
+    assertEquals(accounts.rows[0].count, 1);
+  }));
+
+test("a device code reaches only the starting browser and no code is sent back", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(
+      fixture,
+      "issue2429-int-codex",
+      CODEX_AGENT,
+    );
+    const signIn = await startRemoteSignIn(fixture, machine);
+    assertEquals(signIn.flow, "remote_device");
+    const deviceCodeEnvelope = await sealSignInCode(
+      "to_browser",
+      signIn.binding,
+      signIn.browser.publicKey,
+      "MADE-UPDEV1",
+    );
+    const linked = await reportSignIn(fixture, machine, signIn.authAttemptId, {
+      phase: "link_ready",
+      link: "https://auth.openai.com/codex/device",
+      codeNeeded: false,
+      deviceCodeEnvelope,
+    });
+    assertEquals(linked.status, 200, await linked.clone().text());
+    assert(!(await linked.text()).includes(deviceCodeEnvelope.sealed));
+    const shown = await (await readSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+    )).json() as { deviceCodeEnvelope: SignInCodeEnvelope };
+    assertEquals(
+      await openSignInCode(
+        "to_browser",
+        signIn.binding,
+        signIn.browser.privateKey,
+        shown.deviceCodeEnvelope,
+      ),
+      "MADE-UPDEV1",
+    );
+    const worker = await generateSignInKeyPair();
+    const unwanted = await sendCode(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+      await sealedCode(signIn.binding, worker.publicKey, "nobody-asked"),
+    );
+    assertEquals(unwanted.status, 409);
+    const completed = await reportSignIn(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+      { phase: "signed_in" },
+    );
+    assertEquals(completed.status, 200, await completed.clone().text());
+    assertEquals(
+      await relayColumns(fixture, signIn.authAttemptId),
+      CLEARED_RELAY,
+    );
+  }));
+
+test("an offline machine, an older machine or a start without a key gets terminal steps", () =>
+  withWorkerFixture(async (fixture) => {
+    const older = await signInMachine(fixture, "issue2429-int-older", {
+      ...CODEX_AGENT,
+      remoteLogin: "none",
+    });
+    const browser = await generateSignInKeyPair();
+    const onOlder = await startSignIn(fixture, older, {
+      browserPublicKey: browser.publicKey,
+    });
+    assertEquals(onOlder.flow, "terminal");
+
+    const keyless = await signInMachine(fixture, "issue2429-int-keyless");
+    assertEquals((await startSignIn(fixture, keyless, {})).flow, "terminal");
+
+    const offline = await signInMachine(fixture, "issue2429-int-offline");
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts
+          set last_heartbeat_at = clock_timestamp() - interval '1 hour'
+        where id = $1`,
+      [offline.hostId],
+    );
+    const onOffline = await startSignIn(fixture, offline, {
+      browserPublicKey: browser.publicKey,
+    });
+    assertEquals(onOffline.flow, "terminal");
+    const listed = await (await listSignIns(fixture, offline)).json() as {
+      attempts: unknown[];
+    };
+    assertEquals(listed.attempts, []);
+  }));
+
+test(
+  "the running worker signs Claude in with the exact code the browser sealed",
+  {
+    skip: NO_SCRIPT,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const machine = await signInMachine(fixture, "issue2429-e2e-claude");
+      const code = "made-up-e2e-code-6620#state";
+      const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+      const worker = machineWorker(fixture, machine, fake);
+      try {
+        worker.start();
+        const signIn = await startRemoteSignIn(fixture, machine);
+        const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+        assertEquals(shown.link, FAKE_CLAUDE_LINK);
+        assertEquals(shown.codeNeeded, true);
+        const sent = await sendCode(
+          fixture,
+          machine,
+          signIn.authAttemptId,
+          await sealedCode(signIn.binding, shown.workerPublicKey!, code),
+        );
+        assertEquals(sent.status, 200, await sent.clone().text());
+        await sent.body?.cancel();
+        assertEquals(
+          await endedSignIn(fixture, machine, signIn.authAttemptId),
+          ["completed", undefined],
+        );
+        assertEquals(await fake.receivedCode(), code);
+        const page = await readPage(
+          fixture,
+          `/v1/workers/${machine.hostId}/sign-ins`,
+        );
+        assertEquals(page.items.map((row) => row.status), ["signed_in"]);
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }),
+);
+
+test(
+  "the running worker signs Codex in and only the starting browser reads its code",
+  {
+    skip: NOT_LINUX,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const traffic = recordTraffic(fixture);
+      const machine = await signInMachine(
+        traffic.fixture,
+        "issue2429-e2e-codex",
+        CODEX_AGENT,
+      );
+      const fake = await fakeSignInLogin("codex", {
+        deviceCode: "MADE-E2EDEV",
+      });
+      const worker = machineWorker(traffic.fixture, machine, fake);
+      try {
+        worker.start();
+        const signIn = await startRemoteSignIn(traffic.fixture, machine);
+        const shown = await shownLink(
+          traffic.fixture,
+          machine,
+          signIn.authAttemptId,
+        );
+        assertEquals(shown.link, FAKE_CODEX_LINK);
+        assertEquals(shown.codeNeeded, false);
+        const envelope = shown.deviceCodeEnvelope!;
+        const open = (
+          binding: typeof signIn.binding,
+          privateKey: CryptoKey,
+          sealed: SignInCodeEnvelope,
+        ) =>
+          openSignInCode("to_browser", binding, privateKey, sealed).catch(() =>
+            "refused"
+          );
+        assertEquals(
+          await open(signIn.binding, signIn.browser.privateKey, envelope),
+          "MADE-E2EDEV",
+        );
+        const stranger = await generateSignInKeyPair();
+        assertEquals(
+          await open(signIn.binding, stranger.privateKey, envelope),
+          "refused",
+        );
+        assertEquals(
+          await open(
+            { ...signIn.binding, authAttemptId: crypto.randomUUID() },
+            signIn.browser.privateKey,
+            envelope,
+          ),
+          "refused",
+        );
+        assertEquals(
+          await open(signIn.binding, signIn.browser.privateKey, {
+            ...envelope,
+            sealed: (envelope.sealed.startsWith("A") ? "B" : "A") +
+              envelope.sealed.slice(1),
+          }),
+          "refused",
+        );
+        await fake.approve();
+        assertEquals(
+          await endedSignIn(traffic.fixture, machine, signIn.authAttemptId),
+          ["completed", undefined],
+        );
+        assertEquals(
+          traffic.exchanges.filter((entry) =>
+            /\/(codes|code-claims)\b/.test(entry)
+          ),
+          [],
+        );
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }),
+);
+
+test(
+  "a wrong code and an expired attempt end with their own reasons and allow another",
+  {
+    skip: NO_SCRIPT,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const machine = await signInMachine(fixture, "issue2429-e2e-reasons");
+      const code = "made-up-right-code-1180";
+      const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+      const worker = machineWorker(fixture, machine, fake);
+      const send = async (
+        signIn: Awaited<ReturnType<typeof startRemoteSignIn>>,
+        typed: string,
+      ) => {
+        const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+        const sent = await sendCode(
+          fixture,
+          machine,
+          signIn.authAttemptId,
+          await sealedCode(signIn.binding, shown.workerPublicKey!, typed),
+        );
+        assertEquals(sent.status, 200, await sent.clone().text());
+        await sent.body?.cancel();
+      };
+      try {
+        const expiring = await startRemoteSignIn(fixture, machine);
+        await fixture.pgDatabase.query(
+          `update bakery.worker_provider_auth_attempts
+            set expires_at = clock_timestamp() + interval '8 seconds'
+          where id = $1`,
+          [expiring.authAttemptId],
+        );
+        worker.start();
+        await shownLink(fixture, machine, expiring.authAttemptId);
+        const expiringPid = await fake.loginPid();
+        assertEquals(
+          await endedSignIn(fixture, machine, expiring.authAttemptId),
+          ["expired", "expired"],
+        );
+        await processGone(expiringPid);
+
+        const refused = await startRemoteSignIn(fixture, machine);
+        await send(refused, "made-up-wrong-code-2291");
+        assertEquals(
+          await endedSignIn(fixture, machine, refused.authAttemptId),
+          ["failed", "code_refused"],
+        );
+
+        const retried = await startRemoteSignIn(fixture, machine);
+        await send(retried, code);
+        assertEquals(
+          await endedSignIn(fixture, machine, retried.authAttemptId),
+          ["completed", undefined],
+        );
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }),
+);
+
+test("a running worker starts no login for an older or offline machine", {
+  skip: NOT_LINUX,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const older = await signInMachine(fixture, "issue2429-e2e-older", {
+      ...CODEX_AGENT,
+      remoteLogin: "none",
+    });
+    const offline = await signInMachine(
+      fixture,
+      "issue2429-e2e-offline",
+      CODEX_AGENT,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.worker_hosts
+          set last_heartbeat_at = clock_timestamp() - interval '1 hour'
+        where id = $1`,
+      [offline.hostId],
+    );
+    for (const machine of [older, offline]) {
+      const fake = await fakeSignInLogin("codex");
+      const traffic = recordTraffic(fixture);
+      const worker = machineWorker(traffic.fixture, machine, fake);
+      try {
+        const signIn = await startRemoteSignIn(fixture, machine);
+        assertEquals(signIn.flow, "terminal");
+        worker.start();
+        await until(() => traffic.exchanges.length >= 2 ? true : undefined);
+        assertEquals(await fake.loginPid(), 0);
+      } finally {
+        await worker.stop();
+        await fake.remove();
+      }
+    }
+  }));
 
 function inventoryBody(
   hostGeneration: number,

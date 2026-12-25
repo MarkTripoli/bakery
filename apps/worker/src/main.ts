@@ -16,6 +16,8 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
+import { SignInAttempts } from "./sign-in-attempts.ts";
+import { SignInSupport } from "./sign-in-login.ts";
 import { integrationDatabaseProviderFrom } from "./integration-database.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { agentUpdateAdapters } from "./agent-maintenance.ts";
@@ -790,8 +792,10 @@ export async function main(
         event: "maintenance_no_managed_components",
       }));
     }
+    const signInSupport = new SignInSupport();
     const agentDetection = new AgentDetector({
       targets: probeTargets,
+      remoteLogin: (target) => signInSupport.of(target),
       isBusy: () =>
         codingHarnesses.some((harness) =>
           createHarnessBusyLatch(harness.repository).isBusy()
@@ -862,13 +866,26 @@ export async function main(
       console.log("WORKER_SUPERVISOR_STARTUP_REACHED");
     }
     options.onSupervisor?.(supervisor);
+    const signIns = new SignInAttempts({
+      stateDir: config.stateDir,
+      server: client,
+      folders: accountFolders,
+      ready: () => signInSupport.any,
+      accepting: () => !supervisor.isDraining,
+      onSignedIn: async (agentKey) => {
+        agentDetection.markCredentialReplaced(agentKey);
+        await supervisor.refreshInventory().catch(() => undefined);
+      },
+    });
     let shutdownSignal: "SIGTERM" | "SIGINT" | undefined;
     const drainForSigterm = () => {
       shutdownSignal ??= "SIGTERM";
+      void signIns.stop();
       void supervisor.drain();
     };
     const drainForSigint = () => {
       shutdownSignal ??= "SIGINT";
+      void signIns.stop();
       void supervisor.drain();
     };
     process.on("SIGTERM", drainForSigterm);
@@ -880,6 +897,7 @@ export async function main(
       })
       : undefined;
     try {
+      signIns.start();
       await supervisor.run();
       if (supervisor.fatalReason) {
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
@@ -894,6 +912,7 @@ export async function main(
       }
     } finally {
       localDiscovery?.stop();
+      await signIns.stop();
       await agentDetection.stop();
       process.off("SIGTERM", drainForSigterm);
       process.off("SIGINT", drainForSigint);

@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { authTestOrigin, cleanupAuthFixture } from "./auth.ts";
 import { addMember } from "./run-requests.ts";
+import { browserStartBody } from "./browser-sign-in.ts";
 import {
   adminRequest,
   closeWorkerOrganization,
@@ -106,7 +107,7 @@ export async function completeSignIn(
   const attempt = await adminRequest(
     fixture,
     `/v1/workers/${machine.hostId}/provider-bindings/${binding.id}/auth-attempts`,
-    {},
+    await browserStartBody(fixture, machine.hostId),
     { method: "POST", idempotencyKey: crypto.randomUUID(), scope },
   );
   assertEquals(attempt.status, 201, await attempt.clone().text());
