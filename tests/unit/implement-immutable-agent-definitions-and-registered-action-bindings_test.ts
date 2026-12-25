@@ -554,6 +554,7 @@ const runtimeSet = [
   "delivery.checkout_pull_request",
   "delivery.deploy",
   "delivery.health",
+  "delivery.merge_target",
   "delivery.open_pull_request",
   "delivery.post_pull_request_review",
   "delivery.prepare",

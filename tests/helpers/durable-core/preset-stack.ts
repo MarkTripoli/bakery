@@ -23,6 +23,7 @@ import {
   sha256Hex,
 } from "../../../apps/server/src/platform/canonical-json.ts";
 import { agentVersionDigest } from "../../../apps/server/src/modules/agents/postgres.ts";
+import { presetAgentBindings } from "../fixed-coding-preset.ts";
 import { seedProviderPricingSnapshot } from "../funded-model-job.ts";
 import { enforceSpendLimits } from "../spend-limits.ts";
 import {
@@ -155,7 +156,7 @@ async function createPinnedRepository(
     workflow: { kind: "fixed" },
     branches: { base: "main", allowedPatterns: ["main", "durable/*"] },
     worktree: { root: "worktree" },
-    agentBindings: { "harness.implement": agentVersionId },
+    agentBindings: presetAgentBindings(agentVersionId),
   };
   const profile = await responseJson(
     await postJson(

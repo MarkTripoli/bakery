@@ -11,6 +11,7 @@ import {
 } from "./deliver-templates.ts";
 import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
 import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
+import { FAILED_MERGE_CHECK_STOP_SENTENCE } from "./review-evidence.ts";
 import {
   VIDEO_FACTORY_DEFINITION,
   VIDEO_FACTORY_MEDIA_READ,
@@ -278,14 +279,55 @@ export const FIXED_CODING_DEFINITION: WorkflowPresetDocument = Object.freeze({
           }),
         }),
         Object.freeze({
-          id: "push",
+          id: "merge_target",
           needs: Object.freeze(["review"]),
-          uses: "delivery.push_run_branch",
+          uses: "delivery.merge_target",
           with: Object.freeze({
             repositoryId: "$input.repositoryId",
             headSha: "$delivery.headSha",
           }),
-          effectKey: Object.freeze(["push", "$task.id", "$delivery.headSha"]),
+        }),
+        Object.freeze({
+          id: "check_the_merge",
+          needs: Object.freeze(["merge_target"]),
+          uses: "quality.check",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            revision: "$step.flow.merge_target.headSha",
+            checks: "$delivery.checkIds",
+          }),
+        }),
+        Object.freeze({
+          id: "merge_result",
+          needs: Object.freeze(["check_the_merge"]),
+          branch: Object.freeze({
+            when: "$step.flow.check_the_merge.allRequired != true",
+            then: Object.freeze([
+              Object.freeze({
+                id: "stop_on_failed_merge_check",
+                uses: "workflow.stop",
+                with: Object.freeze({
+                  outcome: "needs_human",
+                  reason: FAILED_MERGE_CHECK_STOP_SENTENCE,
+                }),
+              }),
+            ]),
+            else: Object.freeze([]),
+          }),
+        }),
+        Object.freeze({
+          id: "push",
+          needs: Object.freeze(["merge_result"]),
+          uses: "delivery.push_run_branch",
+          with: Object.freeze({
+            repositoryId: "$input.repositoryId",
+            headSha: "$step.flow.merge_target.headSha",
+          }),
+          effectKey: Object.freeze([
+            "push",
+            "$task.id",
+            "$step.flow.merge_target.headSha",
+          ]),
         }),
         Object.freeze({
           id: "open_pull_request",
@@ -294,9 +336,13 @@ export const FIXED_CODING_DEFINITION: WorkflowPresetDocument = Object.freeze({
           with: Object.freeze({
             repositoryId: "$input.repositoryId",
             headBranch: "$step.flow.push.branch",
-            headSha: "$delivery.headSha",
+            headSha: "$step.flow.merge_target.headSha",
           }),
-          effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
+          effectKey: Object.freeze([
+            "pr",
+            "$task.id",
+            "$step.flow.merge_target.headSha",
+          ]),
         }),
       ]),
     }),
@@ -305,11 +351,11 @@ export const FIXED_CODING_DEFINITION: WorkflowPresetDocument = Object.freeze({
 
 export const FIXED_CODING_PRESET: WorkflowPresetDefinition = Object.freeze({
   id: "fixed-coding",
-  revision: 4,
+  revision: 5,
   slug: "preset:fixed-coding",
   nameKey: "workflowPresets.fixedCoding.name",
   defaultBudgetLimitUsd: "12.00",
-  digest: "88f436e6a6fb34e0038cc33591016d1464242fd5b3608af184d9f4783f269748",
+  digest: "5bc9b7b167808f3b8c4e23302e72b35c337bc92db35597589fd0ac2c72ce9ae2",
   sourceYaml: [
     "apiVersion: bakery.dev/v1",
     "kind: workflow",
@@ -337,16 +383,33 @@ export const FIXED_CODING_PRESET: WorkflowPresetDefinition = Object.freeze({
     "        needs: [check]",
     "        uses: review.independent",
     "        with: { repositoryId: $input.repositoryId, revision: $step.flow.implement.headSha, evidence: $step.flow.check.checkRunIds }",
-    "      - id: push",
+    "      - id: merge_target",
     "        needs: [review]",
-    "        uses: delivery.push_run_branch",
+    "        uses: delivery.merge_target",
     "        with: { repositoryId: $input.repositoryId, headSha: $delivery.headSha }",
-    "        effectKey: [push, $task.id, $delivery.headSha]",
+    "      - id: check_the_merge",
+    "        needs: [merge_target]",
+    "        uses: quality.check",
+    "        with: { repositoryId: $input.repositoryId, revision: $step.flow.merge_target.headSha, checks: $delivery.checkIds }",
+    "      - id: merge_result",
+    "        needs: [check_the_merge]",
+    "        branch:",
+    "          when: $step.flow.check_the_merge.allRequired != true",
+    "          then:",
+    "            - id: stop_on_failed_merge_check",
+    "              uses: workflow.stop",
+    '              with: { outcome: needs_human, reason: "The required checks did not pass on the commit that was about to be pushed, so nothing was pushed." }',
+    "          else: []",
+    "      - id: push",
+    "        needs: [merge_result]",
+    "        uses: delivery.push_run_branch",
+    "        with: { repositoryId: $input.repositoryId, headSha: $step.flow.merge_target.headSha }",
+    "        effectKey: [push, $task.id, $step.flow.merge_target.headSha]",
     "      - id: open_pull_request",
     "        needs: [push]",
     "        uses: delivery.open_pull_request",
-    "        with: { repositoryId: $input.repositoryId, headBranch: $step.flow.push.branch, headSha: $delivery.headSha }",
-    "        effectKey: [pr, $task.id, $delivery.headSha]",
+    "        with: { repositoryId: $input.repositoryId, headBranch: $step.flow.push.branch, headSha: $step.flow.merge_target.headSha }",
+    "        effectKey: [pr, $task.id, $step.flow.merge_target.headSha]",
     "",
   ].join("\n"),
   spec: FIXED_CODING_DEFINITION,
@@ -700,13 +763,13 @@ export const REVIEW_PULL_REQUEST_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "11a0e04f30116e01327f506e1ba929a4acb05b21adcb1d0af97a4802358afcf7",
+      "e938770622c9ad9436b804b5666d42aba140eb110e568cdb7dc6a3fa14026d91",
     "deliver-lean":
-      "1bebf83acdbe34bdd67bc784605d50c40fbde5af4ee569799862ee83110b4912",
+      "f8a06a21ea086dd709c20da699c1a4bd91d9aa764f01d1eeeaf63f32fee9997a",
     "deliver-full":
-      "bd9dcf79fc11b42a17dfe2557898075300116b1618ca7ccba14594a7fb700925",
+      "4b633596e26378c921cfce1431d496b74d5a53411b0a81d35179990ee3f8e80e",
     "deliver-prd":
-      "644a972fcd3ec7aa0e6ebe89e5e18ce17ba055d4178bff99d747288be2d411cc",
+      "db3794de4e4411b7eabc21260b229ed6e3e58e53c15e7399f3fd81b51c7d4d52",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -721,7 +784,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 27,
+    revision: 28,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",

@@ -16,6 +16,8 @@ import {
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
+import { SignInAttempts } from "./sign-in-attempts.ts";
+import { SignInSupport } from "./sign-in-login.ts";
 import { integrationDatabaseProviderFrom } from "./integration-database.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { agentUpdateAdapters } from "./agent-maintenance.ts";
@@ -42,6 +44,10 @@ import { probeAndroidEmulator } from "./android-emulator.ts";
 import { reportStartupFailure } from "./startup-report.ts";
 import { issueLoopbackGrants, netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
+import {
+  createMergeTargetExecutor,
+  type TargetHeadReader,
+} from "./merge-target.ts";
 import {
   BROWSER_STACK_ENVIRONMENT_NAME,
   createBrowserSpecRunner,
@@ -520,6 +526,7 @@ export async function main(
         repository: codingHarness.repository,
         stateDir: config.stateDir,
         publishFor: publishArtifactFor,
+        readBaseBundle,
         commandTimeLimitMs: codingHarness.timeLimitMs,
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
@@ -548,10 +555,41 @@ export async function main(
           return served.value;
         },
       }));
+    const readTargetHead: TargetHeadReader = async (
+      assignment,
+      destination,
+      signal,
+    ) => {
+      if (
+        assignment.workerSessionId === undefined ||
+        assignment.workerSessionGeneration === undefined
+      ) return null;
+      const { baseSha } = await client.getRepositoryTargetHead(
+        assignment.attemptId,
+        {
+          leaseToken: assignment.leaseToken,
+          fence: String(assignment.fence),
+          workerSessionId: assignment.workerSessionId,
+          workerSessionGeneration: String(assignment.workerSessionGeneration),
+        },
+        destination,
+        signal,
+      );
+      return baseSha;
+    };
+    const executorWithMerge = codingHarness === undefined
+      ? executorWithChecks
+      : createMergeTargetExecutor(executorWithChecks, {
+        repository: codingHarness.repository,
+        readTargetHead,
+        readBaseBundle,
+        readMergeBase,
+        publishFor: publishArtifactFor,
+      });
     const simulatorReady = config.androidEmulator?.state === "ready";
     const checkedExecutor = codingHarness === undefined && !simulatorReady
-      ? executorWithChecks
-      : createPreviewExecutor(executorWithChecks, {
+      ? executorWithMerge
+      : createPreviewExecutor(executorWithMerge, {
         repository: () =>
           codingHarness === undefined
             ? Promise.reject(new Error("PREVIEW_REPOSITORY_NOT_CONFIGURED"))
@@ -754,8 +792,10 @@ export async function main(
         event: "maintenance_no_managed_components",
       }));
     }
+    const signInSupport = new SignInSupport();
     const agentDetection = new AgentDetector({
       targets: probeTargets,
+      remoteLogin: (target) => signInSupport.of(target),
       isBusy: () =>
         codingHarnesses.some((harness) =>
           createHarnessBusyLatch(harness.repository).isBusy()
@@ -826,13 +866,26 @@ export async function main(
       console.log("WORKER_SUPERVISOR_STARTUP_REACHED");
     }
     options.onSupervisor?.(supervisor);
+    const signIns = new SignInAttempts({
+      stateDir: config.stateDir,
+      server: client,
+      folders: accountFolders,
+      ready: () => signInSupport.any,
+      accepting: () => !supervisor.isDraining,
+      onSignedIn: async (agentKey) => {
+        agentDetection.markCredentialReplaced(agentKey);
+        await supervisor.refreshInventory().catch(() => undefined);
+      },
+    });
     let shutdownSignal: "SIGTERM" | "SIGINT" | undefined;
     const drainForSigterm = () => {
       shutdownSignal ??= "SIGTERM";
+      void signIns.stop();
       void supervisor.drain();
     };
     const drainForSigint = () => {
       shutdownSignal ??= "SIGINT";
+      void signIns.stop();
       void supervisor.drain();
     };
     process.on("SIGTERM", drainForSigterm);
@@ -844,6 +897,7 @@ export async function main(
       })
       : undefined;
     try {
+      signIns.start();
       await supervisor.run();
       if (supervisor.fatalReason) {
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
@@ -858,6 +912,7 @@ export async function main(
       }
     } finally {
       localDiscovery?.stop();
+      await signIns.stop();
       await agentDetection.stop();
       process.off("SIGTERM", drainForSigterm);
       process.off("SIGINT", drainForSigint);

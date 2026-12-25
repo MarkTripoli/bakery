@@ -13,6 +13,7 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import type { DecisionCheckFact } from "../review-loop/decision.ts";
 import type { CandidateIdentity } from "./identity.ts";
 import { commandSubjects } from "./check-pins.ts";
+import { readRecordedTargetMerge } from "./recorded-target-merge.ts";
 import { deriveReviewPins, type ReviewPins } from "./review-pins.ts";
 import {
   loadStepOutputs,
@@ -433,10 +434,15 @@ export async function evaluateDeliveryCandidate(
         // check can be shown fresh for this head.
         reasons.push("checks_blocked");
       } else {
+        const merge = await readRecordedTargetMerge(transaction, {
+          organizationId,
+          runId,
+          verifiedHeadSha: headSha,
+        });
         checks = (await evaluateReviewedChecks(transaction, {
           organizationId,
           runId,
-          pins,
+          pins: { ...pins, headSha: merge?.headSha ?? headSha },
         })).verdict;
         if (checks.blocked) reasons.push("checks_blocked");
       }

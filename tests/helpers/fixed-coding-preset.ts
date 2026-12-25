@@ -136,6 +136,17 @@ export async function createCodingAgent(
   return version.id;
 }
 
+export function presetAgentBindings(
+  agentVersionId: string,
+): Record<string, string> {
+  return {
+    "harness.implement": agentVersionId,
+    "harness.repair": agentVersionId,
+    "review.independent": agentVersionId,
+    "agent.freeform": agentVersionId,
+  };
+}
+
 /**
  * Application, repository and active v1 profile rows. Rows are inserted with
  * the owner role because repository onboarding needs a provider; agents and
@@ -163,7 +174,7 @@ export async function seedPresetRepository(
     worktree: { root: ".bakery/worktrees" },
     ...(agentVersionId === null
       ? {}
-      : { agentBindings: { "harness.implement": agentVersionId } }),
+      : { agentBindings: presetAgentBindings(agentVersionId) }),
     ...options.profileExtra,
   };
   const profileDigest = await sha256Hex(canonicalJson(config));

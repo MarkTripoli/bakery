@@ -724,7 +724,7 @@
       },
       "model_fallbacks": {
         "module": "work",
-        "migration": "apps/server/src/modules/work/migrations/bakery/0482_model_fallback.sql"
+        "migration": "apps/server/src/modules/work/migrations/bakery/0483_model_fallback.sql"
       },
       "member": {
         "module": "auth",

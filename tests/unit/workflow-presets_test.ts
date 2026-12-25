@@ -116,7 +116,7 @@ test("the fixed coding preset digest pins its canonical specification", async ()
   ]);
   assertEquals(workflowPresetById("fixed-coding"), FIXED_CODING_PRESET);
   assertEquals(workflowPresetById("unknown"), undefined);
-  assertEquals(FIXED_CODING_PRESET.revision, 4);
+  assertEquals(FIXED_CODING_PRESET.revision, 5);
   assertEquals(FIXED_CODING_PRESET.defaultBudgetLimitUsd, "12.00");
   assert(/^[0-9a-f]{64}$/.test(FIXED_CODING_PRESET.digest));
   assert(!/^0+$/.test(FIXED_CODING_PRESET.digest));
@@ -134,6 +134,9 @@ test("the preset is a compiled plan whose actions run in authored order", async 
     ["flow.implement", "harness.implement"],
     ["flow.check", "quality.check"],
     ["flow.review", "review.independent"],
+    ["flow.merge_target", "delivery.merge_target"],
+    ["flow.check_the_merge", "quality.check"],
+    ["flow.merge_result.stop_on_failed_merge_check", "workflow.stop"],
     ["flow.push", "delivery.push_run_branch"],
     ["flow.open_pull_request", "delivery.open_pull_request"],
   ]);
@@ -363,8 +366,8 @@ const approvedPlan = {
   ],
 };
 
-test("the fixed coding preset is revision 4 and its implement step takes instructions", () => {
-  assertEquals(FIXED_CODING_PRESET.revision, 4);
+test("the fixed coding preset is revision 5 and its implement step takes instructions", () => {
+  assertEquals(FIXED_CODING_PRESET.revision, 5);
   const implement = FIXED_CODING_DEFINITION.steps.find((step) =>
     step.id === "flow"
   ) as { steps: { id: string; with: Record<string, string> }[] };

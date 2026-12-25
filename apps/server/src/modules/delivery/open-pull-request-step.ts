@@ -22,6 +22,7 @@ import {
   readVerificationEvidence,
 } from "./verification-evidence.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
+import { readRecordedTargetMerge } from "./recorded-target-merge.ts";
 import {
   openPullRequestForRun,
   type PullRequestRegistrationDependencies,
@@ -74,6 +75,23 @@ function changesOf(error: StandardError): string | null {
 
 const NO_RECORDED_EVIDENCE: EvidenceInput = { checks: [], review: null };
 
+async function verifiedHeadOf(
+  database: PgDatabase,
+  request: EngineStepRequest,
+  headSha: string,
+): Promise<string> {
+  const merge = await withPgTransaction(
+    database,
+    async (transaction) =>
+      await readRecordedTargetMerge(transaction, {
+        organizationId: request.organizationId,
+        runId: request.runId,
+        headSha,
+      }),
+  );
+  return merge?.verifiedHeadSha ?? headSha;
+}
+
 async function runOpen(
   database: PgDatabase,
   dependencies: PullRequestRegistrationDependencies,
@@ -104,14 +122,17 @@ async function runOpen(
       "The step lists evidence but names no headSha to hold it to.",
     );
   }
-  if (parsed.data.headSha !== undefined) {
+  const verifiedHeadSha = parsed.data.headSha === undefined
+    ? undefined
+    : await verifiedHeadOf(database, request, parsed.data.headSha);
+  if (verifiedHeadSha !== undefined) {
     const refusals = await withPgTransaction(
       database,
       async (transaction) =>
         await publicationEvidenceRefusals(transaction, {
           organizationId: request.organizationId,
           taskId: request.taskId,
-          headSha: parsed.data.headSha!,
+          headSha: verifiedHeadSha,
           evidence,
           conditions,
         }),
@@ -155,12 +176,11 @@ async function runOpen(
         `${structured.reason}: ${structured.message}`,
       );
     }
-    const mismatch = descriptionMismatch(structured, parsed.data.headSha);
+    const mismatch = descriptionMismatch(structured, verifiedHeadSha);
     if (mismatch !== null) {
       return failed("PULL_REQUEST_DESCRIPTION_REFUSED", mismatch);
     }
-    const headSha = parsed.data.headSha;
-    const recorded = headSha === undefined
+    const recorded = verifiedHeadSha === undefined
       ? NO_RECORDED_EVIDENCE
       : evidenceInputOf(
         await withPgTransaction(
@@ -169,7 +189,7 @@ async function runOpen(
             await readVerificationEvidence(transaction, {
               organizationId: request.organizationId,
               runId: request.runId,
-              revision: headSha,
+              revision: verifiedHeadSha,
             }),
         ),
       );
@@ -201,6 +221,9 @@ async function runOpen(
       ...(parsed.data.headSha === undefined
         ? {}
         : { headSha: parsed.data.headSha }),
+      ...(verifiedHeadSha === parsed.data.headSha
+        ? {}
+        : { evidenceHeadSha: verifiedHeadSha }),
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {

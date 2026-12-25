@@ -324,6 +324,34 @@ test("an offline holder releases its held check and the run reads no wait (#2389
     assertEquals((await waiting.other.claim())?.jobId, waiting.nextJobId);
   }, { env: presetBudgetEnv }));
 
+async function seedJobRoute(fixture: WorkerFixture, jobId: string) {
+  const accountId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.model_provider_accounts (
+       id, organization_id, provider, billing_identity, identity_hash,
+       billing_route, display_identity
+     )
+     select $3::uuid, organization_id, billing->>'provider',
+            billing->>'billingAccountId', $4::text, 'api', 'quota-block'
+       from bakery.jobs
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId, accountId, `quota-${accountId}`],
+  );
+  await fixture.pgDatabase.query(
+    `insert into bakery.provider_routes (
+       id, organization_id, provider, endpoint, model, harness, billing_route,
+       credential_location, status, health, provider_account_id
+     )
+     select $3::uuid, organization_id, billing->>'provider',
+            'https://api.provider.example/v1', billing->>'model',
+            agent_config->>'harness', 'api_metered', 'harness_host', 'active',
+            'healthy', $4::uuid
+       from bakery.jobs
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, jobId, crypto.randomUUID(), accountId],
+  );
+}
+
 const blockJobRouteUntil = (
   fixture: WorkerFixture,
   jobId: string,
@@ -351,6 +379,7 @@ test("a queued job whose harness and account are quota blocked is not claimed un
       waiting.holderHostId,
       "clock_timestamp() - interval '1 hour'",
     );
+    await seedJobRoute(fixture, waiting.lookJobId);
     const blocked = await blockJobRouteUntil(
       fixture,
       waiting.lookJobId,

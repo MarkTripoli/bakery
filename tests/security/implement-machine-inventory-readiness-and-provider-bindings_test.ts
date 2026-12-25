@@ -22,9 +22,501 @@ import { permittedAccountPlacement } from "../../packages/persistence/src/model-
 import { seedEligibleJob } from "../helpers/worker-execution.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { claimAssignment } from "../helpers/worker-execution/scenarios.ts";
+import { browserStartBody } from "../helpers/browser-sign-in.ts";
+import {
+  generateSignInKeyPair,
+} from "../../packages/contracts/src/sign-in-code.ts";
+import {
+  cancelSignIn,
+  claimCode,
+  CLEARED_RELAY,
+  CODEX_AGENT,
+  readSignIn,
+  relayColumns,
+  reportClaudeLink,
+  reportSignIn,
+  sealedCode,
+  sendCode,
+  signInMachine,
+  startRemoteSignIn,
+} from "../helpers/remote-sign-in.ts";
+import { fakeSignInLogin } from "../helpers/fake-sign-in-login.ts";
+import {
+  captureLogs,
+  endedSignIn,
+  leakedForms,
+  machineWorker,
+  NO_SCRIPT,
+  NOT_LINUX,
+  recordTraffic,
+  secretForms,
+  shownLink,
+  tablesHolding,
+  textsUnder,
+} from "../helpers/sign-in-acceptance.ts";
+import { openSignInCode } from "../../packages/contracts/src/sign-in-code.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 const PROTOCOL = { "X-Bakery-Worker-Protocol-Version": "2" };
+
+test("only the starter reads the link, sends a code or cancels, Admins included", () =>
+  withWorkerFixture((fixture) =>
+    withSecondAdmin(fixture, async (other) => {
+      const machine = await signInMachine(fixture, "issue2429-sec-starter");
+      const signIn = await startRemoteSignIn(fixture, machine);
+      const worker = await reportClaudeLink(
+        fixture,
+        machine,
+        signIn.authAttemptId,
+      );
+      const body = await sealedCode(
+        signIn.binding,
+        worker.publicKey,
+        "made-up-code-5521",
+      );
+      const refused = [
+        await readSignIn(fixture, machine, signIn.authAttemptId, other),
+        await sendCode(fixture, machine, signIn.authAttemptId, body, other),
+        await cancelSignIn(fixture, machine, signIn.authAttemptId, other),
+      ];
+      for (const response of refused) {
+        assertEquals(response.status, 404);
+        assert(!(await response.text()).includes("claude.ai"));
+      }
+      assertEquals(
+        (await sendCode(fixture, machine, signIn.authAttemptId, body)).status,
+        200,
+      );
+    })
+  ));
+
+test("a code is accepted once, bounded, and a readable code is refused without echo", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-sec-code");
+    const signIn = await startRemoteSignIn(fixture, machine);
+    const worker = await reportClaudeLink(
+      fixture,
+      machine,
+      signIn.authAttemptId,
+    );
+    const readable = "readable-made-up-code-9041";
+    const body = await sealedCode(signIn.binding, worker.publicKey, readable);
+    const refused = [
+      await sendCode(fixture, machine, signIn.authAttemptId, {
+        code: readable,
+      }),
+      await sendCode(fixture, machine, signIn.authAttemptId, {
+        ...body,
+        code: readable,
+      }),
+      await sendCode(fixture, machine, signIn.authAttemptId, {
+        codeEnvelope: { ...body.codeEnvelope, code: readable },
+      }),
+      await reportSignIn(fixture, machine, signIn.authAttemptId, {
+        phase: "signed_in",
+        code: readable,
+      }),
+      await reportSignIn(fixture, machine, signIn.authAttemptId, {
+        phase: "completion",
+        result: {
+          billingIdentity: "acct_issue2429",
+          displayIdentity: "Issue 2429",
+          nested: { device_code: readable },
+        },
+      }),
+    ];
+    for (const response of refused) {
+      assertEquals(response.status, 422);
+      assert(!(await response.text()).includes(readable));
+    }
+    const oversized = await sendCode(fixture, machine, signIn.authAttemptId, {
+      codeEnvelope: { ...body.codeEnvelope, sealed: "A".repeat(8_000) },
+    });
+    assertEquals(oversized.status, 413);
+    await oversized.body?.cancel();
+
+    assertEquals(
+      (await sendCode(fixture, machine, signIn.authAttemptId, body)).status,
+      200,
+    );
+    assertEquals(
+      (await sendCode(fixture, machine, signIn.authAttemptId, body)).status,
+      409,
+    );
+    assertEquals(
+      (await claimCode(fixture, machine, signIn.authAttemptId)).status,
+      200,
+    );
+    assertEquals(
+      (await sendCode(fixture, machine, signIn.authAttemptId, body)).status,
+      409,
+    );
+    const stranger = await signInMachine(fixture, "issue2429-sec-stranger");
+    assertEquals(
+      (await claimCode(fixture, stranger, signIn.authAttemptId)).status,
+      403,
+    );
+    const stored = await fixture.pgDatabase.query<{ text: string }>(
+      `select row_to_json(entry)::text as text from (
+         select * from bakery.audit_events where organization_id = $1
+       ) entry
+       union all
+       select row_to_json(entry)::text from (
+         select * from bakery.domain_events where organization_id = $1
+       ) entry
+       union all
+       select row_to_json(entry)::text from (
+         select * from bakery.worker_provider_auth_reports
+          where organization_id = $1
+       ) entry`,
+      [fixture.organizationId],
+    );
+    for (const row of stored.rows) {
+      for (
+        const secret of [readable, body.codeEnvelope.sealed, "claude.ai"]
+      ) {
+        assert(!row.text.includes(secret), `stored ${secret}`);
+      }
+    }
+  }));
+
+test("a link that is not plain https is never stored", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-sec-link");
+    const signIn = await startRemoteSignIn(fixture, machine);
+    const worker = await generateSignInKeyPair();
+    for (
+      const link of [
+        "http://claude.ai/oauth/authorize",
+        "https://user:pass@claude.ai/oauth/authorize",
+        "javascript:alert(1)",
+      ]
+    ) {
+      const report = await reportSignIn(
+        fixture,
+        machine,
+        signIn.authAttemptId,
+        {
+          phase: "link_ready",
+          link,
+          codeNeeded: true,
+          workerPublicKey: worker.publicKey,
+        },
+      );
+      assertEquals(report.status, 422);
+      await report.body?.cancel();
+    }
+    assertEquals(
+      (await relayColumns(fixture, signIn.authAttemptId)).link,
+      null,
+    );
+    const canceled = await cancelSignIn(fixture, machine, signIn.authAttemptId);
+    assertEquals(canceled.status, 200);
+    assertEquals(
+      await relayColumns(fixture, signIn.authAttemptId),
+      CLEARED_RELAY,
+    );
+  }));
+
+type SignInFixtureArgument = Parameters<
+  Parameters<typeof withWorkerFixture>[0]
+>[0];
+
+async function sendSealed(
+  fixture: SignInFixtureArgument,
+  machine: Awaited<ReturnType<typeof signInMachine>>,
+  authAttemptId: string,
+  body: Awaited<ReturnType<typeof sealedCode>>,
+  expected = 200,
+) {
+  const sent = await sendCode(fixture, machine, authAttemptId, body);
+  assertEquals(sent.status, expected, await sent.clone().text());
+  await sent.body?.cancel();
+}
+
+test(
+  "no code, token or password is left in a table, log, body or worker file",
+  {
+    skip: NO_SCRIPT,
+  },
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const claudeCode = "made-up-claude-code-Zq81x#state7731";
+      const wrongCode = "made-up-wrong-code-4470";
+      const deviceCode = "QZKV7-31XWJ";
+      const token = "sk-ant-oat01-madeup-acceptance-token-5e1f";
+      const password = "made-up-password-cobalt-9924";
+      const traffic = recordTraffic(fixture);
+      const logs = captureLogs();
+      const claude = await fakeSignInLogin("claude_code", {
+        acceptedCode: claudeCode,
+        secrets: [token, password],
+      });
+      const codex = await fakeSignInLogin("codex", {
+        deviceCode,
+        secrets: [token, password],
+      });
+      const stops: (() => Promise<void>)[] = [];
+      try {
+        console.debug("sign-in-log-capture-control");
+        const claudeMachine = await signInMachine(
+          traffic.fixture,
+          "issue2429-sec-search-claude",
+        );
+        const codexMachine = await signInMachine(
+          traffic.fixture,
+          "issue2429-sec-search-codex",
+          CODEX_AGENT,
+        );
+        for (
+          const [machine, fake] of [
+            [claudeMachine, claude],
+            [codexMachine, codex],
+          ] as const
+        ) {
+          const worker = machineWorker(traffic.fixture, machine, fake);
+          stops.push(worker.stop);
+          worker.start();
+        }
+
+        const attemptIds: string[] = [];
+        for (
+          const [typed, state] of [
+            [wrongCode, "failed"],
+            [claudeCode, "completed"],
+          ] as const
+        ) {
+          const signIn = await startRemoteSignIn(
+            traffic.fixture,
+            claudeMachine,
+          );
+          attemptIds.push(signIn.authAttemptId);
+          const shown = await shownLink(
+            traffic.fixture,
+            claudeMachine,
+            signIn.authAttemptId,
+          );
+          await sendSealed(
+            traffic.fixture,
+            claudeMachine,
+            signIn.authAttemptId,
+            await sealedCode(signIn.binding, shown.workerPublicKey!, typed),
+          );
+          const [ended] = await endedSignIn(
+            traffic.fixture,
+            claudeMachine,
+            signIn.authAttemptId,
+          );
+          assertEquals(ended, state);
+        }
+
+        const device = await startRemoteSignIn(traffic.fixture, codexMachine);
+        const shown = await shownLink(
+          traffic.fixture,
+          codexMachine,
+          device.authAttemptId,
+        );
+        assertEquals(
+          await openSignInCode(
+            "to_browser",
+            device.binding,
+            device.browser.privateKey,
+            shown.deviceCodeEnvelope!,
+          ),
+          deviceCode,
+        );
+        await codex.approve();
+        assertEquals(
+          await endedSignIn(
+            traffic.fixture,
+            codexMachine,
+            device.authAttemptId,
+          ),
+          ["completed", undefined],
+        );
+        for (const stop of stops) await stop();
+
+        const needles = [
+          claudeCode,
+          wrongCode,
+          deviceCode,
+          token,
+          password,
+        ].flatMap(secretForms);
+        assert((await claude.credentialText())?.includes(token));
+        assert(
+          (await tablesHolding(fixture, [attemptIds[0]!])).includes(
+            "bakery.worker_provider_auth_attempts",
+          ),
+        );
+        assert(
+          leakedForms(logs.lines, ["sign-in-log-capture-control"]).length === 1,
+        );
+        assert(leakedForms(traffic.exchanges, ["/code-claims"]).length === 1);
+        assertEquals(await tablesHolding(fixture, needles), []);
+        assertEquals(leakedForms(logs.lines, needles), []);
+        assertEquals(leakedForms(traffic.exchanges, needles), []);
+        for (const fake of [claude, codex]) {
+          assertEquals(
+            leakedForms(await textsUnder(fake.stateDir), needles),
+            [],
+          );
+        }
+      } finally {
+        logs.restore();
+        for (const stop of stops) await stop();
+        await claude.remove();
+        await codex.remove();
+      }
+    }),
+);
+
+test(
+  "an Admin cannot touch the sign-in a running worker is serving",
+  {
+    skip: NO_SCRIPT,
+  },
+  () =>
+    withWorkerFixture((fixture) =>
+      withSecondAdmin(fixture, async (other) => {
+        const machine = await signInMachine(fixture, "issue2429-sec-e2e-admin");
+        const code = "made-up-starter-code-3107";
+        const fake = await fakeSignInLogin("claude_code", {
+          acceptedCode: code,
+        });
+        const worker = machineWorker(fixture, machine, fake);
+        try {
+          worker.start();
+          const signIn = await startRemoteSignIn(fixture, machine);
+          const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+          const body = await sealedCode(
+            signIn.binding,
+            shown.workerPublicKey!,
+            code,
+          );
+          for (
+            const response of [
+              await readSignIn(fixture, machine, signIn.authAttemptId, other),
+              await sendCode(
+                fixture,
+                machine,
+                signIn.authAttemptId,
+                body,
+                other,
+              ),
+              await cancelSignIn(fixture, machine, signIn.authAttemptId, other),
+            ]
+          ) {
+            assertEquals(response.status, 404);
+            assert(!(await response.text()).includes("claude.ai"));
+          }
+          assertEquals(await fake.receivedCode(), null);
+          await sendSealed(fixture, machine, signIn.authAttemptId, body);
+          assertEquals(
+            await endedSignIn(fixture, machine, signIn.authAttemptId),
+            ["completed", undefined],
+          );
+          assertEquals(await fake.receivedCode(), code);
+        } finally {
+          await worker.stop();
+          await fake.remove();
+        }
+      })
+    ),
+);
+
+test("a moved, changed or replayed code never reaches the login", {
+  skip: NO_SCRIPT,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await signInMachine(fixture, "issue2429-sec-e2e-replay");
+    const code = "made-up-replayed-code-8812";
+    const fake = await fakeSignInLogin("claude_code", { acceptedCode: code });
+    const worker = machineWorker(fixture, machine, fake);
+    const waiting = async () => {
+      const signIn = await startRemoteSignIn(fixture, machine);
+      const shown = await shownLink(fixture, machine, signIn.authAttemptId);
+      const body = await sealedCode(
+        signIn.binding,
+        shown.workerPublicKey!,
+        code,
+      );
+      return { id: signIn.authAttemptId, body };
+    };
+    const refusedByMachine = async (
+      id: string,
+      body: Awaited<ReturnType<typeof sealedCode>>,
+    ) => {
+      await sendSealed(fixture, machine, id, body);
+      assertEquals(await endedSignIn(fixture, machine, id), [
+        "failed",
+        "code_refused",
+      ]);
+      assertEquals(await fake.receivedCode(), null);
+    };
+    try {
+      worker.start();
+      const first = await waiting();
+      const canceled = await cancelSignIn(fixture, machine, first.id);
+      assertEquals(canceled.status, 200);
+      await canceled.body?.cancel();
+
+      const moved = await waiting();
+      await refusedByMachine(moved.id, first.body);
+
+      const changed = await waiting();
+      const { sealed } = changed.body.codeEnvelope;
+      await refusedByMachine(changed.id, {
+        codeEnvelope: {
+          ...changed.body.codeEnvelope,
+          sealed: (sealed.startsWith("A") ? "B" : "A") + sealed.slice(1),
+        },
+      });
+
+      const replayed = await waiting();
+      await sendSealed(fixture, machine, replayed.id, replayed.body);
+      await sendSealed(fixture, machine, replayed.id, replayed.body, 409);
+      assertEquals(await endedSignIn(fixture, machine, replayed.id), [
+        "completed",
+        undefined,
+      ]);
+      await sendSealed(fixture, machine, replayed.id, replayed.body, 409);
+    } finally {
+      await worker.stop();
+      await fake.remove();
+    }
+  }));
+
+test("a running worker never reports a link on an unlisted host", {
+  skip: NOT_LINUX,
+}, () =>
+  withWorkerFixture(async (fixture) => {
+    const traffic = recordTraffic(fixture);
+    const machine = await signInMachine(
+      traffic.fixture,
+      "issue2429-sec-e2e-host",
+      CODEX_AGENT,
+    );
+    const fake = await fakeSignInLogin("codex", {
+      link: "https://auth.openai.com.unlisted.example/device",
+      deviceCode: "MADE-UPHOST",
+    });
+    const worker = machineWorker(traffic.fixture, machine, fake);
+    try {
+      worker.start();
+      const signIn = await startRemoteSignIn(traffic.fixture, machine);
+      assertEquals(
+        await endedSignIn(traffic.fixture, machine, signIn.authAttemptId),
+        ["failed", "link_refused"],
+      );
+      await worker.stop();
+      assertEquals(leakedForms(traffic.exchanges, ["unlisted.example"]), []);
+      assertEquals(await tablesHolding(fixture, ["unlisted.example"]), []);
+    } finally {
+      await worker.stop();
+      await fake.remove();
+    }
+  }));
 
 async function reportInventory(
   fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
@@ -94,7 +586,7 @@ async function requestAttempt(
   return await adminRequest(
     fixture,
     `/v1/workers/${hostId}/provider-bindings/${bindingId}/auth-attempts`,
-    {},
+    await browserStartBody(fixture, hostId),
     { method: "POST", idempotencyKey: crypto.randomUUID(), scope },
   );
 }

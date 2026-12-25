@@ -136,6 +136,9 @@
       "@bakery/contracts/worker-input-read": [
         "./packages/contracts/src/worker-input-read.ts"
       ],
+      "@bakery/contracts/sign-in-code": [
+        "./packages/contracts/src/sign-in-code.ts"
+      ],
       "@bakery/contracts/coding-agents": [
         "./packages/contracts/src/coding-agents.ts"
       ],

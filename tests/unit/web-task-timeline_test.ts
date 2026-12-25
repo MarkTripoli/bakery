@@ -42,6 +42,30 @@ const step = (id: string, over: Record<string, unknown> = {}) =>
     ...over,
   }) as any;
 
+test("the merge step's line names the conflicting files", () => {
+  const english = createTranslator({ locale: "en", surface: "unit" });
+  const merged = (conflictingFiles: string[], omitted = 0) =>
+    stepTimelineEvents([
+      step("s1", {
+        stepKey: "merge_target",
+        output: {
+          targetSha: "a".repeat(40),
+          conflictingFiles,
+          omittedConflictingFiles: omitted,
+        },
+      }),
+    ], english)[0]!.description;
+  assertEquals(
+    merged(["a.ts", "b.ts"]),
+    "Conflicts with the target branch in: a.ts, b.ts",
+  );
+  assertEquals(
+    merged(["a.ts"], 2),
+    "Conflicts with the target branch in: a.ts, and 2 more files",
+  );
+  assertEquals(merged([]), "Completed");
+});
+
 test("other rows sit among the steps by time and the steps keep their order", () => {
   const at = (id: string, time: string) => ({ id, time });
   const merged = mergeByTime(

@@ -168,6 +168,9 @@ test("fixed-coding runs the flat preset's actions, then checks, reviews, pushes 
     { key: "implement", action: "harness.implement" },
     { key: "check", action: "quality.check" },
     { key: "review", action: "review.independent" },
+    { key: "merge_target", action: "delivery.merge_target" },
+    { key: "check_the_merge", action: "quality.check" },
+    { key: "stop_on_failed_merge_check", action: "workflow.stop" },
     { key: "push", action: "delivery.push_run_branch" },
     { key: "open_pull_request", action: "delivery.open_pull_request" },
   ];

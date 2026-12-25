@@ -399,7 +399,13 @@ export function approvalsForRun(
     }));
 }
 
+export type DeliveryTargetMerge = Readonly<{
+  headSha: string;
+  verifiedHeadSha: string;
+}>;
+
 export type DeliveryInput = Readonly<{
+  targetMerges?: readonly DeliveryTargetMerge[];
   /** The run this section is about; selects the pull request it opened. */
   runId: string;
   checks: readonly DeliveryCheck[];
@@ -998,10 +1004,16 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
   const newestCheck = [...input.checks].sort(byCreatedAt).at(-1);
   const newestReview = [...input.reviews].sort((a, b) => a.ordinal - b.ordinal)
     .at(-1);
-  const evidenceHeadSha = input.revisionHeadSha ??
+  const newestHeadSha = input.revisionHeadSha ??
     [newestCheck, newestReview].filter((row) => row !== undefined)
       .sort(byCreatedAt).at(-1)?.headSha ??
     null;
+  const targetMerge = input.targetMerges?.find((merge) =>
+    merge.headSha === newestHeadSha || merge.verifiedHeadSha === newestHeadSha
+  );
+  const evidenceHeadSha = targetMerge?.verifiedHeadSha ?? newestHeadSha;
+  const isEvidenceCheck = (check: DeliveryCheck) =>
+    check.headSha === evidenceHeadSha || check.headSha === targetMerge?.headSha;
 
   const latestDecision = [...input.decisions].sort((a, b) =>
     a.ordinal - b.ordinal
@@ -1023,23 +1035,29 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
   // request now ends somewhere else, that commit is the older one: the
   // results, review and approval are marked as being for an older commit.
   const evidenceOutOfDate = evidenceHeadSha !== null && (
-    input.checks.some((check) => check.headSha !== evidenceHeadSha) ||
+    input.checks.some((check) => !isEvidenceCheck(check)) ||
     input.reviews.some((entry) => entry.headSha !== evidenceHeadSha) ||
     latestDecision?.reason === "stale_evidence"
   );
   const chosenPullRequest = choosePullRequest(input.pullRequests, input.runId);
+  const mergeHeadSha = targetMerge !== undefined &&
+      chosenPullRequest?.headSha === targetMerge.headSha
+    ? targetMerge.headSha
+    : evidenceHeadSha;
   const pullRequestMoved = approval?.state === "approved" &&
     !evidenceOutOfDate && evidenceHeadSha !== null &&
     chosenPullRequest?.status === "open" &&
-    chosenPullRequest.headSha !== evidenceHeadSha;
+    chosenPullRequest.headSha !== mergeHeadSha;
   const headSha = pullRequestMoved && chosenPullRequest !== undefined
     ? chosenPullRequest.headSha
     : evidenceHeadSha;
   const repairs = input.decisions.filter((entry) => entry.decision === "repair")
     .length;
 
-  // One row per check: its newest result. A result for an older commit is kept,
-  // marked, and never counted.
+  const isCurrentCheck = (check: DeliveryCheck) =>
+    headSha === evidenceHeadSha
+      ? isEvidenceCheck(check)
+      : check.headSha === headSha;
   const newestByCheck = new Map<string, DeliveryCheck>();
   for (const check of [...input.checks].sort(byCreatedAt)) {
     newestByCheck.set(check.checkId, check);
@@ -1056,7 +1074,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
       : { blockedHosts: check.blockedHosts }),
     exitCode: check.exitCode,
     durationMs: check.durationMs,
-    olderSha: headSha !== null && check.headSha !== headSha
+    olderSha: headSha !== null && !isCurrentCheck(check)
       ? shortSha(check.headSha)
       : null,
   }));
@@ -1105,7 +1123,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
   } as const;
 
   const outOfDate = headSha !== null && (
-    input.checks.some((check) => check.headSha !== headSha) ||
+    input.checks.some((check) => !isCurrentCheck(check)) ||
     input.reviews.some((entry) => entry.headSha !== headSha) ||
     latestDecision?.reason === "stale_evidence"
   );
@@ -1147,14 +1165,12 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
   };
 
   const mergePullRequest = choosePullRequest(input.pullRequests, input.runId);
-  // What a queued merge names: the newest review that judged this exact commit
-  // and the newest result of every check on it.
   const mergeReview = newestReview !== undefined &&
       newestReview.headSha === evidenceHeadSha
     ? newestReview
     : undefined;
   const mergeChecks = [...newestByCheck.values()].filter((entry) =>
-    entry.headSha === evidenceHeadSha
+    entry.headSha === mergeHeadSha
   );
   const request: MergeRequest | null = mergePullRequest === undefined ||
       mergeReview === undefined || mergeChecks.length === 0
@@ -1175,7 +1191,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     request,
     approval,
     outOfDate: evidenceOutOfDate,
-    headSha: evidenceHeadSha,
+    headSha: mergeHeadSha,
     unavailable: input.mergeUnavailable,
   });
   const after = afterApproval(input.pullRequests, input.runId);

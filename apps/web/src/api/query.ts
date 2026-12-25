@@ -4785,6 +4785,40 @@ export function archivedStepOutputQueryOptions(
   });
 }
 
+async function readEveryRunStep(
+  client: Pick<BakeryApiClient, "listRunSteps">,
+  scope: ApiScope,
+  runId: string,
+  signal: AbortSignal,
+) {
+  if (!scope.organizationId) {
+    throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+  }
+  const steps: RunStepListResponse["items"][number][] = [];
+  let cursor: string | undefined;
+  const seen = new Set<string>();
+  for (let page = 0; page < 16; page++) {
+    const result = unwrap(
+      await client.listRunSteps({
+        organizationId: scope.organizationId,
+        runId,
+        cursor,
+        limit: 25,
+        signal,
+      }),
+    );
+    if (result.items.some((step) => step.runId !== runId)) {
+      throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+    }
+    steps.push(...result.items);
+    if (!result.nextCursor) return steps;
+    if (seen.has(result.nextCursor)) break;
+    seen.add(result.nextCursor);
+    cursor = result.nextCursor;
+  }
+  throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+}
+
 export function runOutputStepIdsQueryOptions(
   client: Pick<BakeryApiClient, "listRunSteps">,
   scope: ApiScope,
@@ -4792,34 +4826,45 @@ export function runOutputStepIdsQueryOptions(
 ) {
   return queryOptions({
     queryKey: protectedQueryKey(scope, "runOutput.steps", { runId }),
-    queryFn: async ({ signal }) => {
-      if (!scope.organizationId) {
-        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-      }
-      const ids: string[] = [];
-      let cursor: string | undefined;
-      const seen = new Set<string>();
-      for (let page = 0; page < 16; page++) {
-        const result = unwrap(
-          await client.listRunSteps({
-            organizationId: scope.organizationId,
-            runId,
-            cursor,
-            limit: 25,
-            signal,
-          }),
-        );
-        if (result.items.some((step) => step.runId !== runId)) {
-          throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-        }
-        ids.push(...result.items.map((step) => step.id));
-        if (!result.nextCursor) return ids;
-        if (seen.has(result.nextCursor)) break;
-        seen.add(result.nextCursor);
-        cursor = result.nextCursor;
-      }
-      throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-    },
+    queryFn: async ({ signal }) =>
+      (await readEveryRunStep(client, scope, runId, signal)).map((step) =>
+        step.id
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function recordedTargetMerges(
+  steps: readonly Pick<
+    RunStepListResponse["items"][number],
+    "status" | "output"
+  >[],
+): { headSha: string; verifiedHeadSha: string }[] {
+  return steps.flatMap((step) => {
+    const { headSha, previousHeadSha, targetSha } =
+      (step.output ?? {}) as Record<
+        string,
+        unknown
+      >;
+    return step.status === "completed" && typeof headSha === "string" &&
+        typeof previousHeadSha === "string" && typeof targetSha === "string" &&
+        headSha !== previousHeadSha
+      ? [{ headSha, verifiedHeadSha: previousHeadSha }]
+      : [];
+  });
+}
+
+export function runTargetMergesQueryOptions(
+  client: Pick<BakeryApiClient, "listRunSteps">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions({
+    queryKey: protectedQueryKey(scope, "runOutput.targetMerges", { runId }),
+    queryFn: async ({ signal }) =>
+      recordedTargetMerges(
+        await readEveryRunStep(client, scope, runId, signal),
+      ),
     retry: retryNetworkOnce,
   });
 }

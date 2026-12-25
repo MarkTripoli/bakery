@@ -77,8 +77,11 @@ test("a flat preset is the same straight line it always was", () => {
     "step",
     "step",
     "step",
+    "step",
+    "step",
+    "step",
   ]);
-  assertEquals(tree.stepCount, 6);
+  assertEquals(tree.stepCount, 9);
 });
 
 test("every built-in draws every step it runs: none dropped, none unreadable (#429)", () => {
@@ -92,12 +95,12 @@ test("every built-in draws every step it runs: none dropped, none unreadable (#4
   }
 });
 
-test("the row counts the cards the diagram draws: the Deliver templates are 24, 27, 30 and 30 (#429, #1985)", () => {
+test("the row counts the cards the diagram draws: the Deliver templates are 27, 30, 33 and 33 (#429, #1985)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [24, 27, 30, 30],
+    [27, 30, 33, 33],
   );
 });
 

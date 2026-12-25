@@ -7786,6 +7786,33 @@ export const clientManifest = {
     {
       "group": "Providers",
       "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts/{authAttemptId}/codes",
+      "action": "workerProviderAuth.submitCode",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "WorkerProviderAuthCodeSubmit",
+      "output": "WorkerProviderAuthAttempt",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Accepted once per attempt; a second code is STATE_CONFLICT and nothing is kept for replay",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "BODY_TOO_LARGE",
+        "UNSUPPORTED_MEDIA_TYPE",
+        "MALFORMED_JSON",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
       "path": "/v1/workers/{id}/provider-bindings/{bindingId}/checks",
       "action": "workerProviderBindings.check",
       "access": "Developer",
@@ -8002,6 +8029,47 @@ export const clientManifest = {
         "STATE_CONFLICT",
         "BODY_TOO_LARGE",
         "IDEMPOTENCY_PAYLOAD_MISMATCH"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-auth-attempts",
+      "action": "worker.listProviderAuthAttempts",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderAuthAttemptList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/provider-auth-attempts/{id}/code-claims",
+      "action": "worker.claimProviderAuthCode",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderAuthCodeClaim",
+      "event": "",
+      "mcp": "",
+      "idempotency": "One claim returns the code and removes it",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "MALFORMED_REQUEST"
       ],
       "organizationContext": "none",
       "implemented": true
@@ -24088,6 +24156,7 @@ export const clientManifest = {
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderAuth.submitCode",
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
@@ -24097,6 +24166,8 @@ export const clientManifest = {
             "workerProviderBindings.enable",
             "worker.providerPlacements",
             "worker.reportProviderAuth",
+            "worker.listProviderAuthAttempts",
+            "worker.claimProviderAuthCode",
             "worker.reportMaintenance",
             "workers.update",
             "jobs.list",
@@ -28251,9 +28322,15 @@ export const clientManifest = {
     "WorkerProviderAuthAttemptCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {},
+      "properties": {
+        "browserPublicKey": {
+          "description": "The starting browser's fresh P-256 public key, uncompressed and base64url. Without it the attempt gets the terminal steps. WorkerProviderAuthAttemptCreate.browserPublicKey must contain at most 87 characters.",
+          "type": "string",
+          "maxLength": 87
+        }
+      },
       "additionalProperties": false,
-      "description": "Empty Admin creation body for POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts: starts a scoped expiring provider-login attempt bound to the binding, the host generation and the requesting principal."
+      "description": "Creation body for POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts: starts a scoped expiring provider-login attempt bound to the binding, the host generation and the requesting principal."
     },
     "WorkerProviderAuthAttemptReport": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28270,9 +28347,64 @@ export const clientManifest = {
           "enum": [
             "challenge_requested",
             "completion",
-            "failure"
+            "failure",
+            "link_ready",
+            "signed_in",
+            "failed_with_reason"
           ],
           "description": "Protocol phase the worker reports for the attempt."
+        },
+        "link": {
+          "description": "For link_ready: the https sign-in page the worker checked against the provider's host list. It never contains a one-time code. WorkerProviderAuthAttemptReport.link must contain at most 2048 characters.",
+          "type": "string",
+          "maxLength": 2048
+        },
+        "codeNeeded": {
+          "description": "For link_ready: whether the waiting login may ask for a code from the provider's page.",
+          "type": "boolean"
+        },
+        "workerPublicKey": {
+          "description": "For link_ready when a code may be needed: the worker's fresh public key for this attempt, uncompressed P-256 in base64url. WorkerProviderAuthAttemptReport.workerPublicKey must contain at most 87 characters.",
+          "type": "string",
+          "maxLength": 87
+        },
+        "deviceCodeEnvelope": {
+          "description": "For link_ready on a device flow: the provider's device code, encrypted to the starting browser's public key.",
+          "type": "object",
+          "properties": {
+            "ephemeralPublicKey": {
+              "type": "string",
+              "maxLength": 87,
+              "description": "The sender's one-use P-256 public key, uncompressed and base64url. SignInCodeEnvelope.ephemeralPublicKey must contain at most 87 characters."
+            },
+            "iv": {
+              "type": "string",
+              "maxLength": 16,
+              "description": "Random 12-byte AES-GCM initialization vector in base64url. SignInCodeEnvelope.iv must contain at most 16 characters."
+            },
+            "sealed": {
+              "type": "string",
+              "maxLength": 704,
+              "description": "The one-time code encrypted with AES-256-GCM, with its tag, in base64url. The server cannot read it. SignInCodeEnvelope.sealed must contain at most 704 characters."
+            }
+          },
+          "required": [
+            "ephemeralPublicKey",
+            "iv",
+            "sealed"
+          ],
+          "additionalProperties": false
+        },
+        "reason": {
+          "description": "For failed_with_reason: why the login on the machine ended without signing in.",
+          "type": "string",
+          "enum": [
+            "code_refused",
+            "expired",
+            "command_failed",
+            "link_refused",
+            "worker_stopped"
+          ]
         },
         "result": {
           "description": "Strictly redacted protocol result: completion carries the verified billing identity, an optional quota observation and an optional plan display label; credentials are never accepted or stored. WorkerProviderAuthAttemptReport.result must contain at most 32000 UTF-8 bytes.",
@@ -28434,6 +28566,44 @@ export const clientManifest = {
           ]
         }
       }
+    },
+    "WorkerProviderAuthCodeSubmit": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "codeEnvelope": {
+          "type": "object",
+          "properties": {
+            "ephemeralPublicKey": {
+              "type": "string",
+              "maxLength": 87,
+              "description": "The sender's one-use P-256 public key, uncompressed and base64url. SignInCodeEnvelope.ephemeralPublicKey must contain at most 87 characters."
+            },
+            "iv": {
+              "type": "string",
+              "maxLength": 16,
+              "description": "Random 12-byte AES-GCM initialization vector in base64url. SignInCodeEnvelope.iv must contain at most 16 characters."
+            },
+            "sealed": {
+              "type": "string",
+              "maxLength": 704,
+              "description": "The one-time code encrypted with AES-256-GCM, with its tag, in base64url. The server cannot read it. SignInCodeEnvelope.sealed must contain at most 704 characters."
+            }
+          },
+          "required": [
+            "ephemeralPublicKey",
+            "iv",
+            "sealed"
+          ],
+          "additionalProperties": false,
+          "description": "The code from the provider's page, encrypted to the worker's public key for this attempt. A readable code field is refused."
+        }
+      },
+      "required": [
+        "codeEnvelope"
+      ],
+      "additionalProperties": false,
+      "description": "The starting person's encrypted one-time code for one waiting sign-in; accepted once."
     },
     "WorkerUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -34135,6 +34305,7 @@ export const clientManifest = {
             "delivery.checkout_pull_request",
             "delivery.post_pull_request_review",
             "delivery.push_run_branch",
+            "delivery.merge_target",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -59910,6 +60081,7 @@ export const clientManifest = {
                   "workerProviderAuth.create",
                   "workerProviderAuth.get",
                   "workerProviderAuth.cancel",
+                  "workerProviderAuth.submitCode",
                   "workerProviderBindings.check",
                   "workerProviderBindings.signOut",
                   "workerProviderBindings.chooseAccount",
@@ -59919,6 +60091,8 @@ export const clientManifest = {
                   "workerProviderBindings.enable",
                   "worker.providerPlacements",
                   "worker.reportProviderAuth",
+                  "worker.listProviderAuthAttempts",
+                  "worker.claimProviderAuthCode",
                   "worker.reportMaintenance",
                   "workers.update",
                   "jobs.list",
@@ -89195,6 +89369,7 @@ export const clientManifest = {
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderAuth.submitCode",
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
@@ -89204,6 +89379,8 @@ export const clientManifest = {
             "workerProviderBindings.enable",
             "worker.providerPlacements",
             "worker.reportProviderAuth",
+            "worker.listProviderAuthAttempts",
+            "worker.claimProviderAuthCode",
             "worker.reportMaintenance",
             "workers.update",
             "jobs.list",
@@ -94471,6 +94648,7 @@ export const clientManifest = {
             "delivery.checkout_pull_request",
             "delivery.post_pull_request_review",
             "delivery.push_run_branch",
+            "delivery.merge_target",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -94647,6 +94825,7 @@ export const clientManifest = {
                   "delivery.checkout_pull_request",
                   "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
+                  "delivery.merge_target",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -95019,6 +95198,7 @@ export const clientManifest = {
                   "delivery.checkout_pull_request",
                   "delivery.post_pull_request_review",
                   "delivery.push_run_branch",
+                  "delivery.merge_target",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -95501,6 +95681,7 @@ export const clientManifest = {
                       "delivery.checkout_pull_request",
                       "delivery.post_pull_request_review",
                       "delivery.push_run_branch",
+                      "delivery.merge_target",
                       "delivery.merge",
                       "delivery.deploy",
                       "delivery.health",
@@ -99246,6 +99427,58 @@ export const clientManifest = {
             }
           ],
           "description": "WorkerProviderAuthAttempt.result may be null in the safe projection."
+        },
+        "link": {
+          "description": "The provider's sign-in page reported by the machine; present only while the attempt is open.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "codeNeeded": {
+          "description": "Whether the waiting login may ask for a code from the provider's page; present only while the attempt is open.",
+          "type": "boolean"
+        },
+        "workerPublicKey": {
+          "description": "The key to encrypt that code to; present only while the attempt is open and a code may be needed.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "deviceCodeEnvelope": {
+          "description": "The provider's device code encrypted to the starting browser; present only while the attempt is open.",
+          "type": "object",
+          "properties": {
+            "ephemeralPublicKey": {
+              "type": "string",
+              "maxLength": 87,
+              "description": "The sender's one-use P-256 public key, uncompressed and base64url. SignInCodeEnvelope.ephemeralPublicKey must contain at most 87 characters."
+            },
+            "iv": {
+              "type": "string",
+              "maxLength": 16,
+              "description": "Random 12-byte AES-GCM initialization vector in base64url. SignInCodeEnvelope.iv must contain at most 16 characters."
+            },
+            "sealed": {
+              "type": "string",
+              "maxLength": 704,
+              "description": "The one-time code encrypted with AES-256-GCM, with its tag, in base64url. The server cannot read it. SignInCodeEnvelope.sealed must contain at most 704 characters."
+            }
+          },
+          "required": [
+            "ephemeralPublicKey",
+            "iv",
+            "sealed"
+          ],
+          "additionalProperties": false
+        },
+        "reason": {
+          "description": "Why a remote sign-in ended without signing in.",
+          "type": "string",
+          "enum": [
+            "code_refused",
+            "expired",
+            "command_failed",
+            "link_refused",
+            "worker_stopped"
+          ]
         }
       },
       "required": [
@@ -99484,6 +99717,142 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "WorkerProviderAuthAttemptList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "attempts": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "authAttemptId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of the sign-in attempt."
+              },
+              "bindingId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The placement whose account folder the login runs in."
+              },
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The calling machine; part of what each encrypted code is bound to."
+              },
+              "personId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The person who started the sign-in; part of what each encrypted code is bound to."
+              },
+              "agentKey": {
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex"
+                ],
+                "description": "The coding agent whose own login command the worker runs."
+              },
+              "flow": {
+                "type": "string",
+                "enum": [
+                  "remote_device",
+                  "remote_browser"
+                ],
+                "description": "remote_device for a device-code login; remote_browser for a login that may take a code."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "challenge_issued"
+                ],
+                "description": "pending until the worker reports the link; challenge_issued afterwards."
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the login command must be stopped."
+              },
+              "browserPublicKey": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The starting browser's public key, for encrypting a device code to it."
+              },
+              "codeWaiting": {
+                "type": "boolean",
+                "description": "True when an encrypted code is waiting to be claimed."
+              }
+            },
+            "required": [
+              "authAttemptId",
+              "bindingId",
+              "workerHostId",
+              "personId",
+              "agentKey",
+              "flow",
+              "state",
+              "expiresAt",
+              "browserPublicKey",
+              "codeWaiting"
+            ],
+            "additionalProperties": false,
+            "description": "Open remote sign-ins, oldest first. Each array item follows this format."
+          },
+          "description": "Open remote sign-ins, oldest first. WorkerProviderAuthAttemptList.attempts must contain at most 20 items."
+        }
+      },
+      "required": [
+        "attempts"
+      ],
+      "additionalProperties": false,
+      "description": "The open remote sign-ins of the calling machine, read with its own credential. A sign-in missing here has ended and its login must be stopped."
+    },
+    "WorkerProviderAuthCodeClaim": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "codeEnvelope": {
+          "type": "object",
+          "properties": {
+            "ephemeralPublicKey": {
+              "type": "string",
+              "maxLength": 87,
+              "description": "The sender's one-use P-256 public key, uncompressed and base64url. SignInCodeEnvelope.ephemeralPublicKey must contain at most 87 characters."
+            },
+            "iv": {
+              "type": "string",
+              "maxLength": 16,
+              "description": "Random 12-byte AES-GCM initialization vector in base64url. SignInCodeEnvelope.iv must contain at most 16 characters."
+            },
+            "sealed": {
+              "type": "string",
+              "maxLength": 704,
+              "description": "The one-time code encrypted with AES-256-GCM, with its tag, in base64url. The server cannot read it. SignInCodeEnvelope.sealed must contain at most 704 characters."
+            }
+          },
+          "required": [
+            "ephemeralPublicKey",
+            "iv",
+            "sealed"
+          ],
+          "additionalProperties": false,
+          "description": "The code encrypted to the worker's public key for this attempt."
+        }
+      },
+      "required": [
+        "codeEnvelope"
+      ],
+      "additionalProperties": false,
+      "description": "The encrypted code handed to the machine once and removed from the server in the same transaction."
     },
     "WorkerProviderAuthAttemptCreated": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

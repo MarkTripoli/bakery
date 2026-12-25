@@ -8,6 +8,7 @@ import {
   pinnedBase,
   publishedBundleResponse,
   readBaseBundle,
+  readTargetHead,
   repositoryBaseBundleRoute,
   resolveBaseBundle,
   type WorkerTransact,
@@ -56,6 +57,7 @@ type Scenario = {
   attempt?: Record<string, unknown>;
   job?: Record<string, unknown> | null;
   published?: Record<string, unknown>;
+  mergedTarget?: boolean;
 };
 
 async function transactionFor(scenario: Scenario) {
@@ -95,6 +97,11 @@ async function transactionFor(scenario: Scenario) {
       if (sql.includes("from bakery.job_attempts attempt")) {
         return Promise.resolve({ rows: [attempt] });
       }
+      if (sql.includes("target_step.output->>'targetSha'")) {
+        return Promise.resolve({
+          rows: scenario.mergedTarget === true ? [{}] : [],
+        });
+      }
       if (sql.includes("from bakery.artifact_versions version")) {
         return Promise.resolve({
           rows: scenario.published === undefined ? [] : [scenario.published],
@@ -102,6 +109,9 @@ async function transactionFor(scenario: Scenario) {
       }
       if (sql.includes("from bakery.jobs")) {
         return Promise.resolve({ rows: job === null ? [] : [job] });
+      }
+      if (sql.includes("as branch")) {
+        return Promise.resolve({ rows: [{ branch: "main" }] });
       }
       if (sql.includes("from bakery.repositories r")) {
         return Promise.resolve({
@@ -492,6 +502,90 @@ test("GitHub's comparison names the merge base, and a missing comparison names n
     ),
     null,
   );
+});
+
+const mergeTargetJob = {
+  status: "running",
+  cancel_requested_at: null,
+  action: "delivery.merge_target",
+  taskId: "task",
+  input: {
+    headSha: HEAD,
+    repositoryProfile: { repositoryId: REPOSITORY, baseSha: PINNED },
+  },
+};
+
+test("a merge-target job takes the merge base of its own run head", async () => {
+  const asked: unknown[] = [];
+  const read = await authorize(
+    { job: mergeTargetJob },
+    lease,
+    HEAD,
+    comparing(FORK, asked),
+    true,
+  );
+  assertEquals(read.mergeBase, FORK);
+  assertEquals(asked.length, 1);
+  const fork = await authorize(
+    { job: mergeTargetJob },
+    lease,
+    FORK,
+    comparing(FORK, []),
+  );
+  assertEquals(fork.baseSha, FORK);
+});
+
+const checkJob = {
+  status: "running",
+  cancel_requested_at: null,
+  action: "quality.check",
+  input: {
+    repositoryProfile: { repositoryId: REPOSITORY, baseSha: PINNED },
+  },
+};
+
+test("a check job is served the target commit its run merged, and no other", async () => {
+  const served = await authorize(
+    { job: checkJob, mergedTarget: true },
+    lease,
+    FORK,
+  );
+  assertEquals(served.baseSha, FORK);
+  const error = await assertRejects(
+    () => authorize({ job: checkJob }, lease, FORK),
+    StandardError,
+  );
+  assertEquals((error.params as { reason?: string }).reason, "base_not_pinned");
+});
+
+function targetHead(
+  scenario: Scenario,
+  dependencies: ConnectedRepositoryDependencies,
+) {
+  return readTargetHead(countedTransact(scenario).transact, dependencies, {
+    attemptId: ATTEMPT,
+    proof: lease,
+    signal: AbortSignal.timeout(20_000),
+  });
+}
+
+test("the target head is refused without a live merge-target job", async () => {
+  for (
+    const [job, code] of [
+      [null, "STATE_CONFLICT"],
+      [
+        { ...mergeTargetJob, cancel_requested_at: new Date() },
+        "CANCEL_REQUESTED",
+      ],
+      [{ ...mergeTargetJob, status: "completed" }, "CANCEL_REQUESTED"],
+    ] as const
+  ) {
+    const error = await assertRejects(
+      () => targetHead({ job }, connected),
+      StandardError,
+    );
+    assertEquals(error.code, code);
+  }
 });
 
 const BUNDLE_BYTES = Buffer.from("run bundle bytes");

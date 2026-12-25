@@ -619,6 +619,26 @@ export const runFileCheckLine = (
 ): FileCheckLine | undefined =>
   steps.map(fileCheckLine).find((line) => line !== undefined);
 
+export function mergeConflictWords(
+  t: Translator,
+  step: Pick<RunStep, "status" | "output">,
+): string | undefined {
+  const { targetSha, conflictingFiles, omittedConflictingFiles } =
+    (step.output ?? {}) as Record<string, unknown>;
+  if (
+    step.status !== "completed" || typeof targetSha !== "string" ||
+    !Array.isArray(conflictingFiles) || conflictingFiles.length === 0
+  ) return undefined;
+  const files = conflictingFiles.join(", ");
+  return typeof omittedConflictingFiles === "number" &&
+      omittedConflictingFiles > 0
+    ? t("tasks.run.step.mergeConflictsMore", {
+      files,
+      count: omittedConflictingFiles,
+    })
+    : t("tasks.run.step.mergeConflicts", { files });
+}
+
 export function stepTimelineEvents(
   steps: readonly RunStep[],
   t: Translator,
@@ -658,7 +678,8 @@ export function stepTimelineEvents(
           ? t("tasks.run.status.paused")
           : badgeSays
           ? ""
-          : t(`tasks.run.step.${step.status}`)),
+          : mergeConflictWords(t, step) ??
+            t(`tasks.run.step.${step.status}`)),
       ...(phaseOf(step) === undefined
         ? {}
         : { phaseTitle: phaseOf(step)!.title }),
